@@ -784,6 +784,24 @@ func TestUploadWithoutOIDCPermission(t *testing.T) {
 	}
 }
 
+func TestUploadWithControlPlaneToken(t *testing.T) {
+	cp := newControlPlane(t)
+	// No OIDC permission: the token the control plane issued stands in for the session.
+	res := upload(t, cp, map[string]string{"TOKEN": runToken, "ACTIONS_ID_TOKEN_REQUEST_URL": "", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": ""})
+	if res.err != nil {
+		t.Fatalf("upload failed: %v\n%s", res.err, res.output)
+	}
+	if got := cp.count(sessionPath); got != 0 {
+		t.Errorf("session: %d requests, want none", got)
+	}
+	if cp.count("/api/v1/ingest/ocsf-inventory") != 1 || cp.count("/api/v1/ingest/run") != 1 {
+		t.Errorf("documents not sent with the token:\n%s", res.output)
+	}
+	if strings.Contains(res.output, runToken) && !strings.Contains(res.output, "::add-mask::"+runToken) {
+		t.Errorf("the token is printed unmasked:\n%s", res.output)
+	}
+}
+
 func TestUploadRejectedOIDCRequest(t *testing.T) {
 	cp := newControlPlane(t)
 	res := upload(t, cp, map[string]string{"ACTIONS_ID_TOKEN_REQUEST_TOKEN": "wrong"})
@@ -875,6 +893,8 @@ func TestCheckInputs(t *testing.T) {
 		{"hash with a key of 8 characters and 15 bytes", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "ééééééée"}, "at least 16 bytes"},
 		{"key without hash", map[string]string{"URL": "https://cp.example.com", "HASH_KEY": "k"}, "takes effect"},
 		{"no oidc", map[string]string{"URL": "https://cp.example.com", "ACTIONS_ID_TOKEN_REQUEST_URL": ""}, "id-token: write"},
+		{"no oidc with a token", map[string]string{"URL": "https://cp.example.com", "ACTIONS_ID_TOKEN_REQUEST_URL": "", "TOKEN": "iwvr_abc"}, ""},
+		{"token with a space", map[string]string{"URL": "https://cp.example.com", "TOKEN": "iwvr abc"}, "control-plane-token"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

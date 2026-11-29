@@ -101,6 +101,9 @@ inputs:
   control-plane-url:
     description: Send the metadata of the run (infraharvest export's documents, nothing else) to a hosted control plane at this URL, as the README says. The job's OIDC token is traded at <url>/api/v1/session for a run token, which every upload carries. https only (http for localhost). Needs id-token write permission. Empty, nothing is sent.
     default: ""
+  control-plane-token:
+    description: With control-plane-url, a token the control plane issued (such as an organisation token, iwvr_..., with the report:write scope), sent as the bearer token of every upload in place of a session opened with the job's OIDC token. For a repository whose control plane can't vouch for it through a GitHub App. Pass a secret, such as secrets.INFRAWEAVER_API_TOKEN; with it, the job needs no id-token write permission for the upload.
+    required: false
   control-plane-audience:
     description: With control-plane-url, the audience of the GitHub Actions OIDC token the session is opened with. Empty, it is infraharvest-api:<the origin of control-plane-url>, such as infraharvest-api:https://cp.example.com, so the token is good at that control plane only. The control plane checks it, so a value set here must be one it accepts.
     default: ""
@@ -198,6 +201,7 @@ runs:
         OUT: ${{ inputs.out }}
         URL: ${{ inputs.control-plane-url }}
         AUDIENCE: ${{ inputs.control-plane-audience }}
+        TOKEN: ${{ inputs.control-plane-token }}
         DROP_TAGS: ${{ inputs.control-plane-drop-tags }}
         HASH_IDS: ${{ inputs.control-plane-hash-ids }}
         HASH_KEY: ${{ inputs.control-plane-hash-key }}
@@ -807,6 +811,7 @@ runs:
       env:
         URL: ${{ inputs.control-plane-url }}
         AUDIENCE: ${{ inputs.control-plane-audience }}
+        TOKEN: ${{ inputs.control-plane-token }}
         DROP_TAGS: ${{ inputs.control-plane-drop-tags }}
         DROP_TAG: ${{ inputs.control-plane-drop-tag }}
         HASH_IDS: ${{ inputs.control-plane-hash-ids }}

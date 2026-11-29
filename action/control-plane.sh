@@ -63,7 +63,8 @@
 # 100000000), say otherwise; limits that aren't valid are ignored. A failure
 # fails the step, unless OPTIONAL is true.
 #
-# Inputs, as variables: URL, AUDIENCE, EVIDENCE_DIR, DROP_TAGS, DROP_TAG, DROP_ADDRESSES,
+# Inputs, as variables: URL, AUDIENCE, TOKEN (a token the control plane issued,
+# sent as the bearer token in place of a session; no OIDC token is needed then), EVIDENCE_DIR, DROP_TAGS, DROP_TAG, DROP_ADDRESSES,
 # HASH_IDS, HASH_KEY (else INFRAHARVEST_EXPORT_KEY), REQUEST_ID, OPTIONAL;
 # and, for upload, BINARY, OUT, IMPORT, IMPORT_OUTCOME (the Import step's
 # outcome; skipped when it didn't run), COMMAND (incremental when a control
@@ -97,6 +98,7 @@ max_plain_bytes=16000000
 
 url="${URL-}"
 audience="${AUDIENCE-}"
+cp_token="${TOKEN-}"
 optional="${OPTIONAL-false}"
 hash_ids="${HASH_IDS-false}"
 drop_tags="${DROP_TAGS-false}"
@@ -190,7 +192,10 @@ check() {
   if [[ "$hash_ids" != true && -n "${HASH_KEY-}" ]]; then
     fail "control-plane-hash-key takes effect with control-plane-hash-ids set to true"
   fi
-  if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN-}" ]]; then
+  if [[ -n "$cp_token" && ! "$cp_token" =~ ^[[:graph:]]+$ ]]; then
+    fail "control-plane-token has spaces or control characters: pass the token alone, from a secret"
+  fi
+  if [[ -z "$cp_token" ]] && [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN-}" ]]; then
     if [[ "$optional" == true ]]; then
       annotation warning "control-plane-url needs a GitHub Actions OIDC token, which the job has no permission to request: set 'id-token: write' in the workflow's permissions; the upload will be skipped"
     else
@@ -377,6 +382,16 @@ warn_account_cap() {
     annotation warning "control plane: the organisation is at its cloud-account limit (${BASH_REMATCH[1]} of ${BASH_REMATCH[2]} used): new accounts will be refused at upload, while accounts already sent are still accepted"
   fi
   return 0
+}
+
+# use_token: sends TOKEN, a token the control plane issued, as the bearer token of
+# every upload, without a session: masks it and leaves the header file the uploads
+# send it in, as open_session does with the run token.
+use_token() {
+  run_token=$cp_token
+  printf '::add-mask::%s\n' "$run_token"
+  ( umask 077; printf 'Authorization: Bearer %s\n' "$run_token" > "$tmp/headers" )
+  annotation notice "control plane: sending with control-plane-token"
 }
 
 # open_session: trades the OIDC token for the control plane's run token: sets
@@ -685,8 +700,12 @@ upload() {
 
   # The session comes first, so that a refusal (a token the control plane
   # doesn't take, a plan that doesn't allow the upload) shows before the
-  # export has run.
-  open_session
+  # export has run. A token the control plane issued (TOKEN) needs no session.
+  if [[ -n "$cp_token" ]]; then
+    use_token
+  else
+    open_session
+  fi
 
   # The redaction flags apply to the OCSF inventory, which has the tags, IDs
   # and names, and --hash-ids to the graph too, which has the IDs, and to the
