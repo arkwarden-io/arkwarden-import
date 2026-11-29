@@ -43,3 +43,35 @@ func buildVersion(set, recorded string) string {
 	}
 	return set
 }
+
+// Contract is the version of the command-line contract: the commands, flags,
+// exit codes and JSON outputs that programs driving infraharvest, such as
+// its Python and npm packages, rely on (see docs/reference/stability.md).
+// infraharvest version --format json reports it. It is 1 until a change
+// that breaks such a program, which raises it by one; a change that only
+// adds, such as a new flag or a new key, keeps it.
+const Contract = 1
+
+// unknownCommit is what Commit returns for a build that records no commit.
+const unknownCommit = "unknown"
+
+// Commit returns the commit this build was made from, as the Go build
+// information records it for a build in a git checkout, such as a release
+// build or make build; "unknown" for any other, such as go install
+// module@version or go test.
+func Commit() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		return commitOf(info.Settings)
+	}
+	return unknownCommit
+}
+
+// commitOf returns the revision the build settings record, or unknownCommit.
+func commitOf(settings []debug.BuildSetting) string {
+	for _, s := range settings {
+		if s.Key == "vcs.revision" && s.Value != "" {
+			return s.Value
+		}
+	}
+	return unknownCommit
+}

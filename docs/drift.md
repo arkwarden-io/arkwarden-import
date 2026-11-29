@@ -266,15 +266,15 @@ A decisions file (see [Decisions file](#decisions-file)) has an entry per enviro
 | Code | Meaning |
 |---|---|
 | 0 | Every root was checked. With `--detailed-exitcode`: and no change is left that the next apply reverts or that is not assessable |
-| 1 | With `--detailed-exitcode` only: an accepted change failed verification (`rejected_by_plan` or `rejected_by_check`), so it wasn't written |
 | 2 | A root couldn't be checked, such as one with a remote backend or without access to its state. The others are still checked and reported |
 | 4 | With `--detailed-exitcode` only: a change is left that the next apply reverts (kept, a hand edit or a secret), or that is not assessable |
+| 5 | With `--detailed-exitcode` only: an accepted change failed verification (`rejected_by_plan` or `rejected_by_check`), so it wasn't written |
 
-Changes written into the code, and those the code absorbs, exit 0. A root that couldn't be checked comes first (2), then a rejected edit (1), then drift left (4).
+Changes written into the code, and those the code absorbs, exit 0. A root that couldn't be checked comes first (2), then a rejected edit (5), then drift left (4).
 
 ## In GitHub Actions
 
-The [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift) runs drift on a schedule with `drift: report` or `drift: accept`, before an import or on its own (`import: "false"`). It adds `drift.md` to the job summary, sets the `drift-found` output, and can open a pull request with the accepted edits and the decisions file, whose body is the reports. Exit code 4 (drift left) doesn't fail its step; 1 and 2 do. For roots environments share, its `environment` input is `--environment`: run a job per environment, such as a matrix, each with that environment's credentials (see [Roots environments share](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#roots-environments-share)); without it, drift refuses roots of more than one environment, and `all` is `--environment all`. Drift runs the roots' providers and modules with the job's credentials, so run it on code you trust, not on a pull request's content (see [Drift](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift)).
+The [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift) runs drift on a schedule with `drift: report` or `drift: accept`, before an import or on its own (`import: "false"`). It adds `drift.md` to the job summary, sets the `drift-found` output, and can open a pull request with the accepted edits and the decisions file, whose body is the reports. Exit code 4 (drift left) doesn't fail its step; 2 and 5 do. For roots environments share, its `environment` input is `--environment`: run a job per environment, such as a matrix, each with that environment's credentials (see [Roots environments share](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#roots-environments-share)); without it, drift refuses roots of more than one environment, and `all` is `--environment all`. Drift runs the roots' providers and modules with the job's credentials, so run it on code you trust, not on a pull request's content (see [Drift](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift)).
 
 ## From an AI agent
 

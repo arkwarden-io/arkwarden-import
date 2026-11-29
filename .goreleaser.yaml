@@ -106,6 +106,12 @@ archives:
 checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
   algorithm: sha256
+  # The schemas and the contract go in the checksum file too (see release), so
+  # that its signature and provenance cover them.
+  extra_files:
+    - glob: ./schemas/*.schema.json
+    - glob: ./internal/cli/testdata/cli_contract.golden.json
+      name_template: contract.json
 
 sboms:
   - artifacts: archive
@@ -199,6 +205,15 @@ docker_signs:
 
 release:
   prerelease: auto
+  # What programs that drive infraharvest read, beside the archives: the JSON
+  # Schemas of its documents (schemas/), and the command-line contract, the
+  # golden file of its commands and flags, as contract.json. The wrappers
+  # (Python and npm) generate their types and options from them, so they are
+  # published with the release they describe.
+  extra_files:
+    - glob: ./schemas/*.schema.json
+    - glob: ./internal/cli/testdata/cli_contract.golden.json
+      name_template: contract.json
   # The release workflow publishes the draft once the build provenance is
   # attested. If a step fails after GoReleaser ran, the draft stays,
   # unpublished, as a record of what was built, with the version's tag.

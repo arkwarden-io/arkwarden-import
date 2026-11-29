@@ -64,7 +64,7 @@ func newDriftCmd() *cobra.Command {
 			"other values, as the cloud changed again since, isn't applied.\n\n" +
 			"The report goes into _reports/drift.json and _reports/drift.md. Exit code 0\n" +
 			"means every root was checked, 2 that one couldn't be; with\n" +
-			"--detailed-exitcode, 4 means drift is left, and 1 that an accepted change\n" +
+			"--detailed-exitcode, 4 means drift is left, and 5 that an accepted change\n" +
 			"failed verification.",
 		Args:         cobra.MaximumNArgs(1),
 		SilenceUsage: true,
@@ -105,7 +105,7 @@ func newDriftCmd() *cobra.Command {
 	cmd.Flags().StringVar(&options.Decisions, "decisions", "", "decide the changes by this decisions file, which --write-decisions writes: each change's entry, else its rules and defaults; --accept and --keep decide after it")
 	cmd.Flags().Var(&writeDecisions{on: &options.WriteDecisions, path: &options.WriteDecisionsTo}, "write-decisions", "write this run's changes into the decisions file, --write-decisions=<file>, else --decisions, else "+driftpolicy.DefaultDecisionsFile+" in the output directory, which isn't applied unless --decisions names it: entries whose change is unchanged keep their decisions, new changes and those that changed again are undecided, and changes no longer found are dropped")
 	cmd.Flags().Lookup("write-decisions").NoOptDefVal = "true"
-	cmd.Flags().BoolVar(&options.DetailedExitCode, "detailed-exitcode", false, "exit with 4 when a change is left that the next apply reverts or that can't be assessed, 1 when an accepted change failed verification, 0 when none")
+	cmd.Flags().BoolVar(&options.DetailedExitCode, "detailed-exitcode", false, "exit with 4 when a change is left that the next apply reverts or that can't be assessed, 5 when an accepted change failed verification, 0 when none")
 	cmd.Flags().BoolVar(&options.LastChange, "last-change", false, "look up who last changed each resource that drifted, with what call and when, in the cloud's audit log (AWS CloudTrail's 90-day event history, with cloudtrail:LookupEvents), for up to 50 resources a run, and add it to the report")
 	cmd.Flags().BoolVar(&options.UntrustedRoots, "untrusted-roots", false, "Terraform ignores the roots' .terraform directories and any filesystem mirror, such as a terraform.d directory, and installs providers from their registries alone, as the MCP server runs drift; the roots' providers and modules still run, so check what they use first")
 	cmd.Flags().StringVar(&options.RootsDigest, "roots-digest", "", "run only if the files Terraform reads under the output directory still have this digest, as the MCP server checked them")

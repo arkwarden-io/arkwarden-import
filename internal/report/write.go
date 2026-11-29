@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/IgnatG/infraharvest/internal/report/cfn"
 )
 
 // WriteFiles writes report.json, the whole report as WriteJSON writes it,
@@ -23,7 +24,7 @@ func (r *Report) WriteFiles(outputDir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	jsonContent, err := marshal(r)
+	jsonContent, err := r.marshal()
 	if err != nil {
 		return err
 	}
@@ -40,12 +41,66 @@ func (r *Report) WriteFiles(outputDir string) error {
 
 // WriteJSON writes the whole report as one JSON document.
 func (r *Report) WriteJSON(w io.Writer) error {
-	content, err := marshal(r)
+	content, err := r.marshal()
 	if err != nil {
 		return err
 	}
 	_, err = w.Write(content)
 	return err
+}
+
+// marshal is the JSON of the report. The lists a report always has are
+// written as [], never null, whether or not the import found anything for
+// them.
+func (r *Report) marshal() ([]byte, error) {
+	r.nonNilLists()
+	return marshal(r)
+}
+
+// nonNilLists makes the lists the schema requires, or allows to be empty
+// without leaving them out, empty rather than nil.
+func (r *Report) nonNilLists() {
+	if r.Types == nil {
+		r.Types = []TypeCount{}
+	}
+	if r.Directories == nil {
+		r.Directories = []Directory{}
+	}
+	for i := range r.Directories {
+		d := &r.Directories[i]
+		if d.Imported == nil {
+			d.Imported = []Resource{}
+		}
+		for j := range d.LeftOut {
+			if d.LeftOut[j].Errors == nil {
+				d.LeftOut[j].Errors = []string{}
+			}
+		}
+		for j := range d.Modules {
+			if d.Modules[j].Resources == nil {
+				d.Modules[j].Resources = []string{}
+			}
+		}
+	}
+	for i := range r.KeptRoots {
+		if r.KeptRoots[i].Environments == nil {
+			r.KeptRoots[i].Environments = []string{}
+		}
+	}
+	for i := range r.Merges {
+		m := &r.Merges[i]
+		if m.Environments == nil {
+			m.Environments = []string{}
+		}
+		if m.Roots == nil {
+			m.Roots = []MergedRoot{}
+		}
+	}
+	for i := range r.CloudFormationStacks {
+		if r.CloudFormationStacks[i].Resources == nil {
+			r.CloudFormationStacks[i].Resources = []cfn.Resource{}
+		}
+	}
 }
 
 func marshal(v any) ([]byte, error) {

@@ -83,6 +83,7 @@ nav:
   - Reference:
       - Command line: reference/cli.md
       - Services: reference/services.md
+      - Stability: reference/stability.md
   - Contributing:
       - Development: development.md
       - Go packages: packages.md

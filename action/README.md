@@ -305,7 +305,7 @@ Drift runs Terraform's init and plan on the roots in `out`, which install and ru
 
 The drift check runs first, on the code the repository has, so that what the import adds isn't taken for drift; then the import adds the new resources (`incremental` must be `true`). One pull request carries both. A run with `import: "false"` only checks drift, and needs no `services`; it still needs `provider`, which chooses the build of the release to install (a release has one build per cloud). On a first run, before `out` exists, there is nothing to check, and the check is skipped.
 
-`infraharvest drift` exits 4 when drift is left: that doesn't fail the step, and `drift-found` is `true`. Exit code 1 (an accepted change failed verification, so it wasn't written) and 2 (a root couldn't be checked, such as one without access to its state) fail the step, after adding the report to the job summary, and the import doesn't run. To fail the job on drift, as a check would, add a step after the action:
+`infraharvest drift` exits 4 when drift is left: that doesn't fail the step, and `drift-found` is `true`. Exit code 5 (an accepted change failed verification, so it wasn't written) and 2 (a root couldn't be checked, such as one without access to its state) fail the step, after adding the report to the job summary, and the import doesn't run. To fail the job on drift, as a check would, add a step after the action:
 
 ```yaml
       - name: Fail on drift
@@ -540,7 +540,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `report` | Path of the import report |
 | `drift-found` | `true` when drift is left: a change the next apply would revert, or that can't be assessed. `false` when none is, or without `drift` |
 | `drift-report` | Path of the drift report, `drift.md`, if drift ran |
-| `drift-exit-code` | infraharvest drift's exit code: 0 no drift left, 4 drift left, 1 an accepted change failed verification, 2 a root couldn't be checked; empty if drift didn't run |
+| `drift-exit-code` | infraharvest drift's exit code: 0 no drift left, 4 drift left, 5 an accepted change failed verification, 2 a root couldn't be checked; empty if drift didn't run |
 | `pull-request-url` | URL of the pull request, if one was opened |
 | `commit-sha` | SHA of the commit pushed with `commit`; empty when the output didn't change, or without `commit` |
 | `control-plane-run-id` | The `run_id` of the run document sent to the control plane, once every document of the run was accepted; empty otherwise |

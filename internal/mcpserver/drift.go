@@ -24,7 +24,7 @@ import (
 
 // driftExitHelp says what the drift tools' exit codes mean, for their
 // descriptions: they run drift with --detailed-exitcode.
-const driftExitHelp = "Exit code 0 means no drift is left, 4 that changes are left that the next apply reverts or that can't be assessed, 1 that an accepted change failed verification, and 2 that a root couldn't be checked."
+const driftExitHelp = "Exit code 0 means no drift is left, 4 that changes are left that the next apply reverts or that can't be assessed, 5 that an accepted change failed verification, and 2 that a root couldn't be checked."
 
 // DriftInput is the drift tool's input.
 type DriftInput struct {

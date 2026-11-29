@@ -2226,10 +2226,18 @@
   {
     "path": "infraharvest version",
     "use": "version",
-    "run_e": false,
-    "run": true,
+    "run_e": true,
+    "run": false,
     "args": "unset",
     "silence_usage": false,
-    "silence_errors": false
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "format",
+        "type": "string",
+        "default": "text",
+        "persistent": false
+      }
+    ]
   }
 ]

@@ -41,7 +41,7 @@ const (
 	// ExitDriftRejected: infraharvest drift --detailed-exitcode accepted a
 	// change whose edit the plan of the edited code, or a check of it,
 	// rejected (see DriftTotals.RejectedByPlan and RejectedByCheck).
-	ExitDriftRejected = 1
+	ExitDriftRejected = 5
 	// ExitInterrupted: the import was interrupted (SIGINT, as by Ctrl-C).
 	// Like the codes a shell gives a process a signal ends, it is 128
 	// plus the signal's number.

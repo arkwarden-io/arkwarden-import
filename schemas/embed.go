@@ -14,7 +14,9 @@ import "embed"
 // ocsf-findings-v1.schema.json, the documents export writes (the extension
 // the last two use is under ocsf/, and isn't embedded); and
 // drift-v1.schema.json, which describes drift.json, and
-// drift-decisions-v1.schema.json, the decisions file.
+// drift-decisions-v1.schema.json, the decisions file; report-v1.schema.json,
+// which describes import's report.json; and selection-v1.schema.json, which
+// describes the selection file discover writes (YAML, validated as JSON).
 //
 //go:embed *.schema.json
 var FS embed.FS

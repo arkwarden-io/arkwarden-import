@@ -163,7 +163,7 @@ outputs:
     description: Path of the drift report (drift.md), if drift ran.
     value: ${{ steps.drift.outputs.drift-report }}
   drift-exit-code:
-    description: infraharvest drift's exit code (0 no drift left, 4 drift left, 1 an accepted change failed verification, 2 a root couldn't be checked); empty when drift didn't run.
+    description: infraharvest drift's exit code (0 no drift left, 4 drift left, 5 an accepted change failed verification, 2 a root couldn't be checked); empty when drift didn't run.
     value: ${{ steps.drift.outputs.exit-code }}
   pull-request-url:
     description: URL of the pull request, if one was opened.
@@ -581,7 +581,7 @@ runs:
         report="$OUT/_reports/drift.md"
         found=false
         if [[ "$code" == 4 ]]; then found=true; fi
-        # An accepted change that failed verification (1) is drift left too.
+        # An accepted change that failed verification (5) is drift left too.
         if command -v jq > /dev/null && [[ -s "$json" ]] && [[ "$(jq -r '.drift_found' "$json" 2> /dev/null)" == true ]]; then
           found=true
         fi
@@ -600,7 +600,7 @@ runs:
           annotation warning "$report isn't a regular file that no symbolic link leads to: not adding it to the job summary"
         fi
         # 4 says drift is left, which the report and drift-found tell; it
-        # doesn't fail the step. 1 (an accepted change failed verification),
+        # doesn't fail the step. 5 (an accepted change failed verification),
         # 2 (a root couldn't be checked) and any other code do.
         if [[ "$code" != 0 && "$code" != 4 ]]; then
           echo "::error::infraharvest drift exited with $code; see the job summary"

@@ -90,10 +90,11 @@ Over MCP, `drift_accept` takes the same rules in `rules` (`accept attribute=tags
 | Code | Import | Drift with `--detailed-exitcode` |
 |---|---|---|
 | 0 | Everything was imported | No drift left to revert |
-| 1 | Something couldn't be imported | An accepted change failed verification and wasn't written |
+| 1 | Something couldn't be imported | |
 | 2 | The run couldn't start (credentials, Terraform, state) | A root couldn't be checked |
 | 3 | Partial, with `--allow-partial` | |
 | 4 | | Drift is left that the next apply reverts |
+| 5 | | An accepted change failed verification and wasn't written |
 | 130, 143 | Interrupted or terminated | Interrupted or terminated |
 
 On 1 or 3, read `infrastructure/_reports/report.json` (`failures`, `directories[].left_out`, `directories[].checks`); on 2, the last line of the log.

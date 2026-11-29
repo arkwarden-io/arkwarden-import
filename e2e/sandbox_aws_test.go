@@ -944,7 +944,7 @@ const sandboxDriftTag = "Drift"
 // is applied in work, and drift, as the read-only profile, accepts the
 // tag with --detailed-exitcode. The plan of the edited code changes the
 // profile, so the change must be rejected by the plan, naming the profile,
-// drift exit with 1 (report.ExitDriftRejected), and the code stay as it
+// drift exit with 5 (report.ExitDriftRejected), and the code stay as it
 // was.
 func checkSandboxDriftRejected(ctx context.Context, t *testing.T, s *sandbox, estate *sandboxEstate, work string, coverage report.Report, created []*tfjson.StateResource) {
 	t.Helper()

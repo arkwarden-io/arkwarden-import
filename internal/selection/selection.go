@@ -382,6 +382,7 @@ func Load(path string) (*File, error) {
 
 // header explains a selection file to the people who edit it.
 const header = `# infraharvest selection file: which listed resources to import.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/IgnatG/infraharvest/main/schemas/selection-v1.schema.json
 #
 # infraharvest discover wrote one entry per resource it found. Set include
 # to false to leave a resource out, or true to bring in one the default

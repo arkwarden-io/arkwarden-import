@@ -140,7 +140,7 @@ func TestOutcomeOfDrift(t *testing.T) {
 		"the only one": {[]report.DriftRoot{{Path: "a", Error: "x"}}, nil, outcomeFailed, []string{failRootsNotChecked}},
 		// Drift found, or accepted and written, is not a failure.
 		"written and kept": {checked, []report.DriftChange{change(report.DriftWritten), change(report.DriftKept), change(report.DriftManual)}, outcomeOK, nil},
-		// The step exits 1 for an accepted change that was rejected, so the
+		// The step exits 5 for an accepted change that was rejected, so the
 		// run isn't ok.
 		"rejected by a check": {checked, []report.DriftChange{change(report.DriftWritten), change(report.DriftRejectedByCheck)}, outcomePartial, []string{failCheck}},
 		"rejected by a plan":  {checked, []report.DriftChange{change(report.DriftRejectedByPlan)}, outcomePartial, []string{failCheck}},
