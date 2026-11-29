@@ -83,7 +83,7 @@ A root environments share (see [Merging environments](../docs/configuration.md#m
 
 ## Committing straight to a branch
 
-With `commit: "true"` instead of `pull-request`, the action commits the output and pushes it, with no pull request: to `commit-branch`, or to the branch checked out without one. It commits what a pull request would carry, `out` and, with drift, the decisions file, with the same message (see [The pull request with drift](#the-pull-request-with-drift)), as git adds them: the `.gitignore` generated in `out` keeps what it ignores out of the commit, and nothing else the job changed goes in. The `commit-sha` output is the commit's SHA.
+With `commit: "true"` instead of `pull-request`, the action commits the output and pushes it, with no pull request: to `commit-branch`, or to the branch checked out without one. It commits what a pull request would carry, `out` and, with drift, the decisions file (with `discover`, the selection file only), with the same message (see [The pull request with drift](#the-pull-request-with-drift)), as git adds them: the `.gitignore` generated in `out` keeps what it ignores out of the commit, and nothing else the job changed goes in. The `commit-sha` output is the commit's SHA.
 
 ```yaml
 permissions:
@@ -119,9 +119,11 @@ jobs:
 
 ## Discover and verify
 
-Two more modes each do only one thing. Both need `import: "false"`, and neither goes with the other, `drift`, `pull-request`, `commit`, `sign-evidence` or `diagram`: the action refuses the combination before it installs anything.
+Two more modes each do only one thing. Both need `import: "false"`, and neither goes with the other, `drift`, `sign-evidence` or `diagram`, and `verify` doesn't go with `pull-request` or `commit` either: the action refuses the combination before it installs anything.
 
 `discover: "true"` runs `infraharvest discover <provider> --pick=false` with the `services`, `regions`, `config`, `args` and `allow-partial` inputs, as an import takes them, and `out`. It writes the selection file to `selection` (`selection.yaml` in the working directory without it), keeping the decisions in a file that is there, and sets the output `selection-file` to its path. It also saves what it listed in `out`, under `.infraharvest/inventory/`, which the OCSF inventory sent to a [control plane](#sending-a-run-to-a-control-plane) is made from. It reads the cloud only. The exit code is the import's: 0 when every listing worked, 1 when some failed in part (the file is still written, and says so), 2 when it couldn't run, and 3 with `allow-partial: "true"`, which doesn't fail the step.
+
+With `pull-request: "true"` (or `commit: "true"`) the selection file is what the run opens as a pull request (or pushes), so that the repository can review the discovery before it imports: the branch is `infraharvest/discover` (`pull-request-branch` sets another), the title "Review the resources infraharvest discovered". It has the selection file and nothing else, not `out`, whose saved inventory is for the control plane. The body says what to do with the file, with a table of how many entries each scope includes, excludes and marks `new` when `yq` (mikefarah's, which GitHub-hosted runners have) and `jq` are installed. Merge it, then import with `selection` set to the file. Run it again, and the pull request is updated with what changed since.
 
 ```yaml
       - uses: IgnatG/infraharvest/action@<sha>
@@ -494,7 +496,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `binary` | | An infraharvest binary to run instead of installing a release |
 | `token` | `github.token` | Token to download the release with |
 | `import` | `true` | Import resources; `false` only checks [drift](#drift), or runs `discover` or `verify` |
-| `discover` | `false` | List resources into the selection file, instead of importing, with `provider`, `services`, `regions`, `config` and `args` (see [Discover and verify](#discover-and-verify)). Needs `import: "false"` |
+| `discover` | `false` | List resources into the selection file, instead of importing, with `provider`, `services`, `regions`, `config` and `args` (see [Discover and verify](#discover-and-verify)). Needs `import: "false"`; with `pull-request` or `commit`, the selection file is what they carry |
 | `verify` | `false` | Check the roots in `out` again, instead of importing, with `config` and `engine`. Needs `import: "false"` |
 | `provider` | | The provider command: `aws`, `azure` or `google`. Required when importing or discovering, and with no `binary`, to choose the build of the release to install |
 | `services` | | Services to import, comma-separated. Required when importing, unless the `config` file sets them or `--cfn-stack` in `args` leaves them to the stacks |
@@ -511,8 +513,8 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `drift-decisions` | | The decisions file. With `drift: report`, the file to write this run's changes into, without applying it (`--write-decisions=<file>`); with `drift: accept`, the file to decide the changes by (`--decisions`), written again with this run's changes. Without one, the decisions file is `drift.yaml` in `out` |
 | `drift-accept` | | With `drift: accept`, rules for the changes to accept, one a line, such as `attribute=tags.*`; `keep <rule>` keeps what it matches, and the last rule that matches a change decides |
 | `environment` | | For roots environments share, the environment to check drift as (`--environment`), with the job's credentials, which must be that environment's; several, comma-separated, share them, and `all` checks every one. Required when `out` has roots more than one environment shares; with `import: "true"`, only `all` (see [Roots environments share](#roots-environments-share)) |
-| `pull-request` | `false` | Open or update a pull request with the output |
-| `pull-request-branch` | `infraharvest/import`, or `infraharvest/drift` with `import: "false"` (`infraharvest/drift-<env>` with `environment`) | The pull request's branch |
+| `pull-request` | `false` | Open or update a pull request with the output (with `discover`, the selection file only) |
+| `pull-request-branch` | `infraharvest/import`, or `infraharvest/drift` with `import: "false"` (`infraharvest/drift-<env>` with `environment`; `infraharvest/discover` with `discover`) | The pull request's branch |
 | `pull-request-token` | `github.token` | Token to push the branch and open the pull request with, and to push with `commit`: see [Checks on the pull request](#checks-on-the-pull-request) |
 | `commit` | `false` | Commit the output and push it to `commit-branch`, without a pull request (see [Committing straight to a branch](#committing-straight-to-a-branch)). Not with `pull-request` |
 | `commit-branch` | the branch checked out | With `commit`, the branch to push to. A detached checkout, such as a pull request's, needs one |

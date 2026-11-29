@@ -1214,6 +1214,15 @@ jobs:
           expect drift add-paths infrastructure
           test ! -s "$(output drift body-path)"
 
+          # Discover, for review: the selection file only, not out.
+          printf 'version: 1\n' > "$RUNNER_TEMP/selection.yaml"
+          details discover IMPORT=false DRIFT=off DISCOVER=true OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
+            SELECTION="$RUNNER_TEMP/selection.yaml" IMPORT_REPORT= DRIFT_REPORT=
+          expect discover title "Review the resources infraharvest discovered"
+          expect discover commit-message "chore: record the resources infraharvest discovered for review"
+          expect discover branch infraharvest/discover
+          expect discover add-paths "$RUNNER_TEMP/selection.yaml"
+
           # A report the repository commits as a link, which a run that
           # failed before writing its report leaves there, isn't read
           # through it into the body, nor is one in a linked directory.

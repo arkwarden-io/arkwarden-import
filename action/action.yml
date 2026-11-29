@@ -33,7 +33,7 @@ inputs:
     description: Import resources (true), or only check drift, discover or verify (false, with drift, discover or verify set).
     default: "true"
   discover:
-    description: Run infraharvest discover, which lists resources into the selection file (selection), with provider, services, regions, config and args, instead of importing. It writes nothing else but the inventory it saves in the out directory, for the control plane. Needs import false; not with verify, drift, pull-request, commit or sign-evidence.
+    description: Run infraharvest discover, which lists resources into the selection file (selection), with provider, services, regions, config and args, instead of importing. It writes nothing else but the inventory it saves in the out directory, for the control plane. With pull-request or commit, the selection file is all that is opened as a pull request or committed, for review (the out directory and its inventory stay out). Needs import false; not with verify, drift or sign-evidence.
     default: "false"
   verify:
     description: Run infraharvest verify, which checks the roots in the out directory again, with config and engine, instead of importing. The roots must be in the repository already. Needs import false; not with discover, drift, pull-request, commit or sign-evidence.
@@ -84,16 +84,16 @@ inputs:
     description: For roots environments share (environments in the configuration file), the environment to check drift as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials, as when one account holds them all. Without it, drift fails on roots that more than one environment shares.
     required: false
   pull-request:
-    description: Open or update a pull request with the generated configuration, with the report as its body.
+    description: Open or update a pull request with the generated configuration, with the report as its body. With discover, the pull request has the selection file only, with a count of its entries as its body, for review before the import.
     default: "false"
   pull-request-branch:
-    description: Branch for the pull request. Default infraharvest/import, or infraharvest/drift when only checking drift.
+    description: Branch for the pull request. Default infraharvest/import, infraharvest/drift when only checking drift, or infraharvest/discover with discover.
     required: false
   pull-request-token:
     description: Token to push the branch and open the pull request with, and to push with commit. GitHub starts no workflows for a pull request or a push the default github.token makes, so checks never run on it; pass a GitHub App token (actions/create-github-app-token) or a fine-grained personal access token for them to run.
     default: ${{ github.token }}
   commit:
-    description: Commit the output (what a pull request would add) and push it to commit-branch, without a pull request. Not with pull-request.
+    description: Commit the output (what a pull request would add; with discover, the selection file) and push it to commit-branch, without a pull request. Not with pull-request.
     default: "false"
   commit-branch:
     description: With commit, the branch to push to. Default the branch checked out; a detached checkout, such as a pull request's, needs one. The push never forces, so it fails when the branch has commits the checkout doesn't have.
@@ -242,8 +242,9 @@ runs:
           fail "nothing to do: set import to true, or drift to report or accept, or discover or verify to true"
         fi
         # discover and verify are the only thing a run does: no import, no
-        # drift check, and nothing for a pull request, a commit or signed
-        # evidence to carry.
+        # drift check, and nothing for signed evidence to carry. discover's
+        # selection file is what a pull request or a commit carries; verify
+        # leaves nothing for either.
         if [[ "$DISCOVER" == true && "$VERIFY" == true ]]; then
           fail "discover and verify don't go together: run one of them"
         fi
@@ -256,7 +257,7 @@ runs:
           if [[ "$DRIFT" != off ]]; then
             fail "$mode doesn't go with drift: set drift to off"
           fi
-          if [[ "$PULL_REQUEST" == true || "$COMMIT" == true ]]; then
+          if [[ "$mode" == verify && ( "$PULL_REQUEST" == true || "$COMMIT" == true ) ]]; then
             fail "$mode leaves nothing a pull request or a commit would carry: set pull-request and commit to false"
           fi
           if [[ "$DIAGRAM" == true ]]; then
@@ -767,6 +768,8 @@ runs:
       shell: bash
       env:
         IMPORT: ${{ inputs.import }}
+        DISCOVER: ${{ inputs.discover }}
+        SELECTION: ${{ inputs.selection }}
         DRIFT: ${{ inputs.drift }}
         OUT: ${{ inputs.out }}
         DRIFT_DECISIONS: ${{ inputs.drift-decisions }}
