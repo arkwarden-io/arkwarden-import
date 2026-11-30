@@ -300,7 +300,7 @@ func verifyExit(results []verifiedRoot) error {
 // whatever the format and the results are, so that a run that failed its
 // checks leaves its file too.
 func writeVerifiedFile(out string, results []verifiedRoot) error {
-	content, err := json.MarshalIndent(results, "", "  ")
+	content, err := marshalVerified(results)
 	if err != nil {
 		return err
 	}
@@ -311,9 +311,23 @@ func writeVerifiedFile(out string, results []verifiedRoot) error {
 	return fsutil.WriteFile(filepath.Join(dir, report.VerifyJSONFile), append(content, '\n'), 0o644)
 }
 
+// marshalVerified is the JSON of verify.json and of --format json: the
+// roots' results, with each root's checks written as [] and never null, also
+// for a root that couldn't be checked, and a run with no root as [] (see
+// schemas/verify-v1.schema.json).
+func marshalVerified(results []verifiedRoot) ([]byte, error) {
+	results = append([]verifiedRoot{}, results...)
+	for i := range results {
+		if results[i].Checks == nil {
+			results[i].Checks = []report.Check{}
+		}
+	}
+	return json.MarshalIndent(results, "", "  ")
+}
+
 func writeVerified(w io.Writer, results []verifiedRoot, format string) error {
 	if format == FormatJSON {
-		content, err := json.MarshalIndent(results, "", "  ")
+		content, err := marshalVerified(results)
 		if err != nil {
 			return err
 		}

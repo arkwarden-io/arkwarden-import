@@ -54,16 +54,17 @@ Each JSON document infraharvest writes or prints has a version, in `schema_versi
 |---|---|---|
 | The import report | `_reports/report.json`, `import --format json`, `report --format json` | `report-v1.schema.json` |
 | The selection file | the file `discover` writes, YAML read as JSON | `selection-v1.schema.json` |
+| The verify results | `_reports/verify.json`, `verify --format json` | `verify-v1.schema.json` |
 | The drift report | `_reports/drift.json`, `drift --format json` | `drift-v1.schema.json` |
 | The drift decisions file | the decisions file (`drift.yaml` by default), YAML read as JSON | `drift-decisions-v1.schema.json` |
 | The exports | `infraharvest export --schema <name>` | `inventory`, `run`, `gate`, `graph`, `drift-summary`, `ocsf-inventory` and `ocsf-findings`, each `<name>-v1.schema.json` (see [Export](../export.md)) |
 | The version | `version --format json` | the contract below |
 
-The discover summary (`discover --format json`) and the checks `verify --format json` prints have a `schema_version` and keys a golden test keeps, but no schema file yet.
+The discover summary (`discover --format json`) has a `schema_version` and keys a golden test keeps, but no schema file yet. The verify results are an array, one entry for each root checked, so they have no `schema_version`: their version is the name of the schema file.
 
 A version only gains: within it, keys are added and never removed, renamed or given another meaning or type, and what a key's value may be (an enum such as a failure code) only widens. A change that does one of those raises the version, and the schema file gets a new name, such as `report-v2.schema.json`. The schemas are closed (`additionalProperties: false`), so a document of a newer release of the same version may have a key an older schema rejects: a program that reads a document should ignore the keys it doesn't know, and validate against the schema of the release that wrote it, which is the one to check a document fully with.
 
-`report.json` and the other documents leave out keys that are empty (`omitempty` in the schema's terms: such a key isn't required), and a few arrays that are always there (`types`, `directories`, a directory's `imported`) are `null` in a report that has none.
+`report.json` and the other documents leave out keys that are empty (`omitempty` in the schema's terms: such a key isn't required), but the arrays that are always there (a report's `types` and `directories`, a directory's `imported`, a root's `checks` in the verify results) are `[]` when they have nothing in them, never `null`.
 
 ## The version contract
 

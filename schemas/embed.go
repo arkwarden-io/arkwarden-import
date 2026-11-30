@@ -16,7 +16,8 @@ import "embed"
 // drift-v1.schema.json, which describes drift.json, and
 // drift-decisions-v1.schema.json, the decisions file; report-v1.schema.json,
 // which describes import's report.json; and selection-v1.schema.json, which
-// describes the selection file discover writes (YAML, validated as JSON).
+// describes the selection file discover writes (YAML, validated as JSON); and
+// verify-v1.schema.json, which describes the verify.json that verify writes.
 //
 //go:embed *.schema.json
 var FS embed.FS
