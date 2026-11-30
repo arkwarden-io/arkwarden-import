@@ -1,6 +1,6 @@
 {
   "source": "terraform-aws-modules/vpc/aws",
-  "version": "6.8.0",
+  "version": "6.9.0",
   "variables": {
     "amazon_side_asn": {
       "required": false,
@@ -773,6 +773,11 @@
       "type": "string",
       "default": ""
     },
+    "nat_eip_names": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
     "nat_eip_tags": {
       "required": false,
       "type": "map(string)",
@@ -782,6 +787,11 @@
       "required": false,
       "type": "string",
       "default": "0.0.0.0/0"
+    },
+    "nat_gateway_names": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
     },
     "nat_gateway_tags": {
       "required": false,
