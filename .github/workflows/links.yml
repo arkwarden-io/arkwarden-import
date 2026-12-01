@@ -39,7 +39,9 @@ jobs:
       # runner. Links to this repository's own files on main are checked
       # against the checkout instead, so a pull request that adds a file and
       # links it the way the published site needs passes, and one that
-      # renames a linked file fails.
+      # renames a linked file fails. github.com still answers 503 or 429 to
+      # page requests from runners now and then, whatever the token; those
+      # mean "try later", not a broken link, which answers 404 and fails.
       - name: Check the links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
@@ -50,6 +52,7 @@ jobs:
             --max-retries 5
             --retry-wait-time 5
             --timeout 30
+            --accept '100..=103,200..=299,429,503'
             --exclude '(\$\{|\$%7B|\{\{)'
             --remap 'https://github\.com/IgnatG/infraharvest/(?:blob|tree)/main/([^#?]*).* file://${{ github.workspace }}/$1'
             './**/*.md'
