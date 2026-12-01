@@ -180,6 +180,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/appsync v1.62.12
 	github.com/aws/aws-sdk-go-v2/service/autoscaling v1.82.0
 	github.com/aws/aws-sdk-go-v2/service/batch v1.79.1
+	github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0
 	github.com/aws/aws-sdk-go-v2/service/budgets v1.53.9
 	github.com/aws/aws-sdk-go-v2/service/cloud9 v1.42.12
 	github.com/aws/aws-sdk-go-v2/service/cloudcontrol v1.38.12
@@ -221,6 +222,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/mediastore v1.38.12
 	github.com/aws/aws-sdk-go-v2/service/opensearch v1.88.1
 	github.com/aws/aws-sdk-go-v2/service/organizations v1.63.0
+	github.com/aws/aws-sdk-go-v2/service/quicksight v1.140.0
 	github.com/aws/aws-sdk-go-v2/service/rds v1.134.0
 	github.com/aws/aws-sdk-go-v2/service/redshift v1.72.0
 	github.com/aws/aws-sdk-go-v2/service/resourceexplorer2 v1.33.12
@@ -237,6 +239,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssoadmin v1.53.0
 	github.com/aws/aws-sdk-go-v2/service/sts v1.53.0
 	github.com/aws/aws-sdk-go-v2/service/swf v1.44.0
+	github.com/aws/aws-sdk-go-v2/service/transfer v1.86.8
 	github.com/aws/aws-sdk-go-v2/service/waf v1.40.6
 	github.com/aws/aws-sdk-go-v2/service/wafregional v1.40.6
 	github.com/aws/aws-sdk-go-v2/service/wafv2 v1.87.0

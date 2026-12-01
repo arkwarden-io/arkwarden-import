@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: transfer
+types:
+  aws_transfer_server:
+    cloudformation_types: ["AWS::Transfer::Server"]
+    resource_explorer: arn
+    arn: { service: transfer, resource_type: "server" }
+    # The lister records the ARN, which is what CloudFormation and Cloud
+    # Control name a server by; Terraform imports by server ID.
+    import_id: "{id|after_last:/}"

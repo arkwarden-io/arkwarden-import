@@ -103,6 +103,7 @@ var serviceTable = []serviceEntry{
 		"aws_batch_job_definition",
 		"aws_batch_job_queue",
 	}},
+	{"bedrock", scopeRegional, listerOf[BedrockLister](), []string{"aws_bedrock_guardrail"}},
 	{"budgets", scopeGlobal, listerOf[BudgetsLister](), []string{"aws_budgets_budget"}},
 	{"cloud9", scopeRegional, listerOf[Cloud9Lister](), []string{"aws_cloud9_environment_ec2"}},
 	{"cloudformation", scopeRegional, listerOf[CloudFormationLister](), []string{
@@ -237,6 +238,7 @@ var serviceTable = []serviceEntry{
 		"aws_organizations_policy",
 		"aws_organizations_policy_attachment",
 	}},
+	{"quicksight", scopeRegional, listerOf[QuickSightLister](), []string{"aws_quicksight_analysis"}},
 	{"rds", scopeRegional, listerOf[RDSLister](), []string{
 		"aws_db_cluster_snapshot",
 		"aws_db_event_subscription",
@@ -292,8 +294,10 @@ var serviceTable = []serviceEntry{
 	{"sns", scopeRegional, listerOf[SnsLister](), []string{"aws_sns_topic", "aws_sns_topic_subscription"}},
 	{"sqs", scopeRegional, listerOf[SqsLister](), []string{"aws_sqs_queue"}},
 	{"ssm", scopeRegional, listerOf[SsmLister](), []string{"aws_ssm_parameter"}},
+	{"ssoadmin", scopeRegional, listerOf[SsoAdminLister](), []string{"aws_ssoadmin_permission_set"}},
 	{"subnet", scopeRegional, listerOf[SubnetLister](), []string{"aws_subnet"}},
 	{"swf", scopeRegional, listerOf[SWFLister](), []string{"aws_swf_domain"}},
+	{"transfer", scopeRegional, listerOf[TransferLister](), []string{"aws_transfer_server"}},
 	{"transit_gateway", scopeRegional, listerOf[TransitGatewayLister](), []string{
 		"aws_ec2_transit_gateway",
 		"aws_ec2_transit_gateway_route_table",

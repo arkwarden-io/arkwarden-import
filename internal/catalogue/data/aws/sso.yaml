@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: ssoadmin
+types:
+  aws_ssoadmin_permission_set:
+    # The lister records the permission set's ARN, which Terraform imports
+    # by with its instance's.
+    import_id: "{id},{instance_arn}"

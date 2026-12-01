@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/smithy-go/auth/bearer"
 
 	"github.com/IgnatG/infraharvest/internal/harvest"
 	"github.com/IgnatG/infraharvest/internal/providers/providertest"
@@ -121,8 +122,11 @@ func fakeConfig(handle func(apiCall) string) aws.Config {
 	return aws.Config{
 		Region:      "us-east-1",
 		Credentials: aws.AnonymousCredentials{},
-		HTTPClient:  fakeAPI(handle),
-		Retryer:     func() aws.Retryer { return aws.NopRetryer{} },
+		// Anonymous credentials make a service that offers bearer tokens too,
+		// such as Bedrock, take the token provider, which it needs one for.
+		BearerAuthTokenProvider: bearer.StaticTokenProvider{Token: bearer.Token{Value: "fake"}},
+		HTTPClient:              fakeAPI(handle),
+		Retryer:                 func() aws.Retryer { return aws.NopRetryer{} },
 	}
 }
 

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: quicksight
+types:
+  aws_quicksight_analysis:
+    resource_explorer: arn
+    arn: { service: quicksight, resource_type: "analysis" }
+    # The lister records the analysis ID; Terraform imports an analysis by
+    # its account and its ID.
+    import_id: "{account_id},{id}"

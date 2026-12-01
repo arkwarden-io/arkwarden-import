@@ -8,7 +8,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## AWS
 
-`infraharvest import aws` has 102 services, and 4 opt-in.
+`infraharvest import aws` has 106 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -24,6 +24,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `auto_scaling` | `aws_autoscaling_group`, `aws_launch_configuration`, `aws_launch_template` |
 | `backup` | `aws_backup_plan`, `aws_backup_vault` |
 | `batch` | `aws_batch_compute_environment`, `aws_batch_job_definition`, `aws_batch_job_queue` |
+| `bedrock` | `aws_bedrock_guardrail` |
 | `budgets` | `aws_budgets_budget` |
 | `cloud9` | `aws_cloud9_environment_ec2` |
 | `cloudformation` | `aws_cloudformation_stack`, `aws_cloudformation_stack_set`, `aws_cloudformation_stack_set_instance` |
@@ -82,6 +83,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `organization` | `aws_organizations_account`, `aws_organizations_organization`, `aws_organizations_organizational_unit`, `aws_organizations_policy`, `aws_organizations_policy_attachment` |
 | `pipes` | `aws_pipes_pipe` |
 | `placement_group` | `aws_placement_group` |
+| `quicksight` | `aws_quicksight_analysis` |
 | `rds` | `aws_db_cluster_snapshot`, `aws_db_event_subscription`, `aws_db_instance`, `aws_db_option_group`, `aws_db_parameter_group`, `aws_db_proxy`, `aws_db_snapshot`, `aws_db_subnet_group`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_global_cluster` |
 | `redshift` | `aws_redshift_cluster`, `aws_redshift_event_subscription`, `aws_redshift_parameter_group`, `aws_redshift_snapshot_schedule`, `aws_redshift_snapshot_schedule_association`, `aws_redshift_subnet_group` |
 | `resourcegroups` | `aws_resourcegroups_group` |
@@ -101,9 +103,11 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `sqs` | `aws_sqs_queue` |
 | `ssm` | `aws_ssm_parameter` |
 | `ssm_association` | `aws_ssm_association` |
+| `ssoadmin` | `aws_ssoadmin_permission_set` |
 | `subnet` | `aws_subnet` |
 | `swf` | `aws_swf_domain` |
 | `synthetics` | `aws_synthetics_canary` |
+| `transfer` | `aws_transfer_server` |
 | `transit_gateway` | `aws_ec2_transit_gateway`, `aws_ec2_transit_gateway_route_table`, `aws_ec2_transit_gateway_vpc_attachment` |
 | `vpc` | `aws_vpc` |
 | `vpc_endpoint` | `aws_vpc_endpoint` |

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: bedrock
+types:
+  aws_bedrock_guardrail:
+    cloudformation_types: ["AWS::Bedrock::Guardrail"]
+    resource_explorer: arn
+    arn: { service: bedrock, resource_type: "guardrail" }
+    # The lister records the ARN, which is what CloudFormation and Cloud
+    # Control name a guardrail by, and its version, the draft: Terraform
+    # imports by guardrail ID and version.
+    import_id: "{id|after_last:/},{version}"

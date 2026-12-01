@@ -1,0 +1,1 @@
+{"resources": [{"id": "arn:aws:sso:::permissionSet/ssoins-1111111111111111/ps-0123456789abcdef", "name": "ps-0123456789abcdef", "attributes": {"instance_arn": "arn:aws:sso:::instance/ssoins-1111111111111111"}}]}

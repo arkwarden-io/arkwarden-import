@@ -200,6 +200,8 @@ github.com/aws/aws-sdk-go-v2/service/autoscaling v1.82.0 h1:7wV/kVAJ60MmIyuphnKx
 github.com/aws/aws-sdk-go-v2/service/autoscaling v1.82.0/go.mod h1:etSpJIFdB1KtzvovEmoM0o4aRGbiA4LLN9MEIcUIdys=
 github.com/aws/aws-sdk-go-v2/service/batch v1.79.1 h1:gUb8qw/NZtIwerHTKj+tnO6KXMiZ7KuA9+QwY8AuLTo=
 github.com/aws/aws-sdk-go-v2/service/batch v1.79.1/go.mod h1:TclaeSod24/P4dV9t8V4F5C7BSrvT7UanYHkpWiQWhM=
+github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0 h1:VjHHE9sFqJ0ZMwYR7XKbid4ZF5DkpJ8UKHeRvz1brQ8=
+github.com/aws/aws-sdk-go-v2/service/bedrock v1.75.0/go.mod h1:dk+o2rBMzsdvjFUFXyqWVSqR+B/PNSiT4rCJjprU9D8=
 github.com/aws/aws-sdk-go-v2/service/budgets v1.53.9 h1:6rRq0MwGm5ygZnN3J29bVD+Bx3q2Z8+uwSXBk14sCPw=
 github.com/aws/aws-sdk-go-v2/service/budgets v1.53.9/go.mod h1:MLP6fM80WKJaJfHXLeOj1pylgm/xgdUGdwqdTPoPX00=
 github.com/aws/aws-sdk-go-v2/service/cloud9 v1.42.12 h1:zotSLf/yj6CxJZyfZIOm3VorfqC0d83emEnItrSFYkc=
@@ -292,6 +294,8 @@ github.com/aws/aws-sdk-go-v2/service/opensearch v1.88.1 h1:g6jQ9/LLFLhSGk4Jpqh6v
 github.com/aws/aws-sdk-go-v2/service/opensearch v1.88.1/go.mod h1:EBlS/acsVGGqliM9wbhFhcQv0mMeN+elcxlIpA1GK4I=
 github.com/aws/aws-sdk-go-v2/service/organizations v1.63.0 h1:YNOHccbTizGx+WNh5UTFXjR3jCvSWgjFOBmI1sKgh3c=
 github.com/aws/aws-sdk-go-v2/service/organizations v1.63.0/go.mod h1:tmS0e3p8frb5QxIemDpB2Nit7XveOSWmJe2qcs2F4sY=
+github.com/aws/aws-sdk-go-v2/service/quicksight v1.140.0 h1:Dtt4CUp99xsNBxzu38kRWnUL6m1XY84bKcLkePnU+Ns=
+github.com/aws/aws-sdk-go-v2/service/quicksight v1.140.0/go.mod h1:NpZVYp+tQoRiOqNIMDr3PAL8ObV7Q8804brdF/oUZ9g=
 github.com/aws/aws-sdk-go-v2/service/rds v1.134.0 h1:pskHc/97kkJJQRvgLwjYv6F9jiziWp7iNfaNU0BwjNc=
 github.com/aws/aws-sdk-go-v2/service/rds v1.134.0/go.mod h1:tKK8p0dQkndvUKVVr7N69A5YTsADPf69hkXsfWCmEfI=
 github.com/aws/aws-sdk-go-v2/service/redshift v1.72.0 h1:vtF/8ZZCV7LGIZYzGkj98wBRr/sVFeXCN3MwWCnYoHk=
@@ -330,6 +334,8 @@ github.com/aws/aws-sdk-go-v2/service/sts v1.53.0 h1:my9Y6lxcqvPV5k4OTqnxr8XbiTDD
 github.com/aws/aws-sdk-go-v2/service/sts v1.53.0/go.mod h1:MG6N8U9+lY4LqchrlHPqCOSr7hyxw70XU0Et2YR3eNA=
 github.com/aws/aws-sdk-go-v2/service/swf v1.44.0 h1:hoklNUIaX6xlD3Qx9+xkp253M0RTkrrSj6EvlwSbHEU=
 github.com/aws/aws-sdk-go-v2/service/swf v1.44.0/go.mod h1:GBDxDUXywoW2+Z50InV10glVz4RaXC5GsqdQDVKQfN4=
+github.com/aws/aws-sdk-go-v2/service/transfer v1.86.8 h1:5eMdPrYV6/koIV+cUE007U+RAGKmvvKxDyW0K5URSng=
+github.com/aws/aws-sdk-go-v2/service/transfer v1.86.8/go.mod h1:/bR/s324oTpf4PRt1kkMhcy8M3nziZWn1PPVFdKTm+4=
 github.com/aws/aws-sdk-go-v2/service/waf v1.40.6 h1:B2ioLI8rEeNgRbQIh/XDQ1YELbmaF1Owp1BgKHzoplg=
 github.com/aws/aws-sdk-go-v2/service/waf v1.40.6/go.mod h1:9Xlc6wvC+YFDwov4IlQkXU1drtEiV58uB2hsILpAXOU=
 github.com/aws/aws-sdk-go-v2/service/wafregional v1.40.6 h1:KEgsHrbCYVEpcqZu/S7+53Xc/omjiOhYWkcKaHtpsGQ=
