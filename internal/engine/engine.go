@@ -567,10 +567,11 @@ func (g *generation) tidy(ctx context.Context) error {
 			last = nil
 		}
 	}
-	declined, err := postProcess(ctx, g.tf, g.dir, g.r, g.result.Secrets, last)
+	declined, warnings, err := postProcess(ctx, g.tf, g.dir, g.r, g.result.Secrets, last)
 	if err != nil {
 		return err
 	}
+	g.result.Warnings = append(g.result.Warnings, warnings...)
 	if _, err := g.annotate(func(ws *run.Workspace) []annotation { return referencedAnnotations(ws, g.opts, g.r.Taken) }); err != nil {
 		return err
 	}

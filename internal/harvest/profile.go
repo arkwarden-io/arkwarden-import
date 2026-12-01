@@ -84,6 +84,10 @@ type Profile struct {
 	// project and region, so the engine leaves them out of the resources
 	// that repeat the provider's value.
 	InheritedArguments []string
+	// PolicyDocuments, if set, says how --policy-style document writes the
+	// provider's policies as data sources (see engine.Options.PolicyDocuments).
+	// nil: it has no such data source.
+	PolicyDocuments *PolicyDocuments
 	// Traits are what the provider's resources and the values that
 	// identify them are like, which the engine goes by: it knows no
 	// provider of its own.
@@ -151,6 +155,17 @@ type Scope struct {
 	// are the command's flags that are set, by name, with their values;
 	// a flag that takes none, such as --azapi, has true.
 	Describe func(flags map[string][]string) string
+}
+
+// PolicyDocuments is how a provider's policies are written as blocks.
+type PolicyDocuments struct {
+	// DataSource is the data source that writes a policy from statement
+	// blocks and has the policy as its json attribute, such as
+	// aws_iam_policy_document.
+	DataSource string
+	// Arguments names, per resource type, the arguments that hold such a
+	// policy as JSON.
+	Arguments map[string][]string
 }
 
 // DefaultTags is how a provider applies tags to every resource.

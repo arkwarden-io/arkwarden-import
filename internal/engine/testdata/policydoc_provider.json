@@ -1,0 +1,161 @@
+{
+  "trust policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "sts:AssumeRole",
+        "Principal": {
+          "Service": "ec2.amazonaws.com"
+        }
+      }
+    ]
+  },
+  "statements with a Sid, a Deny, lists and conditions": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "Logs",
+        "Effect": "Allow",
+        "Action": [
+          "s3:PutObject",
+          "s3:GetObject"
+        ],
+        "Resource": [
+          "arn:aws:s3:::logs/*",
+          "arn:aws:s3:::logs"
+        ],
+        "Principal": {
+          "AWS": [
+            "arn:aws:iam::222222222222:root",
+            "arn:aws:iam::111111111111:root"
+          ]
+        },
+        "Condition": {
+          "IpAddress": {
+            "aws:SourceIp": [
+              "10.0.0.0/8",
+              "192.168.0.0/16"
+            ]
+          },
+          "StringEquals": {
+            "aws:SourceAccount": "111111111111",
+            "s3:x-amz-acl": "bucket-owner-full-control"
+          }
+        }
+      },
+      {
+        "Sid": "NoPlainText",
+        "Effect": "Deny",
+        "Action": "s3:*",
+        "Resource": "arn:aws:s3:::logs/*",
+        "Principal": "*",
+        "Condition": {
+          "Bool": {
+            "aws:SecureTransport": "false"
+          }
+        }
+      }
+    ]
+  },
+  "the principal * and the principal AWS *": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "Everyone",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::pub/*",
+        "Principal": "*"
+      },
+      {
+        "Sid": "Anyone",
+        "Effect": "Allow",
+        "Action": "s3:ListBucket",
+        "Resource": "arn:aws:s3:::pub",
+        "Principal": {
+          "AWS": "*"
+        }
+      },
+      {
+        "Sid": "AnyoneList",
+        "Effect": "Allow",
+        "Action": "s3:GetBucketAcl",
+        "Resource": "arn:aws:s3:::pub",
+        "Principal": {
+          "AWS": "*"
+        }
+      }
+    ]
+  },
+  "NotAction, NotResource and NotPrincipal": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Deny",
+        "NotAction": [
+          "sts:*",
+          "iam:*"
+        ],
+        "NotResource": "arn:aws:s3:::keep",
+        "NotPrincipal": {
+          "AWS": "arn:aws:iam::111111111111:root"
+        }
+      }
+    ]
+  },
+  "a policy variable is written as &{": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": [
+          "arn:aws:s3:::home/${aws:username}/*",
+          "arn:aws:s3:::home"
+        ],
+        "Condition": {
+          "StringLike": {
+            "s3:prefix": "${aws:username}/*"
+          }
+        }
+      }
+    ]
+  },
+  "a policy variable in an action stays a variable": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "s3:${aws:username}",
+        "Resource": "arn:aws:s3:::home"
+      }
+    ]
+  },
+  "the 2008 version, an Id and a statement alone": {
+    "Version": "2008-10-17",
+    "Id": "queue-policy",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "sqs:SendMessage",
+        "Resource": "arn:aws:sqs:eu-west-2:111111111111:orders",
+        "Principal": {
+          "Service": "sns.amazonaws.com"
+        }
+      }
+    ]
+  },
+  "the resource's provider": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "sts:AssumeRole",
+        "Principal": {
+          "Service": "ec2.amazonaws.com"
+        }
+      }
+    ]
+  }
+}

@@ -425,3 +425,34 @@ func TestDataSourcesNameTheRootsProvider(t *testing.T) {
 		t.Errorf("the catalogue's data sources changed: %q", got)
 	}
 }
+
+// The engine writes policies as documents where --policy-style says so and
+// the provider has a data source to write them with, and leaves them as
+// Terraform wrote them otherwise.
+func TestEngineOptionsPolicyStyle(t *testing.T) {
+	t.Parallel()
+	v := goversion.Must(goversion.NewVersion("6.0.0"))
+	tools := &toolchain{root: &rootFiles{files: map[string][]byte{}, version: v}}
+	for name, tc := range map[string]struct {
+		provider harvest.Provider
+		style    string
+		want     bool
+	}{
+		"aws, document":   {&awsprovider.Provider{}, PolicyStyleDocument, true},
+		"aws, jsonencode": {&awsprovider.Provider{}, PolicyStyleJSONEncode, false},
+		"aws, default":    {&awsprovider.Provider{}, "", false},
+		"azure, document": {&azureprovider.Provider{}, PolicyStyleDocument, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := &callContext{options: Options{PolicyStyle: tc.style}, cat: catalogue.MustBuiltin(tc.provider.Name()), importID: listerID}
+			got := engineOptions(tc.provider, c, &callListing{}, tools).PolicyDocuments
+			if (got != nil) != tc.want {
+				t.Fatalf("got %+v, want options: %v", got, tc.want)
+			}
+			if got != nil && (got.DataSource != "aws_iam_policy_document" || len(got.Arguments["aws_iam_role"]) != 1) {
+				t.Errorf("got %+v", got)
+			}
+		})
+	}
+}

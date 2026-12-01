@@ -307,6 +307,12 @@
         "persistent": true
       },
       {
+        "name": "policy-style",
+        "type": "string",
+        "default": "jsonencode",
+        "persistent": true
+      },
+      {
         "name": "profile",
         "type": "string",
         "default": "default",
@@ -1419,6 +1425,12 @@
         "name": "policy",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "policy-style",
+        "type": "string",
+        "default": "jsonencode",
         "persistent": true
       },
       {

@@ -184,6 +184,43 @@ An API Gateway deployment gets `create_before_destroy`, as the provider's docume
 
 A load balancer listener that forwards to one target group keeps both `target_group_arn` and the `forward` block the import reads: the provider can't tell which of the two was set, and the configuration without either plans an update.
 
+## Policy documents
+
+Terraform writes a policy, such as a role's trust policy or a bucket's policy, as a `jsonencode({...})` call, and so do the roots, by default. `--policy-style document` writes each as an `aws_iam_policy_document` data source in `data.tf` that the argument reads, the way the provider's documentation does:
+
+```hcl
+resource "aws_iam_role" "app" {
+  assume_role_policy = data.aws_iam_policy_document.app_assume_role.json
+  name               = "app"
+}
+
+data "aws_iam_policy_document" "app_assume_role" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+```
+
+It covers the policies of IAM roles (`assume_role_policy`), IAM policies, the inline policies of roles, users and groups, bucket, queue, topic, KMS key, secret, ECR, EFS, Backup vault, Glue and API Gateway policies, the access policies of OpenSearch domains, and a VPC endpoint's policy. A `Statement` becomes `statement` blocks, with its `Sid` as `sid`, `Action` and `NotAction` as `actions` and `not_actions`, `Resource` and `NotResource` as `resources` and `not_resources`, `Principal` and `NotPrincipal` as `principals` and `not_principals` blocks with a `type` and the `identifiers`, and `Condition` as `condition` blocks with the `test`, the `variable` and the `values`. `Id` is `policy_id`. An `Effect` of `Allow` and a `Version` of `2012-10-17`, the data source's defaults, are left out, as in a policy a person writes; `Deny` and `2008-10-17` are set. References the imported policy has, such as a bucket's ARN, stay references, and so do strings with `${...}`. A policy variable such as `${aws:username}` is written `&{aws:username}`, which the data source turns back into `${aws:username}`.
+
+A policy is written so only where the data source writes the same policy, which infraharvest checks, as the provider's data source writes it, before it changes the file: the policy must have only the keys the data source has arguments for, a `Version` and an `Effect` it can write as they are, and strings or references it can carry over. Otherwise the argument stays a `jsonencode` call, and the report and the README say which and why, for example:
+
+- a key the data source has no argument for, an `Effect` or a `Version` it would have to guess, an empty list or an empty `Sid`, or a `Sid` repeated, which the data source rejects;
+- a `Principal` that is a string other than `"*"`;
+- a condition value that isn't a string, such as `"aws:SecureTransport" = false`, which the data source would write as the string `"false"`;
+- a string with `&{` of its own, which the data source would make `${`, or a template with `%{` directives;
+- a reference where the policy has one value, which may be a list.
+
+`Principal = "*"` and `Principal = { AWS = "*" }` are different policies, and each is written as its own: the first as `type = "*"`, the second as `type = "AWS"`. A policy that says one action as a string and another as a list of one is written the same way, as the data source writes both, with a string where a set has one element and the elements sorted otherwise; the elements are a set, so repeats go. The text of the policy may then differ from what AWS has, in the order of its elements and in a list of one, which the provider's comparison of policies, and of IAM's, treats as the same policy, so the plan stays clean. Where a resource's argument doesn't compare policies that way, the plan shows a change and that resource keeps its `jsonencode` call.
+
+Policies in the calls of modules, such as a role in the curated IAM role module, stay as the module takes them.
+
+
 ## Services at end of life
 
 Cloud9 (`cloud9`) and Data Pipeline (`datapipeline`) are closed to new customers; MediaStore (`media_store`) and WAF Classic (`waf`, `waf_regional`) have reached end of support. What still exists in them can be imported. `media_store`, `waf` and `waf_regional` are opt-in: `--services='*'` leaves them out, so that every import doesn't ask their retired APIs in every region, and they are listed only when `--services` names them. `cloud9` lists only EC2 environments, as `aws_cloud9_environment_ec2`: an SSH environment has no Terraform type, so it is skipped with a log message. `media_store` leaves out containers being deleted; the provider has deprecated `aws_media_store_container` and will remove it in a future version. `waf_regional` also lists which load balancers and API Gateway stages each web ACL protects, as `aws_wafregional_web_acl_association`.

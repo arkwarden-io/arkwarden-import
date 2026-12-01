@@ -590,7 +590,7 @@ func TestPassesRunAfterTheirPrerequisites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{passEffectiveTags, passDefaults, passReferences, passDataSources, passRootVariables, passLookups, passTagLift, passLiterals, passCuratedModules, passOutputLists, passProjects, passInherited, passLocalModules}
+	want := []string{passEffectiveTags, passDefaults, passReferences, passDataSources, passRootVariables, passLookups, passTagLift, passLiterals, passCuratedModules, passOutputLists, passProjects, passInherited, passLocalModules, passPolicyDocuments}
 	var got, declaredOrder []string
 	for _, p := range ordered {
 		got = append(got, p.name)

@@ -147,6 +147,8 @@ Some configuration can't be read back from the cloud (see [What stays yours](#wh
 
 Generated local modules declare the attributes of their object variables `optional()`, so their calls set only the attributes that have values.
 
+With `--policy-style document` (AWS), the policies of the roots' resources, such as a role's trust policy and a bucket's policy, are written as `aws_iam_policy_document` data sources in `data.tf`, and the argument reads the data source's `json`, as a person writes them (see [Policy documents](aws.md#policy-documents)). By default they stay the `jsonencode({...})` calls Terraform writes. The step runs after the modules, for the policies of the resources the root keeps, and is checked by plan like the others: a resource whose plan changes with its data source keeps its `jsonencode` call.
+
 Last, the blocks are laid out as [HashiCorp's style guide](https://developer.hashicorp.com/terraform/language/style) has them. A resource's block starts with its meta-arguments (`count`, `for_each`, `provider`), then the arguments that identify it (`name`, and on Azure `resource_group_name` and `location`), the references to the resources it belongs to or uses (`vpc_id = aws_vpc.main.id`), its other arguments, and its `tags` or `labels`; then its nested blocks, `lifecycle` and `depends_on` last. One blank line separates the arguments from the nested blocks, in nested blocks too, and the nested blocks of a resource from each other. Blocks that hold nothing are written on one line, `allow {}`.
 
 ## Report

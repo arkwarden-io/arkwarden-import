@@ -126,7 +126,7 @@ func (*Provider) Profile() harvest.Profile {
 			Field:    "accounts",
 			ID:       accountID,
 			IDFormat: "an account ID, 12 digits",
-			Flags:    []string{"regions", "profile", "accounts", "cfn-stack", "cfn-ignore"},
+			Flags:    []string{"regions", "profile", "accounts", "cfn-stack", "cfn-ignore", "policy-style"},
 			Identity: IdentityKeys(),
 			Describe: describeScope,
 		},
@@ -137,6 +137,7 @@ func (*Provider) Profile() harvest.Profile {
 		NameTag:           "Name",
 		ConcurrentListing: true,
 		DefaultTags:       &harvest.DefaultTags{Attribute: "tags", Block: "default_tags", ReservedPrefix: "aws:"},
+		PolicyDocuments:   &harvest.PolicyDocuments{DataSource: "aws_iam_policy_document", Arguments: policyDocuments()},
 		Traits:            traits(),
 		Layout: harvest.Layout{
 			NetworkServices: []string{
@@ -187,7 +188,7 @@ var accountID = regexp.MustCompile(`^[0-9]{12}$`)
 // describeScope says what the aws command reads with flags: the account
 // the credentials reach, or those of --accounts, with the credentials of
 // --profile, in the regions of --regions, and only the resources of the
-// stacks of --cfn-stack.
+// stacks of --cfn-stack, writing IAM policies in the --policy-style given.
 func describeScope(flags map[string][]string) string {
 	text := "the aws account"
 	if accounts := flags["accounts"]; len(accounts) > 0 {
@@ -198,6 +199,9 @@ func describeScope(flags map[string][]string) string {
 	}
 	if regions := flags["regions"]; len(regions) > 0 {
 		text += " in " + strings.Join(regions, ", ")
+	}
+	if style := flags["policy-style"]; len(style) > 0 {
+		text += ", writing IAM policies in the " + style[0] + " style"
 	}
 	if stacks := flags["cfn-stack"]; len(stacks) > 0 {
 		text += ", only the resources of CloudFormation stacks " + strings.Join(stacks, ", ")

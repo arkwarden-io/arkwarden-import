@@ -94,6 +94,9 @@ type Options struct {
 	// Modules says which modules hold clusters of resources (see
 	// ModulesRegistry and the other Modules values).
 	Modules string
+	// PolicyStyle is how the roots write policies the provider can write as
+	// blocks (see PolicyStyleJSONEncode and PolicyStyleDocument).
+	PolicyStyle string
 	// ModulesChosen says Modules was set, by --modules or a configuration
 	// file, rather than left at its default.
 	ModulesChosen bool

@@ -60,3 +60,14 @@ func TestResolvePolicies(t *testing.T) {
 		})
 	}
 }
+
+// --policy-style takes the two styles, and nothing else.
+func TestCheckPolicyStyle(t *testing.T) {
+	t.Parallel()
+	for style, wantErr := range map[string]bool{"": false, PolicyStyleJSONEncode: false, PolicyStyleDocument: false, "Document": true, "blocks": true} {
+		err := checkImportOptions(Options{PolicyStyle: style})
+		if (err != nil) != wantErr || (err != nil && !strings.Contains(err.Error(), "--policy-style must be jsonencode or document")) {
+			t.Errorf("--policy-style %q: %v", style, err)
+		}
+	}
+}

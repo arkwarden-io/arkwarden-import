@@ -186,6 +186,9 @@ type tidying struct {
 	// and lists the lengths of the list outputs of the calls it made.
 	declined []ModuleCall
 	lists    map[string]int
+	// policyNotes say why policies stayed jsonencode calls (see
+	// addPolicyDocuments).
+	policyNotes policyNotes
 }
 
 // run runs passes, in the order their declarations say (see orderPasses). A

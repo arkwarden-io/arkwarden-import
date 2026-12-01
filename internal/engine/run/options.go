@@ -15,6 +15,17 @@ import (
 	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
 )
 
+// PolicyDocuments says how to write policies as data sources.
+type PolicyDocuments struct {
+	// DataSource is the type of the data source that writes a policy from
+	// statement blocks and has a json attribute with the policy, such as
+	// AWS's IAM policy document.
+	DataSource string
+	// Arguments names, per resource type, the arguments that hold such a
+	// policy as JSON.
+	Arguments map[string][]string
+}
+
 // Options configure Generate.
 type Options struct {
 	// Config are files to write besides imports.tf, such as versions.tf and
@@ -67,6 +78,12 @@ type Options struct {
 	// Lifecycles, per resource type, are lifecycle settings every resource
 	// of the type gets, such as create_before_destroy (see setLifecycles).
 	Lifecycles map[string]Lifecycle
+	// PolicyDocuments, if set, has Generate write the IAM policies that
+	// arguments hold as JSON as data sources the arguments read, where the
+	// data source writes the same policy exactly, instead of the jsonencode
+	// call Terraform writes (see addPolicyDocuments). nil leaves them as they
+	// are.
+	PolicyDocuments *PolicyDocuments
 	// SplitFiles moves the configuration out of generated.tf, once it is
 	// done, into the files the imports name (see Import.File).
 	SplitFiles bool

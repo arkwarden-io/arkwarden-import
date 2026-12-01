@@ -35,7 +35,7 @@ func engineBinary(name string) tfrun.Binary {
 	return tfrun.TerraformBinary
 }
 
-// checkImportOptions rejects values of --format and --modules the import
+// checkImportOptions rejects values of --format, --modules and --policy-style the import
 // would otherwise silently ignore.
 func checkImportOptions(options Options) error {
 	if options.Format != "" && options.Format != FormatText && options.Format != FormatJSON {
@@ -45,6 +45,11 @@ func checkImportOptions(options Options) error {
 	case "", ModulesRegistry, ModulesLatestUntested, ModulesLocal, ModulesNone:
 	default:
 		return fmt.Errorf("--modules must be %s, %s, %s or %s, not %q", ModulesRegistry, ModulesLatestUntested, ModulesLocal, ModulesNone, options.Modules)
+	}
+	switch options.PolicyStyle {
+	case "", PolicyStyleJSONEncode, PolicyStyleDocument:
+	default:
+		return fmt.Errorf("--policy-style must be %s or %s, not %q", PolicyStyleJSONEncode, PolicyStyleDocument, options.PolicyStyle)
 	}
 	return checkFilters(options)
 }
@@ -93,3 +98,16 @@ func resolvePolicies(dirs []string) ([]string, error) {
 	}
 	return resolved, nil
 }
+
+// Values of --policy-style: how the roots write the policies of the
+// resources, such as an IAM role's trust policy.
+const (
+	// PolicyStyleJSONEncode keeps policies as the jsonencode({...}) call
+	// Terraform writes.
+	PolicyStyleJSONEncode = "jsonencode"
+	// PolicyStyleDocument writes each policy the provider has a data
+	// source for as one, such as AWS's aws_iam_policy_document, the
+	// argument reading its json, where the data source writes the same
+	// policy; the others stay as they are, and the report says why.
+	PolicyStyleDocument = "document"
+)

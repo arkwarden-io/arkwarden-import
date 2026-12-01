@@ -423,6 +423,9 @@ func engineOptions(provider harvest.Provider, c *callContext, l *callListing, t 
 		opts.EffectiveTags = (*engine.EffectiveTags)(tags)
 	}
 	opts.Inherited = profile.InheritedArguments
+	if c.options.PolicyStyle == PolicyStyleDocument {
+		opts.PolicyDocuments = (*engine.PolicyDocuments)(profile.PolicyDocuments)
+	}
 	opts.Scope = scopeLocals(profile.Merge, c.scope, t.root.provider.Config)
 	nameDataProviders(&opts, provider.Name())
 	if withModuleProviders, ok := provider.(harvest.ProviderWithModuleProviders); ok {

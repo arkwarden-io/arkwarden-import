@@ -41,48 +41,51 @@ import (
 // root manages, such as its project (see referModulesToResources), then,
 // once the resources left in the root no longer repeat what the provider
 // sets (see omitInherited), generated local ones (see liftModules). It returns the clusters it
-// didn't move into a curated module, with why. planned, if set, is a plan
+// didn't move into a curated module, with why, and what stays as Terraform
+// wrote it that the run was to write another way, with why (see
+// addPolicyDocuments). planned, if set, is a plan
 // of the configuration as it is, with the same variables, which it starts
 // from instead of planning. The passes edit the root's files in memory (see
 // workspace), written to dir before each command Terraform runs and once
 // they are done.
-func postProcess(ctx context.Context, tf tfrun.Terraform, dir string, r *run.Run, secrets []secret.Variable, planned *shownPlan) (declined []ModuleCall, err error) {
+func postProcess(ctx context.Context, tf tfrun.Terraform, dir string, r *run.Run, secrets []secret.Variable, planned *shownPlan) (declined []ModuleCall, warnings []string, err error) {
 	ws, err := run.OpenWorkspace(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { err = errors.Join(err, ws.Flush()) }()
 	tf = ws.Terraform(tf)
 	vars := append(secret.Placeholders(secrets), r.Secrets.Options()...)
 	baseline, values, err := replanValues(ctx, tf, vars, planned, r.Opts.StateOnly)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if baseline == nil {
-		return nil, liftLiteralsValidated(ctx, tf, ws, r.Taken, r.Opts.Traits)
+		return nil, nil, liftLiteralsValidated(ctx, tf, ws, r.Taken, r.Opts.Traits)
 	}
-	t := &tidying{ctx: ctx, tf: tf, ws: ws, r: r, vars: vars, baseline: *baseline, values: values}
+	t := &tidying{ctx: ctx, tf: tf, ws: ws, r: r, vars: vars, baseline: *baseline, values: values, policyNotes: policyNotes{}}
 	if err := t.run(t.passes(ctx)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return t.declined, nil
+	return t.declined, t.policyNotes.list(), nil
 }
 
 // The passes of postProcess, by name (see tidyPass).
 const (
-	passEffectiveTags  = "effective tags"
-	passDefaults       = "defaults"
-	passReferences     = "references"
-	passDataSources    = "data sources"
-	passRootVariables  = "root variables"
-	passLookups        = "lookups"
-	passTagLift        = "tag lift"
-	passLiterals       = "literals"
-	passCuratedModules = "curated modules" //nolint:gosec // G101: the name of a pass, not a credential
-	passOutputLists    = "output lists"
-	passProjects       = "project references"
-	passInherited      = "inherited arguments"
-	passLocalModules   = "local modules"
+	passEffectiveTags   = "effective tags"
+	passDefaults        = "defaults"
+	passReferences      = "references"
+	passDataSources     = "data sources"
+	passRootVariables   = "root variables"
+	passLookups         = "lookups"
+	passTagLift         = "tag lift"
+	passLiterals        = "literals"
+	passCuratedModules  = "curated modules" //nolint:gosec // G101: the name of a pass, not a credential
+	passOutputLists     = "output lists"
+	passProjects        = "project references"
+	passInherited       = "inherited arguments"
+	passLocalModules    = "local modules"
+	passPolicyDocuments = "policy documents"
 )
 
 // passes returns postProcess's passes, declared in the order they usually
@@ -159,6 +162,9 @@ func (t *tidying) passes(ctx context.Context) []tidyPass {
 		// Last: curated modules first, and the resources left no longer
 		// repeat what the provider sets.
 		{name: passLocalModules, after: []string{passCuratedModules, passInherited}, alone: true, start: t.localModules},
+		// Last, for the resources the root keeps: those moved into modules have
+		// their policies as the modules take them.
+		{name: passPolicyDocuments, after: []string{passLocalModules}, rounds: maxEditRounds, start: t.policyDocuments},
 	}
 }
 

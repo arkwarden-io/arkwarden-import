@@ -45,6 +45,8 @@ type Scope struct {
 	// Terraform can't import that they may be deleted without.
 	CloudFormationStacks []string `json:"cfn_stacks,omitempty" flag:"cfn-stack,each" scope:"provider" jsonschema:"{providers} only: CloudFormation stacks, by name or stack ID (ARN), whose resources and nested stacks' alone to import; the report says whether each can be deleted once they are in Terraform"`
 	CloudFormationIgnore []string `json:"cfn_ignore,omitempty" flag:"cfn-ignore,each" scope:"provider" jsonschema:"{providers} only, with cfn_stacks: resources of the stacks Terraform can't import, such as custom resources, by logical ID or as <stack>/<logical ID>, which the stacks may be deleted without"`
+	// PolicyStyle is for aws: how the roots write IAM policy documents.
+	PolicyStyle string `json:"policy_style,omitempty" flag:"policy-style" scope:"provider" jsonschema:"{providers} only: how the generated roots write IAM policy documents, jsonencode (the default) for the jsonencode call Terraform writes, or document for aws_iam_policy_document data sources where they write exactly the same policy; the report says which stay jsonencode and why"`
 	// Projects, Organization and Folders are for google, which needs at
 	// least one of them.
 	Projects     []string `json:"projects,omitempty" flag:"projects" scope:"provider" jsonschema:"{providers} only: projects to list; google needs projects, organization or folders"`
