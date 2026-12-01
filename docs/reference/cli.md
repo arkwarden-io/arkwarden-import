@@ -115,7 +115,7 @@ infraharvest discover aws
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -160,7 +160,7 @@ infraharvest discover azure
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
-| `-g`, `--resource-group` |  | resource group to import (default: the whole subscription) |
+| `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
 | `--reuse-inventory` |  | import from the resources infraharvest discover listed into the same --out, instead of listing them again |
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
@@ -168,7 +168,7 @@ infraharvest discover azure
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -222,7 +222,7 @@ infraharvest discover google
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -253,7 +253,7 @@ infraharvest drift [output-directory] [flags]
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
 | `--rules` |  | accept and keep rules from this file, one a line: accept or keep, then a rule as --accept takes it, such as keep type=aws_security_group; a rule alone is accepted, and blank lines and lines starting with # are skipped (repeatable; the rules join those of --accept and --keep in the order given) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `--untrusted-roots` |  | Terraform ignores the roots' .terraform directories and any filesystem mirror, such as a terraform.d directory, and installs providers from their registries alone, as the MCP server runs drift; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--write-decisions` |  | write this run's changes into the decisions file, --write-decisions=<file>, else --decisions, else drift.yaml in the output directory, which isn't applied unless --decisions names it: entries whose change is unchanged keep their decisions, new changes and those that changed again are undecided, and changes no longer found are dropped |
@@ -353,7 +353,7 @@ infraharvest import aws
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -397,7 +397,7 @@ infraharvest import azure
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
-| `-g`, `--resource-group` |  | resource group to import (default: the whole subscription) |
+| `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
 | `--reuse-inventory` |  | import from the resources infraharvest discover listed into the same --out, instead of listing them again |
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
@@ -405,7 +405,7 @@ infraharvest import azure
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -458,7 +458,7 @@ infraharvest import google
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 
@@ -535,7 +535,7 @@ infraharvest verify [output-directory] [flags]
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://ignatg.github.io/infraharvest/output/#your-own-policies) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or else the latest release, downloaded and verified; OpenTofu >= 1.6) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## infraharvest version

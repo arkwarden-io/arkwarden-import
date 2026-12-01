@@ -287,6 +287,7 @@ func TestEngineTraits(t *testing.T) {
 		IDPrefixes:          []string{"arn:"},
 		IDSuffixes:          []string{".example.com"},
 		IDSegments:          []string{"projects/"},
+		CaseInsensitiveIDs:  []string{"/subscriptions/"},
 		ARNPrefix:           "arn:",
 		WellKnownIDs:        regexp.MustCompile(`^arn:aws:iam::aws:policy/`),
 		ScopeAttributes:     []string{"region"},

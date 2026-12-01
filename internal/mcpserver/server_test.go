@@ -409,7 +409,7 @@ func TestCommandArgsKeepValuesOutOfFlags(t *testing.T) {
 	}{
 		{Scope{Provider: "aws", Services: []string{"--all"}, Profile: "x --y"}, []string{"import", "aws", "--services=--all", "--profile=x --y"}},
 		{Scope{Provider: "google", Services: []string{"iam"}, Organization: "--folders=1"}, []string{"import", "google", "--services=iam", "--organization=--folders=1"}},
-		{Scope{Provider: "azure", Services: []string{"resource_graph"}, ResourceGroup: "-g x"}, []string{"import", "azure", "--services=resource_graph", "--resource-group=-g x"}},
+		{Scope{Provider: "azure", Services: []string{"resource_graph"}, ResourceGroups: []string{"-g x"}}, []string{"import", "azure", "--services=resource_graph", "--resource-group=-g x"}},
 	} {
 		if !builtIn(tc.scope.Provider) {
 			continue
@@ -452,7 +452,7 @@ func TestCommandArgsByProvider(t *testing.T) {
 			[]string{"discover", "azure", "--services=resource_graph"},
 		},
 		"azure": {
-			Scope{Provider: "azure", Services: []string{"resource_graph"}, Subscriptions: []string{"sub-1", "sub-2"}, ManagementGroup: "mg", ResourceGroup: "rg"},
+			Scope{Provider: "azure", Services: []string{"resource_graph"}, Subscriptions: []string{"sub-1", "sub-2"}, ManagementGroup: "mg", ResourceGroups: []string{"rg"}},
 			[]string{"discover", "azure", "--services=resource_graph", "--subscriptions=sub-1,sub-2", "--management-group=mg", "--resource-group=rg"},
 		},
 		"azure through azapi": {
@@ -545,7 +545,7 @@ func TestScopeText(t *testing.T) {
 		{Scope{Provider: "google", Services: []string{"iam"}, Organization: "123", Folders: []string{"456"}, Regions: []string{"europe-west1"}}, "every active google project of organization 123 and of folders 456 in europe-west1 (iam)"},
 		{Scope{Provider: "azure", Services: []string{"resource_graph"}}, "the azure subscription of ARM_SUBSCRIPTION_ID (resource_graph)"},
 		{Scope{Provider: "azure", Services: []string{"resource_graph"}, Azapi: true}, "the azure subscription of ARM_SUBSCRIPTION_ID, what azurerm has no type for through azapi (resource_graph)"},
-		{Scope{Provider: "azure", Services: []string{"resource_graph"}, Subscriptions: []string{"sub-1"}, ManagementGroup: "mg", ResourceGroup: "rg"}, "resource group rg of the azure subscriptions sub-1 and every enabled subscription under management group mg (resource_graph)"},
+		{Scope{Provider: "azure", Services: []string{"resource_graph"}, Subscriptions: []string{"sub-1"}, ManagementGroup: "mg", ResourceGroups: []string{"rg"}}, "resource group rg of the azure subscriptions sub-1 and every enabled subscription under management group mg (resource_graph)"},
 		{Scope{Provider: "aws", CloudFormationStacks: []string{"app"}}, "the aws account, only the resources of CloudFormation stacks app (the services of the stacks' resources)"},
 	} {
 		if !builtIn(tc.scope.Provider) {
@@ -831,7 +831,7 @@ func TestToolsDescribeTheProvidersPassed(t *testing.T) {
 		if err := json.Unmarshal(schema, &parsed); err != nil {
 			t.Fatal(err)
 		}
-		for _, other := range []string{"projects", "organization", "folders", "subscriptions", "management_group", "resource_group", "azapi"} {
+		for _, other := range []string{"projects", "organization", "folders", "subscriptions", "management_group", "resource_groups", "azapi"} {
 			if _, ok := parsed.Properties[other]; ok {
 				t.Errorf("%s: the schema has %s, which only providers not passed take", tool.Name, other)
 			}

@@ -9,7 +9,7 @@ infraharvest generates Terraform configuration for infrastructure that already e
 - **Read-only:** it never changes your cloud or your state (an import-only plan is applied only to a private state file, which it removes); least-privilege [permission templates](docs/permissions.md) for each cloud.
 - **AWS, Azure and Google Cloud**, with Terraform or OpenTofu, from the command line, a [GitHub Action](action/README.md), [GitLab CI or Azure Pipelines](docs/ci.md), or an [AI agent over MCP](docs/mcp.md).
 
-Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; infraharvest is for whole accounts, subscriptions and projects (see [infraharvest and Terraform's own import](docs/index.md#infraharvest-and-terraforms-own-import)).
+Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; infraharvest is for whole accounts, subscriptions and projects (see [infraharvest and Terraform's own import](docs/index.md#infraharvest-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
 
 Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [ignatg.github.io/infraharvest](https://ignatg.github.io/infraharvest/).
 
@@ -23,7 +23,10 @@ Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at 
 - [Output](docs/output.md): what each root holds, applying it, how the configuration is tidied, the report and the verification gate.
 - [Modules](docs/modules.md): the curated modules clusters of resources move into, your own modules, and generated local modules.
 - [Permissions](docs/permissions.md): read-only access for AWS, Azure and Google Cloud.
+- [Comparison with other tools](docs/compare.md): the other open-source importers, `gcloud` bulk-export and `terraform query`, and where each fits.
+- [Moving from another importer](docs/migrating.md) · [Adopting into an existing state](docs/adopting.md): bring what you manage, and what you don't, under one set of roots.
 - [Troubleshooting](docs/troubleshooting.md): what an error message or exit code means, and what to do.
+- [Provider errors](docs/provider-errors.md): what Terraform's `generate-config` and plan errors mean, what is in `rejected.hcl`, and the provider bugs to know.
 - [GitHub Action](action/README.md): scheduled imports that open a pull request.
 - [GitLab CI and Azure Pipelines](docs/ci.md): templates for scheduled imports that open a merge request or pull request.
 - [AI agents (MCP)](docs/mcp.md) · [Catalogue](docs/catalogue.md) · [Command-line reference](docs/reference/cli.md)
@@ -43,7 +46,7 @@ There is one build for each cloud, `aws`, `azure` or `google`; the command is `i
 - `go install -tags minimal,aws github.com/IgnatG/infraharvest@latest` (`azure` or `google` likewise), with Go 1.27 or later;
 - the [GitHub Action](action/README.md), in a workflow.
 
-infraharvest needs Terraform 1.5 or later, which it downloads if there is none on `PATH`, or OpenTofu 1.6 or later with `--engine=tofu`. It also needs credentials that can read the resources: the [permission templates](docs/permissions.md) grant read-only access on each cloud. `infraharvest version` checks the install.
+infraharvest needs Terraform 1.5 or later, or OpenTofu 1.6 or later with `--engine=tofu`. It downloads the engine if there is none on `PATH`. It also needs credentials that can read the resources: the [permission templates](docs/permissions.md) grant read-only access on each cloud. `infraharvest version` checks the install.
 
 ## Import
 
@@ -72,7 +75,7 @@ infraharvest discover azure --services=resource_graph --resource-group=web
 infraharvest import azure --services=resource_graph --resource-group=web --selection=selection.yaml
 ```
 
-Without `--resource-group`, the import covers the whole subscription. For several, use `--subscriptions=<ID>,<ID>` or `--management-group=<group ID>`. See [Azure](docs/azure.md).
+Without `--resource-group`, the import covers the whole subscription; it takes several groups, repeated or comma-separated (`--resource-group=web,data`). For several subscriptions, use `--subscriptions=<ID>,<ID>` or `--management-group=<group ID>`. See [Azure](docs/azure.md).
 
 ### Google Cloud
 
@@ -98,7 +101,7 @@ rm imports.tf     # the resources are in the state
 - **State:** a `backend` (`s3`, `azurerm` or `gcs`) in the [configuration file](docs/configuration.md) gives each root a `backend.tf` with a state key of its own, and `infraharvest bootstrap --config <file>` writes a root that creates the storage. Without one, each root keeps local state in `terraform.tfstate`.
 - **Secrets:** infraharvest never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them.
 - **Resources another state manages:** import with `--managed-state` pointing at that state, and they are left out, so no resource ends up in two states.
-- **`rejected.hcl`:** what Terraform couldn't import, with its errors. Terraform doesn't load it: fix a resource and move its blocks back, or leave it out.
+- **`rejected.hcl`:** what Terraform couldn't import, with its errors. Terraform doesn't load it: fix a resource and move its blocks back, or leave it out (see [Provider errors](docs/provider-errors.md)).
 
 See [Applying the roots](docs/output.md#applying-the-roots).
 

@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "projects/acme-prod/locations/europe-west2/services/shop roles/run.invoker allUsers", "name": "shop_allUsers_run_invoker", "attributes": {"project": "acme-prod", "role": "roles/run.invoker", "member": "allUsers", "location": "europe-west2", "name": "shop", "resource_name": "shop"}},
+  {"id": "projects/acme-prod/locations/europe-west2/services/shop roles/run.invoker serviceAccount:ci@acme-prod.iam.gserviceaccount.com expires_2027", "name": "shop_ci_run_invoker_expires_2027", "attributes": {"project": "acme-prod", "role": "roles/run.invoker", "member": "serviceAccount:ci@acme-prod.iam.gserviceaccount.com", "location": "europe-west2", "name": "shop", "resource_name": "shop", "condition_title": "expires_2027"}}
+]}

@@ -50,10 +50,10 @@ type Scope struct {
 	Projects     []string `json:"projects,omitempty" flag:"projects" scope:"provider" jsonschema:"{providers} only: projects to list; google needs projects, organization or folders"`
 	Organization string   `json:"organization,omitempty" flag:"organization" scope:"provider" jsonschema:"{providers} only: an organization ID, to list every active project of it, in its folders too"`
 	Folders      []string `json:"folders,omitempty" flag:"folders" scope:"provider" jsonschema:"{providers} only: folder IDs, to list every active project of them, in their subfolders too"`
-	// Subscriptions, ManagementGroup and ResourceGroup are for azure.
+	// Subscriptions, ManagementGroup and ResourceGroups are for azure.
 	Subscriptions   []string `json:"subscriptions,omitempty" flag:"subscriptions" scope:"provider" jsonschema:"{providers} only: subscription IDs to list (default: ARM_SUBSCRIPTION_ID's)"`
 	ManagementGroup string   `json:"management_group,omitempty" flag:"management-group" scope:"provider" jsonschema:"{providers} only: a management group ID, to list every enabled subscription under it, in its child groups too"`
-	ResourceGroup   string   `json:"resource_group,omitempty" flag:"resource-group" scope:"provider" jsonschema:"{providers} only: the resource group to list (default: the whole subscription)"`
+	ResourceGroups  []string `json:"resource_groups,omitempty" flag:"resource-group" scope:"provider" jsonschema:"{providers} only: resource groups to list, each into roots of its own (default: the whole subscription)"`
 	// Azapi is for azure.
 	Azapi bool `json:"azapi,omitempty" flag:"azapi" scope:"provider" jsonschema:"{providers} only: import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out"`
 }

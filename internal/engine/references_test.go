@@ -432,3 +432,38 @@ resource "google_pubsub_subscription" "worker" {
 		}
 	}
 }
+
+// Azure returns the letters of a resource ID in the case the API of the
+// moment wrote them, so a literal that names a resource in another case
+// still refers to it. An AWS value keeps its case, as the IDs of other
+// clouds are case-sensitive.
+func TestAddReferencesIgnoresTheCaseOfAzureIDs(t *testing.T) {
+	t.Parallel()
+	const group = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1"
+	values := map[string]map[string]any{
+		"azurerm_network_security_group.web": {"id": group + "/providers/Microsoft.Network/networkSecurityGroups/web"},
+		"aws_vpc.main":                       {"id": "vpc-0abc1234"},
+	}
+	index := referenceIndex(values, testTraits)
+	odd := "/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/RG1/providers/Microsoft.network/networksecuritygroups/WEB"
+	if got := index[testTraits.FoldID(odd)]; len(got) != 1 || got[0].address != "azurerm_network_security_group.web" || got[0].attribute != "id" {
+		t.Errorf("a literal in another case: got %v", got)
+	}
+	if got := index[testTraits.FoldID("VPC-0ABC1234")]; len(got) != 0 {
+		t.Errorf("a value that isn't an Azure ID matched in another case: %v", got)
+	}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, rootfile.GeneratedFileName, `resource "azurerm_subnet_network_security_group_association" "a" {
+  network_security_group_id = "`+odd+`"
+  subnet_id                 = "`+group+`/providers/Microsoft.Network/virtualNetworks/net/subnets/app"
+}
+`)
+	if changed, err := addReferences(dir, values); err != nil || !changed {
+		t.Fatalf("want a reference, got changed=%v err=%v", changed, err)
+	}
+	got := readFile(t, dir, rootfile.GeneratedFileName)
+	if !strings.Contains(got, "network_security_group_id = azurerm_network_security_group.web.id") || !strings.Contains(got, "/virtualNetworks/net/subnets/app") {
+		t.Errorf("got:\n%s", got)
+	}
+}

@@ -10,7 +10,7 @@ import {
   id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.KeyVault/vaults/kv-ops"
 }
 
-# Left out of generated configuration: access_policy=[], network_acls when network_acls.bypass=AzureServices and network_acls.default_action=Allow and network_acls.ip_rules=[] and network_acls.virtual_network_subnet_ids=[]
+# Left out of generated configuration: access_policy, network_acls when network_acls.bypass=AzureServices and network_acls.default_action=Allow and network_acls.ip_rules=[] and network_acls.virtual_network_subnet_ids=[]
 
 # Left out where the plan stays the same, as the default: public_network_access_enabled=true, soft_delete_retention_days=90
 
@@ -34,15 +34,6 @@ resource "azurerm_key_vault" "kv_app" {
 }
 
 resource "azurerm_key_vault" "kv_ops" {
-  access_policy = [{
-    application_id          = ""
-    certificate_permissions = []
-    key_permissions         = ["Get"]
-    object_id               = "00000000-0000-0000-0000-000000000003"
-    secret_permissions      = ["Get", "List"]
-    storage_permissions     = []
-    tenant_id               = "00000000-0000-0000-0000-000000000002"
-  }]
   enabled_for_deployment          = false
   enabled_for_disk_encryption     = false
   enabled_for_template_deployment = false

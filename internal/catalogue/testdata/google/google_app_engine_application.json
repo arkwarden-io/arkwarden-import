@@ -1,0 +1,3 @@
+{"resources": [
+  {"id": "apps/acme-prod", "name": "acme_prod", "attributes": {"asset.project": "acme-prod", "asset.name": "acme-prod", "asset.location": "us-central"}}
+]}

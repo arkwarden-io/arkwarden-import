@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: appflow
+types:
+  aws_appflow_flow:
+    cloudformation_types: ["AWS::AppFlow::Flow"]
+    cloud_control: { type: "AWS::AppFlow::Flow", identifier: FlowName }

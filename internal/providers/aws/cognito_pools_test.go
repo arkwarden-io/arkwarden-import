@@ -16,7 +16,7 @@ func recordCognitoAPI(t *testing.T, failing string) func(apiCall) string {
 			return recordJSONError("NotAuthorizedException")
 		}
 		// The three lists require MaxResults.
-		if !strings.Contains(call.Body, `"MaxResults":`) {
+		if call.Op != "DescribeUserPool" && !strings.Contains(call.Body, `"MaxResults":`) {
 			t.Errorf("%s without MaxResults: %s", call.Op, call.Body)
 		}
 		second := recordSecondPage(call)
@@ -42,13 +42,20 @@ func recordCognitoAPI(t *testing.T, failing string) func(apiCall) string {
 			case "us-east-1_BBB":
 				return `{"UserPoolClients":[]}`
 			}
+		case "DescribeUserPool":
+			switch recordJSONField(call, "UserPoolId") {
+			case "us-east-1_AAA":
+				return `{"UserPool":{"Id":"us-east-1_AAA","Domain":"customers-auth"}}`
+			case "us-east-1_BBB":
+				return `{"UserPool":{"Id":"us-east-1_BBB","Domain":"staff-prefix","CustomDomain":"login.example.org"}}`
+			}
 		}
 		return recordUnexpected(t, call)
 	}
 }
 
 // The lister lists identity pools, then user pools, then each user pool's
-// clients, by ID, named <name>_<ID>, across pages.
+// clients and domain, by ID, named <name>_<ID>, across pages.
 func TestRecordCognitoListsPoolsAndClients(t *testing.T) {
 	t.Parallel()
 	ctx := useFakeAPI(t, recordCognitoAPI(t, ""))
@@ -66,12 +73,14 @@ func TestRecordCognitoListsPoolsAndClients(t *testing.T) {
 		recordedResource{"aws_cognito_user_pool", "us-east-1_BBB", "staff_us-east-1_BBB", nil},
 		recordedResource{"aws_cognito_user_pool_client", "c1", "web_c1", map[string]string{"user_pool_id": "us-east-1_AAA"}},
 		recordedResource{"aws_cognito_user_pool_client", "c2", "mobile_c2", map[string]string{"user_pool_id": "us-east-1_AAA"}},
+		recordedResource{"aws_cognito_user_pool_domain", "customers-auth", "customers-auth", map[string]string{"user_pool_id": "us-east-1_AAA"}},
+		recordedResource{"aws_cognito_user_pool_domain", "login.example.org", "login.example.org", map[string]string{"user_pool_id": "us-east-1_BBB"}},
 	)
 }
 
 func TestRecordCognitoReturnsErrors(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListIdentityPools", "ListUserPools", "ListUserPoolClients"} {
+	for _, failing := range []string{"ListIdentityPools", "ListUserPools", "ListUserPoolClients", "DescribeUserPool"} {
 		t.Run(failing, func(t *testing.T) {
 			ctx := useFakeAPI(t, recordCognitoAPI(t, failing))
 			g := &CognitoLister{}

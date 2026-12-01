@@ -487,7 +487,7 @@ func (p *Provider) ImportScope(_ context.Context, resources []harvest.Resource) 
 	}
 	byID := map[string][]owner{}
 	for _, stack := range p.stackScope.stacks {
-		if p.region != GlobalPseudoRegion && stack.region != p.region {
+		if !IsGlobalRegion(p.region) && stack.region != p.region {
 			continue
 		}
 		for _, r := range stack.resources {

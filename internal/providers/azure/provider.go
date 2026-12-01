@@ -529,7 +529,7 @@ func (*Provider) Profile() harvest.Profile {
 
 // describeScope says what the azure command reads with flags: the
 // subscription of ARM_SUBSCRIPTION_ID, or those of --subscriptions and
-// under --management-group, the resource group of --resource-group in
+// under --management-group, the resource groups of --resource-group in
 // them, and with --azapi what azurerm has no type for.
 func describeScope(flags map[string][]string) string {
 	var parts []string
@@ -543,8 +543,12 @@ func describeScope(flags map[string][]string) string {
 		parts = append(parts, "subscription of ARM_SUBSCRIPTION_ID")
 	}
 	text := "the azure " + strings.Join(parts, " and ")
-	if group := flags["resource-group"]; len(group) > 0 {
-		text = "resource group " + group[0] + " of " + text
+	if groups := flags["resource-group"]; len(groups) > 0 {
+		noun := "resource group "
+		if len(groups) > 1 {
+			noun = "resource groups "
+		}
+		text = noun + strings.Join(groups, ", ") + " of " + text
 	}
 	if len(flags["azapi"]) > 0 {
 		text += ", what azurerm has no type for through azapi"

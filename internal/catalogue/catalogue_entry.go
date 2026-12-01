@@ -135,6 +135,12 @@ type Entry struct {
 	// its ID that name a resource of the type, such as a load balancer's
 	// DNS name; under the type "*", for every type.
 	NamedBy []NamedBy `yaml:"named_by,omitempty"`
+	// CanonicalCase, of the fields the engine reads, are the values of the
+	// type's string arguments that the cloud takes in any case but the
+	// provider only validates in one, by argument, such as an Azure
+	// security rule's protocol, Tcp: generated configuration spells a value
+	// that differs from one of them only in case as it.
+	CanonicalCase map[string][]string `yaml:"canonical_case,omitempty"`
 	// RootLookup, of the fields the engine reads, is how a root reads an
 	// attribute of a resource of the type that another root manages,
 	// wherever the root is.

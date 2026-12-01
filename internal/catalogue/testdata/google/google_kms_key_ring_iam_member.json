@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "acme-prod/europe-west2/app roles/cloudkms.admin group:security@acme.example", "name": "app_security_cloudkms_admin", "attributes": {"project": "acme-prod", "role": "roles/cloudkms.admin", "member": "group:security@acme.example", "key_ring_id": "projects/acme-prod/locations/europe-west2/keyRings/app", "resource_name": "app"}},
+  {"id": "acme-prod/europe-west2/app roles/cloudkms.serviceAgent serviceAccount:service-1@gcp-sa-cloudkms.iam.gserviceaccount.com", "name": "app_service-1_cloudkms_serviceAgent", "attributes": {"project": "acme-prod", "role": "roles/cloudkms.serviceAgent", "member": "serviceAccount:service-1@gcp-sa-cloudkms.iam.gserviceaccount.com", "key_ring_id": "projects/acme-prod/locations/europe-west2/keyRings/app", "resource_name": "app"}}
+]}

@@ -158,6 +158,11 @@ func (s *awsScope) check(options importer.Options) error {
 	if err := s.role("").Check(); err != nil {
 		return err
 	}
+	// Credentials are those of one partition: a GovCloud or China account
+	// has no access to the commercial one's regions.
+	if partitions := awsprovider.PartitionsOf(options.Regions); len(partitions) > 1 {
+		return fmt.Errorf("--regions are in several partitions (%s), which no credentials span: import each partition on its own", strings.Join(partitions, ", "))
+	}
 	several := s.organization || len(s.accounts) > 0
 	if len(s.ignore) > 0 && len(s.stacks) == 0 {
 		return errors.New("--cfn-ignore acknowledges resources of the stacks --cfn-stack names: give --cfn-stack too")
@@ -306,17 +311,22 @@ func (s *awsScope) accountsToImport(ctx context.Context) ([]string, error) {
 // services are imported once, in the global region; those that only work
 // in us-east-1 there, with the regional ones when us-east-1 is one of
 // --regions; and the rest in each of --regions, in order. The global and
-// us-east-1-only calls go first, one at a time, and the regions' then
+// home-region-only calls go first, one at a time, and the regions' then
 // --parallel at once (see importer.Call).
 func (s *awsScope) calls(options importer.Options, roleARN string) []call {
+	roleARN = s.defaultRoleIn(roleARN, options.Regions)
 	if len(options.Regions) == 0 {
 		return []call{s.call(options, roleARN, awsprovider.ProfileRegion, "the default region")}
 	}
 
 	global, eastOnly, regional := groupAWSServices(options)
-	// The services that only work in us-east-1 join that region's call
-	// when there is one, so that the two don't share a root.
-	eastWithRegional := len(eastOnly) > 0 && len(regional) > 0 && slices.Contains(options.Regions, awsprovider.GlobalHomeRegion)
+	// The global services and the home region are those of the partition
+	// the regions are in: GovCloud and China have their own.
+	globalRegion := awsprovider.GlobalRegionOf(options.Regions)
+	home := awsprovider.HomeRegionOf(globalRegion)
+	// The services that only work in the home region join that region's
+	// call when there is one, so that the two don't share a root.
+	eastWithRegional := len(eastOnly) > 0 && len(regional) > 0 && slices.Contains(options.Regions, home)
 	// Each call needs a directory of its own when there are several, as
 	// the default layout's {region} gives them: global/, us-east-1/ and
 	// each region's, unless the pattern already has one.
@@ -342,18 +352,18 @@ func (s *awsScope) calls(options importer.Options, roleARN string) []call {
 	if len(global) > 0 {
 		globalOptions := options
 		globalOptions.Services = global
-		globalOptions.Regions = []string{awsprovider.GlobalPseudoRegion}
+		globalOptions.Regions = []string{globalRegion}
 		globalOptions.Layout = layout("global")
-		globalCall := s.call(globalOptions, roleARN, awsprovider.GlobalPseudoRegion, "the default region")
+		globalCall := s.call(globalOptions, roleARN, globalRegion, "the default region")
 		globalCall.first = true
 		result = append(result, globalCall)
 	}
 	if len(eastOnly) > 0 && !eastWithRegional {
 		eastOptions := options
 		eastOptions.Services = eastOnly
-		eastOptions.Regions = []string{awsprovider.GlobalHomeRegion}
-		eastOptions.Layout = layout(awsprovider.GlobalHomeRegion)
-		eastCall := s.call(eastOptions, roleARN, awsprovider.GlobalHomeRegion, "region "+awsprovider.GlobalHomeRegion)
+		eastOptions.Regions = []string{home}
+		eastOptions.Layout = layout(home)
+		eastCall := s.call(eastOptions, roleARN, home, "region "+home)
 		eastCall.first = true
 		result = append(result, eastCall)
 	}
@@ -363,13 +373,25 @@ func (s *awsScope) calls(options importer.Options, roleARN string) []call {
 	for _, region := range options.Regions {
 		regionOptions := options
 		regionOptions.Services = regional
-		if eastWithRegional && region == awsprovider.GlobalHomeRegion {
+		if eastWithRegional && region == home {
 			regionOptions.Services = append(slices.Clone(regional), eastOnly...)
 		}
 		regionOptions.Layout = layout(region)
 		result = append(result, s.call(regionOptions, roleARN, region, "region "+region))
 	}
 	return result
+}
+
+// defaultRoleIn returns roleARN, which names the default role of --assume-role
+// in the commercial partition, in the partition regions are in: a GovCloud
+// or China account has no role in the aws partition. A role the user named
+// stays as they gave it.
+func (s *awsScope) defaultRoleIn(roleARN string, regions []string) string {
+	if s.assumeRole != DefaultAssumeRole {
+		return roleARN
+	}
+	partition := awsprovider.PartitionOfRegion(awsprovider.GlobalRegionOf(regions))
+	return strings.Replace(roleARN, "arn:aws:", "arn:"+partition+":", 1)
 }
 
 // call returns the call that imports options in region, through the role
@@ -412,7 +434,7 @@ func awsIdentity(settings awsprovider.Settings, account string, id config.Identi
 		settings.Profile = profile
 	}
 	if role := id["assume_role"]; role != "" {
-		settings.Role.ARN = awsprovider.RoleARN(role, account)
+		settings.Role.ARN = awsprovider.RoleARN(role, account, settings.Region)
 	}
 	return settings
 }

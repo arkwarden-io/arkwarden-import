@@ -17,9 +17,13 @@ import "github.com/IgnatG/infraharvest/internal/harvest"
 // location, a tenant or a subscription share it.
 func traits() harvest.Traits {
 	return harvest.Traits{
-		IDPrefixes:      []string{"/subscriptions/"},
-		IDSegments:      []string{"/subscriptions/"},
-		ScopeAttributes: []string{"location", "tenant_id", "subscription_id"},
+		IDPrefixes: []string{"/subscriptions/"},
+		IDSegments: []string{"/subscriptions/"},
+		// Resource Manager returns an ID's letters in the case the resource's
+		// creator or the API of the moment wrote them: resourcegroups for
+		// resourceGroups, a group's name in capitals.
+		CaseInsensitiveIDs: []string{"/subscriptions/"},
+		ScopeAttributes:    []string{"location", "tenant_id", "subscription_id"},
 		IdentityAttributes: []string{
 			"key_id", "zone_id", "dns_name", "domain_name", "fqdn", "principal_id", "client_id", "unique_id", "role_definition_resource_id",
 		},

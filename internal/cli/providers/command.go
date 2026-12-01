@@ -338,6 +338,16 @@ func checkScopesApart(pattern, kind string) error {
 	return nil
 }
 
+// checkRegionsApart rejects a --layout pattern without {region} where
+// several kinds, such as resource groups, each take the root of a region,
+// so that their roots would share a directory.
+func checkRegionsApart(pattern, kind string) error {
+	if pattern != "" && !strings.Contains(pattern, "{region}") {
+		return fmt.Errorf("--layout %q needs {region} to keep several %ss apart", pattern, kind)
+	}
+	return nil
+}
+
 // appendMissing returns scopes followed by those of found it doesn't
 // already hold, in found's order. scopes itself is left as it is.
 func appendMissing(scopes, found []string) []string {

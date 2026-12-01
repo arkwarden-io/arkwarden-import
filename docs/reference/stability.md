@@ -75,7 +75,7 @@ $ infraharvest version --format json
   "cloud": ["aws"],
   "engine_support": {
     "terraform": {"minimum": "1.5.0", "tested": "1.17.0"},
-    "opentofu": {"minimum": "1.6.0"}
+    "opentofu": {"minimum": "1.6.0", "tested": "1.13.0"}
   },
   "contract": 1,
   "commit": "b384c875..."
@@ -86,7 +86,7 @@ $ infraharvest version --format json
 |---|---|
 | `version` | The release, as `infraharvest version` prints it |
 | `cloud` | The clouds this binary has, by the name of their command (`aws`, `azure`, `google`): one for a release build |
-| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest Terraform release infraharvest is tested with |
+| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest release of each infraharvest is tested with |
 | `contract` | The version of the contract on this page: the commands and flags, the exit codes, the JSON documents. It is 1 until a change breaks a program that relies on them, which raises it by one. A change that only adds, such as a new flag or key, keeps it |
 | `commit` | The commit the binary was built from, or `unknown` for a build that records none |
 

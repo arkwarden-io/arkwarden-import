@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "projects/acme-prod/topics/orders roles/pubsub.publisher serviceAccount:shop@acme-prod.iam.gserviceaccount.com", "name": "orders_shop_pubsub_publisher", "attributes": {"project": "acme-prod", "role": "roles/pubsub.publisher", "member": "serviceAccount:shop@acme-prod.iam.gserviceaccount.com", "topic": "orders", "resource_name": "orders"}},
+  {"id": "projects/acme-prod/topics/eventarc-europe-west2-trigger-1 roles/pubsub.publisher serviceAccount:shop@acme-prod.iam.gserviceaccount.com", "name": "eventarc-europe-west2-trigger-1_shop_pubsub_publisher", "attributes": {"project": "acme-prod", "role": "roles/pubsub.publisher", "member": "serviceAccount:shop@acme-prod.iam.gserviceaccount.com", "topic": "eventarc-europe-west2-trigger-1", "resource_name": "eventarc-europe-west2-trigger-1"}}
+]}

@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkSecurityGroups/web/securityRules/allow-http", "name": "web_allow_http", "attributes": {"name": "allow-http", "resource_group_name": "rg-app"}},
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkSecurityGroups/web/securityRules/deny-all", "name": "web_deny_all", "attributes": {"name": "deny-all", "resource_group_name": "rg-app"}}
+]}

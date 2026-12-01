@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: lex
+types:
+  aws_lexv2models_bot:
+    cloudformation_types: ["AWS::Lex::Bot"]
+    cloud_control: { type: "AWS::Lex::Bot", identifier: Id }

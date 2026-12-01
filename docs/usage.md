@@ -204,7 +204,7 @@ Once the roots are applied (see [Applying the roots](output.md#applying-the-root
 | `--env-tags` with `--layout` | A layout of your own needs `{env}`; `{env}` without `--env-tags` reads `Environment`, `environment`, `Env` or `env` |
 | `--default-env` | Needs `--env-tags` or `{env}` in `--layout`, and doesn't go with `environments:` in the configuration file |
 | AWS `--accounts`, `--organization` | One or the other; with either, `--assume-role` must contain `{account}` |
-| Azure `--subscriptions`, `--management-group` | Combine, and without either the import covers `ARM_SUBSCRIPTION_ID`; `--resource-group` narrows each subscription to that group |
+| Azure `--subscriptions`, `--management-group` | Combine, and without either the import covers `ARM_SUBSCRIPTION_ID`; `--resource-group` narrows each subscription to those groups, each into roots of its own, so that a `--layout` for several needs `{region}` |
 | Google Cloud `--projects`, `--organization`, `--folders` | Combine; at least one is required |
 | `--allow-partial` | Turns exit code 1 into 3; an import that can't run still exits 2 |
 

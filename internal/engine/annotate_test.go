@@ -216,3 +216,42 @@ func TestReferencedAnnotationsNeedNoReplan(t *testing.T) {
 		t.Errorf("not noted:\n%s", got)
 	}
 }
+
+// A value that differs from a spelling the catalogue lists only in case is
+// written as the spelling, so that the provider's validation accepts it.
+func TestCanonicalizeCase(t *testing.T) {
+	src := `resource "azurerm_network_security_rule" "web" {
+  access                      = "allow"
+  direction                   = "INBOUND"
+  protocol                    = "tcp"
+  name                        = "web"
+  priority                    = 100
+  source_address_prefix       = "*"
+  destination_address_prefix  = "*"
+  network_security_group_name = "nsg"
+}
+
+resource "azurerm_network_security_rule" "ssh" {
+  access    = "Deny"
+  direction = "Outbound"
+  protocol  = "*"
+}
+
+resource "azurerm_network_security_rule" "ref" {
+  access   = var.access
+  protocol = "Foo"
+}
+`
+	got, changed := annotated(t, src, CanonicalizeCase)
+	if !changed {
+		t.Fatal("nothing changed")
+	}
+	for _, want := range []string{`access                      = "Allow"`, `direction                   = "Inbound"`, `protocol                    = "Tcp"`, `access    = "Deny"`, `protocol  = "*"`, `access   = var.access`, `protocol = "Foo"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if _, changed := annotated(t, got, CanonicalizeCase); changed {
+		t.Error("a second pass changed it again")
+	}
+}

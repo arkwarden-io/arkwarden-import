@@ -40,7 +40,8 @@ func TestConfigFile(t *testing.T) {
 		// A family of types shares a file, the network's types network.tf.
 		{"google", "cloud_asset", "google_dns_managed_zone", google, "dns.tf"},
 		{"google", "dns", "google_dns_record_set", google, "dns.tf"},
-		{"google", "cloud_asset", "google_storage_bucket_iam_member", google, "gcs.tf"},
+		{"google", "iam", "google_storage_bucket_iam_member", google, "iam.tf"},
+		{"google", "iam", "google_pubsub_topic_iam_member", google, "iam.tf"},
 		{"google", "cloud_asset", "google_pubsub_topic", google, "pubsub.tf"},
 		{"google", "cloud_asset", "google_service_account", google, "iam.tf"},
 		{"google", "cloud_asset", "google_project_iam_custom_role", google, "iam.tf"},

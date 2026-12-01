@@ -72,9 +72,9 @@ type stackScan struct {
 // region, in DescribeRegions' order, come first.
 func (p *Provider) cloudFormationManaged(ctx context.Context, config aws.Config) (map[string][]stackResource, error) {
 	regions := []string{config.Region}
-	if p.region == GlobalPseudoRegion {
+	if IsGlobalRegion(p.region) {
 		regional := config.Copy()
-		regional.Region = "us-east-1"
+		regional.Region = HomeRegionOf(p.region)
 		out, err := ec2.NewFromConfig(regional).DescribeRegions(ctx, &ec2.DescribeRegionsInput{})
 		if err != nil {
 			return nil, fmt.Errorf("enabled regions: %w", err)

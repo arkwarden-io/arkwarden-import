@@ -75,7 +75,12 @@ nav:
       - AI agents (MCP): mcp.md
       - Catalogue: catalogue.md
       - Troubleshooting: troubleshooting.md
+      - Provider errors: provider-errors.md
       - Privacy: privacy.md
+  - Coming from another tool:
+      - Comparison: compare.md
+      - Moving from another importer: migrating.md
+      - Adopting into an existing state: adopting.md
   - Clouds:
       - AWS: aws.md
       - Azure: azure.md

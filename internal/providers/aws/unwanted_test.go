@@ -122,8 +122,8 @@ func TestListersSkipTheCallsOfUnwantedTypes(t *testing.T) {
 				"ListIdentityPools": `{"IdentityPools":[]}`,
 				"ListUserPools":     `{"UserPools":[{"Id":"us-east-1_AAA","Name":"users"}]}`,
 			},
-			children: map[string]string{"ListUserPoolClients": `{"UserPoolClients":[]}`},
-			unwanted: []string{"aws_cognito_user_pool_client"},
+			children: map[string]string{"ListUserPoolClients": `{"UserPoolClients":[]}`, "DescribeUserPool": `{"UserPool":{"Id":"us-east-1_AAA"}}`},
+			unwanted: []string{"aws_cognito_user_pool_client", "aws_cognito_user_pool_domain"},
 		},
 		"identity store group memberships": {
 			lister: func() harvest.Lister { return &IdentityStoreLister{} },

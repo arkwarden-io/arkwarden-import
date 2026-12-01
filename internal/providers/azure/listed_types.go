@@ -8,11 +8,16 @@ package azure
 // listedTypes are the resource types the provider's services list, with
 // the service that lists each (see harvest.Profile.ListedTypes).
 var listedTypes = map[string]string{
+	"azurerm_api_management_subscription":                          "resource_graph",
 	"azurerm_container_registry_scope_map":                         "resource_graph",
 	"azurerm_eventhub_consumer_group":                              "resource_graph",
 	"azurerm_eventhub_namespace_authorization_rule":                "resource_graph",
 	"azurerm_federated_identity_credential":                        "managed_identity",
+	"azurerm_firewall_application_rule_collection":                 "resource_graph",
+	"azurerm_firewall_nat_rule_collection":                         "resource_graph",
+	"azurerm_firewall_network_rule_collection":                     "resource_graph",
 	"azurerm_key_vault":                                            "resource_graph",
+	"azurerm_key_vault_access_policy":                              "resource_graph",
 	"azurerm_linux_virtual_machine":                                "resource_graph",
 	"azurerm_log_analytics_datasource_windows_event":               "resource_graph",
 	"azurerm_log_analytics_datasource_windows_performance_counter": "resource_graph",
@@ -41,6 +46,7 @@ var listedTypes = map[string]string{
 	"azurerm_resource_group":                                       "resource_graph",
 	"azurerm_role_assignment":                                      "role_assignment",
 	"azurerm_role_definition":                                      "role_assignment",
+	"azurerm_route":                                                "resource_graph",
 	"azurerm_route_table":                                          "resource_graph",
 	"azurerm_security_center_contact":                              "security_center_contact",
 	"azurerm_security_center_subscription_pricing":                 "security_center_subscription_pricing",

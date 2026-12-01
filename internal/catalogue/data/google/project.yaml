@@ -21,3 +21,12 @@ types:
     # call takes its arguments from the resources it replaces, so it
     # refers to the project the root manages as they would.
     module_references: { attribute: project_id, arguments: [project, project_id, projects] }
+  google_org_policy_policy:
+    # The policies set on the project itself, by constraint: Cloud Asset
+    # Inventory also holds those of folders and the organization, which
+    # their own imports would list. The asset name has the project's number,
+    # which the cloud_asset service swaps for its ID, as Terraform imports
+    # projects/<project>/policies/<constraint>.
+    inventory:
+      type: orgpolicy.googleapis.com/Policy
+      name: //orgpolicy.googleapis.com/projects/*/policies/*

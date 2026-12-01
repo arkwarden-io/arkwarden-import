@@ -50,10 +50,10 @@ func checkRoleAccounts(role string, accounts []string) error {
 
 // RoleARN returns the role an environment's assume_role names in account:
 // an ARN with {account} made account, an ARN as it is, or a role name in
-// the account.
-func RoleARN(role, account string) string {
+// the account, in the partition region is in (see PartitionOfRegion).
+func RoleARN(role, account, region string) string {
 	if strings.HasPrefix(role, "arn:") {
 		return strings.ReplaceAll(role, "{account}", account)
 	}
-	return "arn:aws:iam::" + account + ":role/" + role
+	return "arn:" + PartitionOfRegion(region) + ":iam::" + account + ":role/" + role
 }

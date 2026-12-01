@@ -182,6 +182,11 @@ type Traits struct {
 	// and Azure's /subscriptions/: an account or a region in it is an ID,
 	// where in a name it is only a part of the name.
 	IDSegments []string
+	// CaseInsensitiveIDs start values that identify a resource whatever the
+	// case of their letters, such as Azure's /subscriptions/ resource IDs,
+	// which the cloud returns in different case from one API to the next:
+	// two such values that differ only in case name the same resource.
+	CaseInsensitiveIDs []string
 	// ARNPrefix, if set, starts the ARNs of resources whose IDs may be
 	// other values, which the catalogue's ARNs say how to read, such as
 	// arn:.

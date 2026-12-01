@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/IgnatG/infraharvest/internal/config"
+	"github.com/IgnatG/infraharvest/internal/harvest"
 	"github.com/IgnatG/infraharvest/internal/importer"
 )
 
@@ -41,6 +42,10 @@ func TestAzureArgs(t *testing.T) {
 		{"subscriptions", []string{"--subscriptions=s1,s2"}, nil, []string{"s1", "s2"}, [][]string{{"rg", "s1"}, {"rg", "s2"}}},
 		{"flag", []string{"--azapi"}, nil, nil, [][]string{{"rg", "", "azapi"}}},
 		{"configuration file", []string{"--subscriptions=s1"}, withAzapi, []string{"s1"}, [][]string{{"rg", "s1", "azapi"}}},
+		// A call for each group, repeated or comma-separated, once each
+		// whatever the case, in the order named.
+		{"resource groups", []string{"--resource-group=web,data", "-g", "Web"}, nil, nil, [][]string{{"rg"}, {"web"}, {"data"}}},
+		{"resource groups of subscriptions", []string{"--resource-group=web", "--subscriptions=s1,s2"}, nil, []string{"s1", "s2"}, [][]string{{"rg", "s1"}, {"web", "s1"}, {"rg", "s2"}, {"web", "s2"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			flags := pflag.NewFlagSet("azure", pflag.ContinueOnError)
@@ -99,6 +104,90 @@ func TestAzureSubscriptionsApart(t *testing.T) {
 			options := importer.Options{}
 			check, planner := azureFlags(flags, &options)
 			if err := flags.Parse(append([]string{"--resource-group=rg"}, tc.args...)); err != nil {
+				t.Fatal(err)
+			}
+			options.Layout = tc.layout
+			for name, run := range map[string]func() error{
+				"check": func() error { return check(options) },
+				"plan": func() error {
+					_, err := planner(context.Background(), options)
+					return err
+				},
+			} {
+				got := ""
+				if err := run(); err != nil {
+					got = err.Error()
+				}
+				if got != tc.want {
+					t.Errorf("%s: got %q, want %q", name, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// Each call of --resource-group imports one group, which the importer reads
+// from the call's scope (see harvest.GroupScope): none for the whole
+// subscription.
+func TestAzureCallsNameTheirResourceGroup(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"whole subscription", nil, []string{""}},
+		{"one group", []string{"--resource-group=web"}, []string{"web"}},
+		{"several groups", []string{"-g", "web", "--resource-group=data,ops"}, []string{"web", "data", "ops"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			flags := pflag.NewFlagSet("azure", pflag.ContinueOnError)
+			options := importer.Options{}
+			_, planner := azureFlags(flags, &options)
+			if err := flags.Parse(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			p, err := planner(context.Background(), importer.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, c := range p.calls(options, "") {
+				group := ""
+				if s, ok := c.options.ProviderScope.(harvest.GroupScope); ok {
+					group = s.ScopeGroup()
+				}
+				got = append(got, group)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("groups of the calls: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Several resource groups need {region}, which stands for the group, in the
+// layout, which the check says before anything is listed, and the plan
+// again; one group, or none, needs nothing; an empty name is no group.
+func TestAzureResourceGroupsApart(t *testing.T) {
+	const shared = "{out}/{provider}/{account}/"
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		layout string
+		want   string
+	}{
+		{"none", nil, shared, ""},
+		{"one", []string{"--resource-group=a"}, shared, ""},
+		{"the same group twice", []string{"--resource-group=a,A"}, shared, ""},
+		{"several, by region", []string{"--resource-group=a,b"}, importer.DefaultLayout, ""},
+		{"several, shared", []string{"--resource-group=a,b"}, shared, `--layout "` + shared + `" needs {region} to keep several resource groups apart`},
+		{"empty name", []string{"--resource-group=a,,b"}, importer.DefaultLayout, "--resource-group has an empty name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			flags := pflag.NewFlagSet("azure", pflag.ContinueOnError)
+			options := importer.Options{}
+			check, planner := azureFlags(flags, &options)
+			if err := flags.Parse(tc.args); err != nil {
 				t.Fatal(err)
 			}
 			options.Layout = tc.layout

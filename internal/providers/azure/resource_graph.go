@@ -353,10 +353,12 @@ func graphResources(listed []azlist.AzureResource, cat *catalogue.Catalogue, que
 	owners := listedOwners{groups: managedResourceGroups(listed), osDisks: machineOSDisks(listed)}
 	attributes := make([]map[string]string, len(listed))
 	mapped := make([][]harvest.Resource, len(listed))
+	inside := make([][]harvest.Resource, len(listed))
 	var lookups []int
 	for i, res := range listed {
 		id := res.Id.String()
 		attributes[i] = graphAttributes(res, owners)
+		inside[i] = propertyResources(res, attributes[i])
 		switch types := cat.FromInventory(res.Id.TypeString(), id); len(types) {
 		case 0:
 		case 1:
@@ -385,8 +387,9 @@ func graphResources(listed []azlist.AzureResource, cat *catalogue.Catalogue, que
 		mapped[i] = m.records(id, attributes[i])
 	})
 	var resources []harvest.Resource
-	for _, records := range mapped {
+	for i, records := range mapped {
 		resources = append(resources, records...)
+		resources = append(resources, inside[i]...)
 	}
 	return resources
 }

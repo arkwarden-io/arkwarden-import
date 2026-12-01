@@ -36,6 +36,7 @@ func ForType(typ string) *Catalogue {
 // change nothing.
 var builtinOnly = map[string]func(*Entry) bool{
 	"blocks_as_list":     func(e *Entry) bool { return e.BlocksAsList != nil },
+	"canonical_case":     func(e *Entry) bool { return len(e.CanonicalCase) > 0 },
 	"container":          func(e *Entry) bool { return e.Container != nil },
 	"derived_identity":   func(e *Entry) bool { return e.DerivedIdentity != nil },
 	"lookups":            func(e *Entry) bool { return len(e.Lookups) > 0 },
@@ -155,6 +156,7 @@ func copyGeneration(copied, e *Entry) {
 		}
 	}
 	copied.RootLookup = clonePointer(e.RootLookup)
+	copied.CanonicalCase = cloneLists(e.CanonicalCase)
 }
 
 // BlocksAsList is a type's nested block that only names an element of a
@@ -268,6 +270,16 @@ func (c *Catalogue) DerivedIdentity(typ string) ([]IdentityPart, bool) {
 		parts[i] = IdentityPart{Text: p.text, Attribute: p.field}
 	}
 	return parts, true
+}
+
+// CanonicalCase returns the spellings of the string arguments of typ whose
+// values the provider only validates in one case, by argument: a value
+// that differs from one of an argument's only in case is that spelling.
+func (c *Catalogue) CanonicalCase(typ string) map[string][]string {
+	if e, ok := c.entries[typ]; ok {
+		return e.CanonicalCase
+	}
+	return nil
 }
 
 // UnstableIDSuffix returns the text that starts the part of the import

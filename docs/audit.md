@@ -149,7 +149,7 @@ jq -r '.excluded[]? | select(.owner == "cloudformation" or .owner == "other_tool
 
 ## Limits
 
-- Only what infraharvest lists is audited: the services it has (`infraharvest services <provider>`, and the [services reference](reference/services.md)), and the types its catalogue maps. Some types aren't listed at all, such as Google Cloud's bucket IAM policies and notifications ([Types that aren't listed](google.md#types-that-arent-listed)) or Azure's storage blobs. Resources inside a resource, such as S3 objects, table rows or secrets' values, are never read.
+- Only what infraharvest lists is audited: the services it has (`infraharvest services <provider>`, and the [services reference](reference/services.md)), and the types its catalogue maps. Some types aren't listed at all, such as Google Cloud's bucket notifications ([Types that aren't listed](google.md#types-that-arent-listed)) or Azure's storage blobs. Resources inside a resource, such as S3 objects, table rows or secrets' values, are never read.
 - `discover` lists only the types Terraform can import; the import's report counts the others as not importable.
 - `discover` reads tags only for some types: on AWS, those the Resource Groups Tagging API returns, which leaves out IAM roles and users. A resource whose owner tag it can't read shows as `include: true`. The import reads the tags in the configuration Terraform generates, and counts such resources as managed.
 - `--managed-state` knows only the states it reads. Resources in a state it isn't pointed at, such as another bucket or account, a laptop's local state or a workspace the pattern misses, show as not managed.

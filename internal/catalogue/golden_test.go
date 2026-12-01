@@ -119,7 +119,7 @@ func TestGoldenInputsHaveEntries(t *testing.T) {
 func needsGolden(c *catalogue.Catalogue, typ string) bool {
 	e, _ := c.Entry(typ)
 	return len(e.ImportID) > 0 || e.NotImportable != "" || len(e.Skip) > 0 || len(e.Children) > 0 ||
-		e.DataSource != nil || len(e.Omit) > 0 || len(e.Defaults) > 0 || len(e.StateOnly) > 0 || len(e.ProviderVersions) > 0 || len(e.KeepEmpty) > 0 || e.Placeholder != nil || e.Lifecycle != nil || slices.Contains(alwaysGolden, typ)
+		e.DataSource != nil || len(e.Omit) > 0 || len(e.CanonicalCase) > 0 || len(e.Defaults) > 0 || len(e.StateOnly) > 0 || len(e.ProviderVersions) > 0 || len(e.KeepEmpty) > 0 || e.Placeholder != nil || e.Lifecycle != nil || slices.Contains(alwaysGolden, typ)
 }
 
 func renderGolden(t *testing.T, c *catalogue.Catalogue, typ, input string) []byte {
@@ -268,7 +268,9 @@ func omitted(t *testing.T, path string, omit map[string][]string) []byte {
 		t.Fatal(err)
 	}
 	result := content
-	if engine.OmitArguments(f, omit) {
+	// Omitting first, as the engine does (see generatedAnnotations).
+	changed := engine.OmitArguments(f, omit)
+	if engine.CanonicalizeCase(f) || changed {
 		// As the engine saves it.
 		result = bytes.TrimLeft(hclwrite.Format(f.Edit().Bytes()), "\n")
 	}

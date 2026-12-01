@@ -165,9 +165,9 @@ func (p *Provider) Tags(ctx context.Context, resources []harvest.Resource) (map[
 	if err != nil {
 		return nil, err
 	}
-	if p.region == GlobalPseudoRegion {
+	if IsGlobalRegion(p.region) {
 		config = config.Copy()
-		config.Region = "us-east-1"
+		config.Region = HomeRegionOf(p.region)
 	}
 	client := resourcegroupstaggingapi.NewFromConfig(config)
 	index := newTagIndex(cat)

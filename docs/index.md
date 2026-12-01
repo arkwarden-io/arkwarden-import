@@ -24,6 +24,8 @@ AWS, Azure and Google Cloud are the supported providers: inventory APIs, the cat
 
 ## infraharvest and Terraform's own import
 
+For Terraformer, terracognita, aztfexport, Former2 and `gcloud` bulk-export too, see the [comparison](compare.md).
+
 Terraform 1.14 and later can find resources itself: [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) runs the `list` blocks of a `.tfquery.hcl` file against the resource types whose provider has a list resource, and with `-generate-config-out` writes an `import` and a `resource` block for each result. HCP Terraform's Search & Import puts a UI on this and, in preview, shows policy results before the import. Both write each resource's arguments as literal values, as `plan -generate-config-out` does.
 
 | Use | When |

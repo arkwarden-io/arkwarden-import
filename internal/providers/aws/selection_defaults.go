@@ -84,7 +84,7 @@ func (p *Provider) ExcludedByDefault(ctx context.Context, resources []harvest.Re
 	sharedErr := p.excludeShared(ctx, config, resources, excluded)
 	targetsErr := p.excludeRegisteredTargets(ctx, config, resources, excluded)
 	stacksErr = errors.Join(stacksErr, sharedErr, targetsErr)
-	if !network || p.region == GlobalPseudoRegion {
+	if !network || IsGlobalRegion(p.region) {
 		return excluded, stacksErr
 	}
 	defaults, err := p.defaultNetwork(ctx, config, resources)

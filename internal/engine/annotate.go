@@ -80,6 +80,9 @@ func generatedAnnotations(imports []rootfile.Import, opts Options, hints schemaH
 		{name: "arguments left out", replan: true, edit: func(f *hclfile.File) (bool, error) {
 			return OmitArguments(f, omit), nil
 		}},
+		{name: "case canonicalised", replan: true, edit: func(f *hclfile.File) (bool, error) {
+			return CanonicalizeCase(f), nil
+		}},
 		{name: "placeholders set", replan: true, edit: func(f *hclfile.File) (bool, error) {
 			return setPlaceholders(f, opts.Placeholders), nil
 		}},

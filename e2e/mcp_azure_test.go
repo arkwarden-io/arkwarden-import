@@ -34,7 +34,7 @@ func TestAzureMCP(t *testing.T) {
 		asked = append(asked, req.Params.Message)
 		return &mcp.ElicitResult{Action: "accept"}, nil
 	})
-	scope := map[string]any{"provider": "azure", "resource_group": azureResourceGroup, "services": azureServices, "selection": "selection.yaml"}
+	scope := map[string]any{"provider": "azure", "resource_groups": []string{azureResourceGroup}, "services": azureServices, "selection": "selection.yaml"}
 
 	var summary mcpserver.SelectionSummary
 	callTool(e.ctx, t, session, "discover", scope, &summary)
@@ -56,7 +56,7 @@ func TestAzureMCP(t *testing.T) {
 	}
 
 	var imported mcpserver.ImportResult
-	importArgs := map[string]any{"provider": "azure", "resource_group": azureResourceGroup, "services": azureServices, "selection": "selection.yaml", "out": "generated", "engine": e.engineName}
+	importArgs := map[string]any{"provider": "azure", "resource_groups": []string{azureResourceGroup}, "services": azureServices, "selection": "selection.yaml", "out": "generated", "engine": e.engineName}
 	callTool(e.ctx, t, session, "import", importArgs, &imported)
 	reads := "resource group " + azureResourceGroup + " of the azure subscription of ARM_SUBSCRIPTION_ID (" + strings.Join(azureServices, ", ") + ")"
 	if len(asked) != 1 || !strings.Contains(asked[0], reads) {

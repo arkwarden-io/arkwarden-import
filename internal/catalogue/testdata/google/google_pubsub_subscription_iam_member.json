@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "projects/acme-prod/subscriptions/orders-worker roles/pubsub.subscriber serviceAccount:worker@acme-prod.iam.gserviceaccount.com", "name": "orders-worker_worker_pubsub_subscriber", "attributes": {"project": "acme-prod", "role": "roles/pubsub.subscriber", "member": "serviceAccount:worker@acme-prod.iam.gserviceaccount.com", "subscription": "orders-worker", "resource_name": "orders-worker"}},
+  {"id": "projects/acme-prod/subscriptions/gcf-fn-europe-west2-orders roles/pubsub.subscriber serviceAccount:worker@acme-prod.iam.gserviceaccount.com", "name": "gcf-fn-europe-west2-orders_worker_pubsub_subscriber", "attributes": {"project": "acme-prod", "role": "roles/pubsub.subscriber", "member": "serviceAccount:worker@acme-prod.iam.gserviceaccount.com", "subscription": "gcf-fn-europe-west2-orders", "resource_name": "gcf-fn-europe-west2-orders"}}
+]}

@@ -208,8 +208,9 @@ func describeScope(flags map[string][]string) string {
 	return text
 }
 
-// ProviderBlock returns the provider "aws" block: the region, us-east-1
-// for the global services and, for ProfileRegion, the region the listing
+// ProviderBlock returns the provider "aws" block: the region, the home
+// region of the partition (us-east-1 for the commercial one) for the
+// global services and, for ProfileRegion, the region the listing
 // resolved; the account the import covers, as the only one of
 // allowed_account_ids, so that a later plan with other credentials fails
 // rather than reading another account's resources; and the role to assume,
@@ -219,13 +220,13 @@ func describeScope(flags map[string][]string) string {
 // region as the listing did.
 func (p Provider) ProviderBlock() map[string]interface{} {
 	config := map[string]interface{}{}
-	switch p.region {
-	case ProfileRegion:
+	switch {
+	case p.region == ProfileRegion:
 		if p.resolvedRegion != "" {
 			config["region"] = p.resolvedRegion
 		}
-	case GlobalPseudoRegion:
-		config["region"] = GlobalHomeRegion
+	case IsGlobalRegion(p.region):
+		config["region"] = HomeRegionOf(p.region)
 	default:
 		config["region"] = p.region
 	}

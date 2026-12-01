@@ -48,7 +48,7 @@ The import covers the subscription `ARM_SUBSCRIPTION_ID` names, unless one of th
 
 Each subscription goes into roots of its own, so with several, a custom `--layout` must contain `{account}`. `--parallel` imports that many subscriptions at once, each with its own Terraform (see [Running in parallel](usage.md#running-in-parallel)), and a subscription that fails is reported while the run goes on to the next.
 
-`--resource-group` (`-g`) narrows the import to one resource group. Resources of a subscription span locations, so roots are split by resource group rather than by region: `<out>/azure/<subscription>/<resource group>/`, or `.../<subscription>/all/` for the whole subscription.
+`--resource-group` (`-g`) narrows the import to some of the subscription's resource groups: name one, repeat the flag or separate several with commas (`-g web,data`), each group once, whatever the case of its name. Resources of a subscription span locations, so roots are split by resource group rather than by region: `<out>/azure/<subscription>/<resource group>/`, or `.../<subscription>/all/` for the whole subscription. Several groups are each listed and generated into a root of their own, so a `--layout` needs `{region}`, which stands for the group, as the default one has.
 
 ```sh
 infraharvest import azure --management-group platform --services=resource_graph --all --parallel 2
@@ -65,6 +65,30 @@ Some resources are left out by the default selection, with the reason: those ano
 The types are those the current `azurerm` provider has, such as `azurerm_linux_virtual_machine` and `azurerm_windows_virtual_machine` rather than `azurerm_virtual_machine`, and `azurerm_mssql_*` rather than `azurerm_sql_*`. Storage blobs and Synapse managed private endpoints, which only their data-plane APIs list, aren't imported.
 
 Routes, subnets and network security rules are imported as resources of their own (`azurerm_route`, `azurerm_subnet`, `azurerm_network_security_rule`), as azurerm recommends, so route tables, virtual networks and network security groups are generated without their inline `route`, `subnet` and `security_rule`: inline, both would manage the same settings and undo each other on every apply.
+
+## Resources azurerm models apart from their owner
+
+Some azurerm types stand for a part of another resource that Resource Manager has no list for. They are read from the properties Resource Graph returned the owner with, so they take no request:
+
+- **Network interface and network security group:** an interface listed with a group is imported with `azurerm_network_interface_security_group_association`, which aztft finds from the interface's properties. The same goes for the associations of subnets, which the `subnet` service lists too.
+- **Azure Firewall rule collections:** `azurerm_firewall_application_rule_collection`, `azurerm_firewall_network_rule_collection` and `azurerm_firewall_nat_rule_collection` for each classic collection a firewall holds, imported by the collection's ID. A firewall with a firewall policy holds its rules in the policy's rule collection groups instead.
+- **Key Vault access policies:** `azurerm_key_vault_access_policy`, one for each policy of a vault that doesn't authorise through Azure RBAC, imported by the vault's ID, the object ID and the application ID, if any. The provider can't manage a vault's policies inline, in `access_policy` blocks, and through these resources at once, so the import picks the resources, as the provider's guidance for a vault whose policies other configurations add to: the vault is generated without its `access_policy`, which is optional and computed, so it keeps its policies. Leave the access policies out of the selection and the vault still keeps them in Azure, but the configuration no longer says what they are.
+- **Built-in API Management subscription:** the all-access `master` subscription Azure creates with every service is left out by default, with the reason, as it can't be imported.
+
+Not imported, and why:
+
+| Type | Why |
+|---|---|
+| `azurerm_monitor_data_collection_rule_association` | Resource Graph doesn't list them. They are extension resources of the virtual machine (or other resource) they are on, so finding them takes one request for each resource, or one for each data collection rule, which isn't read from what was listed. aztft maps one by its ID, so an `import` block of your own with it works. |
+
+The other types aztfexport's users asked for, `azurerm_redis_cache`, `azurerm_api_management` and `azurerm_mssql_elasticpool`, are listed by Resource Graph or as children of the server, and aztft maps them from their IDs, so there is nothing to add: the unit tests keep that matrix, and the Azure sandbox is where an import of each is proved.
+
+## Casing
+
+Azure returns the letters of a resource ID in the case the API of the moment, or the resource's creator, wrote them (`resourcegroups` for `resourceGroups`, a group's name in capitals), and takes enum values such as a security rule's protocol in any case, while azurerm validates them in one. Two things follow:
+
+- **References:** a literal ID that names a resource of the root in other letters than the root's own still becomes a reference (`network_security_group_id = azurerm_network_security_group.web.id`). The plan checks each such edit, as it does every reference, and takes it back for a resource where the provider shows the difference in case as a change.
+- **Enum values:** the catalogue's `canonical_case` lists the spellings of the arguments azurerm validates in one case: a security rule's `protocol` (`Tcp`, `Udp`, `Icmp`, `Esp`, `Ah`, `*`), `access` and `direction`, and a route's `next_hop_type`. A value that differs from one only in case is written as the spelling, so that a rule created with `tcp` still validates. Where Azure keeps the lower-case value, the plan may then show an update to the spelling, in place, which the verification gate reports like any other.
 
 ## Role assignments
 
@@ -88,7 +112,7 @@ In the [configuration file](configuration.md) it is `azapi: true` under `provide
 - The API version is the newest stable one of the type, from Resource Manager's providers API: one request per resource provider namespace the azapi resources belong to, such as `Microsoft.Easm`, made once for the run (for every subscription of a cloud) and only when there is one, through the subscription's rate limit. The import ID is the resource's Azure ID with `?api-version=<version>`, and the configuration pins the same version in `type`, as `type = "<Azure type>@<version>"`. A type with only preview versions, or whose namespace can't be read, is imported by its ID alone, which has azapi choose the newest version its built-in Azure schemas have (trying the two before it if Resource Manager refuses that one), and the log says so. Where Terraform rejects the import by that version, or the configuration it generates (as for a version azapi's schemas don't have, such as one newer than the azapi release, which gives a `body` with everything Azure returns, rejected next to `location` and `tags`), the resource is imported again by its ID alone, with azapi's version, in one more plan, and the log says so. The API version isn't part of what tells the resource apart: with a newer stable version, the same resource keeps its root and its label, `--incremental` doesn't add it again, and `--regenerate` needs no moved block for it; its import block takes the new version.
 - The configuration is what azapi reads back: `name`, `parent_id`, `location`, `tags` and `identity` as arguments, and in `body`, an HCL object, only the properties its schemas say can be set, not those Azure sets itself, such as `provisioningState`. azapi's own settings at their defaults (`ignore_casing`, `ignore_missing_property`, `ignore_null_property`, `schema_validation_enabled`) are left out, from the `azapi` catalogue. `parent_id`, and IDs in `body`, refer to the resources of the root, or of the other roots, they name, as azurerm arguments do.
 - Resource Manager leaves secrets, such as passwords and keys, out of what it returns, so `body` has none, and azapi ignores the properties Azure doesn't return, which keeps the plan clean; set them with `sensitive_body` before you change them. A secret it does return goes into a sensitive variable, as for any resource.
-- A type whose schemas azapi doesn't have, or that it can't import, fails its import: the resource is left out, in `rejected.hcl`, with the error, and the report lists it, as any resource Terraform can't import or generate valid configuration for. One that imports but doesn't plan clean fails the root's plan check, as any resource would (see [Verification gate](output.md#verification-gate)).
+- A type whose schemas azapi doesn't have, or that it can't import, fails its import: the resource is left out, in `rejected.hcl`, with the error, and the report lists it, as any resource Terraform can't import or generate valid configuration for (see [Provider errors](provider-errors.md)). One that imports but doesn't plan clean fails the root's plan check, as any resource would (see [Verification gate](output.md#verification-gate)).
 - A root with an `azapi_resource` requires `Azure/azapi`, pinned to its newest release line (such as `~> 2.13`), and configures it for the same subscription and cloud as azurerm; a root without one has no azapi provider.
 
 Wherever the output names types, in the selection file, the report and the README's table of what the root imports, these resources are `azapi_resource`, which says they came through azapi, and the log says how many did.

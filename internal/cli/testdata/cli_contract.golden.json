@@ -613,8 +613,8 @@
       {
         "name": "resource-group",
         "shorthand": "g",
-        "type": "string",
-        "default": "",
+        "type": "stringSlice",
+        "default": "[]",
         "persistent": true
       },
       {
@@ -1728,8 +1728,8 @@
       {
         "name": "resource-group",
         "shorthand": "g",
-        "type": "string",
-        "default": "",
+        "type": "stringSlice",
+        "default": "[]",
         "persistent": true
       },
       {

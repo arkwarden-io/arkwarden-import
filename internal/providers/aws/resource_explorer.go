@@ -139,10 +139,10 @@ func (x *explorerRegion) load(svc *Service) string {
 	if err != nil {
 		return err.Error()
 	}
-	switch x.region {
-	case GlobalPseudoRegion:
+	switch {
+	case IsGlobalRegion(x.region):
 		return "global services aren't filtered"
-	case ProfileRegion:
+	case x.region == ProfileRegion:
 		x.region = cfg.Region
 	}
 	x.client = resourceexplorer2.NewFromConfig(cfg)

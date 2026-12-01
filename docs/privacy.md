@@ -8,7 +8,8 @@ A run connects only to what it needs, with the credentials you give it:
 
 - **Your clouds' APIs**, to list and read the resources it imports: AWS, Azure Resource Manager and Resource Graph, and Google Cloud's APIs and Cloud Asset Inventory. The [permission templates](permissions.md) grant read access alone.
 - **The Terraform or OpenTofu it runs.** `terraform init` downloads providers and modules from their registries (registry.terraform.io, registry.opentofu.org) and from the module sources a root names, as it does for any configuration. infraharvest sets `CHECKPOINT_DISABLE=1` for the Terraform it runs, unless you set it yourself, so Terraform doesn't send HashiCorp its version and platform at each start.
-- **HashiCorp's release site** (releases.hashicorp.com), only when a run uses Terraform and finds none new enough on `PATH` or in its cache, to download the latest release, checked against HashiCorp's signed checksums. OpenTofu is never downloaded: it must be installed.
+- **HashiCorp's release site** (releases.hashicorp.com), only when a run uses Terraform and finds none new enough on `PATH` or in its cache, to download the latest release, checked against HashiCorp's signed checksums.
+- **OpenTofu's release site** (get.opentofu.org, for the list of releases, and github.com, for the files), only when a run uses `--engine=tofu` and finds no OpenTofu new enough on `PATH` or in its cache, to download the latest release. infraharvest checks the list of checksums against the OpenTofu project's signing key, which it holds, and the archive against the list.
 - **The state you point it at**, with `--managed-state` or `infraharvest drift`: an S3, Blob Storage or Cloud Storage backend, or HCP Terraform with the token `terraform login` saved (see [Choosing what to import](usage.md#choosing-what-to-import)).
 
 ## What it writes

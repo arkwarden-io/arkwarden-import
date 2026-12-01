@@ -25,10 +25,10 @@ func (p *Provider) Scope(ctx context.Context) (account, region string, err error
 		return "", "", fmt.Errorf("find the AWS account: %w", err)
 	}
 	region = p.region
-	switch region {
-	case GlobalPseudoRegion:
+	switch {
+	case IsGlobalRegion(region):
 		region = "global"
-	case ProfileRegion:
+	case region == ProfileRegion:
 		region = config.Region
 		p.resolvedRegion = config.Region
 	}
@@ -94,9 +94,9 @@ func (*Provider) QueryConfig() map[string]string {
 // InQueryScope keeps, of what Terraform's list resources return, the
 // resources whose identity has a region in a region's import, and those
 // whose identity has none, such as an IAM role's, in the global one: its
-// provider block names us-east-1, whose regional resources that region's
+// provider block names the partition's home region, whose regional resources that region's
 // own import takes, as the other listers have it.
 func (p *Provider) InQueryScope(identity map[string]string) bool {
 	_, regional := identity["region"]
-	return regional != (p.region == GlobalPseudoRegion)
+	return regional != IsGlobalRegion(p.region)
 }

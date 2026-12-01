@@ -50,7 +50,7 @@ func currentVersionInfo() versionInfo {
 		Cloud:   providers.Names(),
 		EngineSupport: map[string]engineSupport{
 			"terraform": {Minimum: tfrun.TerraformBinary.Minimum.String(), Tested: tfrun.TerraformBinary.Tested.String()},
-			"opentofu":  {Minimum: tfrun.TofuBinary.Minimum.String()},
+			"opentofu":  {Minimum: tfrun.TofuBinary.Minimum.String(), Tested: tfrun.TofuBinary.Tested.String()},
 		},
 		Contract: version.Contract,
 		Commit:   version.Commit(),

@@ -17,15 +17,15 @@ import (
 // require MaxResults, and 60 is the largest every one of them accepts.
 const cognitoPageSize = 60
 
-// CognitoLister lists the region's Cognito identity pools, user pools
-// and user pool clients.
+// CognitoLister lists the region's Cognito identity pools, user pools,
+// user pool clients and user pool domains.
 type CognitoLister struct {
 	Service
 }
 
 // List records the identity pools, then the user pools, then the
-// clients of each user pool in the order the pools were listed. A user
-// pool whose clients can't be read keeps those read before the failure,
+// clients and domain of each user pool in the order the pools were listed.
+// A user pool whose parts can't be read keeps those read before the failure,
 // and the failure makes the listing partial (see harvest.Parts); a pool
 // deleted since it was listed is left out. Any other error stops the listing
 // and is returned.
@@ -46,19 +46,57 @@ func (g *CognitoLister) list() error {
 	if err != nil {
 		return err
 	}
-	// A call per pool, for clients the import may not keep.
-	if !g.Wants("aws_cognito_user_pool_client") {
-		return nil
-	}
+	// A call per pool for each of its parts, for those the import may not
+	// keep.
+	clients := g.Wants("aws_cognito_user_pool_client")
+	domains := g.Wants("aws_cognito_user_pool_domain")
 	var parts harvest.Parts
 	for _, poolID := range poolIDs {
-		from := len(g.Resources)
-		err := g.listCognitoUserPoolClients(idp, poolID)
-		if !dropRecorded(&g.Resources, "aws_cognito_user_pool", poolID, from, err) {
-			parts.Add(awsCodes, "the clients of user pool "+poolID, err)
+		if clients {
+			from := len(g.Resources)
+			err := g.listCognitoUserPoolClients(idp, poolID)
+			if !dropRecorded(&g.Resources, "aws_cognito_user_pool", poolID, from, err) {
+				parts.Add(awsCodes, "the clients of user pool "+poolID, err)
+			}
+		}
+		if domains {
+			from := len(g.Resources)
+			err := g.listCognitoUserPoolDomain(idp, poolID)
+			if !dropRecorded(&g.Resources, "aws_cognito_user_pool", poolID, from, err) {
+				parts.Add(awsCodes, "the domain of user pool "+poolID, err)
+			}
 		}
 	}
 	return parts.Err()
+}
+
+// listCognitoUserPoolDomain records the domain of one user pool, if it has
+// one, by the domain: its custom domain, or else the prefix of the domain
+// Cognito hosts, which is what Terraform imports it by. A pool's domain is
+// only in its description: no call lists them. The pool's ID is its
+// user_pool_id.
+func (g *CognitoLister) listCognitoUserPoolDomain(client *cognitoidentityprovider.Client, poolID string) error {
+	out, err := client.DescribeUserPool(g.Context(), &cognitoidentityprovider.DescribeUserPoolInput{UserPoolId: aws.String(poolID)})
+	if err != nil {
+		return err
+	}
+	if out.UserPool == nil {
+		return nil
+	}
+	domain := aws.ToString(out.UserPool.CustomDomain)
+	if domain == "" {
+		domain = aws.ToString(out.UserPool.Domain)
+	}
+	if domain == "" {
+		return nil
+	}
+	g.Resources = append(g.Resources, harvest.Record(
+		domain,
+		domain,
+		"aws_cognito_user_pool_domain",
+		"aws",
+		map[string]string{"user_pool_id": poolID}))
+	return nil
 }
 
 // listCognitoIdentityPools records each identity pool by ID, named

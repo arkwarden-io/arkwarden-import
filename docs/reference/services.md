@@ -8,7 +8,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## AWS
 
-`infraharvest import aws` has 97 services, and 4 opt-in.
+`infraharvest import aws` has 102 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -18,6 +18,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `api_gateway` | `aws_api_gateway_api_key`, `aws_api_gateway_authorizer`, `aws_api_gateway_deployment`, `aws_api_gateway_documentation_part`, `aws_api_gateway_gateway_response`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_model`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_api_gateway_stage`, `aws_api_gateway_usage_plan`, `aws_api_gateway_vpc_link` |
 | `api_gatewayv2` | `aws_apigatewayv2_api`, `aws_apigatewayv2_authorizer`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_model`, `aws_apigatewayv2_route`, `aws_apigatewayv2_route_response`, `aws_apigatewayv2_stage`, `aws_apigatewayv2_vpc_link` |
 | `appconfig` | `aws_appconfig_application` |
+| `appflow` | `aws_appflow_flow` |
 | `appsync` | `aws_appsync_graphql_api` |
 | `athena` | `aws_athena_workgroup` |
 | `auto_scaling` | `aws_autoscaling_group`, `aws_launch_configuration`, `aws_launch_template` |
@@ -35,7 +36,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `codecommit` | `aws_codecommit_approval_rule_template`, `aws_codecommit_repository` |
 | `codedeploy` | `aws_codedeploy_app` |
 | `codepipeline` | `aws_codepipeline`, `aws_codepipeline_webhook` |
-| `cognito` | `aws_cognito_identity_pool`, `aws_cognito_user_pool`, `aws_cognito_user_pool_client` |
+| `cognito` | `aws_cognito_identity_pool`, `aws_cognito_user_pool`, `aws_cognito_user_pool_client`, `aws_cognito_user_pool_domain` |
 | `config` | `aws_config_config_rule`, `aws_config_configuration_recorder`, `aws_config_delivery_channel` |
 | `customer_gateway` | `aws_customer_gateway` |
 | `datapipeline` | `aws_datapipeline_pipeline` |
@@ -69,6 +70,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `kinesis` | `aws_kinesis_stream` |
 | `kms` | `aws_kms_alias`, `aws_kms_external_key`, `aws_kms_grant`, `aws_kms_key`, `aws_kms_replica_external_key`, `aws_kms_replica_key` |
 | `lambda` | `aws_lambda_event_source_mapping`, `aws_lambda_function`, `aws_lambda_function_event_invoke_config`, `aws_lambda_layer_version`, `aws_lambda_permission` |
+| `lex` | `aws_lexv2models_bot` |
 | `logs` | `aws_cloudwatch_log_group` |
 | `media_package` | `aws_media_package_channel` |
 | `medialive` | `aws_medialive_channel`, `aws_medialive_input`, `aws_medialive_input_security_group` |
@@ -76,6 +78,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `msk` | `aws_msk_cluster` |
 | `nacl` | `aws_default_network_acl`, `aws_network_acl` |
 | `nat` | `aws_nat_gateway` |
+| `networkfirewall` | `aws_networkfirewall_rule_group` |
 | `organization` | `aws_organizations_account`, `aws_organizations_organization`, `aws_organizations_organizational_unit`, `aws_organizations_policy`, `aws_organizations_policy_attachment` |
 | `pipes` | `aws_pipes_pipe` |
 | `placement_group` | `aws_placement_group` |
@@ -86,6 +89,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `route53resolver` | `aws_route53_resolver_endpoint`, `aws_route53_resolver_rule` |
 | `route_table` | `aws_main_route_table_association`, `aws_route_table`, `aws_route_table_association` |
 | `s3` | `aws_s3_bucket`, `aws_s3_bucket_accelerate_configuration`, `aws_s3_bucket_cors_configuration`, `aws_s3_bucket_intelligent_tiering_configuration`, `aws_s3_bucket_inventory`, `aws_s3_bucket_lifecycle_configuration`, `aws_s3_bucket_logging`, `aws_s3_bucket_metric`, `aws_s3_bucket_notification`, `aws_s3_bucket_object_lock_configuration`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_replication_configuration`, `aws_s3_bucket_request_payment_configuration`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration` |
+| `sagemaker` | `aws_sagemaker_domain` |
 | `scheduler` | `aws_scheduler_schedule_group` |
 | `secretsmanager` | `aws_secretsmanager_secret` |
 | `securityhub` | `aws_securityhub_account`, `aws_securityhub_member`, `aws_securityhub_standards_subscription` |
@@ -96,6 +100,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `sns` | `aws_sns_topic`, `aws_sns_topic_subscription` |
 | `sqs` | `aws_sqs_queue` |
 | `ssm` | `aws_ssm_parameter` |
+| `ssm_association` | `aws_ssm_association` |
 | `subnet` | `aws_subnet` |
 | `swf` | `aws_swf_domain` |
 | `synthetics` | `aws_synthetics_canary` |
@@ -121,7 +126,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | Service | Terraform types |
 |---|---|
 | `management_lock` | `azurerm_management_lock` |
-| `resource_graph` | `azurerm_container_registry_scope_map`, `azurerm_eventhub_consumer_group`, `azurerm_eventhub_namespace_authorization_rule`, `azurerm_key_vault`, `azurerm_linux_virtual_machine`, `azurerm_log_analytics_datasource_windows_event`, `azurerm_log_analytics_datasource_windows_performance_counter`, `azurerm_log_analytics_saved_search`, `azurerm_log_analytics_solution`, `azurerm_log_analytics_workspace`, `azurerm_log_analytics_workspace_table_custom_log`, `azurerm_log_analytics_workspace_table_microsoft`, `azurerm_managed_disk`, `azurerm_monitor_action_group`, `azurerm_monitor_alert_prometheus_rule_group`, `azurerm_monitor_data_collection_endpoint`, `azurerm_monitor_data_collection_rule`, `azurerm_monitor_smart_detector_alert_rule`, `azurerm_mysql_flexible_server_configuration`, `azurerm_network_interface`, `azurerm_network_security_group`, `azurerm_network_watcher`, `azurerm_postgresql_flexible_server`, `azurerm_postgresql_flexible_server_configuration`, `azurerm_resource_group`, `azurerm_route_table`, `azurerm_servicebus_namespace_authorization_rule`, `azurerm_servicebus_queue`, `azurerm_storage_account`, `azurerm_storage_account_queue_properties`, `azurerm_storage_account_table_properties`, `azurerm_storage_container`, `azurerm_subnet`, `azurerm_virtual_machine_extension`, `azurerm_virtual_network`, `azurerm_windows_virtual_machine` |
+| `resource_graph` | `azurerm_api_management_subscription`, `azurerm_container_registry_scope_map`, `azurerm_eventhub_consumer_group`, `azurerm_eventhub_namespace_authorization_rule`, `azurerm_firewall_application_rule_collection`, `azurerm_firewall_nat_rule_collection`, `azurerm_firewall_network_rule_collection`, `azurerm_key_vault`, `azurerm_key_vault_access_policy`, `azurerm_linux_virtual_machine`, `azurerm_log_analytics_datasource_windows_event`, `azurerm_log_analytics_datasource_windows_performance_counter`, `azurerm_log_analytics_saved_search`, `azurerm_log_analytics_solution`, `azurerm_log_analytics_workspace`, `azurerm_log_analytics_workspace_table_custom_log`, `azurerm_log_analytics_workspace_table_microsoft`, `azurerm_managed_disk`, `azurerm_monitor_action_group`, `azurerm_monitor_alert_prometheus_rule_group`, `azurerm_monitor_data_collection_endpoint`, `azurerm_monitor_data_collection_rule`, `azurerm_monitor_smart_detector_alert_rule`, `azurerm_mysql_flexible_server_configuration`, `azurerm_network_interface`, `azurerm_network_security_group`, `azurerm_network_security_rule`, `azurerm_network_watcher`, `azurerm_postgresql_flexible_server`, `azurerm_postgresql_flexible_server_configuration`, `azurerm_resource_group`, `azurerm_route`, `azurerm_route_table`, `azurerm_servicebus_namespace_authorization_rule`, `azurerm_servicebus_queue`, `azurerm_storage_account`, `azurerm_storage_account_queue_properties`, `azurerm_storage_account_table_properties`, `azurerm_storage_container`, `azurerm_subnet`, `azurerm_virtual_machine_extension`, `azurerm_virtual_network`, `azurerm_windows_virtual_machine` |
 | `role_assignment` | `azurerm_role_assignment`, `azurerm_role_definition` |
 | `security_center_contact` | `azurerm_security_center_contact` |
 | `security_center_subscription_pricing` | `azurerm_security_center_subscription_pricing` |
@@ -141,9 +146,9 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 | Service | Terraform types |
 |---|---|
-| `cloud_asset` | `google_artifact_registry_repository`, `google_bigquery_dataset`, `google_bigquery_table`, `google_cloud_run_v2_service`, `google_cloud_tasks_queue`, `google_cloudbuild_trigger`, `google_cloudfunctions2_function`, `google_cloudfunctions_function`, `google_compute_address`, `google_compute_autoscaler`, `google_compute_backend_bucket`, `google_compute_backend_service`, `google_compute_disk`, `google_compute_external_vpn_gateway`, `google_compute_firewall`, `google_compute_forwarding_rule`, `google_compute_global_address`, `google_compute_global_forwarding_rule`, `google_compute_global_network_endpoint_group`, `google_compute_ha_vpn_gateway`, `google_compute_health_check`, `google_compute_http_health_check`, `google_compute_https_health_check`, `google_compute_image`, `google_compute_instance`, `google_compute_instance_group`, `google_compute_instance_group_manager`, `google_compute_instance_template`, `google_compute_interconnect_attachment`, `google_compute_network`, `google_compute_network_endpoint_group`, `google_compute_node_group`, `google_compute_node_template`, `google_compute_packet_mirroring`, `google_compute_region_autoscaler`, `google_compute_region_backend_service`, `google_compute_region_disk`, `google_compute_region_health_check`, `google_compute_region_instance_group_manager`, `google_compute_region_instance_template`, `google_compute_region_network_endpoint_group`, `google_compute_region_security_policy`, `google_compute_region_ssl_policy`, `google_compute_region_target_http_proxy`, `google_compute_region_target_https_proxy`, `google_compute_region_target_tcp_proxy`, `google_compute_region_url_map`, `google_compute_reservation`, `google_compute_resource_policy`, `google_compute_route`, `google_compute_router`, `google_compute_security_policy`, `google_compute_snapshot`, `google_compute_ssl_policy`, `google_compute_subnetwork`, `google_compute_target_http_proxy`, `google_compute_target_https_proxy`, `google_compute_target_instance`, `google_compute_target_pool`, `google_compute_target_ssl_proxy`, `google_compute_target_tcp_proxy`, `google_compute_url_map`, `google_compute_vpn_gateway`, `google_compute_vpn_tunnel`, `google_container_cluster`, `google_container_node_pool`, `google_dataproc_cluster`, `google_dns_managed_zone`, `google_kms_crypto_key`, `google_kms_key_ring`, `google_logging_metric`, `google_monitoring_alert_policy`, `google_monitoring_notification_channel`, `google_monitoring_uptime_check_config`, `google_project`, `google_project_iam_custom_role`, `google_pubsub_subscription`, `google_pubsub_topic`, `google_redis_instance`, `google_secret_manager_regional_secret`, `google_secret_manager_secret`, `google_service_account`, `google_sql_database_instance`, `google_storage_bucket` |
+| `cloud_asset` | `google_app_engine_application`, `google_artifact_registry_repository`, `google_bigquery_dataset`, `google_bigquery_table`, `google_cloud_run_v2_job`, `google_cloud_run_v2_service`, `google_cloud_tasks_queue`, `google_cloudbuild_trigger`, `google_cloudfunctions2_function`, `google_cloudfunctions_function`, `google_compute_address`, `google_compute_autoscaler`, `google_compute_backend_bucket`, `google_compute_backend_service`, `google_compute_disk`, `google_compute_external_vpn_gateway`, `google_compute_firewall`, `google_compute_forwarding_rule`, `google_compute_global_address`, `google_compute_global_forwarding_rule`, `google_compute_global_network_endpoint_group`, `google_compute_ha_vpn_gateway`, `google_compute_health_check`, `google_compute_http_health_check`, `google_compute_https_health_check`, `google_compute_image`, `google_compute_instance`, `google_compute_instance_group`, `google_compute_instance_group_manager`, `google_compute_instance_template`, `google_compute_interconnect_attachment`, `google_compute_network`, `google_compute_network_endpoint_group`, `google_compute_node_group`, `google_compute_node_template`, `google_compute_packet_mirroring`, `google_compute_region_autoscaler`, `google_compute_region_backend_service`, `google_compute_region_disk`, `google_compute_region_health_check`, `google_compute_region_instance_group_manager`, `google_compute_region_instance_template`, `google_compute_region_network_endpoint_group`, `google_compute_region_security_policy`, `google_compute_region_ssl_policy`, `google_compute_region_target_http_proxy`, `google_compute_region_target_https_proxy`, `google_compute_region_target_tcp_proxy`, `google_compute_region_url_map`, `google_compute_reservation`, `google_compute_resource_policy`, `google_compute_route`, `google_compute_router`, `google_compute_security_policy`, `google_compute_snapshot`, `google_compute_ssl_policy`, `google_compute_subnetwork`, `google_compute_target_http_proxy`, `google_compute_target_https_proxy`, `google_compute_target_instance`, `google_compute_target_pool`, `google_compute_target_ssl_proxy`, `google_compute_target_tcp_proxy`, `google_compute_url_map`, `google_compute_vpn_gateway`, `google_compute_vpn_tunnel`, `google_container_cluster`, `google_container_node_pool`, `google_dataproc_cluster`, `google_dns_managed_zone`, `google_kms_crypto_key`, `google_kms_key_ring`, `google_logging_metric`, `google_monitoring_alert_policy`, `google_monitoring_notification_channel`, `google_monitoring_uptime_check_config`, `google_org_policy_policy`, `google_project`, `google_project_iam_custom_role`, `google_pubsub_subscription`, `google_pubsub_topic`, `google_redis_instance`, `google_secret_manager_regional_secret`, `google_secret_manager_secret`, `google_service_account`, `google_sql_database_instance`, `google_storage_bucket` |
 | `cloudsql` | `google_sql_database` |
 | `dns` | `google_dns_record_set` |
-| `iam` | `google_project_iam_member` |
+| `iam` | `google_cloud_run_v2_service_iam_member`, `google_kms_crypto_key_iam_member`, `google_kms_key_ring_iam_member`, `google_project_iam_member`, `google_pubsub_subscription_iam_member`, `google_pubsub_topic_iam_member`, `google_service_account_iam_member`, `google_storage_bucket_iam_member` |
 | `schedulerJobs` | `google_cloud_scheduler_job` |
 | `query` (opt-in) | the types `--query-types` names, which no other service lists, through Terraform's list resources |

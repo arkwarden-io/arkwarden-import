@@ -117,7 +117,13 @@ func referenceIndex(values map[string]map[string]any, t Traits) map[string][]ref
 	for address, attrs := range values {
 		for _, key := range []string{"id", "arn", "self_link", "email", "member"} {
 			v, ok := attrs[key].(string)
-			if !ok || v == "" || slices.ContainsFunc(index[v], func(t referenceTarget) bool { return t.address == address }) {
+			if !ok || v == "" {
+				continue
+			}
+			// Values that differ only in the case of an ID's letters are one
+			// resource's (see Traits.FoldID).
+			folded := t.FoldID(v)
+			if slices.ContainsFunc(index[folded], func(t referenceTarget) bool { return t.address == address }) {
 				continue
 			}
 			// Only an identity, which has an email, is the member it names; an
@@ -140,7 +146,7 @@ func referenceIndex(values map[string]map[string]any, t Traits) map[string][]ref
 			case attrs["member"] == v:
 				attribute = "member"
 			}
-			index[v] = append(index[v], referenceTarget{address: address, attribute: attribute})
+			index[folded] = append(index[folded], referenceTarget{address: address, attribute: attribute})
 			if key == "self_link" {
 				for start, alias := range t.SelfLinkAliases {
 					if rest, ok := strings.CutPrefix(v, start); ok {
@@ -241,7 +247,7 @@ type resolver struct {
 // are the resources other arguments of the same block refer to, which
 // settle a value several resources share.
 func (r *resolver) resolve(address, name, block, value string, all bool, preferred map[string]bool) (replacement, bool) {
-	t, ok := uniqueTarget(name, value, r.index[value], r.traits)
+	t, ok := uniqueTarget(name, value, r.index[r.traits.FoldID(value)], r.traits)
 	if !ok {
 		t, ok = r.parents.parent(address, name, value)
 	}

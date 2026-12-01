@@ -126,6 +126,10 @@ type Traits struct {
 	// a path or a link whose own parts are IDs, such as a Google Cloud
 	// projects/ and an Azure /subscriptions/ (see HoldsIDs).
 	IDSegments []string
+	// CaseInsensitiveIDs start values that identify a resource whatever
+	// the case of their letters, such as Azure resource IDs: two that differ
+	// only in case name the same resource (see FoldID).
+	CaseInsensitiveIDs []string
 	// ARNPrefix, if set, starts the ARNs of resources whose IDs may be
 	// other values: a value with it names a resource by its arn attribute,
 	// as Options.ARNs say how (see rootValues.byARN).
@@ -244,6 +248,18 @@ func (t Traits) HoldsIDs(value string) bool {
 	return slices.ContainsFunc(t.IDPrefixes, func(p string) bool { return strings.HasPrefix(value, p) }) ||
 		strings.Contains(value, "://") ||
 		slices.ContainsFunc(t.IDSegments, func(s string) bool { return strings.Contains(value, s) })
+}
+
+// FoldID returns what two values that name the same resource have in
+// common: value in lower case, if it starts with one of CaseInsensitiveIDs
+// (whatever the case), else value as it is.
+func (t Traits) FoldID(value string) string {
+	for _, prefix := range t.CaseInsensitiveIDs {
+		if len(value) >= len(prefix) && strings.EqualFold(value[:len(prefix)], prefix) {
+			return strings.ToLower(value)
+		}
+	}
+	return value
 }
 
 // IsRegion reports whether value is the name of a region or a zone (see

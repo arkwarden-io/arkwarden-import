@@ -102,11 +102,15 @@ var (
 		Tested:   version.Must(version.NewVersion("1.17.0")),
 		install:  installLatestTerraform,
 	}
-	// TofuBinary is OpenTofu. It must be installed.
+	// TofuBinary is OpenTofu, downloaded if not installed. Tested is the
+	// OpenTofu of the container image (Dockerfile), which a test keeps in
+	// step.
 	TofuBinary = Binary{
 		Name:     "tofu",
 		Registry: "registry.opentofu.org",
 		Minimum:  version.Must(version.NewVersion("1.6.0")),
+		Tested:   version.Must(version.NewVersion("1.13.0")),
+		install:  installLatestTofu,
 	}
 )
 
@@ -120,7 +124,8 @@ type versionOf func(ctx context.Context, execPath string) (*version.Version, err
 // (which must qualify), b.Name on PATH, a binary cached in cacheDir of
 // b.Tested's minor release or older, or, for engines downloaded
 // automatically, the newest such release downloaded into cacheDir.
-// Terraform downloads are verified against HashiCorp's signed checksums.
+// Terraform downloads are verified against HashiCorp's signed checksums,
+// and OpenTofu's against the OpenTofu project's.
 func (b Binary) Find(ctx context.Context, explicitPath, cacheDir string) (string, error) {
 	// One at a time: imports running in parallel would download into the
 	// same cache.

@@ -397,8 +397,8 @@ func (s *Service) configOptions(key configKey) []func(*config.LoadOptions) error
 	if key.profile != "" && key.profile != "default" {
 		options = append(options, config.WithSharedConfigProfile(key.profile))
 	}
-	// GlobalPseudoRegion is passed as it is: the SDK resolves the global
-	// endpoints for it.
+	// A global pseudo-region is passed as it is: the SDK resolves the
+	// global endpoints of its partition for it (see partitionGlobals).
 	if key.region != ProfileRegion {
 		options = append(options, config.WithRegion(key.region))
 	}

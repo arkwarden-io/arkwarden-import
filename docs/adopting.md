@@ -1,0 +1,61 @@
+# Adopting into an existing state
+
+You already run Terraform, and part of your estate was made by hand or by another tool. This page shows how to bring that part under Terraform without importing what you manage twice, and what to do about state.
+
+infraharvest never writes into a state. It writes `import` blocks and configuration, and Terraform brings each resource into the state of the root you apply it in. So you choose where each resource's state lives, and there is no state to merge.
+
+## 1. See what is not managed
+
+Point `--managed-state` at the state your roots keep, and run `discover`:
+
+=== "AWS"
+
+    ```sh
+    infraharvest discover aws --services='*' --regions=eu-west-2 \
+      --managed-state='s3://my-terraform-state/prod?region=eu-west-2'
+    ```
+
+=== "Azure"
+
+    ```sh
+    infraharvest discover azure --services=resource_graph \
+      --managed-state=https://<storage account>.blob.core.windows.net/tfstate/
+    ```
+
+=== "Google Cloud"
+
+    ```sh
+    infraharvest discover google --services='*' --projects=<project ID> \
+      --managed-state=gs://my-terraform-state/prod
+    ```
+
+Every resource a state holds is left out of the selection file, with the state as the reason, so what is included is what nothing manages. State kept in an HCP Terraform or Terraform Enterprise workspace (`tfc://`), a bucket, a container, a directory or a single file all work (see [Choosing what to import](usage.md#choosing-what-to-import)). Reading a state needs access to where it is kept, which the read-only [permission templates](permissions.md) deny on purpose. The [Audit](audit.md) page shows the access to grant.
+
+## 2. Import what is left
+
+Review `selection.yaml`, then import with the same flags and the same `--managed-state`:
+
+```sh
+infraharvest import aws --services='*' --regions=eu-west-2 \
+  --selection=selection.yaml --managed-state='s3://my-terraform-state/prod?region=eu-west-2'
+```
+
+The new roots hold only resources no state has. Plan and apply each root (see [Applying the roots](output.md#applying-the-roots)), then delete its `imports.tf`.
+
+## 3. Choose where the state lives
+
+| You want | Do this |
+|---|---|
+| New resources in state of their own | Nothing more. Give the new roots a `backend` in the [configuration file](configuration.md), so that each root's state key is its own; `infraharvest bootstrap` can write the storage. This keeps new roots independent of the old ones, and is the usual choice. |
+| New resources in a root you already have | Copy `imports.tf`, the service files the resources are in, and any `locals.tf`, `variables.tf` and `data.tf` they use into that root, and merge `providers.tf` by hand. Then run `terraform plan`: it must show the imports and no other change. Names in a root must be unique, so rename a clash before you copy. This is the manual path; infraharvest doesn't merge for you. |
+| More resources, later, in roots infraharvest wrote | Run the import again with `--incremental`, and with `--managed-state=backend` once you have deleted `imports.tf`, so the import knows what each root has. It adds the new resources to the roots without changing what they hold, and gives them names no resource of the root has. |
+
+## Names and what stays as it is
+
+- A resource's label comes from its cloud name, and is unique in its root. A resource you import later never takes a label that another resource of the root has, and never renames one.
+- Adding with `--incremental` leaves what a root has as it is: the files, the state and the lock file. A newer infraharvest never upgrades a root in use (see [Choosing what to import](usage.md#choosing-what-to-import)).
+- A resource that is in two states has two owners, and each plan may try to change it. `--managed-state` prevents it for what it can read: give it every state that may hold the resource.
+
+## Keep it current
+
+Once adopted, `infraharvest drift` shows what changed in the cloud since you applied, and can write it into the code, so the next apply doesn't revert it. Schedule it with the [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md), or [GitLab CI and Azure Pipelines](ci.md). See [Drift](drift.md).

@@ -26,13 +26,21 @@ const projectIAMMemberType = "google_project_iam_member"
 const conditionalPolicyVersion = 3
 
 // IamLister lists the grants of the project's IAM policy, one
-// google_project_iam_member for each member of each role binding, the iam
-// service. Cloud Asset Inventory's resource search doesn't return IAM
-// policies, so cloud_asset can't find them; it lists the project's
-// service accounts and custom roles. The policy is the project's, so the
-// import of global lists it, and a region's lists nothing. Reading it
-// needs resourcemanager.projects.getIamPolicy on the project, which
-// roles/viewer and roles/iam.securityReviewer grant.
+// google_project_iam_member for each member of each role binding, and of
+// the policies of the project's own resources (see iamTargets): buckets,
+// service accounts, KMS key rings and crypto keys, Pub/Sub topics and
+// subscriptions and Cloud Run services, one *_iam_member for each member of
+// each role binding too, the iam service. Cloud Asset Inventory's resource
+// search doesn't return IAM policies, so cloud_asset can't find them; it
+// lists the project's service accounts and custom roles, and the resources
+// themselves. The grants are non-authoritative: a *_iam_binding or
+// *_iam_policy would remove the grants the import didn't list. The
+// policies are the project's, so the import of global lists them, and a
+// region's lists nothing. Reading the project's needs
+// resourcemanager.projects.getIamPolicy on the project, which roles/viewer
+// and roles/iam.securityReviewer grant; the resources' take one search of
+// the project's IAM policies, which needs cloudasset.assets.searchAllIamPolicies,
+// that roles/cloudasset.viewer grants (see resourceIAM).
 type IamLister struct {
 	harvest.ListerOf[listerSettings]
 }
@@ -52,16 +60,45 @@ func (g *IamLister) list() error {
 		return err
 	}
 	ctx := g.Context()
+	// The project's policy and the resources' are read apart: a project
+	// whose policy can't be read still has its resources' grants, which
+	// are imported, and the listing fails in part.
+	var parts harvest.Parts
+	attempts := 0
+	if g.Wants(projectIAMMemberType) {
+		attempts++
+		resources, err := g.projectIAM(ctx, project)
+		if err != nil {
+			parts.Add(nil, "", err)
+		}
+		g.Resources = append(g.Resources, resources...)
+	}
+	if g.WantsAny(resourceIAMTypes()...) {
+		attempts++
+		resources, err := g.resourceIAM(ctx, project)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			parts.Add(nil, "", err)
+		}
+		g.Resources = append(g.Resources, resources...)
+	}
+	return parts.ErrOutOf(attempts)
+}
+
+// projectIAM reads the project's policy.
+func (g *IamLister) projectIAM(ctx context.Context, project string) ([]harvest.Resource, error) {
 	svc, err := cloudresourcemanager.NewService(ctx, clientOptions(ctx, project)...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	request := &cloudresourcemanager.GetIamPolicyRequest{
 		Options: &cloudresourcemanager.GetPolicyOptions{RequestedPolicyVersion: conditionalPolicyVersion},
 	}
 	policy, err := svc.Projects.GetIamPolicy(project, request).Context(ctx).Do()
 	if err != nil {
-		return fmt.Errorf("reading the IAM policy of project %s: %w", project, err)
+		return nil, fmt.Errorf("reading the IAM policy of project %s: %w", project, err)
 	}
 	var resources []harvest.Resource
 	for _, binding := range policy.Bindings {
@@ -73,8 +110,7 @@ func (g *IamLister) list() error {
 			resources = append(resources, projectIAMMember(project, binding.Role, member, title, g.Provider()))
 		}
 	}
-	g.Resources = resources
-	return nil
+	return resources, nil
 }
 
 // projectIAMMember is member's grant of role in project, on the condition

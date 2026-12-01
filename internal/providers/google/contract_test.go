@@ -68,7 +68,7 @@ func declaredTypes(name string) []string {
 }
 
 // listedAnswer answers each list a lister asks for with a resource of
-// the project acme: an asset, an IAM binding, a Cloud SQL instance in
+// the project acme: an asset, an IAM binding of the project and of a bucket, a Cloud SQL instance in
 // us-central1 and its database, a scheduler job, and a DNS zone and its
 // record set.
 func listedAnswer(r providertest.Request) providertest.Answer {
@@ -77,6 +77,8 @@ func listedAnswer(r providertest.Request) providertest.Answer {
 		return jsonOf(map[string]any{"results": []map[string]any{
 			asset("pubsub.googleapis.com/Topic", "//pubsub.googleapis.com/projects/acme/topics/one", "global", nil),
 		}})
+	case strings.HasSuffix(r.Path, ":searchAllIamPolicies"):
+		return providertest.JSON(`{"results": [{"resource": "//storage.googleapis.com/acme-logs", "assetType": "storage.googleapis.com/Bucket", "project": "projects/1", "policy": {"bindings": [{"role": "roles/storage.objectViewer", "members": ["user:ana@acme.example"]}]}}]}`)
 	case strings.HasSuffix(r.Path, ":getIamPolicy"):
 		return providertest.JSON(`{"version": 3, "bindings": [{"role": "roles/viewer", "members": ["user:ana@acme.example"]}]}`)
 	case r.Path == "/v1/projects/acme/instances":

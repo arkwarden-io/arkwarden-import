@@ -43,8 +43,8 @@ infraharvest import google --organization 123456789012 --services='*' --regions=
 
 | Service | What it lists | Imports |
 |---|---|---|
-| `cloud_asset` | every type the catalogue maps from [Cloud Asset Inventory](#cloud-asset-inventory): Compute Engine, GKE, Cloud Storage, Pub/Sub, Cloud SQL instances, Memorystore, BigQuery, Cloud Functions, Cloud Run, Cloud Tasks, Cloud Build triggers, Secret Manager, Artifact Registry, KMS, DNS zones, service accounts, custom roles, log-based metrics, Cloud Monitoring alert policies, notification channels and uptime checks, and the project itself | global and regions |
-| `iam` | the project's IAM policy, one `google_project_iam_member` per member of each role, conditional grants with their condition's title | global |
+| `cloud_asset` | every type the catalogue maps from [Cloud Asset Inventory](#cloud-asset-inventory): Compute Engine, GKE, Cloud Storage, Pub/Sub, Cloud SQL instances, Memorystore, BigQuery, Cloud Functions, Cloud Run services and jobs, App Engine applications, Cloud Tasks, Cloud Build triggers, Secret Manager, Artifact Registry, KMS, DNS zones, service accounts, custom roles, the project's organization policies, log-based metrics, Cloud Monitoring alert policies, notification channels and uptime checks, and the project itself | global and regions |
+| `iam` | the project's IAM policy, one `google_project_iam_member` per member of each role, and the IAM policies of its buckets, service accounts, KMS key rings and crypto keys, Pub/Sub topics and subscriptions and Cloud Run services, one `*_iam_member` per member of each role (see [Resource IAM](#resource-iam)), conditional grants with their condition's title | global |
 | `dns` | the record sets of the project's Cloud DNS zones | global |
 | `cloudsql` | the databases of the Cloud SQL instances, except read replicas' | the instances' regions |
 | `schedulerJobs` | Cloud Scheduler jobs | regions |
@@ -52,6 +52,26 @@ infraharvest import google --organization 123456789012 --services='*' --regions=
 The last four list, each through its own API, what Cloud Asset Inventory doesn't find. A project without the Cloud DNS, Cloud SQL Admin or Cloud Scheduler API enabled has nothing for that service to list, which is logged rather than reported as a failure.
 
 `iam` lists only the IAM members, `dns` only the record sets and `cloudsql` only the databases. Service accounts, custom roles, DNS zones and Cloud SQL instances come from `cloud_asset`, so add `cloud_asset`, or use `*`, for those.
+
+### Resource IAM
+
+Cloud Asset Inventory's resource search returns no IAM policies, so `iam` reads them with its other search, `searchAllIamPolicies`: one paged search of the project, whatever the number of resources, for the asset types the import wants, with no call per resource. It imports one non-authoritative `*_iam_member` for each member of each role binding of a resource's policy, never the authoritative `*_iam_binding` or `*_iam_policy`, which would remove the grants the import didn't list:
+
+| Resource | Terraform type | Import ID |
+|---|---|---|
+| Cloud Storage bucket | `google_storage_bucket_iam_member` | `b/<bucket> <role> <member>` |
+| Service account | `google_service_account_iam_member` | `projects/<project>/serviceAccounts/<email> <role> <member>` |
+| KMS key ring | `google_kms_key_ring_iam_member` | `<project>/<location>/<key ring> <role> <member>` |
+| KMS crypto key | `google_kms_crypto_key_iam_member` | `<project>/<location>/<key ring>/<key> <role> <member>` |
+| Pub/Sub topic | `google_pubsub_topic_iam_member` | `projects/<project>/topics/<topic> <role> <member>` |
+| Pub/Sub subscription | `google_pubsub_subscription_iam_member` | `projects/<project>/subscriptions/<subscription> <role> <member>` |
+| Cloud Run service | `google_cloud_run_v2_service_iam_member` | `projects/<project>/locations/<location>/services/<service> <role> <member>` |
+
+A conditional grant adds its condition's title to the ID. Where Cloud Asset names a service account by its unique ID, which holds no email, the search of the project's service accounts that `cloud_asset` makes finds it, once more, for `iam` alone.
+
+The grants go in `iam.tf`, with the project's. The import of `global` lists them all, wherever the resources are, as it lists the project's own policy; a region's import lists none. The search is made only if the import wants one of these types, so `--services=iam` with a selection that leaves them out reads the project's policy alone. It needs `cloudasset.assets.searchAllIamPolicies` on the project, which `roles/cloudasset.viewer` grants, and the Cloud Asset API enabled, as `cloud_asset` does (see [Cloud Asset Inventory](#cloud-asset-inventory)). A project without the API enabled has no resource policies to list, which is logged; a search that is refused fails `iam` in part, with the project's own policy still imported.
+
+The default selection leaves out the grants of resources it leaves out (the buckets Cloud Functions, Cloud Run, Cloud Build, Container Registry, App Engine and Dataproc create, the topics and subscriptions Eventarc, Artifact Analysis and Cloud Functions create, and the Compute Engine and App Engine default service accounts), the legacy project roles Cloud Storage grants every bucket (`projectOwner:`, `projectEditor:`, `projectViewer:`), service agent roles and grants to deleted principals. The selection file can include them.
 
 An instance that can't list its databases, because it is stopped or busy with another operation, still has them: `cloudsql` logs it and leaves its databases out, and an incremental import doesn't report any `google_sql_database` of that region as no longer in the cloud, while it still compares the region's other types. An instance deleted since it was listed has no databases left, and is only logged. Any other failure to list an instance's databases, such as a permission denied, fails `cloudsql` in part.
 
@@ -63,9 +83,10 @@ The default selection leaves out the grants Google Cloud makes itself: a service
 
 | Types | Why |
 |---|---|
-| `google_storage_bucket_iam_policy`, `google_storage_bucket_iam_binding`, `google_storage_bucket_iam_member`, `google_storage_notification`, and the bucket and default object ACLs | Cloud Asset Inventory's resource search returns no IAM policies or notifications |
+| `google_storage_bucket_iam_policy`, `google_storage_bucket_iam_binding`, `google_storage_notification`, and the bucket and default object ACLs | Cloud Asset Inventory's resource search returns no notifications or ACLs, and the authoritative IAM types would remove the grants the import didn't list: a bucket's grants are `google_storage_bucket_iam_member` (see [Resource IAM](#resource-iam)) |
 | `google_monitoring_group` | Cloud Asset Inventory has no asset type for monitoring groups |
 | `google_compute_managed_ssl_certificate`, `google_compute_region_ssl_certificate` | Google-managed and self-managed certificates share one asset type and name pattern, so the catalogue can't tell them apart |
+| Folder and organization IAM, organization policies and custom constraints (`google_folder_iam_member`, `google_organization_iam_member`, `google_org_policy_policy` on a folder or the organization) | An import covers projects: `--folders` and `--organization` only name the projects to import, and every listing, import ID and provider block is a project's. The project's own organization policies are imported |
 
 A type no service lists, and that has a list resource in the Google provider, can be listed through Terraform with the `query` service: `--services=query --query-types=google_compute_network_firewall_policy,google_project_service` (see [Listing through Terraform](usage.md#listing-through-terraform)). A region's import takes what is in the region or its zones, and the global import what belongs to no region or to a multi-region.
 

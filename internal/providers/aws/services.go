@@ -126,6 +126,7 @@ var serviceTable = []serviceEntry{
 		"aws_cognito_identity_pool",
 		"aws_cognito_user_pool",
 		"aws_cognito_user_pool_client",
+		"aws_cognito_user_pool_domain",
 	}},
 	{"datapipeline", scopeRegional, listerOf[DataPipelineLister](), []string{"aws_datapipeline_pipeline"}},
 	{"devicefarm", scopeRegional, listerOf[DeviceFarmLister](), []string{"aws_devicefarm_project"}},

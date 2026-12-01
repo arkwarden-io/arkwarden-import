@@ -587,6 +587,7 @@ func engineTraits(t harvest.Traits) engine.Traits {
 		IDPrefixes:          t.IDPrefixes,
 		IDSuffixes:          t.IDSuffixes,
 		IDSegments:          t.IDSegments,
+		CaseInsensitiveIDs:  t.CaseInsensitiveIDs,
 		ARNPrefix:           t.ARNPrefix,
 		WellKnownIDs:        t.WellKnownIDs,
 		ScopeAttributes:     t.ScopeAttributes,
@@ -621,6 +622,7 @@ func unionTraits(provider func(string) harvest.Provider, names []string) harvest
 		u.IDPrefixes = appendNew(u.IDPrefixes, t.IDPrefixes)
 		u.IDSuffixes = appendNew(u.IDSuffixes, t.IDSuffixes)
 		u.IDSegments = appendNew(u.IDSegments, t.IDSegments)
+		u.CaseInsensitiveIDs = appendNew(u.CaseInsensitiveIDs, t.CaseInsensitiveIDs)
 		u.ScopeAttributes = appendNew(u.ScopeAttributes, t.ScopeAttributes)
 		if t.RegionIDs != nil {
 			regions = append(regions, "(?:"+t.RegionIDs.String()+")")

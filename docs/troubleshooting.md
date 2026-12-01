@@ -22,7 +22,7 @@ See [Exit codes](output.md#exit-codes). A failed check of the [verification gate
 What went wrong is in three places of `report.json`:
 
 - `failures`: one line per thing that failed, such as a service that couldn't be listed (`service s3: ...`), a resource Terraform left out (`<directory>: <address> left out (see rejected.hcl): ...`) or a failed check (`<directory>: G3 plan failed: ...`).
-- `directories[].left_out`: the resources of each root that Terraform left out, with its errors. The root's `rejected.hcl` holds their import blocks.
+- `directories[].left_out`: the resources of each root that Terraform left out, with its errors. The root's `rejected.hcl` holds their import blocks; [Provider errors](provider-errors.md) says what the errors in it mean.
 - `directories[].checks`: the verification gate's checks of each root, with `passed` and the `details` of a failure; `directories[].error` says why nothing in a root was imported.
 
 With [jq](https://jqlang.org/):
@@ -35,7 +35,7 @@ jq -r '.directories[] | .path as $dir | .checks[]? | select(.passed | not) | "\(
 
 ## Access denied
 
-A service fails with the cloud's denial in its message, `service <name>: ...`, and the import exits 1 (or 3 with `--allow-partial`): `AccessDenied` or `UnauthorizedOperation` on AWS, `AuthorizationFailed` on Azure, a `403` with `PERMISSION_DENIED` on Google Cloud. A service denied only a part, such as one Route 53 hosted zone's records or an Azure child resource list, keeps the rest it listed. A resource Terraform couldn't read is left out instead, with Terraform's error, in `rejected.hcl` and `left_out`.
+A service fails with the cloud's denial in its message, `service <name>: ...`, and the import exits 1 (or 3 with `--allow-partial`): `AccessDenied` or `UnauthorizedOperation` on AWS, `AuthorizationFailed` on Azure, a `403` with `PERMISSION_DENIED` on Google Cloud. A service denied only a part, such as one Route 53 hosted zone's records or an Azure child resource list, keeps the rest it listed. A resource Terraform couldn't read is left out instead, with Terraform's error, in `rejected.hcl` and `left_out` (see [Provider errors](provider-errors.md)).
 
 - Run as the principal the [permissions templates](permissions.md) grant: on AWS `ReadOnlyAccess` with the data-read deny, on Azure Reader, on Google Cloud `roles/viewer`, `roles/iam.securityReviewer` and `roles/cloudasset.viewer`.
 - On AWS, the templates deny `kms:Decrypt`, so SSM `SecureString` parameters fail to import by design (see [Permissions](permissions.md#aws)).
@@ -88,10 +88,10 @@ A project without the Cloud DNS, Cloud SQL Admin or Cloud Scheduler API enabled 
 The import exits 2 when it has no engine to run:
 
 - `install terraform: ...`: no Terraform 1.5 or later was on `PATH` or in infraharvest's cache, and downloading the newest tested release from `releases.hashicorp.com` failed, as it does offline or behind a firewall that blocks it. Install Terraform yourself, or pass its path with `--terraform-path`.
-- `tofu 1.6.0 or newer not found on PATH; install it, or pass its path`: `--engine=tofu` never downloads OpenTofu. Install it, or pass `--terraform-path`.
+- `install tofu: ...`: no OpenTofu 1.6 or later was on `PATH` or in infraharvest's cache, and downloading the newest tested release from `get.opentofu.org` and `github.com` failed, as it does offline or behind a firewall that blocks them, or `the checksums aren't signed by OpenTofu's key` or `doesn't match its checksum`, when what came back isn't what the OpenTofu project published: nothing is installed then. Install OpenTofu yourself, or pass its path with `--terraform-path`.
 - A log line `terraform: not using <path>: ...` says why a binary on `PATH` was passed over, such as a version older than 1.5.
 
-The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform is kept in infraharvest's cache directory (below) for the next run, and replaced if it is newer than the release infraharvest is tested with.
+The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform or OpenTofu is kept in infraharvest's cache directory (below) for the next run, and replaced if it is newer than the release infraharvest is tested with.
 
 An import also needs the registry: `look up registry.terraform.io/hashicorp/aws versions: ...` means infraharvest couldn't ask it for the provider's releases, which it pins the newest of, and Terraform downloads the provider from it too, so there is no fully offline import. Behind a proxy, set `HTTPS_PROXY` (and `NO_PROXY`), which infraharvest and Terraform both read; a proxy that re-signs TLS needs its certificate authority trusted (see [Behind a TLS-intercepting proxy](configuration.md#behind-a-tls-intercepting-proxy)). Where the registry's modules can't be reached, `--modules=local` uses generated local modules only (see [Modules](modules.md)).
 

@@ -46,3 +46,79 @@ types:
       # until they are removed or the principal is restored.
       - reason: a grant to a deleted principal, which no longer has it; select it to import it
         attribute_prefixes: { member: ["deleted:"] }
+  # The iam service lists one grant per member of each role binding of the
+  # policies of the resources below, with one search of the project's IAM
+  # policies (see google_project_iam_member). Only *_iam_member types: a
+  # *_iam_binding or *_iam_policy would remove the grants the import didn't
+  # list. A grant on a resource the import leaves out by default, such as a
+  # bucket Cloud Functions creates, is left out too.
+  google_storage_bucket_iam_member:
+    service: iam
+    skip:
+      - reason: a grant on a bucket Cloud Functions, Cloud Run or Dataproc creates for its own use
+        attribute_prefixes: { resource_name: [gcf-sources-, gcf-v2-sources-, gcf-v2-uploads-, run-sources-, dataproc-staging-, dataproc-temp-] }
+      - reason: a grant on the bucket Cloud Build creates, as <project>_cloudbuild, for the sources gcloud builds submit uploads
+        attribute_suffixes: { resource_name: [_cloudbuild] }
+      - reason: a grant on a bucket Container Registry or App Engine creates in the appspot.com domain
+        attribute_suffixes: { resource_name: [.appspot.com] }
+      - reason: the legacy project role Cloud Storage grants every bucket (projectOwner, projectEditor, projectViewer); select it to import it
+        attribute_prefixes: { member: ["projectOwner:", "projectEditor:", "projectViewer:"] }
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_service_account_iam_member:
+    service: iam
+    skip:
+      - reason: a grant on the Compute Engine or App Engine default service account, which Google Cloud creates and the import leaves out by default
+        attribute_suffixes: { resource_name: ["-compute@developer.gserviceaccount.com", "@appspot.gserviceaccount.com"] }
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_kms_key_ring_iam_member:
+    service: iam
+    skip:
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_kms_crypto_key_iam_member:
+    service: iam
+    skip:
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_pubsub_topic_iam_member:
+    service: iam
+    skip:
+      - reason: a grant on a topic Eventarc or Artifact Analysis creates
+        attribute_prefixes: { resource_name: [eventarc-, container-analysis-] }
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_pubsub_subscription_iam_member:
+    service: iam
+    skip:
+      - reason: a grant on a subscription Eventarc or Cloud Functions creates
+        attribute_prefixes: { resource_name: [eventarc-, gcf-] }
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }
+  google_cloud_run_v2_service_iam_member:
+    service: iam
+    skip:
+      - reason: a service agent role, which Google Cloud grants a service's agent itself; select it to import it
+        ignore_case: true
+        attribute_suffixes: { role: [serviceagent] }
+      - reason: a grant to a deleted principal, which no longer has it; select it to import it
+        attribute_prefixes: { member: ["deleted:"] }

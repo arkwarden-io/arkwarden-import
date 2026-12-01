@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: sagemaker
+types:
+  aws_sagemaker_domain:
+    cloudformation_types: ["AWS::SageMaker::Domain"]
+    cloud_control: { type: "AWS::SageMaker::Domain", identifier: DomainId }

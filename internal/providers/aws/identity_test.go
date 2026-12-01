@@ -16,8 +16,26 @@ func TestRoleARN(t *testing.T) {
 		"arn:aws:iam::{account}:role/readonly":        "arn:aws:iam::111111111111:role/readonly",
 		"arn:aws-us-gov:iam::111111111111:role/other": "arn:aws-us-gov:iam::111111111111:role/other",
 	} {
-		if got := RoleARN(role, "111111111111"); got != want {
+		if got := RoleARN(role, "111111111111", "eu-west-2"); got != want {
 			t.Errorf("RoleARN(%q) = %q, want %q", role, got, want)
+		}
+	}
+}
+
+// A role named by its name is in the partition of the region.
+func TestRoleARNInThePartitionOfTheRegion(t *testing.T) {
+	t.Parallel()
+	for region, want := range map[string]string{
+		"us-gov-west-1":     "arn:aws-us-gov:iam::111111111111:role/readonly",
+		"aws-us-gov-global": "arn:aws-us-gov:iam::111111111111:role/readonly",
+		"cn-north-1":        "arn:aws-cn:iam::111111111111:role/readonly",
+		"aws-cn-global":     "arn:aws-cn:iam::111111111111:role/readonly",
+		"aws-global":        "arn:aws:iam::111111111111:role/readonly",
+		"us-east-1":         "arn:aws:iam::111111111111:role/readonly",
+		"":                  "arn:aws:iam::111111111111:role/readonly",
+	} {
+		if got := RoleARN("readonly", "111111111111", region); got != want {
+			t.Errorf("region %q: %q, want %q", region, got, want)
 		}
 	}
 }

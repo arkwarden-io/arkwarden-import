@@ -285,15 +285,17 @@ types:
       - private_endpoint_network_policies=Disabled
       - private_link_service_network_policies_enabled=true
   azurerm_key_vault:
-    # access_policy = [] is what Azure reports for a vault that authorises
-    # through Azure RBAC, or whose policies are separate
-    # azurerm_key_vault_access_policy resources, which [] would delete:
-    # access_policy is optional and computed, so left out, the vault keeps
-    # its policies. So is network_acls, which Azure reports, with no rules,
-    # for a vault open to every network; its bypass and default_action are
-    # required in the block, so defaults can't leave it out.
+    # A vault's access policies are azurerm_key_vault_access_policy
+    # resources of their own (listed from the vault's properties, see
+    # propertyResources): the provider can't manage them inline, in
+    # access_policy blocks, and through those resources at once, so
+    # access_policy is left out whatever Azure reports. It is optional and
+    # computed, so the vault keeps its policies. network_acls is left out
+    # too, which Azure reports, with no rules, for a vault open to every
+    # network; its bypass and default_action are required in the block, so
+    # defaults can't leave it out.
     omit:
-      - "access_policy=[]"
+      - access_policy
       - network_acls when network_acls.bypass=AzureServices and network_acls.default_action=Allow and network_acls.ip_rules=[] and network_acls.virtual_network_subnet_ids=[]
     defaults:
       - public_network_access_enabled=true
@@ -351,3 +353,21 @@ types:
     omit:
       - storage_iops when !storage_type=PremiumV2_LRS
       - storage_throughput when !storage_type=PremiumV2_LRS
+  azurerm_api_management_subscription:
+    # Azure creates the built-in all-access subscription, named master, with
+    # every API Management service, and it can't be imported.
+    skip:
+      - reason: the built-in all-access subscription (master) Azure creates with every API Management service
+        ignore_case: true
+        attributes: { name: master }
+  azurerm_network_security_rule:
+    # Azure takes the protocol, access and direction of a rule in any case
+    # and returns them as they were written (tcp, allow), where azurerm
+    # accepts only these spellings.
+    canonical_case:
+      protocol: [Tcp, Udp, Icmp, Esp, Ah, "*"]
+      access: [Allow, Deny]
+      direction: [Inbound, Outbound]
+  azurerm_route:
+    canonical_case:
+      next_hop_type: [VirtualNetworkGateway, VnetLocal, Internet, VirtualAppliance, None]

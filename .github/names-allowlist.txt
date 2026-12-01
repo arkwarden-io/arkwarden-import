@@ -5,3 +5,8 @@
 # The home page names the archived tool people search for when they look
 # for a replacement, to say how infraharvest differs from it.
 docs/index.md
+
+# The comparison and migration pages name the archived tool to say how
+# infraharvest differs from it and how to move from it.
+docs/compare.md
+docs/migrating.md

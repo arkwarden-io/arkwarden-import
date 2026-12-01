@@ -186,6 +186,31 @@ func TestTestedTerraformIsTheImages(t *testing.T) {
 	}
 }
 
+// The OpenTofu infraharvest downloads is of the minor release the
+// container image has, as for Terraform.
+func TestTestedOpenTofuIsTheImages(t *testing.T) {
+	t.Parallel()
+	dockerfile, err := os.ReadFile(filepath.Join("..", "..", "..", "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^FROM ghcr\.io/opentofu/opentofu:(\d+\.\d+\.\d+)`).FindSubmatch(dockerfile)
+	if m == nil {
+		t.Fatal("no opentofu image in the Dockerfile")
+	}
+	image := version.Must(version.NewVersion(string(m[1])))
+	tested := TofuBinary.Tested.Segments()
+	if got := image.Segments(); got[0] != tested[0] || got[1] != tested[1] {
+		t.Errorf("the Dockerfile has OpenTofu %s, TofuBinary.Tested is %s: raise Tested to the image's", image, TofuBinary.Tested)
+	}
+	allowed := TofuBinary.downloads()
+	for v, want := range map[string]bool{"1.5.7": false, "1.6.0": true, image.String(): true, fmt.Sprintf("%d.%d.0", tested[0], tested[1]+1): false} {
+		if got := allowed.Check(version.Must(version.NewVersion(v))); got != want {
+			t.Errorf("downloads allow %s: %t, want %t", v, got, want)
+		}
+	}
+}
+
 func TestBinaryFind(t *testing.T) {
 	versions := map[string]string{}
 	versionOf := func(_ context.Context, path string) (*version.Version, error) {
@@ -272,11 +297,51 @@ func TestBinaryFind(t *testing.T) {
 		}
 	})
 
-	t.Run("OpenTofu is not downloaded", func(t *testing.T) {
-		_, err := TofuBinary.find(context.Background(), "", t.TempDir(), versionOf)
+	t.Run("an engine without a download asks to be installed", func(t *testing.T) {
+		tofu := TofuBinary
+		tofu.install = nil
+
+		_, err := tofu.find(context.Background(), "", t.TempDir(), versionOf)
 
 		if err == nil || !strings.Contains(err.Error(), "tofu 1.6.0 or newer not found") {
 			t.Errorf("want an error asking to install OpenTofu, got %v", err)
+		}
+	})
+
+	t.Run("OpenTofu is downloaded when none is installed", func(t *testing.T) {
+		tofu := TofuBinary
+		var got string
+		tofu.install = func(_ context.Context, _ Binary, dir string) (string, error) {
+			got = filepath.Join(dir, tofu.fileName())
+			return got, nil
+		}
+		cache := filepath.Join(t.TempDir(), "tofu")
+
+		path, err := tofu.find(context.Background(), "", cache, versionOf)
+
+		if err != nil || path != filepath.Join(cache, tofu.fileName()) || got != path {
+			t.Errorf("got %q, %v (installed %q); want a download into the cache", path, err, got)
+		}
+	})
+
+	t.Run("a cached OpenTofu newer than tested is replaced", func(t *testing.T) {
+		tofu := TofuBinary
+		cache := t.TempDir()
+		cached := filepath.Join(cache, tofu.fileName())
+		if err := os.WriteFile(cached, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		versions[cached] = "1.14.0"
+		installed := ""
+		tofu.install = func(_ context.Context, _ Binary, dir string) (string, error) {
+			installed = filepath.Join(dir, tofu.fileName())
+			return installed, nil
+		}
+
+		path, err := tofu.find(context.Background(), "", cache, versionOf)
+
+		if err != nil || path != cached || installed != cached {
+			t.Errorf("got %q, %v (installed %q); want a download over the cached binary", path, err, installed)
 		}
 	})
 

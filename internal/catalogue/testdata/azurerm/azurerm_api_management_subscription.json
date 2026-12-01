@@ -1,0 +1,4 @@
+{"resources": [
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.ApiManagement/service/apim/subscriptions/master", "name": "apim_master", "attributes": {"name": "master", "resource_group_name": "rg-app"}},
+  {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.ApiManagement/service/apim/subscriptions/partner", "name": "apim_partner", "attributes": {"name": "partner", "resource_group_name": "rg-app"}}
+]}

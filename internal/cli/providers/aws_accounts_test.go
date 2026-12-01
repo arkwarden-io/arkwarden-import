@@ -175,6 +175,67 @@ func TestAWSCalls(t *testing.T) {
 	})
 }
 
+// GovCloud and China have their own global services and home region, and
+// their accounts' roles are in their own partition: the default role is
+// there too, and a role the user named is left as it is.
+func TestAWSCallsInOtherPartitions(t *testing.T) {
+	const layout = "{out}/{provider}/{account}/"
+	for _, tc := range []struct {
+		name               string
+		regions            []string
+		globalRegion, home string
+		wantRole           string
+	}{
+		{"GovCloud", []string{"us-gov-west-1", "us-gov-east-1"}, "aws-us-gov-global", "us-gov-west-1", "arn:aws-us-gov:iam::111122223333:role/infraharvest-readonly"},
+		{"China", []string{"cn-north-1"}, "aws-cn-global", "cn-north-1", "arn:aws-cn:iam::111122223333:role/infraharvest-readonly"},
+		{"the commercial partition", []string{"eu-west-1"}, "aws-global", "us-east-1", "arn:aws:iam::111122223333:role/infraharvest-readonly"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := &awsScope{assumeRole: DefaultAssumeRole}
+			options := importer.Options{Layout: layout, Services: []string{"vpc", "iam", "wafv2_cloudfront"}, Regions: tc.regions}
+
+			calls := scope.calls(options, strings.ReplaceAll(DefaultAssumeRole, "{account}", "111122223333"))
+
+			if got := calls[0].args(); got[0] != tc.globalRegion || got[2] != tc.wantRole || !slices.Equal(calls[0].options.Services, []string{"iam"}) {
+				t.Errorf("global call: %q %v, want region %s and role %s", got, calls[0].options.Services, tc.globalRegion, tc.wantRole)
+			}
+			// The services that only work in the home region are listed
+			// there: with the regional ones where it is one of the regions,
+			// else in a call of its own.
+			homeCalls := 0
+			for _, c := range calls[1:] {
+				if got := c.args(); got[2] != tc.wantRole {
+					t.Errorf("call %q: want role %s", got, tc.wantRole)
+				}
+				if slices.Contains(c.options.Services, "wafv2_cloudfront") {
+					homeCalls++
+					if c.args()[0] != tc.home {
+						t.Errorf("wafv2_cloudfront listed in %s, want the home region %s", c.args()[0], tc.home)
+					}
+				}
+			}
+			if homeCalls != 1 {
+				t.Errorf("%d calls list wafv2_cloudfront, want one: %+v", homeCalls, calls)
+			}
+		})
+	}
+
+	t.Run("a role the user named is left as it is", func(t *testing.T) {
+		role := "arn:aws:iam::111122223333:role/mine"
+		calls := (&awsScope{assumeRole: role}).calls(importer.Options{Layout: layout, Services: []string{"iam"}, Regions: []string{"us-gov-west-1"}}, role)
+		if got := calls[0].args(); got[0] != "aws-us-gov-global" || got[2] != role {
+			t.Errorf("global call: %q, want the role as given", got)
+		}
+	})
+
+	t.Run("regions of two partitions", func(t *testing.T) {
+		err := (&awsScope{assumeRole: DefaultAssumeRole}).check(importer.Options{Regions: []string{"eu-west-1", "us-gov-west-1"}})
+		if err == nil || !strings.Contains(err.Error(), "several partitions (aws, aws-us-gov)") {
+			t.Errorf("got %v, want the partitions named", err)
+		}
+	})
+}
+
 // Without --accounts or --organization, a role ARN without {account} is
 // assumed as it is, and the default role isn't assumed at all.
 func TestAWSSingleAccountRole(t *testing.T) {

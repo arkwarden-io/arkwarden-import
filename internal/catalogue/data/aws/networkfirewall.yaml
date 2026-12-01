@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: networkfirewall
+types:
+  aws_networkfirewall_rule_group:
+    cloudformation_types: ["AWS::NetworkFirewall::RuleGroup"]
+    cloud_control: { type: "AWS::NetworkFirewall::RuleGroup", identifier: RuleGroupArn }

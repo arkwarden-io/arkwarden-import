@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: ssm_association
+types:
+  aws_ssm_association:
+    cloudformation_types: ["AWS::SSM::Association"]
+    cloud_control: { type: "AWS::SSM::Association", identifier: AssociationId }

@@ -6,6 +6,7 @@ package google
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -35,6 +36,8 @@ func TestIamList(t *testing.T) {
 				{"role": "roles/viewer", "members": ["user:ana@acme.example", "group:ops@acme.example"]},
 				{"role": "roles/editor", "members": ["user:ana@acme.example"], "condition": {"title": "expires_2027", "expression": "request.time < timestamp('2027-01-01T00:00:00Z')"}}
 			]}`)
+		case strings.HasSuffix(r.Path, ":searchAllIamPolicies"):
+			return providertest.JSON(`{}`)
 		default:
 			return providertest.Status(http.StatusNotFound, r.Method+" "+r.Path)
 		}
@@ -126,5 +129,170 @@ func TestIamListFails(t *testing.T) {
 	_, err := g.List(ctx, harvest.Settings{})
 	if err == nil {
 		t.Error("want an error")
+	}
+}
+
+// The policies of the project's own resources come from one paged search
+// of the project's IAM policies, whatever the number of resources, as one
+// non-authoritative *_iam_member for each member of each role binding,
+// imported by the provider's format of the resource. A service account
+// Google names by its unique ID is imported by its email, from one search
+// of the project's service accounts.
+func TestIamListsResourcePolicies(t *testing.T) {
+	var searches, serviceAccountSearches int
+	var assetTypes []string
+	var pages []string
+	fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+		switch r.Path {
+		case "/v1/projects/acme:getIamPolicy":
+			return providertest.JSON(`{"bindings": [{"role": "roles/viewer", "members": ["user:ana@acme.example"]}]}`)
+		case "/v1/projects/acme:searchAllIamPolicies":
+			searches++
+			assetTypes = r.Query["assetTypes"]
+			pages = append(pages, r.Query.Get("pageToken"))
+			if r.Query.Get("pageToken") == "" {
+				return jsonOf(map[string]any{"nextPageToken": "two", "results": []map[string]any{
+					iamResult("storage.googleapis.com/Bucket", "//storage.googleapis.com/acme-logs", "roles/storage.objectViewer", "group:ops@acme.example", ""),
+					iamResult("storage.googleapis.com/Bucket", "//storage.googleapis.com/acme-logs", "roles/storage.objectCreator", "serviceAccount:sink@acme.iam.gserviceaccount.com", "expires_2027"),
+					iamResult("iam.googleapis.com/ServiceAccount", "//iam.googleapis.com/projects/acme/serviceAccounts/104355798712345678901", "roles/iam.serviceAccountUser", "user:ana@acme.example", ""),
+					iamResult("iam.googleapis.com/ServiceAccount", "//iam.googleapis.com/projects/acme/serviceAccounts/ci@acme.iam.gserviceaccount.com", "roles/iam.serviceAccountUser", "user:bob@acme.example", ""),
+				}})
+			}
+			return jsonOf(map[string]any{"results": []map[string]any{
+				iamResult("cloudkms.googleapis.com/CryptoKey", "//cloudkms.googleapis.com/projects/acme/locations/europe-west2/keyRings/app/cryptoKeys/disk", "roles/cloudkms.cryptoKeyEncrypterDecrypter", "serviceAccount:deployer@acme.iam.gserviceaccount.com", ""),
+				iamResult("cloudkms.googleapis.com/KeyRing", "//cloudkms.googleapis.com/projects/acme/locations/europe-west2/keyRings/app", "roles/cloudkms.admin", "group:security@acme.example", ""),
+				iamResult("pubsub.googleapis.com/Topic", "//pubsub.googleapis.com/projects/acme/topics/orders", "roles/pubsub.publisher", "serviceAccount:shop@acme.iam.gserviceaccount.com", ""),
+				iamResult("pubsub.googleapis.com/Subscription", "//pubsub.googleapis.com/projects/acme/subscriptions/orders-worker", "roles/pubsub.subscriber", "serviceAccount:worker@acme.iam.gserviceaccount.com", ""),
+				// A name with the project's number, which some services use.
+				iamResult("run.googleapis.com/Service", "//run.googleapis.com/projects/123456789012/locations/europe-west2/services/shop", "roles/run.invoker", "allUsers", ""),
+			}})
+		case "/v1/projects/acme:searchAllResources":
+			serviceAccountSearches++
+			return jsonOf(map[string]any{"results": []map[string]any{
+				asset("iam.googleapis.com/ServiceAccount", "//iam.googleapis.com/projects/acme/serviceAccounts/104355798712345678901", "global", map[string]any{
+					"additionalAttributes": map[string]any{"email": "deployer@acme.iam.gserviceaccount.com", "uniqueId": "104355798712345678901"},
+				}),
+			}})
+		}
+		return unexpected(r)
+	})
+
+	g := &IamLister{}
+	g.SetSettings(listerSettings{project: "acme"})
+	resources, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range resources {
+		got[r.Address.Type+" "+r.Observed.ID] = r.RawName
+	}
+	want := map[string]string{
+		"google_project_iam_member acme roles/viewer user:ana@acme.example":                                                                                           "ana_viewer",
+		"google_storage_bucket_iam_member b/acme-logs roles/storage.objectViewer group:ops@acme.example":                                                              "acme-logs_ops_storage.objectViewer",
+		"google_storage_bucket_iam_member b/acme-logs roles/storage.objectCreator serviceAccount:sink@acme.iam.gserviceaccount.com expires_2027":                      "acme-logs_sink_storage.objectCreator_expires_2027",
+		"google_service_account_iam_member projects/acme/serviceAccounts/deployer@acme.iam.gserviceaccount.com roles/iam.serviceAccountUser user:ana@acme.example":    "deployer_ana_iam.serviceAccountUser",
+		"google_service_account_iam_member projects/acme/serviceAccounts/ci@acme.iam.gserviceaccount.com roles/iam.serviceAccountUser user:bob@acme.example":          "ci_bob_iam.serviceAccountUser",
+		"google_kms_crypto_key_iam_member acme/europe-west2/app/disk roles/cloudkms.cryptoKeyEncrypterDecrypter serviceAccount:deployer@acme.iam.gserviceaccount.com": "app_disk_deployer_cloudkms.cryptoKeyEncrypterDecrypter",
+		"google_kms_key_ring_iam_member acme/europe-west2/app roles/cloudkms.admin group:security@acme.example":                                                       "app_security_cloudkms.admin",
+		"google_pubsub_topic_iam_member projects/acme/topics/orders roles/pubsub.publisher serviceAccount:shop@acme.iam.gserviceaccount.com":                          "orders_shop_pubsub.publisher",
+		"google_pubsub_subscription_iam_member projects/acme/subscriptions/orders-worker roles/pubsub.subscriber serviceAccount:worker@acme.iam.gserviceaccount.com":  "orders-worker_worker_pubsub.subscriber",
+		"google_cloud_run_v2_service_iam_member projects/acme/locations/europe-west2/services/shop roles/run.invoker allUsers":                                        "shop_allUsers_run.invoker",
+	}
+	for id, name := range want {
+		if got[id] != name {
+			t.Errorf("%s: named %q, want %q", id, got[id], name)
+		}
+	}
+	for id := range got {
+		if _, ok := want[id]; !ok {
+			t.Errorf("unexpected %s", id)
+		}
+	}
+	if searches != 2 || len(pages) != 2 || serviceAccountSearches != 1 {
+		t.Errorf("%d searches of IAM policies (pages %q) and %d of service accounts, want one paged search and one more", searches, pages, serviceAccountSearches)
+	}
+	if len(assetTypes) != len(iamTargets) {
+		t.Errorf("searched the asset types %v, want the %d the grants are of", assetTypes, len(iamTargets))
+	}
+	for _, r := range resources {
+		if r.Address.Type == "google_storage_bucket_iam_member" && (r.Observed.Attributes["bucket"] != "acme-logs" || r.Observed.Attributes["resource_name"] != "acme-logs") {
+			t.Errorf("%s: attributes %v", r.Observed.ID, r.Observed.Attributes)
+		}
+	}
+}
+
+// iamResult is a policy search result of resource, with one binding of
+// role to member, on the condition titled title, if any.
+func iamResult(assetType, resource, role, member, title string) map[string]any {
+	binding := map[string]any{"role": role, "members": []string{member}}
+	if title != "" {
+		binding["condition"] = map[string]any{"title": title, "expression": "true"}
+	}
+	return map[string]any{
+		"assetType": assetType, "resource": resource, "project": "projects/123456789012",
+		"policy": map[string]any{"bindings": []map[string]any{binding}},
+	}
+}
+
+// The search of the resources' policies asks only for the types the
+// import wants, and not at all where it wants none of them: the project's
+// policy takes no search, and the resources' none of its own.
+func TestIamAsksOnlyForWhatTheImportWants(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		unwanted  func(string) bool
+		wantPaths []string
+	}{
+		{"no resource grants", func(typ string) bool { return typ != projectIAMMemberType }, []string{"/v1/projects/acme:getIamPolicy"}},
+		{"only a bucket's", func(typ string) bool { return typ != "google_storage_bucket_iam_member" }, []string{"/v1/projects/acme:searchAllIamPolicies"}},
+	} {
+		cloud := fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+			if strings.HasSuffix(r.Path, ":getIamPolicy") {
+				return providertest.JSON(`{}`)
+			}
+			if got := r.Query["assetTypes"]; strings.HasSuffix(r.Path, ":searchAllIamPolicies") && !slices.Equal(got, []string{"storage.googleapis.com/Bucket"}) {
+				return unexpected(r)
+			}
+			return providertest.JSON(`{}`)
+		})
+		g := &IamLister{}
+		g.SetSettings(listerSettings{project: "acme"})
+		if _, err := g.List(fastRetries(t), harvest.Settings{Provider: "google", Unwanted: tc.unwanted}); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if got := cloud.Paths(); !slices.Equal(got, tc.wantPaths) {
+			t.Errorf("%s: asked for %v, want %v", tc.name, got, tc.wantPaths)
+		}
+	}
+}
+
+// A project without the Cloud Asset API has no resource policies to list,
+// which is logged; one whose search is refused fails the service in part,
+// with the project's own policy still listed.
+func TestIamResourceSearchFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		answer     providertest.Answer
+		wantFailed bool
+	}{
+		{"API disabled", providertest.Status(http.StatusForbidden, `{"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "disabled", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SERVICE_DISABLED", "domain": "googleapis.com"}]}}`), false},
+		{"permission denied", providertest.Status(http.StatusForbidden, `{"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "denied"}}`), true},
+	} {
+		fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+			if strings.HasSuffix(r.Path, ":getIamPolicy") {
+				return providertest.JSON(`{"bindings": [{"role": "roles/viewer", "members": ["user:ana@acme.example"]}]}`)
+			}
+			return tc.answer
+		})
+		g := &IamLister{}
+		g.SetSettings(listerSettings{project: "acme"})
+		resources, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
+		if len(resources) != 1 || resources[0].Address.Type != projectIAMMemberType {
+			t.Errorf("%s: listed %v, want the project's grant", tc.name, resources)
+		}
+		if tc.wantFailed != harvest.IsPartial(err) || (!tc.wantFailed && err != nil) {
+			t.Errorf("%s: error %v, want partial=%v", tc.name, err, tc.wantFailed)
+		}
 	}
 }
