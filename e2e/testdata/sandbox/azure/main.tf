@@ -236,6 +236,31 @@ resource "azurerm_key_vault" "main" {
   tags                       = local.tags
 }
 
+# A second Key Vault that authorises through access policies rather than
+# Azure RBAC, with one policy of its own as a separate resource, for the
+# estate's identity (never a person): get and list on secrets, on a vault
+# that holds none. The vault carries no inline access_policy blocks, which
+# the provider can't combine with the resource. Its name is the compact
+# one, as the other vault's is too long to take a suffix.
+resource "azurerm_key_vault" "policies" {
+  name                       = "${local.compact}ap"
+  location                   = local.location
+  resource_group_name        = local.rg
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  rbac_authorization_enabled = false
+  purge_protection_enabled   = false
+  soft_delete_retention_days = 7
+  tags                       = local.tags
+}
+
+resource "azurerm_key_vault_access_policy" "app" {
+  key_vault_id       = azurerm_key_vault.policies.id
+  tenant_id          = data.azurerm_client_config.current.tenant_id
+  object_id          = azurerm_user_assigned_identity.app.principal_id
+  secret_permissions = ["Get", "List"]
+}
+
 # Pay as you go, and nothing is sent to it.
 resource "azurerm_log_analytics_workspace" "main" {
   name                = local.name

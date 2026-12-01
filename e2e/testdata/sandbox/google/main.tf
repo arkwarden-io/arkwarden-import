@@ -562,3 +562,44 @@ resource "google_cloud_scheduler_job" "tick" {
     data       = base64encode("tick")
   }
 }
+
+# A grant of a role to the estate's own service account, never to a person,
+# on the bucket: a non-authoritative google_storage_bucket_iam_member, which
+# the import lists from the bucket's IAM policy. A grant costs nothing and
+# goes with the bucket when the estate is destroyed. (Topic and service
+# account policies can't be set by the fixture account, whose roles can't be
+# limited to the estate's names there.)
+resource "google_storage_bucket_iam_member" "app" {
+  bucket = google_storage_bucket.data.name
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.app.member
+}
+
+# A Cloud Run job of Google's public sample job image, which nothing
+# executes: a job bills only while an execution runs. It runs as
+# infraharvest-ci-function, which the fixture may act as, like the service
+# above.
+resource "google_cloud_run_v2_job" "app" {
+  name                = "${local.name}-job"
+  location            = var.region
+  deletion_protection = false
+  labels              = local.labels
+
+  template {
+    template {
+      service_account = local.function_account
+      max_retries     = 0
+
+      containers {
+        image = "us-docker.pkg.dev/cloudrun/container/job"
+
+        resources {
+          limits = {
+            cpu    = "1"
+            memory = "512Mi"
+          }
+        }
+      }
+    }
+  }
+}

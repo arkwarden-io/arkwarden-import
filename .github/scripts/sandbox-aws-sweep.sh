@@ -18,7 +18,8 @@
 #   3. What uses nothing else of the estate: Lambda functions, REST and
 #      HTTP APIs, Step Functions state machines, DynamoDB tables, with
 #      their replicas in other regions, Kinesis streams, SQS queues, SNS
-#      topics, S3 buckets, Secrets Manager secrets, CloudWatch log groups
+#      topics, S3 buckets, Secrets Manager secrets, Cognito user pools with
+#      their domains, Network Firewall rule groups, SSM associations, CloudWatch log groups
 #      and alarms, EventBridge rules, VPC flow logs, SSM parameters named
 #      /ih-sbx-..., which would fail the next run's create, ECS task
 #      definitions,
@@ -64,21 +65,24 @@
 #
 # sweep-coverage swept: aws_api_gateway_rest_api aws_apigatewayv2_api aws_cloudformation_stack
 # sweep-coverage swept: aws_cloudfront_distribution aws_cloudwatch_event_rule aws_cloudwatch_log_group
-# sweep-coverage swept: aws_cloudwatch_metric_alarm aws_db_instance aws_db_parameter_group aws_db_subnet_group
+# sweep-coverage swept: aws_cloudwatch_metric_alarm aws_cognito_user_pool aws_db_instance
+# sweep-coverage swept: aws_db_parameter_group aws_db_subnet_group
 # sweep-coverage swept: aws_dynamodb_table aws_ecs_cluster aws_ecs_service aws_ecs_task_definition aws_eip
 # sweep-coverage swept: aws_eks_cluster aws_elasticache_parameter_group aws_elasticache_replication_group
 # sweep-coverage swept: aws_elasticache_subnet_group aws_flow_log aws_iam_instance_profile aws_iam_role
 # sweep-coverage swept: aws_instance aws_internet_gateway aws_kinesis_stream aws_kms_alias aws_kms_key
-# sweep-coverage swept: aws_lambda_function aws_lb aws_lb_target_group aws_nat_gateway aws_redshift_cluster
-# sweep-coverage swept: aws_redshift_subnet_group aws_route53_record aws_route53_zone aws_route_table
+# sweep-coverage swept: aws_lambda_function aws_lb aws_lb_target_group aws_nat_gateway
+# sweep-coverage swept: aws_networkfirewall_rule_group aws_redshift_cluster aws_redshift_subnet_group
+# sweep-coverage swept: aws_route53_record aws_route53_zone aws_route_table
 # sweep-coverage swept: aws_s3_bucket aws_secretsmanager_secret aws_security_group aws_sfn_state_machine
-# sweep-coverage swept: aws_sns_topic aws_sqs_queue aws_ssm_parameter aws_subnet aws_vpc aws_vpc_endpoint
+# sweep-coverage swept: aws_sns_topic aws_sqs_queue aws_ssm_association aws_ssm_parameter
+# sweep-coverage swept: aws_subnet aws_vpc aws_vpc_endpoint
 # sweep-coverage swept: aws_wafv2_ip_set aws_wafv2_web_acl
 # sweep-coverage with-parent: aws_api_gateway_deployment aws_api_gateway_integration
 # sweep-coverage with-parent: aws_api_gateway_integration_response aws_api_gateway_method
 # sweep-coverage with-parent: aws_api_gateway_method_response aws_api_gateway_resource aws_api_gateway_stage
 # sweep-coverage with-parent: aws_apigatewayv2_integration aws_apigatewayv2_route aws_apigatewayv2_stage
-# sweep-coverage with-parent: aws_cloudwatch_event_target aws_eks_access_entry
+# sweep-coverage with-parent: aws_cloudwatch_event_target aws_cognito_user_pool_domain aws_eks_access_entry
 # sweep-coverage with-parent: aws_eks_access_policy_association aws_iam_role_policy_attachment
 # sweep-coverage with-parent: aws_lambda_permission aws_lb_listener aws_route_table_association
 # sweep-coverage with-parent: aws_s3_bucket_public_access_block
@@ -243,6 +247,15 @@ gone() {
       ;;
     kinesis:stream/*)
       aws kinesis describe-stream-summary --region "$region" --stream-name "${resource#stream/}" > /dev/null 2> "$sweep_err" && return 1
+      ;;
+    ssm:association/*)
+      aws ssm describe-association --region "$region" --association-id "${resource#association/}" > /dev/null 2> "$sweep_err" && return 1
+      ;;
+    cognito-idp:userpool/*)
+      aws cognito-idp describe-user-pool --region "$region" --user-pool-id "${resource#userpool/}" > /dev/null 2> "$sweep_err" && return 1
+      ;;
+    network-firewall:stateless-rulegroup/* | network-firewall:stateful-rulegroup/*)
+      aws network-firewall describe-rule-group --region "$region" --rule-group-arn "$arn" > /dev/null 2> "$sweep_err" && return 1
       ;;
     ec2:vpc/*)
       aws ec2 describe-vpcs --region "$region" --vpc-ids "${resource#vpc/}" > /dev/null 2> "$sweep_err" && return 1
@@ -554,6 +567,25 @@ for region in "${regions[@]}"; do
         ec2:vpc-flow-log/*)
           echo "deleting VPC flow log ${resource#vpc-flow-log/}"
           try aws ec2 delete-flow-logs --region "$region" --flow-log-ids "${resource#vpc-flow-log/}"
+          ;;
+        ssm:association/*)
+          echo "deleting SSM association ${resource#association/}"
+          try aws ssm delete-association --region "$region" --association-id "${resource#association/}"
+          ;;
+        # The pool's domain first: a pool with one can't be deleted.
+        cognito-idp:userpool/*)
+          pool=${resource#userpool/}
+          echo "deleting Cognito user pool $pool"
+          domain=$(aws cognito-idp describe-user-pool --region "$region" --user-pool-id "$pool" \
+            --query UserPool.Domain --output text 2> /dev/null)
+          if [ -n "$domain" ] && [ "$domain" != None ]; then
+            try aws cognito-idp delete-user-pool-domain --region "$region" --user-pool-id "$pool" --domain "$domain"
+          fi
+          try aws cognito-idp delete-user-pool --region "$region" --user-pool-id "$pool"
+          ;;
+        network-firewall:stateless-rulegroup/* | network-firewall:stateful-rulegroup/*)
+          echo "deleting Network Firewall rule group ${resource#*rulegroup/}"
+          try aws network-firewall delete-rule-group --region "$region" --rule-group-arn "$arn"
           ;;
         # The estates name their parameters /ih-sbx-..., which the ARN
         # writes without the leading slash.

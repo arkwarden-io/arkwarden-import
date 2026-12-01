@@ -32,7 +32,8 @@
 # sweep-coverage swept: azurerm_role_assignment azurerm_role_definition azurerm_route_table
 # sweep-coverage swept: azurerm_servicebus_namespace azurerm_storage_account azurerm_user_assigned_identity
 # sweep-coverage swept: azurerm_virtual_network
-# sweep-coverage with-parent: azurerm_eventhub azurerm_lb_backend_address_pool azurerm_lb_probe azurerm_lb_rule
+# sweep-coverage with-parent: azurerm_eventhub azurerm_key_vault_access_policy
+# sweep-coverage with-parent: azurerm_lb_backend_address_pool azurerm_lb_probe azurerm_lb_rule
 # sweep-coverage with-parent: azurerm_log_analytics_datasource_windows_event azurerm_network_security_rule
 # sweep-coverage with-parent: azurerm_private_dns_zone_virtual_network_link azurerm_route
 # sweep-coverage with-parent: azurerm_servicebus_queue azurerm_storage_container azurerm_subnet

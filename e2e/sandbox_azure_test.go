@@ -43,8 +43,11 @@ const sandboxAzureResourceGroup = "infraharvest-sandbox"
 // doesn't serve either: the PostgreSQL server, the registry, the messaging namespaces with their queue and event hub, the
 // load balancer with its parts, the private endpoint with its DNS zone
 // and link, and the virtual machine with its network interface.
+// The access policy is the one of a second vault that authorises through
+// access policies, which the import reads from the vault's properties and
+// imports as a resource of its own.
 var sandboxAzureFound = []string{
-	"azurerm_key_vault", "azurerm_management_lock", "azurerm_role_assignment", "azurerm_route_table",
+	"azurerm_key_vault", "azurerm_key_vault_access_policy", "azurerm_management_lock", "azurerm_role_assignment", "azurerm_route_table",
 	"azurerm_storage_account", "azurerm_storage_container",
 	"azurerm_postgresql_flexible_server", "azurerm_container_registry",
 	"azurerm_servicebus_namespace", "azurerm_servicebus_queue", "azurerm_eventhub_namespace", "azurerm_eventhub",
@@ -305,8 +308,58 @@ func graphIndexed(created []*tfjson.StateResource) []string {
 	return ids
 }
 
+// graphPolicies returns, by lower-case ID of the vault, the lower-case
+// object IDs of the access policies of created, which the import reads
+// from the vault's properties in Resource Graph (see
+// propertyResources): a vault Resource Graph indexed before the policy was
+// added lists none.
+func graphPolicies(created []*tfjson.StateResource) map[string][]string {
+	policies := map[string][]string{}
+	for _, r := range created {
+		if r.Type != "azurerm_key_vault_access_policy" {
+			continue
+		}
+		vault, _ := r.AttributeValues["key_vault_id"].(string)
+		object, _ := r.AttributeValues["object_id"].(string)
+		if vault != "" && object != "" {
+			vault = strings.ToLower(vault)
+			policies[vault] = append(policies[vault], strings.ToLower(object))
+		}
+	}
+	return policies
+}
+
+// policiesMissing returns "<vault ID> policy <object ID>" for each policy of
+// want that rows, Resource Graph's rows with an ID and the vault's
+// accessPolicies, don't list on its vault yet.
+func policiesMissing(want map[string][]string, rows []any) []string {
+	listed := map[string][]string{}
+	for _, row := range rows {
+		obj, _ := row.(map[string]any)
+		id, _ := obj["id"].(string)
+		entries, _ := obj["accessPolicies"].([]any)
+		for _, e := range entries {
+			entry, _ := e.(map[string]any)
+			if object, _ := entry["objectId"].(string); object != "" {
+				listed[strings.ToLower(id)] = append(listed[strings.ToLower(id)], strings.ToLower(object))
+			}
+		}
+	}
+	var missing []string
+	for vault, objects := range want {
+		for _, object := range objects {
+			if !slices.Contains(listed[vault], object) {
+				missing = append(missing, vault+" policy "+object)
+			}
+		}
+	}
+	slices.Sort(missing)
+	return missing
+}
+
 // waitForResourceGraph waits, up to resourceGraphWait, for Resource Graph
-// to return every resource graphIndexed names, as the Azure CLI's sign-in
+// to return every resource graphIndexed names, and every access policy
+// graphPolicies names on its vault, as the Azure CLI's sign-in
 // (the fixture identity's, which the workflow sets up) sees it: the import
 // lists through Resource Graph, so a resource it hasn't indexed yet is not
 // found, neither imported nor reported. It asks every resourceGraphPoll. A
@@ -315,6 +368,7 @@ func graphIndexed(created []*tfjson.StateResource) []string {
 func (s *azureSandbox) waitForResourceGraph(ctx context.Context, t *testing.T, created []*tfjson.StateResource) {
 	t.Helper()
 	want := graphIndexed(created)
+	policies := graphPolicies(created)
 	if len(want) == 0 {
 		t.Fatal("the estate creates nothing Resource Graph indexes")
 	}
@@ -328,7 +382,7 @@ func (s *azureSandbox) waitForResourceGraph(ctx context.Context, t *testing.T, c
 		t.Logf("not waiting for Resource Graph: %v", err)
 		return
 	}
-	query := fmt.Sprintf("resources | where subscriptionId =~ '%s' and resourceGroup =~ '%s' | project id", s.subscriptionID, s.resourceGroup)
+	query := fmt.Sprintf("resources | where subscriptionId =~ '%s' and resourceGroup =~ '%s' | project id, accessPolicies = properties.accessPolicies", s.subscriptionID, s.resourceGroup)
 	start := time.Now()
 	for {
 		missing := slices.Clone(want)
@@ -347,6 +401,7 @@ func (s *azureSandbox) waitForResourceGraph(ctx context.Context, t *testing.T, c
 				id, _ := obj["id"].(string)
 				missing = slices.DeleteFunc(missing, func(m string) bool { return m == strings.ToLower(id) })
 			}
+			missing = append(missing, policiesMissing(policies, rows)...)
 			if len(missing) == 0 {
 				t.Logf("Resource Graph finds the estate after %v", time.Since(start).Round(time.Second))
 				return
@@ -650,5 +705,29 @@ func TestGraphIndexed(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// The test also waits for Resource Graph to list a vault's access policy
+// on the vault, as the import reads it there: a vault it indexed before
+// the policy was added lists none.
+func TestGraphPolicies(t *testing.T) {
+	const vault = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/Kv"
+	created := []*tfjson.StateResource{
+		{Type: "azurerm_key_vault", AttributeValues: map[string]any{"id": vault}},
+		{Type: "azurerm_key_vault_access_policy", AttributeValues: map[string]any{"key_vault_id": vault, "object_id": "AAAA"}},
+	}
+	want := graphPolicies(created)
+	if !slices.Equal(want[strings.ToLower(vault)], []string{"aaaa"}) || len(want) != 1 {
+		t.Fatalf("got %v", want)
+	}
+	row := func(policies ...any) []any {
+		return []any{map[string]any{"id": strings.ToLower(vault), "accessPolicies": policies}}
+	}
+	if got := policiesMissing(want, row()); len(got) != 1 {
+		t.Errorf("vault without policies: missing %v, want its policy", got)
+	}
+	if got := policiesMissing(want, row(map[string]any{"objectId": "aaaa"})); len(got) != 0 {
+		t.Errorf("vault with the policy: missing %v", got)
 	}
 }

@@ -158,7 +158,7 @@ jobs:
         types+=,compute.googleapis.com/GlobalForwardingRule,compute.googleapis.com/TargetHttpProxy
         types+=,compute.googleapis.com/UrlMap,compute.googleapis.com/BackendService,compute.googleapis.com/BackendBucket
         types+=,compute.googleapis.com/NetworkEndpointGroup,compute.googleapis.com/GlobalAddress
-        types+=,run.googleapis.com/Service,sqladmin.googleapis.com/Instance,bigquery.googleapis.com/Dataset
+        types+=,run.googleapis.com/Service,run.googleapis.com/Job,sqladmin.googleapis.com/Instance,bigquery.googleapis.com/Dataset
         types+=,secretmanager.googleapis.com/Secret,artifactregistry.googleapis.com/Repository
         projects=("$SANDBOX_GOOGLE_PROJECT")
         if [ "$SANDBOX_ESTATE" = environments ]; then

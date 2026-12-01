@@ -92,6 +92,24 @@ var sandboxGoogleLasting = []string{"cloudkms.googleapis.com/KeyRing", "cloudkms
 // checkGoogleQuery).
 const sandboxGoogleQueried = "google_compute_network_firewall_policy"
 
+// sandboxGoogleGrants are the types of the estate that grant a role to its
+// own service account on a resource, by the asset type of that resource:
+// their import IDs are the resource's, the role and the member, separated
+// by spaces (see googleGrantImportID), which Cloud Asset Inventory lists
+// from the resources' IAM policies (see grantsMissing).
+var sandboxGoogleGrants = map[string]string{
+	"google_storage_bucket_iam_member": "storage.googleapis.com/Bucket",
+}
+
+// sandboxGoogleNewTypes are the types the estate creates to prove that
+// types added to the catalogue import cleanly: a grant on the bucket and a Cloud
+// Run job (see checkGoogleNewTypes). The project organization policy the
+// catalogue lists too (google_org_policy_policy) isn't among them: the
+// fixture service account can't set one.
+var sandboxGoogleNewTypes = []string{
+	"google_storage_bucket_iam_member", "google_cloud_run_v2_job",
+}
+
 // TestSandboxGoogle creates testdata/sandbox/google in a real project as
 // the fixture service account (the credentials file
 // SANDBOX_GOOGLE_FIXTURE_CREDENTIALS names), waits for Cloud Asset
@@ -135,6 +153,7 @@ func TestSandboxGoogle(t *testing.T) {
 	checkGoogleFunction(t, coverage, created)
 	checkGoogleDisks(t, coverage, created)
 	checkGoogleSecrets(t, s.out, created)
+	checkGoogleNewTypes(t, created, imported)
 	s.checkGoogleQuery(ctx, t, created)
 	if imported["google_project"] == 0 {
 		t.Errorf("the import doesn't import the project %s", s.project)
@@ -293,6 +312,11 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 	start := time.Now()
 	for {
 		missing, earlier, err := searchEstate(ctx, svc, cat, project, assetTypes, estateTypes, want, managed, name)
+		if err == nil {
+			var grants []string
+			grants, err = grantsMissing(ctx, svc, project, created)
+			missing = append(missing, grants...)
+		}
 		var apiErr *googleapi.Error
 		switch {
 		case errors.As(err, &apiErr) && apiErr.Code == http.StatusForbidden:
@@ -415,14 +439,117 @@ func stateKeys(r *tfjson.StateResource, assetType string) []string {
 // googleImportID is the ID the import records for a resource the estate
 // created: its ID, which is its full name for most of the google
 // provider's types, but for a Cloud SQL instance, whose ID is its name
-// alone, the projects/<project>/instances/<name> of its asset's name.
+// alone, the projects/<project>/instances/<name> of its asset's name, and for a
+// grant of a role on a resource (see sandboxGoogleGrants), the resource's ID,
+// the role and the member, separated by spaces.
 func googleImportID(r *tfjson.StateResource) string {
+	if id, ok := googleGrantImportID(r); ok {
+		return id
+	}
 	id, _ := r.AttributeValues["id"].(string)
 	if r.Type == "google_sql_database_instance" && id != "" && !strings.Contains(id, "/") {
 		project, _ := r.AttributeValues["project"].(string)
 		return "projects/" + project + "/instances/" + id
 	}
 	return id
+}
+
+// googleGrantImportID returns the ID the import records for a grant of the
+// estate (see sandboxGoogleGrants): the resource's ID as the provider
+// imports it, the role and the member, separated by spaces. It reports
+// false for any other resource, or one with an argument missing.
+func googleGrantImportID(r *tfjson.StateResource) (string, bool) {
+	if _, ok := sandboxGoogleGrants[r.Type]; !ok {
+		return "", false
+	}
+	attr := func(k string) string { v, _ := r.AttributeValues[k].(string); return v }
+	var resource string
+	if bucket := attr("bucket"); r.Type == "google_storage_bucket_iam_member" && bucket != "" {
+		resource = "b/" + strings.TrimPrefix(bucket, "b/")
+	}
+	if resource == "" || attr("role") == "" || attr("member") == "" {
+		return "", false
+	}
+	return resource + " " + attr("role") + " " + attr("member"), true
+}
+
+// grantsMissing searches the project's IAM policies once for the grants of
+// the estate (see sandboxGoogleGrants), which Cloud Asset Inventory lists
+// with the same lag as the resources they are on, and returns the
+// addresses of those it doesn't find yet. The member of each is the run's
+// own service account, so the asset type, the role and the member tell a
+// grant from any other.
+func grantsMissing(ctx context.Context, svc *cloudasset.Service, project string, created []*tfjson.StateResource) ([]string, error) {
+	var (
+		grants     []*tfjson.StateResource
+		assetTypes []string
+	)
+	for _, r := range created {
+		if assetType, ok := sandboxGoogleGrants[r.Type]; ok {
+			grants = append(grants, r)
+			if !slices.Contains(assetTypes, assetType) {
+				assetTypes = append(assetTypes, assetType)
+			}
+		}
+	}
+	if len(grants) == 0 {
+		return nil, nil
+	}
+	found := map[string]bool{}
+	err := svc.V1.SearchAllIamPolicies("projects/"+project).
+		AssetTypes(assetTypes...).
+		PageSize(500).
+		Pages(ctx, func(page *cloudasset.SearchAllIamPoliciesResponse) error {
+			for _, res := range page.Results {
+				if res.Policy == nil {
+					continue
+				}
+				for _, b := range res.Policy.Bindings {
+					for _, m := range b.Members {
+						found[res.AssetType+" "+b.Role+" "+m] = true
+					}
+				}
+			}
+			return nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	var missing []string
+	for _, r := range grants {
+		role, _ := r.AttributeValues["role"].(string)
+		member, _ := r.AttributeValues["member"].(string)
+		if !found[sandboxGoogleGrants[r.Type]+" "+role+" "+member] {
+			missing = append(missing, r.Address)
+		}
+	}
+	return missing, nil
+}
+
+// checkGoogleNewTypes checks that the estate creates each of
+// sandboxGoogleNewTypes, that the roots import each at least as many times
+// as it was created (checkGoogleImport planned them with no changes, and
+// checkGoogleFound found each by ID), and that every grant is of a role to
+// a service account, never to a person.
+func checkGoogleNewTypes(t *testing.T, created []*tfjson.StateResource, imported map[string]int) {
+	t.Helper()
+	count := map[string]int{}
+	for _, r := range created {
+		count[r.Type]++
+		if _, ok := sandboxGoogleGrants[r.Type]; ok {
+			if member, _ := r.AttributeValues["member"].(string); !strings.HasPrefix(member, "serviceAccount:") {
+				t.Errorf("%s grants a role to %q, not to a service account", r.Address, member)
+			}
+		}
+	}
+	for _, typ := range sandboxGoogleNewTypes {
+		switch {
+		case count[typ] == 0:
+			t.Errorf("the estate creates no %s", typ)
+		case imported[typ] < count[typ]:
+			t.Errorf("%s: created %d, imported %d", typ, count[typ], imported[typ])
+		}
+	}
 }
 
 // importGoogle imports the project's global resources and the region,

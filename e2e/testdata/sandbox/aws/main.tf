@@ -906,3 +906,73 @@ resource "aws_cloudfront_distribution" "web" {
     cloudfront_default_certificate = true
   }
 }
+
+# A Systems Manager association of the Amazon-owned inventory document,
+# which targets a tag no instance carries: it never runs, and costs
+# nothing. Its schedule is yearly; it matches no instance when it first runs.
+resource "aws_ssm_association" "inventory" {
+  name                = "AWS-GatherSoftwareInventory"
+  association_name    = "${local.name}-inventory"
+  schedule_expression = "cron(0 0 1 1 ? *)"
+  tags                = local.tags
+
+  targets {
+    key    = "tag:ih-sbx-matches-nothing"
+    values = ["none"]
+  }
+}
+
+# A user pool with a Cognito-hosted prefix domain (not a custom one): the
+# pool has no users and no app clients, and the domain no traffic, so both
+# are free. The prefix is unique to the account and the run.
+resource "aws_cognito_user_pool" "main" {
+  name = local.name
+  tags = local.tags
+}
+
+resource "aws_cognito_user_pool_domain" "main" {
+  domain       = "${local.name}-${data.aws_caller_identity.current.account_id}"
+  user_pool_id = aws_cognito_user_pool.main.id
+}
+
+# A stateless Network Firewall rule group of the smallest capacity, which
+# no firewall policy uses and no firewall enforces: rule groups bill
+# nothing on their own.
+resource "aws_networkfirewall_rule_group" "stateless" {
+  name        = "${local.name}-stateless"
+  description = "infraharvest sandbox"
+  type        = "STATELESS"
+  capacity    = 10
+  tags        = local.tags
+
+  rule_group {
+    rules_source {
+      stateless_rules_and_custom_actions {
+        stateless_rule {
+          priority = 1
+
+          rule_definition {
+            actions = ["aws:pass"]
+
+            match_attributes {
+              protocols = [6]
+
+              source {
+                address_definition = "10.0.0.0/8"
+              }
+
+              destination {
+                address_definition = "10.0.0.0/8"
+              }
+
+              destination_port {
+                from_port = 443
+                to_port   = 443
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

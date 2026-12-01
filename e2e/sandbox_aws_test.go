@@ -46,11 +46,16 @@ import (
 // sandboxAWSServices are the infraharvest services that import what
 // testdata/sandbox/aws creates.
 var sandboxAWSServices = []string{
-	"alb", "api_gateway", "api_gatewayv2", "cloudfront", "cloudwatch", "dynamodb", "ebs",
+	"alb", "api_gateway", "api_gatewayv2", "cloudfront", "cloudwatch", "cognito", "dynamodb", "ebs",
 	"ec2_instance", "ecs", "eip", "iam", "igw", "kinesis", "kms", "lambda", "logs", "nat",
-	"route53", "route_table", "s3", "secretsmanager", "sfn", "sg", "sns", "sqs", "ssm",
-	"subnet", "vpc", "vpc_endpoint", "wafv2_regional",
+	"networkfirewall", "route53", "route_table", "s3", "secretsmanager", "sfn", "sg", "sns", "sqs", "ssm",
+	"ssm_association", "subnet", "vpc", "vpc_endpoint", "wafv2_regional",
 }
+
+// sandboxAWSNewTypes are the types the estate creates to prove that types
+// added to the catalogue import cleanly: an SSM association, a Cognito user
+// pool domain and a Network Firewall rule group (see checkSandboxAWSNewTypes).
+var sandboxAWSNewTypes = []string{"aws_ssm_association", "aws_cognito_user_pool_domain", "aws_networkfirewall_rule_group"}
 
 // sandboxAWSQueried is the type testdata/sandbox/aws creates that no
 // lister lists: the query service lists it, through Terraform's list
@@ -95,6 +100,7 @@ func TestSandboxAWS(t *testing.T) {
 	checkResume(ctx, t, s.out, []string{s.region, secondRegion}, importSandbox)
 
 	coverage, imported := s.checkImport(ctx, t, state)
+	checkSandboxAWSNewTypes(t, state, imported)
 	checkModuleCalls(t, coverage)
 	checkSandboxAWSDefaults(ctx, t, s, coverage, state)
 	checkRegions(t, coverage, state, s.region, secondRegion)
@@ -258,6 +264,25 @@ func (s *sandbox) checkImport(ctx context.Context, t *testing.T, created []*tfjs
 		imported[typ] = len(found)
 	}
 	return coverage, imported
+}
+
+// checkSandboxAWSNewTypes checks that the estate creates each of
+// sandboxAWSNewTypes and that the roots import each of them: checkImport
+// found them by ID and planned them with no changes, so a type the estate
+// lost, or one the import skipped, can't pass unnoticed.
+func checkSandboxAWSNewTypes(t *testing.T, created []*tfjson.StateResource, imported map[string]int) {
+	t.Helper()
+	count := map[string]int{}
+	for _, r := range created {
+		count[r.Type]++
+	}
+	for _, typ := range sandboxAWSNewTypes {
+		if count[typ] == 0 {
+			t.Errorf("the estate creates no %s", typ)
+		} else if imported[typ] < count[typ] {
+			t.Errorf("%s: created %d, imported %d", typ, count[typ], imported[typ])
+		}
+	}
 }
 
 // sandboxAWSUnstableIDs are the types whose ID the provider makes up when

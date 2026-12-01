@@ -14,7 +14,7 @@
 # function, ih-sbx-function, and its BigQuery dataset, ih_sbx_<engine>_,
 # and deletes what uses others first: the function, the load balancer
 # (forwarding rules, proxies, URL maps, backend services and buckets,
-# network endpoint groups, addresses), the Cloud Run services, the
+# network endpoint groups, addresses), the Cloud Run services and jobs, the
 # scheduler jobs, the Cloud SQL instances, the datasets, the secrets and
 # the Artifact Registry repositories, the zones' record sets, the zones,
 # the subscriptions and topics, the buckets, the instances and their
@@ -31,7 +31,8 @@
 # allow, and in the check of what is left at the end.
 #
 # sweep-coverage swept: google_artifact_registry_repository google_bigquery_dataset
-# sweep-coverage swept: google_cloud_run_v2_service google_cloud_scheduler_job google_cloudfunctions2_function
+# sweep-coverage swept: google_cloud_run_v2_job google_cloud_run_v2_service google_cloud_scheduler_job
+# sweep-coverage swept: google_cloudfunctions2_function
 # sweep-coverage swept: google_compute_backend_bucket google_compute_backend_service google_compute_disk
 # sweep-coverage swept: google_compute_firewall google_compute_global_address google_compute_global_forwarding_rule
 # sweep-coverage swept: google_compute_instance google_compute_network google_compute_network_firewall_policy
@@ -41,7 +42,7 @@
 # sweep-coverage swept: google_pubsub_subscription google_pubsub_topic google_secret_manager_secret
 # sweep-coverage swept: google_service_account google_sql_database_instance google_storage_bucket
 # sweep-coverage with-parent: google_bigquery_table google_sql_database google_sql_user
-# sweep-coverage with-parent: google_storage_bucket_object
+# sweep-coverage with-parent: google_storage_bucket_iam_member google_storage_bucket_object
 #
 # Usage: CLOUDSDK_CORE_PROJECT=<project> [SANDBOX_GOOGLE_REGION=<region>]
 # sandbox-google-sweep.sh. SANDBOX_GOOGLE_REGION names the region of the
@@ -109,12 +110,18 @@ while IFS= read -r name; do
     gcloud compute addresses delete "$name" --global "${q[@]}" || true
   fi
 done <<< "$names"
-# The Cloud Run services, scheduler jobs, repositories and key rings of
-# the estate are in its region.
+# The Cloud Run services and jobs, scheduler jobs, repositories and key
+# rings of the estate are in its region.
 names=$(listed run services list --region "$region" --filter "metadata.name ~ '^$prefix'" --format 'value(metadata.name)')
 while IFS= read -r name; do
   if [ -n "$name" ]; then
     gcloud run services delete "$name" --region "$region" "${q[@]}" || true
+  fi
+done <<< "$names"
+names=$(listed run jobs list --region "$region" --filter "metadata.name ~ '^$prefix'" --format 'value(metadata.name)')
+while IFS= read -r name; do
+  if [ -n "$name" ]; then
+    gcloud run jobs delete "$name" --region "$region" "${q[@]}" || true
   fi
 done <<< "$names"
 names=$(listed scheduler jobs list --location "$region" --filter "name ~ '/jobs/$prefix'" --format 'value(name.basename())')
@@ -251,6 +258,7 @@ left=$(
   listed compute backend-buckets list --filter "$named" --format 'value(name)'
   listed compute network-endpoint-groups list --filter "$named" --format 'value(name)'
   listed run services list --region "$region" --filter "metadata.name ~ '^$prefix'" --format 'value(metadata.name)'
+  listed run jobs list --region "$region" --filter "metadata.name ~ '^$prefix'" --format 'value(metadata.name)'
   listed scheduler jobs list --location "$region" --filter "name ~ '/jobs/$prefix'" --format 'value(name)'
   listed sql instances list --filter "$named" --format 'value(name)'
   curl -fsS -H "Authorization: Bearer $token" "$bigquery?all=true&maxResults=1000" |
