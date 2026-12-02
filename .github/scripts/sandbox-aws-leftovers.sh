@@ -230,6 +230,13 @@ gone() {
       [ "$state" = deleting ]
       return
       ;;
+    cognito-idp:userpool/*)
+      # The Tagging API goes on listing a deleted user pool for a while.
+      aws cognito-idp describe-user-pool --region "$region" --user-pool-id "${resource#userpool/}" \
+        > /dev/null 2> "$err" && return 1
+      missing
+      return
+      ;;
     ssm:parameter/*)
       aws ssm get-parameter --region "$region" --name "/${resource#parameter/}" > /dev/null 2> "$err" && return 1
       aws ssm get-parameter --region "$region" --name "${resource#parameter/}" > /dev/null 2> "$err" && return 1
