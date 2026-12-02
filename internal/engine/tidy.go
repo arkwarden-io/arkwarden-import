@@ -189,6 +189,8 @@ type tidying struct {
 	// policyNotes say why policies stayed jsonencode calls (see
 	// addPolicyDocuments).
 	policyNotes policyNotes
+	// folds say what the for_each fold did and left (see foldForEach).
+	folds foldWarnings
 }
 
 // run runs passes, in the order their declarations say (see orderPasses). A

@@ -1,0 +1,219 @@
+# ---- generated.tf
+resource "aws_sqs_queue" "sqs_queues" {
+  for_each = local.sqs_queues
+
+  name                       = each.value.name
+  message_retention_seconds  = each.value.message_retention_seconds
+  visibility_timeout_seconds = each.value.visibility_timeout_seconds
+  tags                       = merge(local.tags, { Name = each.value.name, Team = each.value.tags_team })
+}
+
+resource "aws_sqs_queue" "audit" {
+  name                       = "audit"
+  message_retention_seconds  = 345600
+  visibility_timeout_seconds = 30
+  tags                       = merge(local.tags, { Name = "audit", Team = "security" })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_cloudwatch_log_group" "cloudwatch_log_groups" {
+  for_each = local.cloudwatch_log_groups
+
+  name              = each.value.name
+  retention_in_days = each.value.retention_in_days
+  kms_key_id        = aws_kms_key.logs.arn
+}
+
+resource "aws_kms_key" "logs" {
+  description = "logs"
+}
+
+resource "aws_security_group_rule" "security_group_rules" {
+  for_each = local.security_group_rules
+
+  type              = "ingress"
+  from_port         = each.value.from_port
+  to_port           = each.value.to_port
+  protocol          = "tcp"
+  cidr_blocks       = each.value.cidr_blocks
+  security_group_id = aws_security_group.web.id
+}
+
+resource "aws_security_group" "web" {
+  name = "web"
+}
+
+resource "aws_s3_bucket" "logs" {
+  bucket = "acme-logs"
+}
+
+resource "aws_s3_bucket" "assets" {
+  bucket = "acme-assets"
+}
+
+# ---- imports.tf
+import {
+  to = aws_cloudwatch_log_group.cloudwatch_log_groups["api"]
+  id = "/app/api"
+}
+
+import {
+  to = aws_cloudwatch_log_group.cloudwatch_log_groups["web"]
+  id = "/app/web"
+}
+
+import {
+  to = aws_cloudwatch_log_group.cloudwatch_log_groups["worker"]
+  id = "/app/worker"
+}
+
+import {
+  to = aws_sqs_queue.audit
+  id = "https://sqs.eu-west-1.amazonaws.com/111111111111/audit"
+}
+
+import {
+  to = aws_sqs_queue.sqs_queues["billing"]
+  id = "https://sqs.eu-west-1.amazonaws.com/111111111111/billing-events"
+}
+
+import {
+  to = aws_sqs_queue.sqs_queues["emails"]
+  id = "https://sqs.eu-west-1.amazonaws.com/111111111111/emails"
+}
+
+import {
+  to = aws_sqs_queue.sqs_queues["orders"]
+  id = "https://sqs.eu-west-1.amazonaws.com/111111111111/orders"
+}
+
+# ---- locals.tf
+locals {
+  tags = {
+    Environment = "prod"
+  }
+}
+
+locals {
+  cloudwatch_log_groups = {
+    api = {
+      name              = "/app/api"
+      retention_in_days = 30
+    }
+    web = {
+      name              = "/app/web"
+      retention_in_days = 14
+    }
+    worker = {
+      name              = "/app/worker"
+      retention_in_days = 14
+    }
+  }
+}
+
+locals {
+  security_group_rules = {
+    http = {
+      cidr_blocks = ["10.0.0.0/8"]
+      from_port   = 80
+      to_port     = 80
+    }
+    https = {
+      cidr_blocks = ["10.0.0.0/8"]
+      from_port   = 443
+      to_port     = 443
+    }
+    ssh = {
+      cidr_blocks = ["10.1.0.0/16"]
+      from_port   = 22
+      to_port     = 22
+    }
+  }
+}
+
+locals {
+  sqs_queues = {
+    billing = {
+      message_retention_seconds  = 345600
+      name                       = "billing-events"
+      tags_team                  = "payments"
+      visibility_timeout_seconds = 30
+    }
+    emails = {
+      message_retention_seconds  = 86400
+      name                       = "emails"
+      tags_team                  = "growth"
+      visibility_timeout_seconds = 30
+    }
+    orders = {
+      message_retention_seconds  = 345600
+      name                       = "orders"
+      tags_team                  = "payments"
+      visibility_timeout_seconds = 60
+    }
+  }
+}
+
+# ---- moves.tf
+moved {
+  from = aws_cloudwatch_log_group.api
+  to   = aws_cloudwatch_log_group.cloudwatch_log_groups["api"]
+}
+
+moved {
+  from = aws_cloudwatch_log_group.web
+  to   = aws_cloudwatch_log_group.cloudwatch_log_groups["web"]
+}
+
+moved {
+  from = aws_cloudwatch_log_group.worker
+  to   = aws_cloudwatch_log_group.cloudwatch_log_groups["worker"]
+}
+
+moved {
+  from = aws_security_group_rule.http
+  to   = aws_security_group_rule.security_group_rules["http"]
+}
+
+moved {
+  from = aws_security_group_rule.https
+  to   = aws_security_group_rule.security_group_rules["https"]
+}
+
+moved {
+  from = aws_security_group_rule.ssh
+  to   = aws_security_group_rule.security_group_rules["ssh"]
+}
+
+moved {
+  from = aws_sqs_queue.billing
+  to   = aws_sqs_queue.sqs_queues["billing"]
+}
+
+moved {
+  from = aws_sqs_queue.emails
+  to   = aws_sqs_queue.sqs_queues["emails"]
+}
+
+moved {
+  from = aws_sqs_queue.orders
+  to   = aws_sqs_queue.sqs_queues["orders"]
+}
+
+# ---- outputs.tf
+output "queue_arns" {
+  value = [aws_sqs_queue.sqs_queues["billing"].arn, aws_sqs_queue.sqs_queues["emails"].arn, aws_sqs_queue.sqs_queues["orders"].arn]
+}
+
+output "ssh_rule" {
+  value = "${aws_security_group_rule.security_group_rules["ssh"].id}-${aws_cloudwatch_log_group.cloudwatch_log_groups["api"].name}"
+}
+
+# ---- report
+aws_cloudwatch_log_group.cloudwatch_log_groups: 3 aws_cloudwatch_log_group resources are now one with a for_each, "api", "web", "worker"
+aws_security_group_rule.security_group_rules: 3 aws_security_group_rule resources are now one with a for_each, "http", "https", "ssh"
+aws_sqs_queue.sqs_queues: 3 aws_sqs_queue resources are now one with a for_each, "billing", "emails", "orders"
+note: aws_sqs_queue.audit stays as it is: it has a lifecycle block

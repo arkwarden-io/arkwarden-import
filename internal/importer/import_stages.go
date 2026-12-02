@@ -423,6 +423,7 @@ func engineOptions(provider harvest.Provider, c *callContext, l *callListing, t 
 		opts.EffectiveTags = (*engine.EffectiveTags)(tags)
 	}
 	opts.Inherited = profile.InheritedArguments
+	opts.FoldForEach = c.options.Fold == FoldForEach
 	if c.options.PolicyStyle == PolicyStyleDocument {
 		opts.PolicyDocuments = (*engine.PolicyDocuments)(profile.PolicyDocuments)
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IgnatG/infraharvest/internal/engine/fold"
 	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
 	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
 )
@@ -39,7 +40,7 @@ module "main" {
 	}
 	calls := []ModuleCall{{Name: "main", Resources: []string{"aws_vpc.main"}}}
 
-	files, err := splitFiles(dir, imports, calls)
+	files, err := splitFiles(dir, imports, calls, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +64,29 @@ func TestSplitFilesKeepsWhatNamesNoFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writeConfig(t, dir, rootfile.GeneratedFileName, "resource \"aws_iam_role\" \"app\" {\n}\n\nresource \"aws_sqs_queue\" \"jobs\" {\n}\n")
-	files, err := splitFiles(dir, []rootfile.Import{{Type: "aws_iam_role", Name: "app", File: "iam.tf"}, {Type: "aws_sqs_queue", Name: "jobs", File: rootfile.ImportsFileName}}, nil)
+	files, err := splitFiles(dir, []rootfile.Import{{Type: "aws_iam_role", Name: "app", File: "iam.tf"}, {Type: "aws_sqs_queue", Name: "jobs", File: rootfile.ImportsFileName}}, nil, nil)
 	if err != nil || len(files) != 1 {
 		t.Fatalf("files=%v err=%v", files, err)
 	}
 	if got := readFile(t, dir, rootfile.GeneratedFileName); !strings.Contains(got, `"aws_sqs_queue" "jobs"`) || strings.Contains(got, "aws_iam_role") {
 		t.Errorf("generated.tf:\n%s", got)
+	}
+}
+
+// A resource that has a for_each goes where the resources it folds did.
+func TestSplitFilesPlacesFoldedResources(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, rootfile.GeneratedFileName, "resource \"aws_iam_role\" \"app\" {\n}\n\nresource \"aws_sqs_queue\" \"sqs_queues\" {\n  for_each = local.sqs_queues\n}\n")
+	imports := []rootfile.Import{{Type: "aws_iam_role", Name: "app", File: "iam.tf"}, {Type: "aws_sqs_queue", Name: "a", File: "queues.tf"}, {Type: "aws_sqs_queue", Name: "b", File: "queues.tf"}}
+	if _, err := splitFiles(dir, imports, nil, []fold.Group{{Type: "aws_sqs_queue", Name: "sqs_queues", Keys: []string{"a", "b"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, dir, "queues.tf"); !strings.Contains(got, `"sqs_queues"`) {
+		t.Errorf("queues.tf:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, rootfile.GeneratedFileName)); !os.IsNotExist(err) {
+		t.Errorf("generated.tf is still there: %v", err)
 	}
 }
 
@@ -108,7 +126,7 @@ func BenchmarkSortAndSplit(b *testing.B) {
 					b.Fatal(err)
 				}
 				flushed(b, ws)
-				if _, err := splitFiles(dir, imports, nil); err != nil {
+				if _, err := splitFiles(dir, imports, nil, nil); err != nil {
 					b.Fatal(err)
 				}
 			}

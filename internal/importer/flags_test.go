@@ -71,3 +71,14 @@ func TestCheckPolicyStyle(t *testing.T) {
 		}
 	}
 }
+
+// --fold takes the two settings, and nothing else.
+func TestCheckFold(t *testing.T) {
+	t.Parallel()
+	for fold, wantErr := range map[string]bool{"": false, FoldNone: false, FoldForEach: false, "count": true, "For_Each": true} {
+		err := checkImportOptions(Options{Fold: fold})
+		if (err != nil) != wantErr || (err != nil && !strings.Contains(err.Error(), "--fold must be none or for_each")) {
+			t.Errorf("--fold %q: %v", fold, err)
+		}
+	}
+}

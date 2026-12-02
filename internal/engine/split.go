@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 
+	"github.com/IgnatG/infraharvest/internal/engine/fold"
 	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
 	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
 	"github.com/IgnatG/infraharvest/internal/engine/run"
@@ -23,8 +24,15 @@ import (
 // name (see run.BlockFiles), such as network.tf for a VPC. Blocks that name no
 // file stay in generated.tf, which goes when nothing is left in it. It
 // returns the files it wrote.
-func splitFiles(dir string, imports []rootfile.Import, calls []ModuleCall) ([]string, error) {
+func splitFiles(dir string, imports []rootfile.Import, calls []ModuleCall, folded []fold.Group) ([]string, error) {
 	fileOf := run.BlockFiles(imports, calls)
+	// A resource that has a for_each goes where the resources it folds did,
+	// which were kept to one file.
+	for _, g := range folded {
+		if file := fileOf[g.Type+"."+g.Keys[0]]; file != "" {
+			fileOf[g.Address()] = file
+		}
+	}
 	if len(fileOf) == 0 {
 		return nil, nil
 	}

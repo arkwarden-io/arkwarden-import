@@ -322,6 +322,8 @@ func adding(opts run.Options, lock []byte, root []*hclfile.File, existing map[ru
 		}
 	}
 	o.SplitFiles = false
+	// What is added stays as it is: the root's resources keep the addresses it has.
+	o.FoldForEach = false
 	return r, nil
 }
 

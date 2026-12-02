@@ -94,6 +94,9 @@ type Options struct {
 	// Modules says which modules hold clusters of resources (see
 	// ModulesRegistry and the other Modules values).
 	Modules string
+	// Fold is whether the roots fold resources that differ only in literal
+	// values into one with a for_each (see FoldNone and FoldForEach).
+	Fold string
 	// PolicyStyle is how the roots write policies the provider can write as
 	// blocks (see PolicyStyleJSONEncode and PolicyStyleDocument).
 	PolicyStyle string

@@ -590,7 +590,7 @@ func TestPassesRunAfterTheirPrerequisites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{passEffectiveTags, passDefaults, passReferences, passDataSources, passRootVariables, passLookups, passTagLift, passLiterals, passCuratedModules, passOutputLists, passProjects, passInherited, passLocalModules, passPolicyDocuments}
+	want := []string{passEffectiveTags, passDefaults, passReferences, passDataSources, passRootVariables, passLookups, passTagLift, passLiterals, passCuratedModules, passOutputLists, passProjects, passInherited, passLocalModules, passPolicyDocuments, passFoldForEach}
 	var got, declaredOrder []string
 	for _, p := range ordered {
 		got = append(got, p.name)
@@ -610,7 +610,7 @@ func TestPassesRunAfterTheirPrerequisites(t *testing.T) {
 // less than exactly, plan on their own.
 func TestPassesThatChangeThePlanPlanAlone(t *testing.T) {
 	t.Parallel()
-	alone := map[string]bool{passEffectiveTags: true, passDefaults: true, passCuratedModules: true, passLocalModules: true}
+	alone := map[string]bool{passEffectiveTags: true, passDefaults: true, passCuratedModules: true, passLocalModules: true, passFoldForEach: true}
 	for _, p := range (&tidying{r: run.Generating(Options{})}).passes(context.Background()) {
 		if p.alone != alone[p.name] {
 			t.Errorf("%s: alone=%v, want %v", p.name, p.alone, alone[p.name])

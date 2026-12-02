@@ -119,6 +119,7 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Import faster | `--parallel` for accounts and regions (default 1), `--list-parallel` for services (default 4) |
 | Lay out the roots | `--layout`, and `--env-tags` for roots per environment |
 | Choose modules | `--modules`: `registry` (the default), `latest-untested`, `local` or `none`; your own modules in the configuration file |
+| Fold similar resources into `for_each` | `--fold for_each`: resources of one type that differ only in literal values become one resource with a `for_each`, with import and moved blocks following them |
 | Write IAM policies as policy documents | `--policy-style document` (AWS): `aws_iam_policy_document` data sources instead of `jsonencode` calls, where they write the same policy |
 | Import less | `--services`, `--skip`, `--id`, `--tag`, `--where` |
 | Accept a partial import | `--allow-partial` |

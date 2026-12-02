@@ -567,6 +567,9 @@ func (g *generation) tidy(ctx context.Context) error {
 			last = nil
 		}
 	}
+	if g.opts.FoldForEach {
+		g.r.Files = run.BlockFiles(g.imports, nil)
+	}
 	declined, warnings, err := postProcess(ctx, g.tf, g.dir, g.r, g.result.Secrets, last)
 	if err != nil {
 		return err
@@ -617,7 +620,7 @@ func (g *generation) finish(ctx context.Context) error {
 	}
 	var err error
 	if opts.SplitFiles {
-		if result.Files, err = splitFiles(dir, result.Imported, result.Modules); err != nil {
+		if result.Files, err = splitFiles(dir, result.Imported, result.Modules, g.r.Folded); err != nil {
 			return err
 		}
 	}

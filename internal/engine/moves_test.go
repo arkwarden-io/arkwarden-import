@@ -510,3 +510,95 @@ func TestPackagedCall(t *testing.T) {
 		}
 	}
 }
+
+const foldedQueuesGenerated = `resource "aws_sqs_queue" "a" {
+  name  = "a"
+  delay = 1
+}
+
+resource "aws_sqs_queue" "b" {
+  name  = "b"
+  delay = 2
+}
+
+resource "aws_sqs_queue" "c" {
+  name  = "c"
+  delay = 3
+}
+`
+
+// generateFolded generates the three queues of foldedQueuesGenerated with
+// Options.FoldForEach, as a root an earlier import generated with previous.
+func generateFolded(t *testing.T, previous *Previous) (string, *Result) {
+	t.Helper()
+	dir := t.TempDir()
+	tf := &fakeTerraform{dir: dir, generated: foldedQueuesGenerated}
+	imports := []rootfile.Import{{Type: "aws_sqs_queue", Name: "a", ID: "ida"}, {Type: "aws_sqs_queue", Name: "b", ID: "idb"}, {Type: "aws_sqs_queue", Name: "c", ID: "idc"}}
+	result, err := Generate(context.Background(), tf, dir, imports, Options{TidyLabels: true, FoldForEach: true, Previous: previous})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir, result
+}
+
+// A root folded for the first time imports into the instances, with no moved
+// block; one generated again over resources at their own addresses moves
+// each to its instance; and one that is folded already, and generated
+// again, moves nothing.
+func TestGenerateFoldsAndFollowsState(t *testing.T) {
+	t.Parallel()
+	want := map[string]string{"ida": `aws_sqs_queue.sqs_queues["a"]`, "idb": `aws_sqs_queue.sqs_queues["b"]`, "idc": `aws_sqs_queue.sqs_queues["c"]`}
+
+	dir, fresh := generateFolded(t, nil)
+	if got := addressesOf(fresh); !reflect.DeepEqual(got, want) {
+		t.Errorf("addresses: got %v, want %v", got, want)
+	}
+	if len(fresh.Moves) != 0 || exists(filepath.Join(dir, rootfile.MovesFileName)) {
+		t.Errorf("a fresh import moves %+v", fresh.Moves)
+	}
+	if got := readFile(t, dir, rootfile.GeneratedFileName); !strings.Contains(got, "for_each = local.sqs_queues") {
+		t.Errorf("generated.tf:\n%s", got)
+	}
+
+	unfolded := &Previous{Addresses: []Managed{
+		{Type: "aws_sqs_queue", ID: "ida", Address: "aws_sqs_queue.a"},
+		{Type: "aws_sqs_queue", ID: "idb", Address: "aws_sqs_queue.b"},
+		{Type: "aws_sqs_queue", ID: "idc", Address: "aws_sqs_queue.c"},
+	}}
+	dir, again := generateFolded(t, unfolded)
+	if got := addressesOf(again); !reflect.DeepEqual(got, want) {
+		t.Errorf("addresses: got %v, want %v", got, want)
+	}
+	wantMoves := []rootfile.Move{
+		{From: "aws_sqs_queue.a", To: `aws_sqs_queue.sqs_queues["a"]`},
+		{From: "aws_sqs_queue.b", To: `aws_sqs_queue.sqs_queues["b"]`},
+		{From: "aws_sqs_queue.c", To: `aws_sqs_queue.sqs_queues["c"]`},
+	}
+	if !reflect.DeepEqual(again.Moves, wantMoves) || len(again.Unmoved) != 0 {
+		t.Errorf("moves %+v, unmoved %q, want %+v", again.Moves, again.Unmoved, wantMoves)
+	}
+	if got := readFile(t, dir, rootfile.MovesFileName); !strings.Contains(got, "from = aws_sqs_queue.b") || !strings.Contains(got, `to   = aws_sqs_queue.sqs_queues["b"]`) {
+		t.Errorf("%s:\n%s", rootfile.MovesFileName, got)
+	}
+
+	folded := &Previous{Addresses: fresh.Addresses}
+	_, third := generateFolded(t, folded)
+	if got := addressesOf(third); !reflect.DeepEqual(got, want) || len(third.Moves) != 0 || len(third.Unmoved) != 0 {
+		t.Errorf("a folded root generated again: %v, moves %+v, unmoved %q", got, third.Moves, third.Unmoved)
+	}
+}
+
+// A resource folded into one with a for_each had its key as its label, which
+// it keeps where its name still gives it.
+func TestPreviousLabelsOfFoldedResources(t *testing.T) {
+	t.Parallel()
+	previous := &Previous{Addresses: []Managed{
+		{Type: "aws_sqs_queue", ID: "a", Address: `aws_sqs_queue.sqs_queues["orders_2"]`},
+		{Type: "aws_sqs_queue", ID: "b", Address: "aws_sqs_queue.jobs[0]"},
+		{Type: "aws_sqs_queue", ID: "c", Address: `module.queues["x"].aws_sqs_queue.this`},
+	}}
+	got := previous.LabelsByKey()
+	if got[External{Type: "aws_sqs_queue", ID: "a"}] != "orders_2" || got[External{Type: "aws_sqs_queue", ID: "b"}] != "jobs" || got[External{Type: "aws_sqs_queue", ID: "c"}] != "this" {
+		t.Errorf("labels %v", got)
+	}
+}

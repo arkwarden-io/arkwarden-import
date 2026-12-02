@@ -98,7 +98,10 @@ func fingerprintContent(engineVersion string, imports []rootfile.Import, opts en
 		// PolicyDocuments are the arguments written as policy documents;
 		// empty, it leaves the fingerprint of a root without them as it was.
 		PolicyDocuments *engine.PolicyDocuments `json:",omitempty"`
-	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.MayBeGone, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments})
+		// FoldForEach is whether resources are folded; false, it leaves the
+		// fingerprint of a root without folding as it was.
+		FoldForEach bool `json:",omitempty"`
+	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.MayBeGone, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments, opts.FoldForEach})
 }
 
 // policyDigest returns a digest of the files in dirs, the --policy

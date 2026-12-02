@@ -6,7 +6,10 @@
 // and the types the options and result are made of.
 package run
 
-import "github.com/IgnatG/infraharvest/internal/engine/secret"
+import (
+	"github.com/IgnatG/infraharvest/internal/engine/fold"
+	"github.com/IgnatG/infraharvest/internal/engine/secret"
+)
 
 // Run is one run of the pipeline, Generate's, of a root of its own (see
 // Generating), or Add's, of resources to add to a root an earlier import
@@ -26,6 +29,12 @@ type Run struct {
 	// Modules counts the users of the generated modules the run takes up
 	// (see Options.Modules).
 	Modules *ModuleRefs
+	// Files are the files the run's imports name for their resources (see
+	// BlockFiles), by address, which the resources it folds are kept apart by.
+	Files map[string]string
+	// Folded are the groups of resources the run folded into one with a
+	// for_each, once it has.
+	Folded []fold.Group
 }
 
 // Generating is Generate's run with opts: a root of its own, with the

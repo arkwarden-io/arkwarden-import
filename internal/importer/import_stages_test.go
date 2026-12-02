@@ -456,3 +456,29 @@ func TestEngineOptionsPolicyStyle(t *testing.T) {
 		})
 	}
 }
+
+// The engine folds resources where --fold for_each says so, for every cloud.
+func TestEngineOptionsFold(t *testing.T) {
+	t.Parallel()
+	v := goversion.Must(goversion.NewVersion("6.0.0"))
+	tools := &toolchain{root: &rootFiles{files: map[string][]byte{}, version: v}}
+	for name, tc := range map[string]struct {
+		provider harvest.Provider
+		fold     string
+		want     bool
+	}{
+		"aws, for_each":    {&awsprovider.Provider{}, FoldForEach, true},
+		"aws, none":        {&awsprovider.Provider{}, FoldNone, false},
+		"aws, default":     {&awsprovider.Provider{}, "", false},
+		"azure, for_each":  {&azureprovider.Provider{}, FoldForEach, true},
+		"google, for_each": {&googleprovider.Provider{}, FoldForEach, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := &callContext{options: Options{Fold: tc.fold}, cat: catalogue.MustBuiltin(tc.provider.Name()), importID: listerID}
+			if got := engineOptions(tc.provider, c, &callListing{}, tools).FoldForEach; got != tc.want {
+				t.Errorf("FoldForEach = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

@@ -48,6 +48,11 @@ func (p *Previous) LabelsByKey() map[External]string {
 		if label, ok := rootLabel(m.Address); ok {
 			labels[ResourceKey(m.Type, m.ID)] = label
 		}
+		// A resource folded into one with a for_each (see Options.FoldForEach)
+		// had its label as its key.
+		if key, ok := foldedKey(m.Address); ok {
+			labels[ResourceKey(m.Type, m.ID)] = key
+		}
 	}
 	for key, label := range p.Labels {
 		labels[key] = label
@@ -125,4 +130,18 @@ func callLabel(address string) (string, bool) {
 func rootLabel(address string) (string, bool) {
 	_, label, ok := SplitRootResource(address)
 	return label, ok
+}
+
+// foldedKey returns the key of address, if it is an instance of a resource
+// of the root that has a for_each over string keys, such as a for aws_x.xs["a"].
+func foldedKey(address string) (string, bool) {
+	if strings.HasPrefix(address, "module.") || !strings.HasSuffix(address, `"]`) {
+		return "", false
+	}
+	_, rest, ok := strings.Cut(address, `["`)
+	if !ok {
+		return "", false
+	}
+	key := strings.TrimSuffix(rest, `"]`)
+	return key, key != "" && !strings.ContainsAny(key, `"[]`)
 }

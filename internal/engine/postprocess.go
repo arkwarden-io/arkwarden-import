@@ -61,13 +61,17 @@ func postProcess(ctx context.Context, tf tfrun.Terraform, dir string, r *run.Run
 		return nil, nil, err
 	}
 	if baseline == nil {
-		return nil, nil, liftLiteralsValidated(ctx, tf, ws, r.Taken, r.Opts.Traits)
+		var skipped []string
+		if r.Opts.FoldForEach {
+			skipped = []string{foldMark + "the configuration doesn't plan, so no resources were folded"}
+		}
+		return nil, skipped, liftLiteralsValidated(ctx, tf, ws, r.Taken, r.Opts.Traits)
 	}
 	t := &tidying{ctx: ctx, tf: tf, ws: ws, r: r, vars: vars, baseline: *baseline, values: values, policyNotes: policyNotes{}}
 	if err := t.run(t.passes(ctx)); err != nil {
 		return nil, nil, err
 	}
-	return t.declined, t.policyNotes.list(), nil
+	return t.declined, append(t.policyNotes.list(), t.folds.lines...), nil
 }
 
 // The passes of postProcess, by name (see tidyPass).
@@ -86,6 +90,7 @@ const (
 	passInherited       = "inherited arguments"
 	passLocalModules    = "local modules"
 	passPolicyDocuments = "policy documents"
+	passFoldForEach     = "for_each fold"
 )
 
 // passes returns postProcess's passes, declared in the order they usually
@@ -165,6 +170,9 @@ func (t *tidying) passes(ctx context.Context) []tidyPass {
 		// Last, for the resources the root keeps: those moved into modules have
 		// their policies as the modules take them.
 		{name: passPolicyDocuments, after: []string{passLocalModules}, rounds: maxEditRounds, start: t.policyDocuments},
+		// Last of all: it renames the resources the others edit, and what it
+		// leaves as it is, they have already settled.
+		{name: passFoldForEach, after: []string{passPolicyDocuments}, alone: true, rounds: maxEditRounds, rebases: true, stopped: "the configuration stopped planning after folding resources into for_each", start: t.foldForEach},
 	}
 }
 

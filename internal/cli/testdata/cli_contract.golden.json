@@ -211,6 +211,12 @@
         "persistent": true
       },
       {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
         "name": "force-unlock",
         "type": "bool",
         "default": "false",
@@ -497,6 +503,12 @@
         "persistent": true
       },
       {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
         "name": "force-unlock",
         "type": "bool",
         "default": "false",
@@ -761,6 +773,12 @@
         "name": "env-tags",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
         "persistent": true
       },
       {
@@ -1332,6 +1350,12 @@
         "persistent": true
       },
       {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
         "name": "force-unlock",
         "type": "bool",
         "default": "false",
@@ -1618,6 +1642,12 @@
         "persistent": true
       },
       {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
         "name": "force-unlock",
         "type": "bool",
         "default": "false",
@@ -1882,6 +1912,12 @@
         "name": "env-tags",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
         "persistent": true
       },
       {

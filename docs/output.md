@@ -149,7 +149,38 @@ Generated local modules declare the attributes of their object variables `option
 
 With `--policy-style document` (AWS), the policies of the roots' resources, such as a role's trust policy and a bucket's policy, are written as `aws_iam_policy_document` data sources in `data.tf`, and the argument reads the data source's `json`, as a person writes them (see [Policy documents](aws.md#policy-documents)). By default they stay the `jsonencode({...})` calls Terraform writes. The step runs after the modules, for the policies of the resources the root keeps, and is checked by plan like the others: a resource whose plan changes with its data source keeps its `jsonencode` call.
 
+With `--fold for_each` (all three clouds), three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names and retention, are written as one resource with a `for_each`, as a person writes them (see [Folding similar resources](#folding-similar-resources)). By default every resource stays its own block.
+
 Last, the blocks are laid out as [HashiCorp's style guide](https://developer.hashicorp.com/terraform/language/style) has them. A resource's block starts with its meta-arguments (`count`, `for_each`, `provider`), then the arguments that identify it (`name`, and on Azure `resource_group_name` and `location`), the references to the resources it belongs to or uses (`vpc_id = aws_vpc.main.id`), its other arguments, and its `tags` or `labels`; then its nested blocks, `lifecycle` and `depends_on` last. One blank line separates the arguments from the nested blocks, in nested blocks too, and the nested blocks of a resource from each other. Blocks that hold nothing are written on one line, `allow {}`.
+
+### Folding similar resources
+
+`--fold for_each` writes resources that are alike as one, after the other steps, once the plan shows that it changes nothing:
+
+```hcl
+locals {
+  sqs_queues = {
+    billing = { name = "billing-events", message_retention_seconds = 345600 }
+    emails  = { name = "emails", message_retention_seconds = 86400 }
+    orders  = { name = "orders", message_retention_seconds = 345600 }
+  }
+}
+
+resource "aws_sqs_queue" "sqs_queues" {
+  for_each = local.sqs_queues
+
+  name                      = each.value.name
+  message_retention_seconds = each.value.message_retention_seconds
+}
+```
+
+Resources fold when there are three or more of one type in one file, their arguments and nested blocks are the same, and what differs is literal values at the same places: a string, a number, a boolean, a list of literals, or a key of a `tags` object, alone or in `merge(local.tags, {...})`. What they share, references included, stays literal in the resource; what differs goes to a local named after the type, in `locals.tf`, with the resource's old label as the key, so the keys are stable between runs; a value that is the key itself reads `each.key`. The resource is named after the type in the plural, `sqs_queues`.
+
+The import blocks, and every reference to the resources, such as `aws_sqs_queue.orders.arn`, now point at the instance, `aws_sqs_queue.sqs_queues["orders"].arn`. A root generated again over state it already imported gets a `moved` block for each resource that is now at another address, as for any other, so state follows and a plan shows the moves alone.
+
+What isn't proven alike stays as it is, and the report says why: a resource with `count`, `for_each`, `depends_on`, `lifecycle`, a provisioner or a connection; one that reads a sensitive variable or calls `sensitive()`, or has an argument that may hold a secret, such as `password` or `token`; resources that refer to each other, whose blocks differ in the arguments they set, their nested blocks or what a reference points at, or whose values differ in type, such as lists of other lengths; and a group whose plan shows any change when it is folded. Without `terraform` able to plan the root, nothing is folded.
+
+The step is a package, `internal/engine/fold`, that takes the `.tf` files of a directory and returns the files it rewrote, the `moved` blocks (in `moves.tf`) and what it left; the import run calls it, and anything else that has a directory of files can.
 
 ## Report
 

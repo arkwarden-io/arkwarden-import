@@ -35,7 +35,7 @@ func engineBinary(name string) tfrun.Binary {
 	return tfrun.TerraformBinary
 }
 
-// checkImportOptions rejects values of --format, --modules and --policy-style the import
+// checkImportOptions rejects values of --format, --modules, --fold and --policy-style the import
 // would otherwise silently ignore.
 func checkImportOptions(options Options) error {
 	if options.Format != "" && options.Format != FormatText && options.Format != FormatJSON {
@@ -45,6 +45,11 @@ func checkImportOptions(options Options) error {
 	case "", ModulesRegistry, ModulesLatestUntested, ModulesLocal, ModulesNone:
 	default:
 		return fmt.Errorf("--modules must be %s, %s, %s or %s, not %q", ModulesRegistry, ModulesLatestUntested, ModulesLocal, ModulesNone, options.Modules)
+	}
+	switch options.Fold {
+	case "", FoldNone, FoldForEach:
+	default:
+		return fmt.Errorf("--fold must be %s or %s, not %q", FoldNone, FoldForEach, options.Fold)
 	}
 	switch options.PolicyStyle {
 	case "", PolicyStyleJSONEncode, PolicyStyleDocument:
@@ -110,4 +115,16 @@ const (
 	// argument reading its json, where the data source writes the same
 	// policy; the others stay as they are, and the report says why.
 	PolicyStyleDocument = "document"
+)
+
+// Values of --fold: whether the roots fold resources that are alike.
+const (
+	// FoldNone keeps every resource as the block Terraform wrote it.
+	FoldNone = "none"
+	// FoldForEach writes three or more resources of one type, in one file,
+	// whose blocks differ only in literal values, such as queues that have
+	// other names, as one resource with a for_each, keyed by their labels,
+	// where the plan stays the same; import blocks and moved blocks follow
+	// them to their new addresses.
+	FoldForEach = "for_each"
 )

@@ -84,6 +84,10 @@ type Options struct {
 	// call Terraform writes (see addPolicyDocuments). nil leaves them as they
 	// are.
 	PolicyDocuments *PolicyDocuments
+	// FoldForEach has Generate fold the resources of one type, in one file, whose
+	// blocks differ only in literal values, into one with a for_each, where the
+	// plan stays the same (see foldForEach).
+	FoldForEach bool
 	// SplitFiles moves the configuration out of generated.tf, once it is
 	// done, into the files the imports name (see Import.File).
 	SplitFiles bool
