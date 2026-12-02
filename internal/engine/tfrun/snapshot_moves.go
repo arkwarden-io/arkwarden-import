@@ -114,7 +114,7 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 				return nil, err
 			}
 		}
-		applied, err := s.moveAll(ctx, copies, moves, timeout)
+		applied, left, err := s.moveAll(ctx, copies, moves, timeout)
 		switch {
 		case applied && err != nil:
 			// The apply may have written part of the state.
@@ -126,7 +126,12 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 			logging.Warnf("import-once: moving %d resources in one apply didn't work, moving them one at a time: %v", len(moves), err)
 			steps = moves
 		default:
-			steps = nil
+			// The moves the plan would have done more than move are left
+			// for state mv, which does only that.
+			if len(left) > 0 {
+				logging.Warnf("import-once: moving %d of %d resources in one apply, the other %d one at a time", len(moves)-len(left), len(moves), len(left))
+			}
+			steps = left
 		}
 	}
 	for _, st := range steps {
@@ -204,64 +209,141 @@ type MoveCopier func(ctx context.Context) (*MoveCopy, error)
 // snapshot's moves are made in.
 const SnapshotMovesFile = "infraharvest_snapshot_moves.tf"
 
+// maxMoveRounds is how many plans moveAll makes of its moves at most: the
+// first, and one more for each time it leaves out the moves a plan did more
+// than move.
+const maxMoveRounds = 3
+
 // moveAll makes moves in one apply, in a copy of the root that copies
-// makes. It writes a moved block per move, has every top-level resource
-// ignore all changes (see SnapshotOverride), plans against the snapshot
-// with -refresh=false and only the moves' addresses targeted, checks that
-// the plan only moves (see CheckMoveOnly), and applies it to the snapshot.
-// A resource of a module whose configuration differs from what the
-// snapshot holds plans an update, and fails the check. applied reports
+// makes. It writes a moved block per move, has every resource of the root
+// and of its modules ignore all changes (see SnapshotOverride and
+// OverrideModules), plans against the snapshot with -refresh=false and only
+// the moves' addresses targeted, checks that the plan only moves (see
+// CheckMoveOnly), and applies it to the snapshot.
+//
+// A move whose resource the plan does more than move, such as one into a
+// module that ignores nothing, is left out and the others planned again,
+// at most maxMoveRounds times, so that a few resources don't take the rest
+// down with them; a plan that does more than move anything else, or that
+// leaves fewer than moveAllFrom moves, makes none. It returns the moves it
+// didn't make, which the caller makes one at a time. applied reports
 // whether the apply ran: an error before it leaves the snapshot as it was.
-func (s *Snapshot) moveAll(ctx context.Context, copies MoveCopier, moves []stateStep, timeout time.Duration) (applied bool, err error) {
+func (s *Snapshot) moveAll(ctx context.Context, copies MoveCopier, moves []stateStep, timeout time.Duration) (applied bool, left []stateStep, err error) {
 	c, err := copies(ctx)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	defer c.Remove()
 	// What the snapshot's build couldn't plan with the override can't
 	// plan with it here either.
 	if err := fsutil.WriteFile(filepath.Join(c.Dir, SnapshotOverrideFile), SnapshotOverride(c.Resources, s.partial), 0o600); err != nil {
-		return false, err
-	}
-	pairs := make(map[string]string, len(moves))
-	opts := slices.Clone(c.Vars)
-	var file bytes.Buffer
-	for _, m := range moves {
-		pairs[m.to] = m.from
-		fmt.Fprintf(&file, "moved {\n  from = %s\n  to   = %s\n}\n\n", m.from, m.to)
-		// Terraform refuses a targeted plan that leaves out either end of
-		// a move.
-		opts = append(opts, tfexec.Target(m.from), tfexec.Target(m.to))
-	}
-	if err := fsutil.WriteFile(filepath.Join(c.Dir, SnapshotMovesFile), file.Bytes(), 0o600); err != nil {
-		return false, err
-	}
-	if err := Init(ctx, c.Plan, tfexec.Backend(false)); err != nil {
-		return false, fmt.Errorf("terraform init: %w", err)
+		return false, nil, err
 	}
 	// The plan holds the snapshot's values, so it goes in the snapshot's
 	// private directory.
 	planFile := filepath.Join(s.dir, "moves.plan")
 	defer func() { _ = os.Remove(planFile) }()
-	opts = append(opts, tfexec.State(s.state), tfexec.Refresh(false), tfexec.Lock(false)) //nolint:staticcheck // -state: see statelessTerraform
-	p, _, diags, err := showPlanTo(ctx, c.Plan, planFile, opts)
-	if err != nil {
-		return false, err
-	}
-	if len(diags) > 0 {
-		return false, fmt.Errorf("the moves don't plan: %w", DiagnosticsError(diags))
-	}
-	if err := CheckMoveOnly(p, pairs); err != nil {
-		return false, err
+
+	var dropped []stateStep
+	for round := 1; ; round++ {
+		pairs := make(map[string]string, len(moves))
+		opts := slices.Clone(c.Vars)
+		var file bytes.Buffer
+		for _, m := range moves {
+			pairs[m.to] = m.from
+			fmt.Fprintf(&file, "moved {\n  from = %s\n  to   = %s\n}\n\n", m.from, m.to)
+			// Terraform refuses a targeted plan that leaves out either end
+			// of a move.
+			opts = append(opts, tfexec.Target(m.from), tfexec.Target(m.to))
+		}
+		if err := fsutil.WriteFile(filepath.Join(c.Dir, SnapshotMovesFile), file.Bytes(), 0o600); err != nil {
+			return false, nil, err
+		}
+		if round == 1 {
+			if err := Init(ctx, c.Plan, tfexec.Backend(false)); err != nil {
+				return false, nil, fmt.Errorf("terraform init: %w", err)
+			}
+			// The modules are downloaded now: their resources ignore
+			// changes too, or each that sets what the snapshot holds
+			// otherwise would plan an update.
+			if err := OverrideModules(c.Dir); err != nil {
+				return false, nil, err
+			}
+		}
+		opts = append(opts, tfexec.State(s.state), tfexec.Refresh(false), tfexec.Lock(false)) //nolint:staticcheck // -state: see statelessTerraform
+		p, _, diags, err := showPlanTo(ctx, c.Plan, planFile, opts)
+		if err != nil {
+			return false, nil, err
+		}
+		if len(diags) > 0 {
+			return false, nil, fmt.Errorf("the moves don't plan: %w", DiagnosticsError(diags))
+		}
+		err = CheckMoveOnly(p, pairs)
+		if err == nil {
+			break
+		}
+		// Only what the plan does more than move of the moves' own
+		// resources can be left out: it says nothing of the rest.
+		offenders := MoreThanMoved(p, pairs)
+		if len(offenders) == 0 || round == maxMoveRounds {
+			return false, nil, err
+		}
+		kept := moves[:0:0]
+		for _, m := range moves {
+			if slices.Contains(offenders, m.to) {
+				dropped = append(dropped, m)
+			} else {
+				kept = append(kept, m)
+			}
+		}
+		moves = kept
+		if len(moves) < moveAllFrom {
+			return false, slices.Concat(moves, dropped), nil
+		}
 	}
 	err = bounded(ctx, timeout, func(ctx context.Context) error {
 		state := tfexec.State(s.state) //nolint:staticcheck // see statelessTerraform
 		return c.Apply.Apply(ctx, tfexec.DirOrPlan(planFile), state, tfexec.StateOut(s.state), tfexec.Lock(false), tfexec.Backup("-"))
 	})
 	if err != nil {
-		return true, fmt.Errorf("terraform apply of the moves: %w", err)
+		return true, nil, fmt.Errorf("terraform apply of the moves: %w", err)
 	}
-	return true, nil
+	return true, dropped, nil
+}
+
+// MoreThanMoved returns the destinations of moves whose resources p does
+// more than move, or imports, sorted: those CheckMoveOnly refuses that
+// leaving out of the moves can put right. Where p refuses anything else,
+// such as a resource that isn't a move's, a move that is missing or a plan
+// that invokes actions, it returns none: no move is the cause.
+func MoreThanMoved(p *tfjson.Plan, moves map[string]string) []string {
+	if p == nil || len(p.ActionInvocations) > 0 || len(p.DeferredChanges) > 0 {
+		return nil
+	}
+	var offenders []string
+	for _, rc := range p.ResourceChanges {
+		if rc.Change == nil {
+			continue
+		}
+		if rc.Mode == tfjson.DataResourceMode {
+			if !rc.Change.Actions.Read() && !rc.Change.Actions.NoOp() {
+				return nil
+			}
+			continue
+		}
+		from, isMove := moves[rc.Address]
+		moved := rc.Change.Actions.NoOp() && rc.Change.Importing == nil
+		switch {
+		case isMove && !moved:
+			offenders = append(offenders, rc.Address)
+		case !isMove && (!moved || rc.PreviousAddress != ""):
+			return nil
+		case isMove && rc.PreviousAddress != from:
+			return nil
+		}
+	}
+	sort.Strings(offenders)
+	return offenders
 }
 
 // CheckMoveOnly checks that p only moves resources as moves says: from the
