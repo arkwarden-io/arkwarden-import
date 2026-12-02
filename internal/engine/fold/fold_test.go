@@ -467,3 +467,32 @@ func TestFoldDir(t *testing.T) {
 		t.Errorf("moves.tf: %v\n%s", err, moved)
 	}
 }
+
+// Only folds the groups at the addresses, named over all the files, and
+// fails on an address that is no group.
+func TestOnly(t *testing.T) {
+	t.Parallel()
+	files := readDir(t, filepath.Join("testdata", "aws"))
+	full, err := Files(files, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(full.Groups) < 2 {
+		t.Fatalf("the files fold into %d groups, the test needs two", len(full.Groups))
+	}
+	for _, g := range full.Groups {
+		r, err := Files(files, Options{Only: []string{g.Address()}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Groups) != 1 || r.Groups[0].Address() != g.Address() || !slices.Equal(r.Groups[0].Keys, g.Keys) {
+			t.Errorf("Only %s: groups %+v, want %+v", g.Address(), r.Groups, g)
+		}
+		if len(r.Moves) != len(g.Keys) {
+			t.Errorf("Only %s: %d moves for %d keys", g.Address(), len(r.Moves), len(g.Keys))
+		}
+	}
+	if _, err := Files(files, Options{Only: []string{"aws_sqs_queue.nope"}}); err == nil || !strings.Contains(err.Error(), "aws_sqs_queue.nope") {
+		t.Errorf("an address that is no group: %v", err)
+	}
+}

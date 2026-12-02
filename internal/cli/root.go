@@ -59,6 +59,7 @@ func NewCmdRoot() *cobra.Command {
 		newReportCmd(),
 		newExportCmd(),
 		newBootstrapCmd(),
+		newFoldCmd(),
 		newVersionCmd(),
 	)
 	for _, newCmd := range awsCommands {

@@ -1255,6 +1255,37 @@
     ]
   },
   {
+    "path": "infraharvest fold",
+    "use": "fold <directory>",
+    "run_e": true,
+    "run": false,
+    "args": "1",
+    "silence_usage": true,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "dry-run",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": false
+      },
+      {
+        "name": "json",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": false
+      },
+      {
+        "name": "only",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": false
+      }
+    ]
+  },
+  {
     "path": "infraharvest import",
     "use": "import",
     "run_e": false,

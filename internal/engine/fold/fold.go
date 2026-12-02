@@ -72,6 +72,12 @@ type Options struct {
 	// as they are, with why, which the report gives: the engine leaves out
 	// those a plan blames.
 	Skip map[string]string
+	// Only, if not empty, are the addresses of the groups to fold, such as
+	// aws_sqs_queue.sqs_queues, as Group.Address gives them; the others stay
+	// as they are. The groups are settled, and named, for all the files
+	// first, so that an address means the same with or without Only; one
+	// that is no group is an error.
+	Only []string
 }
 
 // Group is a set of resources folded into one.
@@ -264,6 +270,12 @@ func Files(files map[string][]byte, opts Options) (*Result, error) {
 		}
 	}
 	plan := formGroups(all, labels, opts)
+	if len(opts.Only) > 0 {
+		var err error
+		if plan.folds, err = only(plan.folds, opts.Only); err != nil {
+			return nil, err
+		}
+	}
 	if len(plan.folds) == 0 {
 		return &Result{Notes: plan.notes}, nil
 	}
@@ -829,4 +841,29 @@ func stays(typ string, labels []string, why string) string {
 		return fmt.Sprintf("%s.%s stays as it is: %s", typ, labels[0], why)
 	}
 	return fmt.Sprintf("%s %s stay as they are: %s", typ, listLabels(labels), why)
+}
+
+// only keeps the folds at the addresses, and fails on an address that is
+// none of them.
+func only(folds []*fold, addresses []string) ([]*fold, error) {
+	want := map[string]bool{}
+	for _, a := range addresses {
+		want[a] = true
+	}
+	var kept []*fold
+	for _, f := range folds {
+		if want[f.group.Address()] {
+			kept = append(kept, f)
+			delete(want, f.group.Address())
+		}
+	}
+	if len(want) > 0 {
+		missing := make([]string, 0, len(want))
+		for a := range want {
+			missing = append(missing, a)
+		}
+		slices.Sort(missing)
+		return nil, fmt.Errorf("no group of resources to fold at %s", strings.Join(missing, ", "))
+	}
+	return kept, nil
 }

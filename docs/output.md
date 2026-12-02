@@ -184,6 +184,23 @@ What isn't proven alike stays as it is, and the report says why: a resource with
 
 The step is a package, `internal/engine/fold`, that takes the `.tf` files of a directory and returns the files it rewrote, the `moved` blocks (in `moves.tf`) and what it left; the import run calls it, and anything else that has a directory of files can.
 
+#### Folding a directory
+
+`infraharvest fold <directory>` folds the `.tf` files of a directory you already have, with no import: the same step, run on files. It rewrites them in place, with the `locals.tf` and, because state has to follow, the `moves.tf` of `moved` blocks the step makes (never import blocks), and prints a summary. `--dry-run` writes nothing. `--json` prints one JSON document, which `--dry-run` prints the same:
+
+```json
+{
+  "groups": [{"address": "aws_sqs_queue.sqs_queues", "type": "aws_sqs_queue", "name": "sqs_queues", "file": "main.tf", "keys": ["billing", "emails", "orders"], "fields": ["message_retention_seconds"]}],
+  "moves": [{"from": "aws_sqs_queue.billing", "to": "aws_sqs_queue.sqs_queues[\"billing\"]"}],
+  "notes": [],
+  "files": ["locals.tf", "main.tf", "moves.tf"]
+}
+```
+
+`files` are the files the fold changes or adds, relative to the directory; its arrays are `[]` when empty, and nothing folding is not an error (exit 0, `"groups": []`). `--only` folds the groups at the addresses given, as a dry run prints them, such as `--only aws_sqs_queue.sqs_queues`: the groups are named over all the files and then filtered, so an address means the same with or without it, and one that is no group is an error. Errors, such as a directory that is missing or a file that doesn't parse, exit non-zero with the reason on stderr.
+
+A directory that is a symbolic link is refused, nothing is written outside the directory, and `.tf` files that are links are neither read nor changed: a note says so, and a link where the fold would write `locals.tf` or `moves.tf` is an error. Each resource folded has a `moved` block, which is harmless where there is no state.
+
 ## Report
 
 The `_reports/` directory of the output, which sorts first and holds no root, records the import:

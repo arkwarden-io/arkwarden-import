@@ -293,6 +293,21 @@ infraharvest export [output-directory] [flags]
 | `--started-at` |  | when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
+## infraharvest fold
+
+Fold similar resources of a Terraform directory into one with a for_each
+
+```
+infraharvest fold <directory> [flags]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--dry-run` |  | write nothing; print what would be folded |
+| `--json` |  | print what is folded as one JSON document: groups, moves, notes and files |
+| `--only` |  | fold only the groups at these addresses, as a dry run prints them, such as aws_sqs_queue.sqs_queues (default: every group) |
+| `--verbose` |  | log more, such as the requests to the cloud's APIs |
+
 ## infraharvest import
 
 Generate Terraform configuration for existing cloud resources
