@@ -45,6 +45,11 @@ on:
         description: Import each root once into a state snapshot its later plans read (INFRAHARVEST_IMPORT_ONCE)
         type: boolean
         default: true
+      policy-style:
+        description: How the roots write IAM policies (--policy-style); document writes aws_iam_policy_document data sources
+        type: choice
+        options: [jsonencode, document]
+        default: jsonencode
 
 permissions: {}
 
@@ -58,7 +63,7 @@ concurrency:
 
 jobs:
   round-trip:
-    name: round-trip (${{ inputs.estate }}, ${{ inputs.engine }}${{ !inputs.import-once && ', without import once' || '' }})
+    name: round-trip (${{ inputs.estate }}, ${{ inputs.engine }}${{ !inputs.import-once && ', without import once' || '' }}${{ inputs.policy-style == 'document' && ', policy documents' || '' }})
     runs-on: ubuntu-latest
     environment: sandbox
     permissions:
@@ -78,6 +83,7 @@ jobs:
       SANDBOX_AWS_SECOND_REGION: ${{ vars.AWS_SECOND_REGION || 'eu-west-1' }}
       E2E_ENGINE: ${{ inputs.engine }}
       INFRAHARVEST_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
+      E2E_POLICY_STYLE: ${{ inputs.policy-style }}
       SANDBOX_AWS_FIXTURE_PROFILE: fixture
       SANDBOX_AWS_READONLY_PROFILE: readonly
       # Tags every resource of the estate with this run, for the sweep.

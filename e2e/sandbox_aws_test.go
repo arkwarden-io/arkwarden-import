@@ -204,23 +204,29 @@ func (s *sandbox) seed(ctx context.Context, t *testing.T, name string, vars ...s
 
 // importer returns the import of services in regions, as the read-only
 // profile, into the output directory. Call it once the estate is applied:
-// from then on the test's own AWS calls are read-only too.
+// from then on the test's own AWS calls are read-only too. E2E_POLICY_STYLE,
+// when set, is passed on as --policy-style, so a sandbox run can prove the
+// document style against a real account.
 func (s *sandbox) importer(t *testing.T, regions, services []string) sandboxImport {
 	t.Helper()
 	t.Setenv("AWS_PROFILE", s.readonlyProfile)
+	base := []string{
+		"import", "aws",
+		"--engine=" + s.engineName,
+		"--terraform-path=" + s.execPath,
+		"--profile=" + s.readonlyProfile,
+		"--regions=" + strings.Join(regions, ","),
+		"--services=" + strings.Join(services, ","),
+		"--out=" + s.out,
+		"--all",
+		"--allow-partial",
+	}
+	if style := os.Getenv("E2E_POLICY_STYLE"); style != "" {
+		base = append(base, "--policy-style="+style)
+	}
 	return func(ctx context.Context, args ...string) error {
 		root := cli.NewCmdRoot()
-		root.SetArgs(append([]string{
-			"import", "aws",
-			"--engine=" + s.engineName,
-			"--terraform-path=" + s.execPath,
-			"--profile=" + s.readonlyProfile,
-			"--regions=" + strings.Join(regions, ","),
-			"--services=" + strings.Join(services, ","),
-			"--out=" + s.out,
-			"--all",
-			"--allow-partial",
-		}, args...))
+		root.SetArgs(append(slices.Clone(base), args...))
 		return root.ExecuteContext(ctx)
 	}
 }
