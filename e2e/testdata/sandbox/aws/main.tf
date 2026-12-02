@@ -908,12 +908,13 @@ resource "aws_cloudfront_distribution" "web" {
 }
 
 # A Systems Manager association of the Amazon-owned inventory document,
-# which targets a tag no instance carries: it never runs, and costs
-# nothing. Its schedule is yearly; it matches no instance when it first runs.
+# which targets a tag no instance carries, so it acts on nothing and costs
+# nothing. Its schedule is weekly: SSM accepts only hourly, daily, weekly or
+# monthly-by-weekday cron expressions, not a yearly one.
 resource "aws_ssm_association" "inventory" {
   name                = "AWS-GatherSoftwareInventory"
   association_name    = "${local.name}-inventory"
-  schedule_expression = "cron(0 0 1 1 ? *)"
+  schedule_expression = "cron(0 0 10 ? * SUN *)"
   tags                = local.tags
 
   targets {
