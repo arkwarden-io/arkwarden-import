@@ -116,6 +116,7 @@ infraharvest discover aws
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -169,6 +170,7 @@ infraharvest discover azure
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
@@ -225,6 +227,7 @@ infraharvest discover google
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -358,6 +361,7 @@ infraharvest import aws
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -410,6 +414,7 @@ infraharvest import azure
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
@@ -465,6 +470,7 @@ infraharvest import google
 | `--selection` |  | selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml) |
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (infraharvest services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://ignatg.github.io/infraharvest/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://ignatg.github.io/infraharvest/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |

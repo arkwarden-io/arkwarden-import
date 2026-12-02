@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -379,6 +380,40 @@ func TestAWSOptionsLayout(t *testing.T) {
 		if !slices.Contains(r.Modules, newer) {
 			t.Errorf("the report's modules %+v don't name %s %s, newer than %s", r.Modules, newer.Source, newest, newer.Version)
 		}
+	}
+}
+
+// TestAWSOptionsSplitThreshold imports with the default layout and a
+// --split-threshold the region's resources pass: the region's root is
+// split into a root for each service under its directory, with none of its
+// own, as the layout with {service} would make them; the subnet and the
+// security group read the VPC, which another root manages, through a data
+// source; the report names the root split and the roots it became; and
+// every root plans as imports with no changes.
+func TestAWSOptionsSplitThreshold(t *testing.T) {
+	e := seedOptions(t)
+	out, _, _ := e.importAWS(t, report.ExitOK, "--services=vpc,subnet,sg", "--split-threshold=3")
+
+	regional := optionsRoot + "/"
+	want := []string{regional + "sg", regional + "subnet", regional + "vpc"}
+	roots := optionsRoots(t, out)
+	got := slices.Sorted(maps.Keys(roots))
+	if !slices.Equal(got, want) {
+		t.Fatalf("roots %v, want %v", got, want)
+	}
+	if imported := e.planAll(t, out); imported["aws_vpc"] != 1 || imported["aws_subnet"] != 1 {
+		t.Errorf("the roots import %v", imported)
+	}
+	vpc := e.id(t, "aws_vpc", "main")
+	for _, service := range []string{"subnet", "sg"} {
+		data, _ := os.ReadFile(filepath.Join(roots[regional+service], rootfile.DataFileName))
+		if generated := configuration(t, roots[regional+service]); !readsVPC.MatchString(generated) || !strings.Contains(string(data), vpc) {
+			t.Errorf("%s doesn't read the VPC %s through a data source:\n%s", regional+service, vpc, generated)
+		}
+	}
+	r := optionsReport(t, out)
+	if len(r.SplitRoots) != 1 || r.SplitRoots[0].Path != optionsRoot || r.SplitRoots[0].Threshold != 3 || r.SplitRoots[0].Resources <= 3 || !slices.Equal(r.SplitRoots[0].Roots, want) {
+		t.Errorf("the report's split roots %+v, want %s split into %v", r.SplitRoots, optionsRoot, want)
 	}
 }
 

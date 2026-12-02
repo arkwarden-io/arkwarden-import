@@ -482,6 +482,9 @@ type placement struct {
 	// merges, with --merge-environments (see mergePlaces).
 	kept   *keptRoots
 	places map[string]memberPlace
+	// split are the roots of the default layout that were over
+	// --split-threshold, and went by service instead (see splitDirs).
+	split []report.SplitRoot
 }
 
 // place puts each of the resources of the call c in its root, by layout:
@@ -530,6 +533,7 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 			return configFile(profile, service, res.Address.Type, c.cat)
 		},
 	}
+	dirOf, p.split = splitDirs(options, layout, provider, c.scope, resources.byService, dirOf, envOf)
 	p.byDir, p.skipped = importsByDir(blocks, resources.byService, dirOf)
 	if options.MergeEnvironments && len(layout.envNames) > 0 {
 		stackLayouts, err := rootLayouts(ctx, provider, stackLayout(layout.pattern))
@@ -560,6 +564,7 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 		Modules:  t.newer,
 		Unused:   t.unused,
 	})
+	r.report.AddSplitRoots(p.split)
 	for _, f := range failures {
 		r.report.AddFailure(f)
 	}

@@ -385,6 +385,33 @@ func TestAddKeptRoots(t *testing.T) {
 	}
 }
 
+// Roots split by service are sorted by path, are in the JSON report with
+// their roots, and in report.md; with none, neither says a word.
+func TestAddSplitRoots(t *testing.T) {
+	t.Parallel()
+	r := &Report{}
+	r.AddSplitRoots(nil)
+	if doc, md := rendered(t, r); doc["split_roots"] != nil || strings.Contains(md, "Split by service") {
+		t.Errorf("no split roots, yet listed: %v\n%s", doc["split_roots"], md)
+	}
+	b := SplitRoot{Path: "aws/2/us-east-1", Resources: 600, Threshold: 500, Roots: []string{"aws/2/us-east-1/ec2", "aws/2/us-east-1/s3"}, Scope: "aws/2/us-east-1"}
+	a := SplitRoot{Path: "aws/1/us-east-1", Resources: 501, Threshold: 500, Roots: []string{"aws/1/us-east-1/ec2"}}
+	r.AddSplitRoots([]SplitRoot{b})
+	r.AddSplitRoots([]SplitRoot{a})
+	r.Finish(nil, nil, false)
+	doc, md := rendered(t, r)
+	want := []any{
+		map[string]any{"path": "aws/1/us-east-1", "resources": 501.0, "threshold": 500.0, "roots": []any{"aws/1/us-east-1/ec2"}},
+		map[string]any{"path": "aws/2/us-east-1", "resources": 600.0, "threshold": 500.0, "roots": []any{"aws/2/us-east-1/ec2", "aws/2/us-east-1/s3"}, "scope": "aws/2/us-east-1"},
+	}
+	if !reflect.DeepEqual(doc["split_roots"], want) {
+		t.Errorf("JSON split roots %v, want %v", doc["split_roots"], want)
+	}
+	if !strings.Contains(md, "- `aws/1/us-east-1`: 501 resources, more than 500, in 1 roots: `aws/1/us-east-1/ec2`\n- `aws/2/us-east-1`: 600 resources, more than 500, in 2 roots: `aws/2/us-east-1/ec2`, `aws/2/us-east-1/s3`\n") {
+		t.Errorf("report.md:\n%s", md)
+	}
+}
+
 // Handovers one root didn't finish are sorted by the root and address
 // they come from, said in report.md with what to do, and kept whole in
 // the JSON report; they don't make the import incomplete themselves, as

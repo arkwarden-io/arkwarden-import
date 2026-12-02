@@ -193,6 +193,12 @@ skipped array of object omitempty
 skipped[].count number
 skipped[].reason string
 skipped[].type string
+split_roots array of object omitempty
+split_roots[].path string
+split_roots[].resources number
+split_roots[].roots array of string
+split_roots[].scope string omitempty
+split_roots[].threshold number
 tags array of object omitempty
 tags[].cloud number omitempty
 tags[].discovered number

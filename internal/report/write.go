@@ -87,6 +87,11 @@ func (r *Report) nonNilLists() {
 			r.KeptRoots[i].Environments = []string{}
 		}
 	}
+	for i := range r.SplitRoots {
+		if r.SplitRoots[i].Roots == nil {
+			r.SplitRoots[i].Roots = []string{}
+		}
+	}
 	for i := range r.Merges {
 		m := &r.Merges[i]
 		if m.Environments == nil {
@@ -126,6 +131,7 @@ func (r *Report) Markdown() string {
 	writeSection(&b, "Moved", "Generated again, these roots have these resources at other addresses: their moved blocks, in `moves.tf`, move them in state, so their next plans destroy nothing.", r.movedLines())
 	writeSection(&b, "Handed over", "These resources go to other roots now. The removed blocks in `moves.tf` of the roots they were in make those roots' states forget them, without destroying them, and the roots they go to import them. Apply the root each was in first, then the root it goes to.", r.departedLines())
 	writeSection(&b, "Kept where they were", "An earlier import generated these roots, so they keep their directories, and the resources in them, though the configuration file's environments would put those under `envs/<env>/` now: a root's state key comes from its path. To lay them out by environment, import into a new `--out`, or generate them again with `--regenerate`, which hands their resources over to the roots of their environments where removed blocks can take them all, the log saying why not.", r.keptRootLines())
+	writeSection(&b, "Split by service", "These roots had more resources than `--split-threshold`, so each became a root for each service, under the same directory: Terraform plans a root as one graph, and every step of the clean-up plans it again, so a smaller root plans faster. Plan and apply the roots separately; references between them read the other root's resources through data sources. `--split-threshold=0` keeps one root, and a `--layout` of your own is never split.", r.splitRootLines())
 	merged, apart := r.mergeLines()
 	writeSection(&b, "Environments merged", "The environments of each of these stacks share one root, with their own values in `vars/<env>/`: each environment's plan of it, with its own credentials, imports what its own root did and changes nothing else. The roots they had are kept under `.infraharvest/premerge/`. Each merged root's README says how to plan and apply an environment.", merged)
 	writeSection(&b, "Environments kept apart", "The environments of each of these stacks keep a root each, as they were generated: merging them into one root wouldn't have planned the same.", apart)

@@ -402,6 +402,12 @@
         "persistent": true
       },
       {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
+        "persistent": true
+      },
+      {
         "name": "tag",
         "type": "stringArray",
         "default": "[]",
@@ -666,6 +672,12 @@
         "name": "skip",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
         "persistent": true
       },
       {
@@ -950,6 +962,12 @@
         "name": "skip",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
         "persistent": true
       },
       {
@@ -1541,6 +1559,12 @@
         "persistent": true
       },
       {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
+        "persistent": true
+      },
+      {
         "name": "tag",
         "type": "stringArray",
         "default": "[]",
@@ -1805,6 +1829,12 @@
         "name": "skip",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
         "persistent": true
       },
       {
@@ -2089,6 +2119,12 @@
         "name": "skip",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
         "persistent": true
       },
       {

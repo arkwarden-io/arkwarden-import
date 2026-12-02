@@ -111,6 +111,11 @@ func (r *Report) AddKeptRoots(kept []KeptRoot) {
 	r.KeptRoots = append(r.KeptRoots, kept...)
 }
 
+// AddSplitRoots records roots that were split by service (see SplitRoot).
+func (r *Report) AddSplitRoots(split []SplitRoot) {
+	r.SplitRoots = append(r.SplitRoots, split...)
+}
+
 // LockProvider records the version of the provider the dependency lock
 // file lock records. The lock is the source of truth: where it doesn't
 // record the provider, as where it is missing, doesn't parse or holds

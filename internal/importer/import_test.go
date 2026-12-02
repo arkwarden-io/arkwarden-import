@@ -358,6 +358,8 @@ func TestCheckOptions(t *testing.T) {
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, Parallel: -2}, "--parallel can't be negative"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, EngineParallelism: -1}, "--engine-parallelism can't be negative"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, EngineTimeout: -time.Second}, "--engine-timeout can't be negative"},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, SplitThreshold: -1}, "--split-threshold can't be negative"},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, SplitThreshold: 0}, ""},
 	} {
 		err := checkOnly(p, tc.options)
 		switch {

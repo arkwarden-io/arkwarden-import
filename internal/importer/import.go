@@ -121,6 +121,11 @@ type Options struct {
 	// engine, how many resources Terraform handles at once; 0 leaves its
 	// default of 10.
 	EngineParallelism int
+	// SplitThreshold is how many resources a root of the default layout
+	// may have: one with more goes by service instead, in a root for each
+	// under its directory (see DefaultSplitThreshold); 0 never splits. A
+	// Layout of the command's own is never split.
+	SplitThreshold int
 
 	// Which resources to import, and how to treat earlier runs.
 
@@ -300,6 +305,7 @@ func checkOptions(provider harvest.Provider, options Options) error {
 		{"--parallel", options.Parallel < 0},
 		{"--engine-timeout", options.EngineTimeout < 0},
 		{"--engine-parallelism", options.EngineParallelism < 0},
+		{"--split-threshold", options.SplitThreshold < 0},
 	} {
 		if f.negative {
 			return fmt.Errorf("%s can't be negative", f.flag)

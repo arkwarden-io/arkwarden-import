@@ -251,6 +251,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 
 	// Where the output goes, and how it is generated.
 	flags.StringVar(&options.Layout, "layout", importer.DefaultLayout, "directories of the generated roots, one root each, from {out}, {provider} ("+sentence.List(Names(), "or")+"), {account}, {region}, {service} and {env} (see --env-tags)")
+	flags.IntVar(&options.SplitThreshold, "split-threshold", importer.DefaultSplitThreshold, "with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see "+DocsURL+"output/#layout)")
 	flags.StringVarP(&options.Out, "out", "o", report.DefaultOut, "directory to write the generated roots and the report to")
 	flags.StringSliceVar(&options.EnvTags, "env-tags", nil, "tag or label keys, such as Environment, whose value names a resource's environment: roots per environment, under {out}/envs/{env}/, for {env} in --layout (default for {env}: Environment, environment, Env, env)")
 	flags.StringVar(&options.DefaultEnv, "default-env", "", "environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/")

@@ -25,6 +25,7 @@
     "departed": {"type": "array", "items": {"$ref": "#/$defs/move"}},
     "incomplete_handovers": {"type": "array", "items": {"$ref": "#/$defs/incomplete_handover"}},
     "kept_roots": {"type": "array", "items": {"$ref": "#/$defs/kept_root"}},
+    "split_roots": {"type": "array", "items": {"$ref": "#/$defs/split_root"}},
     "merges": {"type": "array", "items": {"$ref": "#/$defs/merge"}},
     "scopes": {"type": "array", "items": {"$ref": "#/$defs/scope_count"}},
     "listings": {"type": "array", "items": {"$ref": "#/$defs/listing"}},
@@ -295,6 +296,18 @@
       "properties": {
         "path": {"type": "string"},
         "environments": {"$ref": "#/$defs/stringList"},
+        "scope": {"type": "string"}
+      }
+    },
+    "split_root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "resources", "threshold", "roots"],
+      "properties": {
+        "path": {"type": "string"},
+        "resources": {"$ref": "#/$defs/count"},
+        "threshold": {"$ref": "#/$defs/count"},
+        "roots": {"$ref": "#/$defs/stringList"},
         "scope": {"type": "string"}
       }
     },

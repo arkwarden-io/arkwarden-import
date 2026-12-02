@@ -95,6 +95,7 @@ func fullReport() *Report {
 			Departed:            []Move{move},
 			IncompleteHandovers: []IncompleteHandover{{Move: Move{Type: "aws_s3_bucket", ID: "x", FromRoot: "aws/1/a", From: "aws_s3_bucket.x", ToRoot: "aws/1/b", To: "aws_s3_bucket.x"}, FailedRoot: "aws/1/b", Warning: "apply neither"}},
 			KeptRoots:           []KeptRoot{{Path: "aws/1/eu-west-2", Environments: []string{"dev", "prod"}, Scope: "aws/1/eu-west-2"}},
+			SplitRoots:          []SplitRoot{{Path: "aws/1/eu-west-2", Resources: 3, Threshold: 2, Roots: []string{"aws/1/eu-west-2/s3", "aws/1/eu-west-2/sqs"}, Scope: "aws/1/eu-west-2"}},
 			Merges: []Merge{{
 				Path: "aws/1/merged", Environments: []string{"dev", "prod"},
 				Roots:  []MergedRoot{{Env: "dev", Path: "aws/1/dev"}, {Env: "prod", Path: "aws/1/prod"}},

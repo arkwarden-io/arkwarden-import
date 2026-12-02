@@ -186,6 +186,9 @@ type Coverage struct {
 	// directories, and the resources in them, though the configuration
 	// file's environments would put those under envs/<env>/ now.
 	KeptRoots []KeptRoot `json:"kept_roots,omitempty"`
+	// SplitRoots are the roots that were over --split-threshold, which
+	// became a root for each service.
+	SplitRoots []SplitRoot `json:"split_roots,omitempty"`
 	// Merges are the stacks whose environments' roots were merged into a
 	// root they share, or kept apart, with why.
 	Merges []Merge `json:"merges,omitempty"`
@@ -489,6 +492,19 @@ type KeptRoot struct {
 	Path         string   `json:"path"`
 	Environments []string `json:"environments"`
 	Scope        string   `json:"scope,omitempty"`
+}
+
+// SplitRoot is a root that had more than Threshold resources, so the
+// import put them in a root for each service instead: Roots, under the
+// directory Path the one root would have had. Paths are relative to the
+// output directory, with forward slashes; Scope is where the resources
+// were listed.
+type SplitRoot struct {
+	Path      string   `json:"path"`
+	Resources int      `json:"resources"`
+	Threshold int      `json:"threshold"`
+	Roots     []string `json:"roots"`
+	Scope     string   `json:"scope,omitempty"`
 }
 
 // Merge is a stack: the roots of its environments, one each, which an

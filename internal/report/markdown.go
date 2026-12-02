@@ -202,6 +202,20 @@ func (r *Report) keptRootLines() []string {
 	return lines
 }
 
+// splitRootLines returns a list item for each root that was split by
+// service.
+func (r *Report) splitRootLines() []string {
+	var lines []string
+	for _, s := range r.SplitRoots {
+		roots := make([]string, len(s.Roots))
+		for i, root := range s.Roots {
+			roots[i] = "`" + root + "`"
+		}
+		lines = append(lines, fmt.Sprintf("- `%s`: %d resources, more than %d, in %d roots: %s", s.Path, s.Resources, s.Threshold, len(s.Roots), strings.Join(roots, ", ")))
+	}
+	return lines
+}
+
 // mergeLines returns the list items of the stacks whose environments were
 // merged into one root, each followed by the resources kept as their
 // environment's root had them, and of those kept apart.

@@ -18,5 +18,5 @@ func WarnLargeRoot(dir string, resources int) {
 	if resources <= LargeRootResources {
 		return
 	}
-	logging.Warnf("%s: the root has %d resources, more than %d, so each plan of it will be slow, and a plan that runs longer than --engine-timeout fails it; split it with --layout, or raise --engine-parallelism (Terraform's default is 10) if the provider's API allows the calls", dir, resources, LargeRootResources)
+	logging.Warnf("%s: the root has %d resources, more than %d, so each plan of it will be slow, and a plan that runs longer than --engine-timeout fails it; split it with --layout (or lower --split-threshold, which splits a root of the default layout by service), or raise --engine-parallelism (Terraform's default is 10) if the provider's API allows the calls", dir, resources, LargeRootResources)
 }
