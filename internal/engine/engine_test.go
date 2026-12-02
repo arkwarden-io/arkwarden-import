@@ -891,3 +891,73 @@ func TestGenerateLeavesOutSecretResourcesThatDontValidate(t *testing.T) {
 		t.Error("variables.tf kept without secrets")
 	}
 }
+
+// When the provider fails to read a resource, Terraform writes no
+// configuration for it and says why only while it generates; the plan that
+// follows an edit of another resource says only that the configuration is
+// missing. The resource is left out for the first error.
+func TestGenerateLeavesOutWithTheProviderErrorThatLeftNoConfiguration(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	repaired := errorAt(3, "Invalid combination of arguments", `"multivalue_answer_routing_policy": all of `+"`multivalue_answer_routing_policy,set_identifier`"+` must be specified`)
+	read := tfjson.Diagnostic{Severity: tfjson.DiagnosticSeverityError, Summary: "listing tags for S3 Bucket (scale-bucket-1)", Address: "aws_s3_bucket.a"}
+	read.Detail = "operation error S3 Control: ListTagsForResource, https response error StatusCode: 0, RequestID: , lookup 000000000000.127.0.0.1: no such host"
+	tf := &fakeTerraform{
+		dir:         dir,
+		generated:   invalidGenerated,
+		plans:       []fakePlan{{diags: []tfjson.Diagnostic{read, repaired}}, {diags: []tfjson.Diagnostic{{Severity: tfjson.DiagnosticSeverityError, Summary: "Configuration for import target does not exist", Address: "aws_s3_bucket.a"}}}},
+		validations: []*tfjson.ValidateOutput{{Diagnostics: []tfjson.Diagnostic{repaired}}},
+	}
+	imports := []rootfile.Import{{Type: "aws_s3_bucket", Name: "a", ID: "scale-bucket-1"}, {Type: "aws_route53_record", Name: "a", ID: "Z1_example.internal_A"}}
+
+	result, err := Generate(context.Background(), tf, dir, imports, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(result.Rejected) != 1 || result.Rejected[0].Address != "aws_s3_bucket.a" || len(result.Rejected[0].Errors) != 1 ||
+		!strings.HasPrefix(result.Rejected[0].Errors[0], "listing tags for S3 Bucket (scale-bucket-1): operation error S3 Control: ListTagsForResource") ||
+		!strings.Contains(result.Rejected[0].Errors[0], "no such host") {
+		t.Errorf("rejected: got %+v, want aws_s3_bucket.a left out with the provider's error", result.Rejected)
+	}
+	if got := readFile(t, dir, rootfile.RejectedFileName); !strings.Contains(got, "#   listing tags for S3 Bucket (scale-bucket-1)") {
+		t.Errorf("rejected.hcl lacks the provider's error:\n%s", got)
+	}
+}
+
+// Without an error of the generating plan to go by, the resource is left out
+// for the later plan's, as before.
+func TestGenerateKeepsMissingConfigurationWhenNothingBetterIsKnown(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	tf := &fakeTerraform{
+		dir: dir,
+		generated: `resource "aws_sqs_queue" "b" {
+  name = "b"
+}
+`,
+		plans: []fakePlan{{diags: []tfjson.Diagnostic{importErrorAt(2, "Configuration for import target does not exist")}}},
+	}
+	imports := []rootfile.Import{{Type: "aws_sqs_queue", Name: "a", ID: "a"}, {Type: "aws_sqs_queue", Name: "b", ID: "b"}}
+
+	result, err := Generate(context.Background(), tf, dir, imports, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(result.Rejected) != 1 || !reflect.DeepEqual(result.Rejected[0].Errors, []string{"Configuration for import target does not exist"}) {
+		t.Errorf("rejected: got %+v, want the missing configuration only", result.Rejected)
+	}
+}
+
+func TestShortenKeepsMessagesWithinTheLimit(t *testing.T) {
+	t.Parallel()
+	long := tfjson.Diagnostic{Summary: "reading it", Detail: strings.Repeat("word  ", 200)}
+	if got := tfrun.DiagnosticMessage(shorten(long, 100)); len([]rune(got)) > 100 || !strings.HasSuffix(got, "...") {
+		t.Errorf("long: got %q", got)
+	}
+	short := tfjson.Diagnostic{Summary: "reading it", Detail: "no such host"}
+	if got := shorten(short, 100); got != short {
+		t.Errorf("short: got %+v, want it as it was", got)
+	}
+}

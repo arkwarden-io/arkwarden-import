@@ -237,6 +237,9 @@ type generation struct {
 	rejected bytes.Buffer
 	// leftOut are the addresses of the resources the root doesn't import.
 	leftOut map[string]bool
+	// generateErrors are the errors the plan that generated generated.tf had
+	// for each resource, which later plans lose (see withCause).
+	generateErrors map[string][]tfjson.Diagnostic
 }
 
 // write writes the root's files and initialises it. It makes dir private
@@ -325,6 +328,7 @@ func (g *generation) planGenerated(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	g.noteGenerateErrors()
 	reasons, err := g.annotate(func(*run.Workspace) []annotation { return generatedAnnotations(g.imports, g.opts, hints) })
 	if err != nil {
 		return nil, err
@@ -448,6 +452,7 @@ func (g *generation) planUntilValid(ctx context.Context, reasons []string) error
 			}
 		}
 		if !changed {
+			g.withCause(errs)
 			rejections, err := reject(g.dir, errs, &g.rejected)
 			if err != nil {
 				return err
@@ -472,6 +477,7 @@ func (g *generation) leaveOut() error {
 		return err
 	}
 	if len(missing) > 0 {
+		g.withCause(missing)
 		rejections, err := reject(g.dir, missing, &g.rejected)
 		if err != nil {
 			return err

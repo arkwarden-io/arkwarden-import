@@ -6,6 +6,8 @@ package engine
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 
 	tfjson "github.com/hashicorp/terraform-json"
@@ -64,4 +66,76 @@ func onlyMentioned(text string, addresses map[string]bool) string {
 		found = m
 	}
 	return found
+}
+
+const (
+	// noConfiguration is what a plan without -generate-config-out says of
+	// an import Terraform generated nothing for, whatever the reason was.
+	noConfiguration = "Configuration for import target does not exist"
+	// generatedNothing is unconfigured's own summary for the same.
+	generatedNothing = "Terraform generated no configuration"
+	// maxCause is the length, in runes, of the generate-time error that
+	// goes with a resource left out.
+	maxCause = 400
+)
+
+// noteGenerateErrors keeps the errors g.diags, those of the plan that
+// generated generated.tf, have by resource. When the provider fails to
+// read a resource Terraform writes no configuration for it, and the
+// plans that follow only say it has none (see withCause).
+func (g *generation) noteGenerateErrors() {
+	g.generateErrors = nil
+	if len(g.diags) == 0 {
+		return
+	}
+	// Best effort: a cause it cannot attribute is only a less helpful reason,
+	// never a reason to fail the import.
+	generated, err := hclfile.Load(g.generated)
+	if err != nil {
+		return
+	}
+	imports, err := hclfile.Load(filepath.Join(g.dir, rootfile.ImportsFileName))
+	if err != nil {
+		return
+	}
+	assigned, _ := byResource(g.diags, generated, imports)
+	for addr, ds := range assigned {
+		for _, d := range ds {
+			if d.Severity != tfjson.DiagnosticSeverityError || isMissingObject(d) || d.Summary == noConfiguration {
+				continue
+			}
+			if g.generateErrors == nil {
+				g.generateErrors = map[string][]tfjson.Diagnostic{}
+			}
+			g.generateErrors[addr] = append(g.generateErrors[addr], d)
+		}
+	}
+}
+
+// withCause replaces the errors of a resource that has only the error that
+// it has no configuration with the first error the plan that generated the
+// file had for it, if it had one: that is why it has none. Any other error
+// says more than that already, and stays.
+func (g *generation) withCause(errs map[string][]tfjson.Diagnostic) {
+	for addr, ds := range errs {
+		cause := g.generateErrors[addr]
+		if len(cause) == 0 || !slices.ContainsFunc(ds, func(d tfjson.Diagnostic) bool { return d.Summary == noConfiguration || d.Summary == generatedNothing }) {
+			continue
+		}
+		if slices.ContainsFunc(ds, func(d tfjson.Diagnostic) bool { return d.Summary != noConfiguration && d.Summary != generatedNothing }) {
+			continue
+		}
+		errs[addr] = []tfjson.Diagnostic{shorten(cause[0], maxCause)}
+	}
+}
+
+// shorten returns d with its detail cut so that its message is at most
+// limit runes.
+func shorten(d tfjson.Diagnostic, limit int) tfjson.Diagnostic {
+	detail := []rune(strings.Join(strings.Fields(d.Detail), " "))
+	room := limit - len([]rune(d.Summary)) - len(": ")
+	if len(detail) > max(room, 0) {
+		d.Detail = strings.TrimSpace(string(detail[:max(room-3, 0)])) + "..."
+	}
+	return d
 }
