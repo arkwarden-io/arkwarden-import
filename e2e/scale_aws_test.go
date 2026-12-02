@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -441,6 +442,8 @@ var (
 	scaleGeneratingLine = regexp.MustCompile(`generating configuration for (\d+) resources in (\S+)`)
 	scaleImportedLine   = regexp.MustCompile(`imported (\d+) of (\d+) resources`)
 	scaleListedLine     = regexp.MustCompile(`listed (\d+) resources into`)
+	scaleCallStartLine  = regexp.MustCompile(`: generating the roots in (.+)$`)
+	scaleCallEndLine    = regexp.MustCompile(`: generated the roots in (.+)$`)
 )
 
 // runScale runs the binary with args, stamping each line it logs, and
@@ -489,17 +492,37 @@ func runScale(ctx context.Context, t *testing.T, bin string, args []string) (sca
 	// internal/engine/...); a missing line leaves its phase at zero.
 	var listStart, listEnd time.Duration
 	roots := map[string]*scaleRootTimes{}
-	var current string
+	// A call (a region) generates its roots one after another, so a root
+	// ends where the next root of its call starts, or the call ends. The
+	// calls that log their steps are open between their two lines; one
+	// call alone logs none, and its roots end with the import.
+	open := map[string]*scaleCall{}
+	var alone scaleCall
+	var importedAt time.Duration
 	for _, l := range lines {
 		switch {
 		case strings.Contains(l.text, ": listing ") && listStart == 0:
 			listStart = l.at
 		case strings.Contains(l.text, ": listed resources in"):
 			listEnd = l.at
+		case scaleCallStartLine.MatchString(l.text):
+			open[scaleCallStartLine.FindStringSubmatch(l.text)[1]] = &scaleCall{}
+		case scaleCallEndLine.MatchString(l.text):
+			where := scaleCallEndLine.FindStringSubmatch(l.text)[1]
+			if c := open[where]; c != nil {
+				c.end(l.at)
+			}
+			delete(open, where)
 		case scaleGeneratingLine.MatchString(l.text):
 			m := scaleGeneratingLine.FindStringSubmatch(l.text)
-			current = m[2]
-			roots[current] = &scaleRootTimes{generating: l.at}
+			rt := &scaleRootTimes{generating: l.at}
+			roots[m[2]] = rt
+			c := scaleCallOf(open, m[2])
+			if c == nil {
+				c = &alone
+			}
+			c.end(l.at)
+			c.last = rt
 		case strings.Contains(l.text, "planning generated.tf again"):
 			if rt := scaleRootOf(roots, l.text); rt != nil && rt.planning == 0 {
 				rt.planning = l.at
@@ -508,12 +531,9 @@ func runScale(ctx context.Context, t *testing.T, bin string, args []string) (sca
 			if rt := scaleRootOf(roots, l.text); rt != nil && rt.snapshot == 0 {
 				rt.snapshot = l.at
 			}
-		case strings.Contains(l.text, ": generated the roots in"):
-			if rt := roots[current]; rt != nil {
-				rt.done = l.at
-			}
 		}
 		if m := scaleImportedLine.FindStringSubmatch(l.text); m != nil {
+			importedAt = l.at
 			r.Imported, _ = strconv.Atoi(m[1])
 			r.Discovered, _ = strconv.Atoi(m[2])
 		}
@@ -521,6 +541,7 @@ func runScale(ctx context.Context, t *testing.T, bin string, args []string) (sca
 			r.Discovered, _ = strconv.Atoi(m[1])
 		}
 	}
+	alone.end(importedAt)
 	if listEnd > listStart {
 		r.Listing = (listEnd - listStart).Seconds()
 	}
@@ -593,8 +614,44 @@ func scaleRootOf(roots map[string]*scaleRootTimes, text string) *scaleRootTimes 
 	return nil
 }
 
-// scaleRootTimes are when a root's generation reached each step, from the start.
+// scaleRootTimes are when a root's generation reached each step, from the
+// start; done is when the root's tidy-up and verification gate ended.
 type scaleRootTimes struct{ generating, planning, snapshot, done time.Duration }
+
+// scaleCall is a call of the import, which generates its roots in order.
+type scaleCall struct{ last *scaleRootTimes }
+
+// end ends the call's root in progress at at.
+func (c *scaleCall) end(at time.Duration) {
+	if c.last != nil && c.last.done == 0 && at > c.last.generating {
+		c.last.done = at
+	}
+	c.last = nil
+}
+
+// scaleCallOf returns the open call a root in dir belongs to. When several
+// calls are open at once, it is the region whose name is a segment of dir,
+// or else the one call that isn't a region (the default region's global
+// root).
+func scaleCallOf(open map[string]*scaleCall, dir string) *scaleCall {
+	if len(open) == 1 {
+		for _, c := range open {
+			return c
+		}
+	}
+	segments := strings.Split(filepath.ToSlash(dir), "/")
+	var other *scaleCall
+	for where, c := range open {
+		region, isRegion := strings.CutPrefix(where, "region ")
+		switch {
+		case !isRegion && other == nil:
+			other = c
+		case isRegion && slices.Contains(segments, region):
+			return c
+		}
+	}
+	return other
+}
 
 // scaleMemory are the highest resident set sizes seen, in MiB.
 type scaleMemory struct {
