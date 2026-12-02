@@ -417,6 +417,9 @@ func (g *generation) planUntilValid(ctx context.Context, reasons []string) error
 	}
 	g.counting.Step(stepRepair)
 	repaired := false
+	// planned says g.diags are the errors of a plan of generated.tf as it is
+	// now, which repair can then use in place of validating it again.
+	planned := len(reasons) > 0
 	for round := 0; ; round++ {
 		gone, err := g.leaveGone()
 		if err != nil {
@@ -426,6 +429,7 @@ func (g *generation) planUntilValid(ctx context.Context, reasons []string) error
 			if err := g.replan(ctx); err != nil {
 				return err
 			}
+			planned = true
 		}
 		errs, err := unresolved("terraform plan", g.dir, g.diags)
 		if err != nil {
@@ -447,7 +451,11 @@ func (g *generation) planUntilValid(ctx context.Context, reasons []string) error
 		changed := false
 		if !repaired {
 			repaired = true
-			if changed, err = repair(ctx, g.tf, g.generated); err != nil {
+			var fromPlan []tfjson.Diagnostic
+			if planned {
+				fromPlan = g.diags
+			}
+			if changed, err = repair(ctx, g.tf, g.generated, fromPlan); err != nil {
 				return err
 			}
 		}

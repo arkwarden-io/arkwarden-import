@@ -6,3 +6,10 @@ types:
     cloudformation_types: ["AWS::EC2::Subnet"]
     arn: { service: ec2, resource_type: "subnet" }
     data_source: { type: aws_subnet, argument: id }
+    # Terraform writes zero values the provider rejects, which would cost a
+    # validation round that takes minutes on hundreds of subnets: a device
+    # index of 0, and the false of the three Outpost arguments the provider
+    # wants all or none of, unless the subnet is on an Outpost.
+    omit:
+      - enable_lni_at_device_index=0
+      - map_customer_owned_ip_on_launch=false when !outpost_arn and !customer_owned_ipv4_pool

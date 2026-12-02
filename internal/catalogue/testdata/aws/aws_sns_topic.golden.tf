@@ -10,7 +10,7 @@ import {
   id = "arn:aws:sns:eu-west-2:123456789012:events"
 }
 
-# Left out of generated configuration: region, tags_all, *.tags_all, policy={"Version":"2008-10-17","Id":"__default_policy_ID","Statement":[{"Sid":"__default_statement_ID","Effect":"Allow","Principal":{"AWS":"*"},"Action":["SNS:GetTopicAttributes","SNS:SetTopicAttributes","SNS:AddPermission","SNS:RemovePermission","SNS:DeleteTopic","SNS:Subscribe","SNS:ListSubscriptionsByTopic","SNS:Publish"],"Resource":"arn:{*}:sns:{*}:{*}:{name}","Condition":{"StringEquals":{"AWS:SourceOwner":"{*}"}}}]}
+# Left out of generated configuration: region, tags_all, *.tags_all, maximum_message_size=0, signature_version=0, policy={"Version":"2008-10-17","Id":"__default_policy_ID","Statement":[{"Sid":"__default_statement_ID","Effect":"Allow","Principal":{"AWS":"*"},"Action":["SNS:GetTopicAttributes","SNS:SetTopicAttributes","SNS:AddPermission","SNS:RemovePermission","SNS:DeleteTopic","SNS:Subscribe","SNS:ListSubscriptionsByTopic","SNS:Publish"],"Resource":"arn:{*}:sns:{*}:{*}:{name}","Condition":{"StringEquals":{"AWS:SourceOwner":"{*}"}}}]}
 
 # Left out where the plan stays the same, as the default: signature_version=1, tracing_config=PassThrough
 
@@ -39,4 +39,10 @@ resource "aws_sns_topic" "events" {
   })
   signature_version = 2
   tracing_config    = "Active"
+}
+
+resource "aws_sns_topic" "bare" {
+  content_based_deduplication = false
+  fifo_topic                  = false
+  name                        = "bare"
 }

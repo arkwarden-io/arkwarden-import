@@ -29,9 +29,33 @@ const maxRepairRounds = 5
 // that is safe: it fixes what validation rejects (see removeRejected) until
 // the configuration validates or nothing more can be fixed. It reports
 // whether it changed the file.
-func repair(ctx context.Context, tf tfrun.Terraform, path string) (bool, error) {
+//
+// planned are the errors of a plan of the file as it is, if the caller has
+// one: a plan validates the configuration first, so they are the errors
+// validating it would report, with the same ranges and messages, and the
+// first round uses them, where validating costs as much again as the plan
+// did when the configuration has hundreds of errors. Where they change
+// nothing, or the next round has errors, repair validates.
+func repair(ctx context.Context, tf tfrun.Terraform, path string, planned []tfjson.Diagnostic) (bool, error) {
 	repaired := false
+	fix := func(diags []tfjson.Diagnostic) (bool, error) {
+		return rewrite(path, func(f *hclwrite.File, syntax *hclsyntax.Body) bool {
+			return removeRejected(f, syntax, filepath.Base(path), diags)
+		})
+	}
 	for range maxRepairRounds {
+		if len(planned) > 0 {
+			diags := planned
+			planned = nil
+			changed, err := fix(diags)
+			if err != nil {
+				return repaired, err
+			}
+			if changed {
+				repaired = true
+				continue
+			}
+		}
 		out, err := tf.Validate(ctx)
 		if err != nil {
 			return repaired, fmt.Errorf("terraform validate: %w", err)
@@ -39,9 +63,7 @@ func repair(ctx context.Context, tf tfrun.Terraform, path string) (bool, error) 
 		if out.Valid {
 			break
 		}
-		changed, err := rewrite(path, func(f *hclwrite.File, syntax *hclsyntax.Body) bool {
-			return removeRejected(f, syntax, filepath.Base(path), out.Diagnostics)
-		})
+		changed, err := fix(out.Diagnostics)
 		if err != nil {
 			return repaired, err
 		}

@@ -17,7 +17,9 @@
 #   SCALE_ARGS     extra flags for the import runs, such as --engine-parallelism=30
 #   SCALE_LABEL    a label for the results, such as a commit or a tuning
 #   SCALE_BIN      an infraharvest binary built with the aws tag (default: built here)
-#   SCALE_PORT     host port for Floci (default 4566)
+#   SCALE_NAME     name of the Floci container (default infraharvest-scale-floci-$$, so that
+#                  two runs on one machine don't stop each other's emulator)
+#   SCALE_PORT     host port for Floci (default: one Docker picks free for each start)
 #   SCALE_WARM     0 skips the warm-up import that downloads the provider into
 #                  the plugin cache (default 1; skip it once the cache is warm)
 set -euo pipefail
@@ -30,8 +32,9 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 out=${SCALE_OUT:-$PWD/scale-results}
-port=${SCALE_PORT:-4566}
-name=infraharvest-scale-floci
+want_port=${SCALE_PORT:-}
+port=
+name=${SCALE_NAME:-infraharvest-scale-floci-$$}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
@@ -52,8 +55,10 @@ trap stop EXIT
 # in memory and can't hold two estates.
 start_floci() {
   stop
-  docker run -d --name "$name" -p "127.0.0.1:$port:4566" \
+  docker run -d --name "$name" -p "127.0.0.1:${want_port}:4566" \
     -e FLOCI_BASE_URL=https://sqs.us-east-1.floci.invalid "$image" >/dev/null
+  # With no SCALE_PORT, Docker picks a free host port.
+  port=$(docker port "$name" 4566/tcp | head -n 1 | sed "s/.*://")
   for _ in $(seq 60); do
     if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then return 0; fi
     sleep 1

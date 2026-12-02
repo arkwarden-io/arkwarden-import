@@ -124,7 +124,8 @@ SCALE_RUNS=import SCALE_ARGS=--split-threshold=0 SCALE_OUT=scale-results-nosplit
 | `SCALE_ARGS` | none | Flags for the import runs |
 | `SCALE_LABEL` | none | A label for the results |
 | `SCALE_BIN` | built here | An infraharvest binary built with the `aws` tag |
-| `SCALE_PORT` | `4566` | The host port of Floci |
+| `SCALE_NAME` | `infraharvest-scale-floci-<pid>` | The name of the Floci container. The default has the script's process id in it, so two runs on one machine don't stop each other's emulator |
+| `SCALE_PORT` | a free port | The host port of Floci. Unset, Docker picks a free one each time the emulator starts |
 | `SCALE_WARM` | `1` | `0` skips the warm-up import that downloads the AWS provider into the plugin cache, which would otherwise count in the first run |
 
 Each line of `results.jsonl` has the wall clock, the phases, the peak memory, the requests by service and the plans by step. `log-<size>-<run>.txt` has what infraharvest logged, with the time of each line. A 5,000-resource import takes over half an hour, and the machine needs several GiB of RAM free.

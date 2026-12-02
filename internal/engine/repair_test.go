@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 
 	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
 )
 
 func errorAt(line int, summary, detail string) tfjson.Diagnostic {
@@ -318,5 +320,83 @@ resource "aws_cloudfront_distribution" "c" {
 		if !strings.Contains(string(got), kept) {
 			t.Errorf("%s not kept:\n%s", kept, got)
 		}
+	}
+}
+
+// validateCounter is a Terraform that validates with the errors it has, in
+// order, and counts the validations.
+type validateCounter struct {
+	tfrun.Terraform
+	outputs []*tfjson.ValidateOutput
+	calls   int
+}
+
+func (v *validateCounter) Validate(context.Context) (*tfjson.ValidateOutput, error) {
+	out := &tfjson.ValidateOutput{Valid: true}
+	if v.calls < len(v.outputs) {
+		out = v.outputs[v.calls]
+	}
+	v.calls++
+	return out, nil
+}
+
+func TestRepairUsesTheErrorsOfThePlan(t *testing.T) {
+	t.Parallel()
+	conflict := "Conflicting configuration arguments"
+	fromPlan := []tfjson.Diagnostic{
+		errorAt(5, "enable_lni_at_device_index must not be zero, got 0", ""),
+		errorAt(2, conflict, `"availability_zone": conflicts with availability_zone_id`),
+		errorAt(3, conflict, `"availability_zone_id": conflicts with availability_zone`),
+	}
+	for name, tc := range map[string]struct {
+		planned []tfjson.Diagnostic
+		tf      *validateCounter
+		// validations is how often repair validates: once to see the file
+		// valid, and again for what the plan's errors didn't cover.
+		validations int
+		gone        []string
+	}{
+		"the plan's errors need no validation of their own": {
+			planned:     fromPlan,
+			tf:          &validateCounter{},
+			validations: 1,
+			gone:        []string{"enable_lni_at_device_index", "availability_zone_id"},
+		},
+		"no errors of a plan validate": {
+			tf: &validateCounter{outputs: []*tfjson.ValidateOutput{{Valid: false, Diagnostics: fromPlan}}},
+			// The errors, then the file valid.
+			validations: 2,
+			gone:        []string{"enable_lni_at_device_index", "availability_zone_id"},
+		},
+		"errors of a plan that change nothing validate": {
+			planned:     []tfjson.Diagnostic{errorAt(4, "invalid CIDR block", "")},
+			tf:          &validateCounter{outputs: []*tfjson.ValidateOutput{{Valid: false, Diagnostics: fromPlan}}},
+			validations: 2,
+			gone:        []string{"enable_lni_at_device_index", "availability_zone_id"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), rootfile.GeneratedFileName)
+			if err := os.WriteFile(path, []byte(rejectedConfig), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			changed, err := repair(context.Background(), tc.tf, path, tc.planned)
+			if err != nil || !changed {
+				t.Fatalf("want a change, got changed=%v err=%v", changed, err)
+			}
+			if tc.tf.calls != tc.validations {
+				t.Errorf("validated %d times, want %d", tc.tf.calls, tc.validations)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, removed := range tc.gone {
+				if strings.Contains(string(got), removed) {
+					t.Errorf("%s not removed:\n%s", removed, got)
+				}
+			}
+		})
 	}
 }

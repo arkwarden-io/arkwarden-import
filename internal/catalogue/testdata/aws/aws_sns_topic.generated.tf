@@ -43,3 +43,12 @@ resource "aws_sns_topic" "events" {
   signature_version = 2
   tracing_config    = "Active"
 }
+
+resource "aws_sns_topic" "bare" {
+  content_based_deduplication = false
+  fifo_topic                  = false
+  maximum_message_size        = 0
+  name                        = "bare"
+  region                      = "eu-west-2"
+  signature_version           = 0
+}

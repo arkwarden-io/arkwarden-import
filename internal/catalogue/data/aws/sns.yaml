@@ -7,9 +7,13 @@ types:
     cloudformation_types: ["AWS::SNS::Topic"]
     # What AWS gives a topic that doesn't set them.
     defaults: [signature_version=1, tracing_config=PassThrough]
-    # The access policy AWS writes, which lets the account's principals use
-    # the topic.
     omit:
+      # Zero values Terraform writes that the provider rejects, which would
+      # cost a validation round that takes minutes on hundreds of topics.
+      - maximum_message_size=0
+      - signature_version=0
+      # The access policy AWS writes, which lets the account's principals use
+      # the topic.
       - 'policy={"Version":"2008-10-17","Id":"__default_policy_ID","Statement":[{"Sid":"__default_statement_ID","Effect":"Allow","Principal":{"AWS":"*"},"Action":["SNS:GetTopicAttributes","SNS:SetTopicAttributes","SNS:AddPermission","SNS:RemovePermission","SNS:DeleteTopic","SNS:Subscribe","SNS:ListSubscriptionsByTopic","SNS:Publish"],"Resource":"arn:{*}:sns:{*}:{*}:{name}","Condition":{"StringEquals":{"AWS:SourceOwner":"{*}"}}}]}'
   aws_sns_topic_subscription:
     cloudformation_types: ["AWS::SNS::Subscription"]
