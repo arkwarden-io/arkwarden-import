@@ -157,6 +157,16 @@ docker compose -f e2e/compose.yaml --profile azure down
 
 The test points the listers and the azurerm provider at the emulator as a custom cloud (`ARM_ENVIRONMENT=stack`, `ARM_METADATA_HOSTNAME`), signed in through its managed identity endpoint (`ARM_USE_MSI`, `ARM_MSI_ENDPOINT`): floci-az advertises an `http` issuer over HTTPS ([floci-az#255](https://github.com/floci-io/floci-az/issues/255)), which service principal sign-in rejects. Both read the cloud's endpoints over HTTPS, so the host must trust the CA floci-az generates; CI installs it into the system store. The test refuses any metadata host other than localhost. floci-az lists network resources by resource group only, hence `--resource-group`.
 
+## Scale (Floci, by hand)
+
+[`TestAWSScale`](scale_aws_test.go) times infraharvest on estates of thousands of AWS resources in Floci, for [Performance](../docs/performance.md). It is behind the `scale` tag, so CI never runs it, and it needs Docker and Terraform:
+
+```sh
+scripts/scale-aws.sh 1000 2500 5000
+```
+
+For each size the script starts a fresh Floci, seeds the estate, and runs `discover` and `import`, writing the phase times, memory, request counts and Terraform plans of each run to `scale-results/results.jsonl`, and the log of each to `scale-results/log-<size>-<run>.txt`. A 5,000-resource import takes hours. [Performance](../docs/performance.md#reproducing-the-numbers) lists the variables that change what it runs.
+
 ## AWS sandbox (a real account)
 
 [`TestSandboxAWS`](sandbox_aws_test.go) runs against a real AWS account, for what the emulators can't show: VPCs with NAT gateways, an EC2 instance, a Lambda function, REST and HTTP APIs, WAF and CloudFront, resources in two regions, and the attributes AWS returns that Floci doesn't. The `sandbox-aws` workflow runs it, started by hand (`gh workflow run sandbox-aws.yml -f engine=terraform`, the main estate by default), from a branch of this repository, once the repository admin approves its job (the `sandbox` environment requires that, and allows no other branches):

@@ -70,6 +70,7 @@ nav:
       - GitLab CI and Azure Pipelines: ci.md
       - Configuration: configuration.md
       - Output: output.md
+      - Performance: performance.md
       - Modules: modules.md
       - Permissions: permissions.md
       - AI agents (MCP): mcp.md

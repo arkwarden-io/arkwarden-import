@@ -25,6 +25,7 @@ Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at 
 - [Permissions](docs/permissions.md): read-only access for AWS, Azure and Google Cloud.
 - [Comparison with other tools](docs/compare.md): the other open-source importers, `gcloud` bulk-export and `terraform query`, and where each fits.
 - [Moving from another importer](docs/migrating.md) · [Adopting into an existing state](docs/adopting.md): bring what you manage, and what you don't, under one set of roots.
+- [Performance](docs/performance.md): measured times and memory for estates of thousands of resources, and how to tune an import.
 - [Troubleshooting](docs/troubleshooting.md): what an error message or exit code means, and what to do.
 - [Provider errors](docs/provider-errors.md): what Terraform's `generate-config` and plan errors mean, what is in `rejected.hcl`, and the provider bugs to know.
 - [GitHub Action](action/README.md): scheduled imports that open a pull request.
