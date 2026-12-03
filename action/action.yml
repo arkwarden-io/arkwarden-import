@@ -338,7 +338,7 @@ runs:
         # The control plane's URL and the rest of what it takes.
         bash "$GITHUB_ACTION_PATH/control-plane.sh" check
     - name: Install Cosign
-      uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       if: inputs.binary == '' || inputs.sign-evidence == 'true'
     - name: Install infraharvest
       if: inputs.binary == ''
@@ -743,7 +743,7 @@ runs:
       id: diagram-cli
       if: inputs.diagram == 'true'
       continue-on-error: true
-      uses: arkwarden-io/arkwarden-diagram/action/install-cli@d4bc68212a54a988d59f2a4a4a3622b8e343f132 # cli-v0.2.0
+      uses: arkwarden-io/arkwarden-diagram/action/install-cli@bcb2ce95d98ba1896e9e4f1a9d466ba62a259cdf # cli-v0.2.0
       with:
         version: 0.2.0
         sha256: 00dea8cc8db6d254f82db6f6748b73cb8e02bcd95793dc27d2bad9d0f5803a00
