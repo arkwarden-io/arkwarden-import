@@ -32,7 +32,7 @@ services:
   # endpoints over HTTPS only: TLS on, with a CA served at /_floci/tls-cert
   # for the host to trust.
   floci-az:
-    image: floci/floci-az:0.17.0@sha256:40f1bbf1ef13569c6eacb47e565bf4cd28785ca833208dcc074910e13aec64ea
+    image: floci/floci-az:0.18.0@sha256:2fd1b14fb921e5039c81cb4faa1ae6d8c2cb4610c32ac1defc5f3cee8a394cfe
     profiles: [azure]
     ports:
       - "127.0.0.1:4577:4577"
