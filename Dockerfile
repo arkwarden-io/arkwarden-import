@@ -25,7 +25,7 @@ RUN mkdir /work
 
 # Non-root, with CA certificates and git. The layers change least often
 # first: the engines, then infraharvest itself.
-FROM cgr.dev/chainguard/git:latest@sha256:4bf593d67b62c4c8f9252af29e9a39c0e03cebacab966068ffc1a0672b186009
+FROM cgr.dev/chainguard/git:latest@sha256:d498c026a29e9301d046c344952ec10c7fd91b95e7acfc3c9ee0b6aaf2b3e37f
 ARG TARGETPLATFORM
 # aws, azure or google.
 ARG CLOUD
