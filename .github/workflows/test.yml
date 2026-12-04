@@ -1103,7 +1103,7 @@ jobs:
     - name: Root commit
       if: ${{ !cancelled() }}
       env:
-        ROOT: 6aa52900d5c930fa2cd34091e24995b3b00f4771
+        ROOT: be936646c22fa7829af620f84ecb45324573a3a951e9f1a609f1f5a4e99ac73c
       run: |
         roots=$(git rev-list --max-parents=0 HEAD)
         if [ "$roots" != "$ROOT" ]; then
