@@ -120,7 +120,7 @@ main() {
     # the workflow signed doesn't verify for this release.
     fetch "https://api.github.com/repos/$repo/commits/$version" "$tmp/commit.json" ||
       fail "couldn't find the commit of $version's tag (set GITHUB_TOKEN if it is a rate limit)"
-    sha=$(sed -n 's/^  "sha": *"\([0-9a-f]\{40\}\)".*/\1/p' "$tmp/commit.json" | head -n 1)
+    sha=$(sed -n 's/^  "sha": *"\([0-9a-f]\{40\}\([0-9a-f]\{24\}\)\{0,1\}\)".*/\1/p' "$tmp/commit.json" | head -n 1)
     [ -n "$sha" ] || fail "couldn't find the commit of $version's tag"
     # cosign's own output says why a verification failed: a bad signature,
     # but also a cosign too old for the bundle format, or no network access to

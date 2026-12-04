@@ -277,7 +277,8 @@ func TestGitRef(t *testing.T) {
 	if !versionTag("v1.4.0") || !versionTag("2.1") || versionTag("main") || versionTag("release-2026-10") {
 		t.Error("versionTag")
 	}
-	if !commitSHA.MatchString("0123456789abcdef0123456789abcdef01234567") || commitSHA.MatchString("main") {
+	sha256Commit := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	if !commitSHA.MatchString("0123456789abcdef0123456789abcdef01234567") || !commitSHA.MatchString(sha256Commit) || commitSHA.MatchString(sha256Commit[:50]) || commitSHA.MatchString("main") {
 		t.Error("commitSHA")
 	}
 }

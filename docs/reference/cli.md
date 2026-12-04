@@ -276,7 +276,7 @@ arkwarden-import export [output-directory] [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--command` |  | command whose run to describe: import, incremental, drift, discover, verify (default: the one whose report the output directory has, import if both; incremental, which has the import's report, and discover and verify, which have none of that kind, must be named) |
-| `--commit-sha` |  | commit of the repository the configuration is from, 40 hexadecimal digits, for the OCSF inventory and findings (default: GITHUB_SHA) |
+| `--commit-sha` |  | commit of the repository the configuration is from, 40 or 64 hexadecimal digits, for the OCSF inventory and findings (default: GITHUB_SHA) |
 | `--config` |  | the import's configuration file, whose backend says where each root's state is, for the OCSF inventory and findings |
 | `--drop-addresses` |  | leave resource addresses and root paths out of the documents that have them, such as the drift summary, the graph, the OCSF inventory and the OCSF findings |
 | `--drop-tag` |  | tag key to leave out of the inventory; repeat or comma-separate for several |

@@ -374,7 +374,7 @@ runs:
         # commit too, which must be the tag's, so that a checksum file
         # another run of the workflow signed doesn't verify for this tag.
         sha=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/$VERSION")
-        if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+        if [[ ! "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
           echo "::error::couldn't find the commit of $VERSION's tag"
           exit 1
         fi

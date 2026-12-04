@@ -66,7 +66,7 @@ repository="${GITHUB_REPOSITORY-}"
 commit="${GITHUB_SHA-}"
 workflow_run="${GITHUB_RUN_ID-}"
 [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "GITHUB_REPOSITORY must be owner/name, got '$repository'"
-[[ "$commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || fail "GITHUB_SHA must be the 40 hex digits of the commit"
+[[ "$commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || fail "GITHUB_SHA must be the 40 or 64 hex digits of the commit"
 [[ "$workflow_run" =~ ^[0-9]+$ ]] || fail "GITHUB_RUN_ID must be the number of the workflow run"
 for file in "$reports/report.json" "$reports/report.md"; do
   if ! unlinked "$file"; then

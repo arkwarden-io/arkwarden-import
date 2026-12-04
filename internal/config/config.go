@@ -447,8 +447,9 @@ func gitRef(source string) string {
 	return values.Get("ref")
 }
 
-// commitSHA matches a full commit SHA, the one ref that can't move.
-var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+// commitSHA matches a full commit SHA, 40 hexadecimal digits or 64 in a SHA-256
+// repository, the one ref that can't move.
+var commitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // versionTag reports whether a ref reads as a release tag, such as v1.4.0
 // or 2.1.
