@@ -17,9 +17,9 @@ import (
 
 	cfn "github.com/IgnatG/cfn2tf"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 )
 
 // TestConvertedTemplatesValidate converts each template of the cfn2tf

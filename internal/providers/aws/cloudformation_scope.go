@@ -17,10 +17,10 @@ import (
 	"github.com/aws/smithy-go"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 // nestedStackType is the CloudFormation type of a nested stack, whose
@@ -262,7 +262,7 @@ func (s *StackScope) read(ctx context.Context, client *cloudformation.Client, st
 				// resources listed after it (see customResourceAdvice).
 				r.notImportable = genericCustomResource
 			case types[r.cfnType] == nil:
-				r.notImportable = "infraharvest knows no Terraform type for " + r.cfnType
+				r.notImportable = "arkwarden-import knows no Terraform type for " + r.cfnType
 			}
 			if !stack.deleted {
 				r.retain = stack.template.retainProblems(r.logicalID, r.cfnType)

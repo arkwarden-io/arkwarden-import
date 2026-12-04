@@ -7,7 +7,7 @@
 // type such as AWS::EC2::Instance, or an ARN, to aws_instance or
 // google_compute_network, and a Terraform type to the types that are other
 // names of it and the separate resources that hold parts of its
-// configuration. It is a facade over infraharvest's built-in catalogue,
+// configuration. It is a facade over arkwarden-import's built-in catalogue,
 // which is built into the package: nothing is read from disk or the
 // network, and what the catalogue knows about generating configuration
 // (the arguments to leave out, the defaults) is not part of it.
@@ -18,13 +18,13 @@
 // catalogue covers grows with each release: a lookup that finds no type
 // today may find one later, so a caller treats "none" as "unknown", not as
 // "unmanaged". Every slice a Resolver returns is the caller's own.
-// Until infraharvest's first tagged release, everything in pkg/ is
+// Until arkwarden-import's first tagged release, everything in pkg/ is
 // unstable.
 //
 // # Licence
 //
-// Like the rest of infraharvest it is AGPL-3.0-only. A product that is not
-// licensed under the AGPL needs infraharvest's commercial licence to
+// Like the rest of arkwarden-import it is AGPL-3.0-only. A product that is not
+// licensed under the AGPL needs arkwarden-import's commercial licence to
 // import it (see the licensing section of the README).
 package typemap
 
@@ -33,11 +33,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
-// Resolver looks up Terraform resource types in infraharvest's built-in
+// Resolver looks up Terraform resource types in arkwarden-import's built-in
 // catalogue. It holds no state that changes, so a Resolver is safe for
 // concurrent use and one is enough for a process.
 type Resolver struct {
@@ -51,7 +51,7 @@ type Resolver struct {
 
 // New returns a Resolver of the built-in catalogue, which covers the
 // providers aws, azapi, azurerm and google. It fails only if the
-// catalogue built into the binary doesn't load, which infraharvest's own
+// catalogue built into the binary doesn't load, which arkwarden-import's own
 // tests rule out.
 func New() (*Resolver, error) {
 	names, err := catalogue.Providers()

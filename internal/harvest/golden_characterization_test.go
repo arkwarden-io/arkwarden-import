@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // The golden tests record what the package's exported API does, in

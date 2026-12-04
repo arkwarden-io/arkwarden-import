@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 func TestResultBlocks(t *testing.T) {

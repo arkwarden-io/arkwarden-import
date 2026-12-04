@@ -6,7 +6,7 @@ package aws
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // TestVpcEndpointPaginates (pagination_test.go) pins the IDs across two

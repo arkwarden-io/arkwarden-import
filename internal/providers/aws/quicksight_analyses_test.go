@@ -6,7 +6,7 @@ package aws
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func recordQuickSightAPI(t *testing.T, listAnswer func(second bool) string) func(apiCall) string {

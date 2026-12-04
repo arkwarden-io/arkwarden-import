@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/securityhub"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // SecurityhubLister lists the Security Hub account, its member

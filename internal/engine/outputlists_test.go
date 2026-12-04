@@ -11,8 +11,8 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 func TestOutputLists(t *testing.T) {

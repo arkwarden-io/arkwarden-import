@@ -19,11 +19,11 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // mcpImportAccount is the account TestAWSMCPImport creates
@@ -32,7 +32,7 @@ const mcpImportAccount = "767676767676"
 
 // mcpImportProfile is the profile TestAWSMCPImport lists
 // mcpImportAccount as.
-const mcpImportProfile = "infraharvest-e2e-mcp-import"
+const mcpImportProfile = "arkwarden-import-e2e-mcp-import"
 
 // TestAWSMCPImport drives the MCP server's import tool, as an agent does,
 // into an output directory again: with incremental, and with regenerate,
@@ -179,7 +179,7 @@ func TestAWSMCPImport(t *testing.T) {
 	if !excludedIn(coverage, "aws_sqs_queue", f.Resources[orders].ID) {
 		t.Errorf("import with incremental: the orders queue isn't reported as already in the root: %+v", coverage.Excluded)
 	}
-	checkAddedTo(t, out, dirs[0], "aws_sqs_queue", "infraharvest-e2e-drift-"+mcpImportAccount+"-jobs", before, outputFiles(t, out))
+	checkAddedTo(t, out, dirs[0], "aws_sqs_queue", "arkwarden-import-e2e-drift-"+mcpImportAccount+"-jobs", before, outputFiles(t, out))
 	if blocks := importBlocks(); !strings.Contains(blocks, f.Resources[jobs].ID) {
 		t.Errorf("import with incremental didn't add the jobs queue:\n%s", blocks)
 	}

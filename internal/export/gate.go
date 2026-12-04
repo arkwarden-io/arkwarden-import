@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // The reason codes of a check (see schemas/gate-v1.schema.json). They are

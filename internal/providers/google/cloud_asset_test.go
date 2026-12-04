@@ -20,11 +20,11 @@ import (
 	"google.golang.org/api/cloudasset/v1"
 	"google.golang.org/api/compute/v1"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 func TestAssetID(t *testing.T) {

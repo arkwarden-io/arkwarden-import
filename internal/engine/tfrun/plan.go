@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // ChangeSummary counts the changes a plan has, and its imports: an edit
@@ -168,7 +168,7 @@ func ShowPlan(ctx context.Context, tf Terraform, vars []tfexec.PlanOption) (*tfj
 
 // PlanPattern names the private temporary directories of ShowPlan's plan
 // files.
-const PlanPattern = "infraharvest-plan-"
+const PlanPattern = "arkwarden-import-plan-"
 
 // showPlanTo is ShowPlan into planFile, which it leaves for the caller to
 // remove, in a private directory of the caller's.

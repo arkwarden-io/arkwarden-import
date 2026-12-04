@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func recordXraySamplingRule(name string, priority int) string {

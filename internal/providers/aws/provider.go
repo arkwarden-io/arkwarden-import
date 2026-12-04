@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // The capabilities Provider has, checked when it builds: one whose method

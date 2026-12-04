@@ -17,9 +17,9 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // driftMCPAccount is the account TestAWSDriftMCP creates
@@ -27,7 +27,7 @@ import (
 const driftMCPAccount = "787878787878"
 
 // driftMCPProfile is the profile the test imports driftMCPAccount as.
-const driftMCPProfile = "infraharvest-e2e-drift-mcp"
+const driftMCPProfile = "arkwarden-import-e2e-drift-mcp"
 
 // TestAWSDriftMCP imports testdata/aws-drift-queues, applies the root
 // into a local state, and changes a queue's tag out of band, then drives
@@ -128,7 +128,7 @@ const driftMCPRulesAccount = "757575757575"
 
 // driftMCPRulesProfile is the profile the test imports
 // driftMCPRulesAccount as.
-const driftMCPRulesProfile = "infraharvest-e2e-drift-mcp-rules"
+const driftMCPRulesProfile = "arkwarden-import-e2e-drift-mcp-rules"
 
 // TestAWSDriftMCPRules drives the MCP server's drift_accept tool with
 // ordered rules, and with a decisions file it writes and the user edits.

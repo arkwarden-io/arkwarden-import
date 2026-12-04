@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 const (
@@ -133,7 +133,7 @@ func resolveScope(t *testing.T) *StackScope {
 // A stack is resolved by name, a deleted one by its stack ID, and a stack
 // named twice once; each stack's resources are read across pages, with
 // its nested stacks' and its template, after transforms. What was never
-// created is left out; custom resources and types infraharvest doesn't
+// created is left out; custom resources and types arkwarden-import doesn't
 // know are not importable, what exists only in CloudFormation and nested
 // stacks never imported; and each resource of a live stack says what keeps
 // it from being retained.
@@ -442,7 +442,7 @@ func TestRetainProblems(t *testing.T) {
 	if got := template.retainProblems("Member", "AWS::RDS::DBInstance"); !reflect.DeepEqual(got, []string{"UpdateReplacePolicy is Snapshot"}) {
 		t.Errorf("Member: %v", got)
 	}
-	if got := template.retainProblems("Cluster", "AWS::RDS::DBCluster"); !reflect.DeepEqual(got, []string{"DeletionPolicy is set by a function infraharvest doesn't evaluate"}) {
+	if got := template.retainProblems("Cluster", "AWS::RDS::DBCluster"); !reflect.DeepEqual(got, []string{"DeletionPolicy is set by a function arkwarden-import doesn't evaluate"}) {
 		t.Errorf("Cluster: %v", got)
 	}
 	if got := template.retainProblems("Missing", "AWS::S3::Bucket"); len(got) != 1 || !strings.Contains(got[0], "not in the stack's template") {

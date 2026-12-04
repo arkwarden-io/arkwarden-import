@@ -11,11 +11,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/export"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // exportFlags are the values of the flags of export that shape a document.
@@ -119,7 +119,7 @@ func newExportCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&f.dropAddresses, "drop-addresses", false, "leave resource addresses and root paths out of the documents that have them, such as the drift summary, the graph, the OCSF inventory and the OCSF findings")
 	cmd.Flags().BoolVar(&f.hashIDs, "hash-ids", false, "replace IDs and names in the inventory, and addresses (and, in the OCSF inventory and findings, paths) in the drift summary, the graph, the OCSF inventory and the OCSF findings, with HMAC-SHA256 hashes under a key you hold: from "+export.KeyEnv+", or --hash-key-file; Azure resource IDs are lower-cased before hashing")
 	cmd.Flags().StringVar(&f.repoURL, "repo-url", "", "repository the configuration is committed to, for the OCSF inventory and findings, as its web address (default: GITHUB_SERVER_URL/GITHUB_REPOSITORY)")
-	cmd.Flags().StringVar(&f.commitSHA, "commit-sha", "", "commit of the repository the configuration is from, 40 hexadecimal digits, for the OCSF inventory and findings (default: GITHUB_SHA)")
+	cmd.Flags().StringVar(&f.commitSHA, "commit-sha", "", "commit of the repository the configuration is from, 40 or 64 hexadecimal digits, for the OCSF inventory and findings (default: GITHUB_SHA)")
 	cmd.Flags().StringVar(&f.configFile, "config", "", "the import's configuration file, whose backend says where each root's state is, for the OCSF inventory and findings")
 	cmd.Flags().StringVar(&f.hashKeyFile, "hash-key-file", "", "file with the key --hash-ids hashes with (at least 16 bytes), instead of "+export.KeyEnv)
 	cmd.Flags().StringVar(&f.startedAt, "started-at", "", "when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at")

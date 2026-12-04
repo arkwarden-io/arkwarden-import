@@ -3,10 +3,10 @@
 # Keep it empty unless there is no other way.
 
 # The home page names the archived tool people search for when they look
-# for a replacement, to say how infraharvest differs from it.
+# for a replacement, to say how arkwarden-import differs from it.
 docs/index.md
 
 # The comparison and migration pages name the archived tool to say how
-# infraharvest differs from it and how to move from it.
+# arkwarden-import differs from it and how to move from it.
 docs/compare.md
 docs/migrating.md

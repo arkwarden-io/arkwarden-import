@@ -13,11 +13,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/report/mdtext"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
-// The files infraharvest drift writes into the report directory, apart
+// The files arkwarden-import drift writes into the report directory, apart
 // from an import's, so that the import's report stays the same.
 const (
 	DriftJSONFile     = "drift.json"
@@ -78,9 +78,9 @@ const (
 
 // DriftSchema is the value of drift.json's schema field: the document
 // schemas/drift-v1.schema.json describes.
-const DriftSchema = "infraharvest/drift/v1"
+const DriftSchema = "arkwarden-import/drift/v1"
 
-// Drift is what infraharvest drift found in the roots of an output
+// Drift is what arkwarden-import drift found in the roots of an output
 // directory.
 type Drift struct {
 	// Schema names the schema of the document (see DriftSchema).

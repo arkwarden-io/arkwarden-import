@@ -15,17 +15,17 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 
-  # Without the goog-terraform-provisioned label, which tells infraharvest
+  # Without the goog-terraform-provisioned label, which tells arkwarden-import
   # another state owns a resource: the import is what is tested.
   add_terraform_attribution_label = false
 }
 
 variable "prefix" {
   type    = string
-  default = "infraharvest-e2e-moves"
+  default = "arkwarden-import-e2e-moves"
 }
 
 variable "handed_env" {

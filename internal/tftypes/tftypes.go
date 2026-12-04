@@ -1,11 +1,11 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package tftypes holds what infraharvest knows of Terraform resource types
+// Package tftypes holds what arkwarden-import knows of Terraform resource types
 // that more than one package needs, such as the engine and the reading of
 // managed state: which types are other names of each other, and the ID of
 // a resource imported by its identity (see IdentityID). It is a leaf:
-// it imports none of infraharvest's packages, so that any can import it.
+// it imports none of arkwarden-import's packages, so that any can import it.
 package tftypes
 
 import (

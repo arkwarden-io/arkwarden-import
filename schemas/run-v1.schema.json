@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/run-v1.schema.json",
-  "title": "infraharvest run, version 1",
-  "description": "What infraharvest export writes of one run of a command that leaves something to describe it by: import, incremental (an import that adds to the roots it finds), drift, discover or verify. Its command and outcome; for an import or an incremental import also its exit code, the tool and engine versions and the coverage counts. No resources and no messages.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/run-v1.schema.json",
+  "title": "arkwarden-import run, version 1",
+  "description": "What arkwarden-import export writes of one run of a command that leaves something to describe it by: import, incremental (an import that adds to the roots it finds), drift, discover or verify. Its command and outcome; for an import or an incremental import also its exit code, the tool and engine versions and the coverage counts. No resources and no messages.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "command", "outcome"],
   "properties": {
-    "schema": {"const": "infraharvest/run/v1"},
+    "schema": {"const": "arkwarden-import/run/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "request_id": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
     "command": {"enum": ["import", "incremental", "drift", "discover", "verify"]},

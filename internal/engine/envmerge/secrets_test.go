@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 )
 
 // copiedVariables are the variable blocks of src, as a rootWriter copies

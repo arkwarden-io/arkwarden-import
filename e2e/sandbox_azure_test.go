@@ -24,17 +24,17 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // sandboxAzureResourceGroup is the resource group the sandbox bootstrap
 // (testdata/sandbox/azure-bootstrap) creates for the estate, unless
 // SANDBOX_AZURE_RESOURCE_GROUP names another.
-const sandboxAzureResourceGroup = "infraharvest-sandbox"
+const sandboxAzureResourceGroup = "arkwarden-import-sandbox"
 
 // sandboxAzureFound are the types of the estate whose every resource the
 // import must find, by ID: what floci-az can't serve, the lock, which
@@ -117,7 +117,7 @@ var azureAuthorizationErrors = []string{
 // tags, and what the estate created, and that no file of the output
 // holds the estate's secrets (see checkAzureSecrets). Applied, the root
 // must take a tag added out of band, and the tag its resources share
-// changed, through infraharvest drift (see checkAzureDrift). It destroys the estate when it is done. The
+// changed, through arkwarden-import drift (see checkAzureDrift). It destroys the estate when it is done. The
 // sandbox-azure workflow runs it, after approval; see e2e/README.md.
 func TestSandboxAzure(t *testing.T) {
 	// The PostgreSQL server takes most of the estate's apply.
@@ -219,7 +219,7 @@ func (s *azureSandbox) importAzure(ctx context.Context, t *testing.T, out string
 		"--allow-partial",
 	}, extra...))
 	if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import azure: %v", err)
+		t.Fatalf("arkwarden-import import azure: %v", err)
 	}
 	return logged.String()
 }
@@ -517,8 +517,8 @@ func checkGroupTags(t *testing.T, root string, group *tfjson.StateResource) {
 // output, as the read-only identity, as the apply only imports; adds a
 // drift tag to the estate's network security group, and gives every
 // resource that takes local.tags another value of the sweep's
-// infraharvest-sandbox tag, as the fixture identity; and runs
-// infraharvest drift, as the read-only identity (see checkSharedDrift).
+// arkwarden-import-sandbox tag, as the fixture identity; and runs
+// arkwarden-import drift, as the read-only identity (see checkSharedDrift).
 // Drift must report the drift tag as kept and the sweep's tag, which the
 // estate's resources share, as one change of local.tags, exit with 4 with
 // --detailed-exitcode, and leave the code as it was. With rules, the last
@@ -544,8 +544,8 @@ func (s *azureSandbox) checkAzureDrift(ctx context.Context, t *testing.T, estate
 	estate.apply(ctx, t, tfexec.Var("drift_tag=reported"), tfexec.Var("drift_shared="+azureDriftShared))
 	drift := driftRun{ctx: ctx, engineName: s.engineName, execPath: s.execPath, out: work}
 	checkSharedDrift(t, drift, sharedDrift{
-		sharedAttribute: "tags.infraharvest-sandbox", sharedBefore: s.engineName, sharedAfter: azureDriftShared,
-		sharedNew: `infraharvest-sandbox"?\s*=\s*"` + azureDriftShared + `"`, sharedOld: `infraharvest-sandbox"?\s*=\s*"` + regexp.QuoteMeta(s.engineName) + `"`,
+		sharedAttribute: "tags.arkwarden-import-sandbox", sharedBefore: s.engineName, sharedAfter: azureDriftShared,
+		sharedNew: `arkwarden-import-sandbox"?\s*=\s*"` + azureDriftShared + `"`, sharedOld: `arkwarden-import-sandbox"?\s*=\s*"` + regexp.QuoteMeta(s.engineName) + `"`,
 		ownType: "azurerm_network_security_group", ownAttribute: "tags.drift", ownBefore: "<nil>", ownAfter: "reported",
 		ownNew: `drift\s*=\s*"reported"`,
 	})
@@ -553,7 +553,7 @@ func (s *azureSandbox) checkAzureDrift(ctx context.Context, t *testing.T, estate
 }
 
 // azureDriftShared is the value checkAzureDrift gives the sweep's
-// infraharvest-sandbox tag.
+// arkwarden-import-sandbox tag.
 const azureDriftShared = "drifted"
 
 // checkAzureAzapi imports the estate's resource group again, with

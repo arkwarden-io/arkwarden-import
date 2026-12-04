@@ -6,7 +6,7 @@ package aws
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // The lister lists the users, then the groups, each followed by its

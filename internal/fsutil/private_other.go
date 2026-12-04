@@ -10,7 +10,7 @@ import (
 	"os"
 )
 
-// MakePrivate makes dir private to the user running infraharvest, mode
+// MakePrivate makes dir private to the user running arkwarden-import, mode
 // 0700, and returns the function that gives it its mode back.
 func MakePrivate(dir string) (restore func() error, err error) {
 	info, err := os.Stat(dir)

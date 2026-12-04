@@ -80,7 +80,7 @@ locals {
 
 resource "aws_iam_role" "readonly" {
   name                 = var.role_name
-  description          = "Read-only access for infraharvest: configuration metadata, no data-plane reads."
+  description          = "Read-only access for arkwarden-import: configuration metadata, no data-plane reads."
   assume_role_policy   = data.aws_iam_policy_document.trust.json
   max_session_duration = var.max_session_duration
   tags                 = var.tags
@@ -100,7 +100,7 @@ resource "aws_iam_role_policy_attachment" "read_only_access" {
 }
 
 # ReadOnlyAccess also allows reading data (objects, items, messages, secret
-# values, logs). infraharvest never needs those, so deny them explicitly.
+# values, logs). arkwarden-import never needs those, so deny them explicitly.
 resource "aws_iam_role_policy" "deny_data_reads" {
   name   = "deny-data-reads"
   role   = aws_iam_role.readonly.id

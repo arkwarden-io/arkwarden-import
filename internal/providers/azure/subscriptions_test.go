@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
 )
 
 func TestSubscriptionsIn(t *testing.T) {

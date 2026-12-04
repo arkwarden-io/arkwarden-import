@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 func TestEveryProviderFileIsRegistered(t *testing.T) {
@@ -139,7 +139,7 @@ func TestEveryProfileDescribesItsScope(t *testing.T) {
 			}
 		}
 		const id = "111111111111"
-		path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+		path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 		content := "version: 1\nenvironments:\n  dev: { " + name + ": { " + p.Scope.Field + ": [\"" + id + "\"] } }\n"
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)

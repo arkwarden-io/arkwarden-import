@@ -1,6 +1,6 @@
 # Resources the end-to-end test creates in the emulator before importing
 # them. The provider is configured only through the environment the test
-# sets (endpoint, region, test credentials), like infraharvest's output.
+# sets (endpoint, region, test credentials), like arkwarden-import's output.
 
 terraform {
   required_providers {
@@ -14,8 +14,8 @@ terraform {
 provider "aws" {}
 
 locals {
-  name = "infraharvest-e2e"
-  tags = { Project = "infraharvest-e2e" }
+  name = "arkwarden-import-e2e"
+  tags = { Project = "arkwarden-import-e2e" }
 }
 
 resource "aws_vpc" "main" {
@@ -135,7 +135,7 @@ resource "aws_secretsmanager_secret" "db" {
 }
 
 # Terraform doesn't write parameter values into the configuration it
-# generates; infraharvest turns them into variables the test then sets.
+# generates; arkwarden-import turns them into variables the test then sets.
 resource "aws_ssm_parameter" "endpoint" {
   name  = "/${local.name}/endpoint"
   type  = "String"
@@ -210,7 +210,7 @@ resource "aws_vpc_endpoint" "s3" {
 # Holds the generated roots' state (see stateBackendConfig in aws_test.go).
 # Like every bucket here, it becomes a terraform-aws-modules/s3-bucket call.
 resource "aws_s3_bucket" "state" {
-  bucket = "infraharvest-e2e-state"
+  bucket = "arkwarden-import-e2e-state"
 }
 
 resource "aws_s3_bucket_versioning" "state" {
@@ -221,7 +221,7 @@ resource "aws_s3_bucket_versioning" "state" {
 }
 
 resource "aws_s3_bucket" "logs" {
-  bucket = "infraharvest-e2e-logs"
+  bucket = "arkwarden-import-e2e-logs"
 }
 
 resource "aws_s3_bucket_versioning" "logs" {

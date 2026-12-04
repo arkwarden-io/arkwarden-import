@@ -17,12 +17,12 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // googleEnvironmentsConfig tells the environments of one project apart by
@@ -39,7 +39,7 @@ environments:
 
 // googleEventsTopic is the name of the Pub/Sub topic dev gets when
 // testdata/google-environments is applied with events=true.
-const googleEventsTopic = "infraharvest-e2e-dev-events"
+const googleEventsTopic = "arkwarden-import-e2e-dev-events"
 
 // TestGoogleEnvironments takes testdata/google-environments, a bucket of
 // dev and one of prod in one project, which the configuration file's
@@ -52,7 +52,7 @@ const googleEventsTopic = "infraharvest-e2e-dev-events"
 //     var file.
 //  2. Each environment applies it into its workspace, as the README says
 //     for a root without a backend.
-//  3. From a fresh checkout of the output, without .infraharvest and with
+//  3. From a fresh checkout of the output, without .arkwarden-import and with
 //     imports.tf and each environment's imports.tfvars deleted, dev gets a
 //     Pub/Sub topic: --incremental, with --managed-state reading the
 //     workspaces' states, adds it into the merged root as dev's, and
@@ -60,7 +60,7 @@ const googleEventsTopic = "infraharvest-e2e-dev-events"
 //     nothing; with no state, each imports all it has.
 //  4. The topic, applied into dev's workspace, is deleted out of band, as
 //     prod gets a reports bucket: from a fresh checkout again, without
-//     .infraharvest, --incremental adds the bucket into the
+//     .arkwarden-import, --incremental adds the bucket into the
 //     merged root as prod's, and reports the topic no longer in the cloud,
 //     as dev's, at its address in the merged root, which keeps it, with
 //     dev's import of it, and every other address. The topic is then
@@ -142,7 +142,7 @@ func TestGoogleEnvironments(t *testing.T) {
 			"--all",
 		}, more...))
 		if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK {
-			t.Fatalf("infraharvest import google %v: %v", more, err)
+			t.Fatalf("arkwarden-import import google %v: %v", more, err)
 		}
 		return coverageOf(t, out)
 	}
@@ -191,7 +191,7 @@ func TestGoogleEnvironments(t *testing.T) {
 	// nothing else.
 	had := resourceAddresses(t, dir)
 	for _, path := range []string{
-		filepath.Join(out, ".infraharvest"),
+		filepath.Join(out, ".arkwarden-import"),
 		filepath.Join(dir, rootfile.ImportsFileName),
 		filepath.Join(dir, "vars", "dev", "imports.tfvars"),
 		filepath.Join(dir, "vars", "prod", "imports.tfvars"),
@@ -259,9 +259,9 @@ func TestGoogleEnvironments(t *testing.T) {
 	// Inventory lists every topic of the project, so the topic counts as
 	// gone; buckets would too, but not in a module call (see
 	// docs/usage.md).
-	// Again from a fresh checkout, without .infraharvest: the topic comes
+	// Again from a fresh checkout, without .arkwarden-import: the topic comes
 	// back into dev's root generated afresh from the merged root.
-	if err := os.RemoveAll(filepath.Join(out, ".infraharvest")); err != nil {
+	if err := os.RemoveAll(filepath.Join(out, ".arkwarden-import")); err != nil {
 		t.Fatal(err)
 	}
 	had = resourceAddresses(t, dir)
@@ -290,11 +290,11 @@ func TestGoogleEnvironments(t *testing.T) {
 	}) {
 		t.Errorf("--incremental after deleting dev's topic: prod's reports bucket isn't prod's: %+v", merge.Residue)
 	}
-	if prod := readFile(t, filepath.Join(dir, "vars", "prod", "imports.tfvars")); !strings.Contains(prod, "infraharvest-e2e-prd-reports") {
+	if prod := readFile(t, filepath.Join(dir, "vars", "prod", "imports.tfvars")); !strings.Contains(prod, "arkwarden-import-e2e-prd-reports") {
 		t.Errorf("prod doesn't import its reports bucket:\n%s", prod)
 	}
 	// Dev's import of the topic stays, as plain --incremental leaves it.
-	if dev := readFile(t, filepath.Join(dir, "vars", "dev", "imports.tfvars")); !strings.Contains(dev, googleEventsTopic) || strings.Contains(dev, "infraharvest-e2e-prd-reports") {
+	if dev := readFile(t, filepath.Join(dir, "vars", "dev", "imports.tfvars")); !strings.Contains(dev, googleEventsTopic) || strings.Contains(dev, "arkwarden-import-e2e-prd-reports") {
 		t.Errorf("dev's imports after deleting its topic:\n%s", dev)
 	}
 	if len(coverage.NotInCloud) != 1 {

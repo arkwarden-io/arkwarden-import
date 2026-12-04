@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package providers holds the command of each provider infraharvest imports
+// Package providers holds the command of each provider arkwarden-import imports
 // from: its flags, and how they become calls of the importer. Each
 // provider_cmd_<name>.go describes its command with a definition (see
 // command.go), registers it from init() and carries the build
@@ -20,8 +20,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // entry ties a provider's command to its constructor.
@@ -107,7 +107,7 @@ func Sources() map[string][]string {
 // source address (see definition.settings).
 var compiledSettings = map[string]harvest.BlockSettings{}
 
-// Settings returns what infraharvest writes the provider blocks of the
+// Settings returns what arkwarden-import writes the provider blocks of the
 // roots of the providers compiled in with, by source address, such as
 // hashicorp/aws: the MCP server's drift tools allow nothing else in a
 // provider block (see mcpserver.Providers).
@@ -120,7 +120,7 @@ func Settings() map[string]harvest.BlockSettings {
 // of their own, check it here, so that both say the same.
 func Check(name string) error {
 	if _, ok := registry[name]; !ok {
-		return fmt.Errorf("unknown provider %q: this infraharvest has %s", name, strings.Join(Names(), ", "))
+		return fmt.Errorf("unknown provider %q: this arkwarden-import has %s", name, strings.Join(Names(), ", "))
 	}
 	return nil
 }

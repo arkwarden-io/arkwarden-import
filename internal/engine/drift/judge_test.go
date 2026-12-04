@@ -12,7 +12,7 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // A change whose source takes a hand edit gets no edit, and a reason that

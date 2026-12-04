@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // stackResource is a resource a CloudFormation stack manages: the stack's

@@ -20,9 +20,9 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // fakeTerraform plays back terraform query -json output recorded from
@@ -94,7 +94,7 @@ func awsSchemas() *tfjson.ProviderSchemas {
 func request(t *testing.T, types ...string) Request {
 	return Request{
 		ExecPath:     "terraform",
-		Parent:       filepath.Join(t.TempDir(), ".infraharvest"),
+		Parent:       filepath.Join(t.TempDir(), ".arkwarden-import"),
 		Provider:     rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Config: map[string]interface{}{"region": "eu-west-2"}},
 		ProviderName: "aws",
 		Types:        types,

@@ -7,7 +7,7 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // impersonateKey is the key of an environment's google section, beside

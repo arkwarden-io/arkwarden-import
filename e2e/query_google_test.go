@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
 )
 
 // TestGoogleQuery enables a service in the project of floci-gcp

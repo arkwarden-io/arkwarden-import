@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // A module call names the project the root manages by a reference, alone

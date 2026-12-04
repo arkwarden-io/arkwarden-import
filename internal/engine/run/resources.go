@@ -6,7 +6,7 @@ package run
 import (
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // RootResource is a resource another root of the same import manages.

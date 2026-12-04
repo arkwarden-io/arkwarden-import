@@ -1,10 +1,10 @@
 variable "project_id" {
-  description = "Project infraharvest may read."
+  description = "Project arkwarden-import may read."
   type        = string
 }
 
 variable "member" {
-  description = "Who runs infraharvest, e.g. serviceAccount:infraharvest@my-project.iam.gserviceaccount.com or user:me@example.com."
+  description = "Who runs arkwarden-import, e.g. serviceAccount:arkwarden-import@my-project.iam.gserviceaccount.com or user:me@example.com."
   type        = string
 
   validation {

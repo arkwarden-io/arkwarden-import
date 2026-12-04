@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 var _ harvest.ProviderWithCatalogue = (*Provider)(nil)

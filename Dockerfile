@@ -3,9 +3,9 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# The release image: infraharvest, pinned Terraform and OpenTofu binaries,
+# The release image: arkwarden-import, pinned Terraform and OpenTofu binaries,
 # and git, which Terraform needs to fetch registry modules hosted on GitHub.
-# GoReleaser builds infraharvest and puts it in the build context under
+# GoReleaser builds arkwarden-import and puts it in the build context under
 # $TARGETPLATFORM/ (see .goreleaser.yaml); nothing is compiled here. There
 # is one image per cloud, and the binary in the context is that cloud's
 # build (-tags minimal,<cloud>): CLOUD, passed by .goreleaser.yaml, names it
@@ -24,24 +24,24 @@ FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e08
 RUN mkdir /work
 
 # Non-root, with CA certificates and git. The layers change least often
-# first: the engines, then infraharvest itself.
+# first: the engines, then arkwarden-import itself.
 FROM cgr.dev/chainguard/git:latest@sha256:d498c026a29e9301d046c344952ec10c7fd91b95e7acfc3c9ee0b6aaf2b3e37f
 ARG TARGETPLATFORM
 # aws, azure or google.
 ARG CLOUD
-LABEL io.github.ignatg.infraharvest.cloud=$CLOUD
+LABEL io.github.arkwarden-io.arkwarden-import.cloud=$CLOUD
 COPY --link --from=terraform /bin/terraform /usr/local/bin/terraform
 COPY --link --from=terraform /usr/share/doc/terraform/LICENSE.txt /usr/share/doc/terraform/LICENSE.txt
 COPY --link --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 COPY --link --chown=65532:65532 --from=workdir /work /work
-COPY --link $TARGETPLATFORM/infraharvest /usr/local/bin/infraharvest
-# infraharvest's licence, and the NOTICE and licences of the MPL-2.0 and
+COPY --link $TARGETPLATFORM/arkwarden-import /usr/local/bin/arkwarden-import
+# arkwarden-import's licence, and the NOTICE and licences of the MPL-2.0 and
 # Apache-2.0 data it embeds.
-COPY --link LICENSE NOTICE LICENSES/MPL-2.0.txt LICENSES/Apache-2.0.txt /usr/share/doc/infraharvest/
+COPY --link LICENSE NOTICE LICENSES/MPL-2.0.txt LICENSES/Apache-2.0.txt /usr/share/doc/arkwarden-import/
 # CHECKPOINT_DISABLE: Terraform doesn't call HashiCorp's version-check
 # service on every run.
 ENV HOME=/home/git \
     CHECKPOINT_DISABLE=1
 USER 65532
 WORKDIR /work
-ENTRYPOINT ["/usr/local/bin/infraharvest"]
+ENTRYPOINT ["/usr/local/bin/arkwarden-import"]

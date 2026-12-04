@@ -4,12 +4,12 @@
 
 # Sends the metadata of a run to a control plane (the Control plane step of
 # action.yml, with control-plane-url set). It first trades the job's GitHub
-# Actions OIDC token, for the audience AUDIENCE (default infraharvest-api: and
-# the origin of the URL, such as infraharvest-api:https://cp.example.com),
+# Actions OIDC token, for the audience AUDIENCE (default arkwarden-import-api: and
+# the origin of the URL, such as arkwarden-import-api:https://cp.example.com),
 # for a run token: POST <url>/api/v1/session with an empty body and the OIDC
 # token in the header X-GitHub-OIDC-Token, answered with JSON,
 # {"token": "...", "expires_at": "...", "limits": {...}}. Then it runs
-# infraharvest export for the documents of the run, and POSTs each to
+# arkwarden-import export for the documents of the run, and POSTs each to
 # <url>/api/v1/ingest/<document> as application/json, gzip-compressed
 # (Content-Encoding: gzip), with the run
 # token as a bearer token and the header Idempotency-Key: <run_id>:<document>,
@@ -65,7 +65,7 @@
 #
 # Inputs, as variables: URL, AUDIENCE, TOKEN (a token the control plane issued,
 # sent as the bearer token in place of a session; no OIDC token is needed then), EVIDENCE_DIR, DROP_TAGS, DROP_TAG, DROP_ADDRESSES,
-# HASH_IDS, HASH_KEY (else INFRAHARVEST_EXPORT_KEY), REQUEST_ID, OPTIONAL;
+# HASH_IDS, HASH_KEY (else ARKWARDEN_IMPORT_EXPORT_KEY), REQUEST_ID, OPTIONAL;
 # and, for upload, BINARY, OUT, IMPORT, IMPORT_OUTCOME (the Import step's
 # outcome; skipped when it didn't run), COMMAND (incremental when a control
 # plane started an incremental import, which its run document then names;
@@ -77,8 +77,8 @@
 # import, discover or verify started and finished, RFC 3339, from its step;
 # either may be empty), and the runner's
 # ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN.
-# INFRAHARVEST_UPLOAD_RETRY_DELAY is the first delay in seconds between
-# attempts (default 2, doubling), and INFRAHARVEST_UPLOAD_MAX_WAIT the most
+# ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY is the first delay in seconds between
+# attempts (default 2, doubling), and ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT the most
 # seconds to wait when a 429 says when to try again (default 60), for tests.
 set -euo pipefail
 
@@ -137,7 +137,7 @@ set_base() {
   base=$u
 }
 
-# set_audience: when AUDIENCE is empty, sets audience to the default: infraharvest-api:
+# set_audience: when AUDIENCE is empty, sets audience to the default: arkwarden-import-api:
 # and the origin of the URL, which is its scheme and host in lower case, and its
 # port unless it is the scheme's own (443 for https, 80 for http), without the
 # path, as a browser or a control plane reads the origin. A token for that
@@ -156,7 +156,7 @@ set_audience() {
   port=${BASH_REMATCH[4]}
   if [[ -n "$port" && ${#port} -le 5 ]]; then port=$((10#$port)); fi
   if [[ "$scheme:$port" == https:443 || "$scheme:$port" == http:80 ]]; then port=; fi
-  audience="infraharvest-api:$scheme://$host${port:+:$port}"
+  audience="arkwarden-import-api:$scheme://$host${port:+:$port}"
   audience_derived=true
 }
 
@@ -182,11 +182,11 @@ check() {
   if [[ -n "$request_id" && ! "$request_id" =~ ^[A-Za-z0-9._:-]{1,128}$ ]]; then
     fail "control-plane-request-id must be 1 to 128 letters, digits or . _ : -, got '$request_id'"
   fi
-  if [[ "$hash_ids" == true && -z "${HASH_KEY-}" && -z "${INFRAHARVEST_EXPORT_KEY-}" ]]; then
-    fail "control-plane-hash-ids needs a key: set control-plane-hash-key, or INFRAHARVEST_EXPORT_KEY from a secret"
+  if [[ "$hash_ids" == true && -z "${HASH_KEY-}" && -z "${ARKWARDEN_IMPORT_EXPORT_KEY-}" ]]; then
+    fail "control-plane-hash-ids needs a key: set control-plane-hash-key, or ARKWARDEN_IMPORT_EXPORT_KEY from a secret"
   fi
   # export would refuse a short key after the import has run.
-  if [[ "$hash_ids" == true ]] && short_hash_key "${HASH_KEY:-${INFRAHARVEST_EXPORT_KEY-}}"; then
+  if [[ "$hash_ids" == true ]] && short_hash_key "${HASH_KEY:-${ARKWARDEN_IMPORT_EXPORT_KEY-}}"; then
     fail "the hash key for control-plane-hash-ids must have at least 16 bytes: use a random one, such as the output of openssl rand -hex 32"
   fi
   if [[ "$hash_ids" != true && -n "${HASH_KEY-}" ]]; then
@@ -263,8 +263,8 @@ http_request() {
     scheme=https
   fi
   args+=(--proto "=$scheme")
-  local attempt=1 delay=${INFRAHARVEST_UPLOAD_RETRY_DELAY-2} rc retry=false wait_ms
-  local max_wait_ms=$((${INFRAHARVEST_UPLOAD_MAX_WAIT-60} * 1000))
+  local attempt=1 delay=${ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY-2} rc retry=false wait_ms
+  local max_wait_ms=$((${ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT-60} * 1000))
   while :; do
     rc=0
     rm -f "$tmp/response-headers"
@@ -630,11 +630,11 @@ upload() {
   local bin out report drift_report inventories verify_report import_ran=false drift_ran=false send_import=false send_drift=false send_discover=false send_verify=false
   set_base
   set_audience
-  bin="${BINARY:-infraharvest}"
+  bin="${BINARY:-arkwarden-import}"
   out="${OUT:-infrastructure}"
   report="$out/_reports/report.json"
   drift_report="$out/_reports/drift.json"
-  inventories="$out/.infraharvest/inventory"
+  inventories="$out/.arkwarden-import/inventory"
   verify_report="$out/_reports/verify.json"
 
   # What ran: the Import step, unless it was skipped, such as after a drift
@@ -692,7 +692,7 @@ upload() {
   fi
   if [[ "$send_import" != true && "$send_drift" != true && "$send_discover" != true && "$send_verify" != true ]]; then return 0; fi
 
-  tmp=$(umask 077; mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/infraharvest-control-plane.XXXXXX")
+  tmp=$(umask 077; mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/arkwarden-import-control-plane.XXXXXX")
   trap 'rm -rf "$tmp"' EXIT
 
   command -v jq > /dev/null || problem "jq is needed to read the answers and the run's ID and isn't installed"
@@ -721,9 +721,9 @@ upload() {
     redact+=("--drop-tag=$tag")
   done <<< "$(printf '%s' "${DROP_TAG-}" | tr ',' '\n')"
   if [[ "$hash_ids" == true ]]; then redact+=(--hash-ids); fi
-  # The key reaches infraharvest as INFRAHARVEST_EXPORT_KEY, from the input
+  # The key reaches arkwarden-import as ARKWARDEN_IMPORT_EXPORT_KEY, from the input
   # or the workflow's own variable.
-  key="${HASH_KEY:-${INFRAHARVEST_EXPORT_KEY-}}"
+  key="${HASH_KEY:-${ARKWARDEN_IMPORT_EXPORT_KEY-}}"
 
   # The report holds no times: the import's own start and finish go to the
   # run (started_at, finished_at), and the finish to the OCSF inventory (the
@@ -797,8 +797,8 @@ upload() {
         if [[ "$drop_addresses" == true ]]; then flags+=(--drop-addresses); fi
         ;;
     esac
-    if ! err=$(INFRAHARVEST_EXPORT_KEY="$key" "$bin" export "$out" "--schema=$doc" "--out-file=$tmp/$doc.json" ${flags[@]+"${flags[@]}"} 2>&1 > /dev/null); then
-      problem "infraharvest export ($doc) failed: $err"
+    if ! err=$(ARKWARDEN_IMPORT_EXPORT_KEY="$key" "$bin" export "$out" "--schema=$doc" "--out-file=$tmp/$doc.json" ${flags[@]+"${flags[@]}"} 2>&1 > /dev/null); then
+      problem "arkwarden-import export ($doc) failed: $err"
     fi
     if ! gzip -n -c "$tmp/$doc.json" > "$tmp/$doc.json.gz"; then
       problem "couldn't compress the $doc document"

@@ -15,7 +15,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/schemas"
+	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
 // selectionSchema returns the schema of selection files.
@@ -49,7 +49,7 @@ func validateYAML(t *testing.T, schema *jsonschema.Resolved, content string) err
 // rulesOnly is a selection file of rules alone, as a person writes one.
 const rulesOnly = `version: 1
 rules:
-  - include: { type: aws_sqs_queue, tags: { Project: infraharvest-e2e } }
+  - include: { type: aws_sqs_queue, tags: { Project: arkwarden-import-e2e } }
   - exclude: { type: aws_sqs_queue, tags: { Project: "" } }
   - exclude: { type: [aws_sns_topic, aws_sns_topic_policy], id: ["arn:*:dev-*", "arn:*:test-*"], name: "*" }
 `
@@ -197,7 +197,7 @@ func TestSelectionSchemaHasTheKeysOfTheTypes(t *testing.T) {
 // that opens it, and that the schema is in the repository where it says.
 func TestSavedFilesNameTheirSchema(t *testing.T) {
 	t.Parallel()
-	const hint = "# yaml-language-server: $schema=https://raw.githubusercontent.com/IgnatG/infraharvest/main/schemas/selection-v1.schema.json\n"
+	const hint = "# yaml-language-server: $schema=https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/selection-v1.schema.json\n"
 	if !strings.Contains(everyField(t), hint) {
 		t.Errorf("the file Save writes has no line %q", strings.TrimSpace(hint))
 	}

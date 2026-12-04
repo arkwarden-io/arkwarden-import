@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/drift"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // historyProvider is an aws provider with an audit log: records, by ID,

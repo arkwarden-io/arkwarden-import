@@ -20,13 +20,13 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // driftAllowed is what the drift tools run Terraform with: the providers
-// infraharvest generates roots with, by source address as
+// arkwarden-import generates roots with, by source address as
 // providerAddress has it, such as hashicorp/aws, each provider's own and
 // those its curated modules use (see Providers.Sources); and the curated
 // modules a root may call, by registry address as moduleAddress has it,
@@ -38,11 +38,11 @@ import (
 type driftAllowed struct {
 	sources map[string]bool
 	modules map[string]map[string]bool
-	// backends are what infraharvest configures the backends of the
+	// backends are what arkwarden-import configures the backends of the
 	// providers' clouds with (see harvest.Profile.Backend), in their
 	// blocks and in an environment's backend settings, by type.
 	backends map[string]*settings
-	// providers are what infraharvest configures each provider of sources
+	// providers are what arkwarden-import configures each provider of sources
 	// with, by source address as sources has it (see Providers.Settings):
 	// the providers' own blocks (each provider's ProviderBlock, written
 	// without credentials by the engine's ProvidersFile, and in a root
@@ -118,7 +118,7 @@ func moduleAddress(source string) string {
 
 // checkDriftRoots refuses the configuration under out, the output
 // directory of a drift tool, unless every provider it uses is one
-// infraharvest generates roots with, and every module it calls is under
+// arkwarden-import generates roots with, and every module it calls is under
 // out or a curated module, as allowed has them, and returns the digest of
 // the files it read (see driftpolicy.ReadRoots), which the user's
 // confirmation covers. drift runs Terraform's init and plan on the
@@ -252,7 +252,7 @@ func configFile(name string) bool {
 
 // fileFunctions are Terraform's functions that read a local file, and
 // templatestring, which renders a template from a string, whose own
-// function calls a check of the configuration can't see. infraharvest
+// function calls a check of the configuration can't see. arkwarden-import
 // generates roots with none of them.
 var fileFunctions = map[string]bool{
 	"file": true, "filebase64": true, "fileexists": true, "fileset": true,
@@ -368,7 +368,7 @@ var driftModuleSchema = &hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
 // hashicorp/<name>, as Terraform takes it. A provider-defined function's
 // provider has to be declared, so it is checked there. Its provider and
 // backend blocks, and the backend settings, may set only what
-// infraharvest generates them with (see checkSettings).
+// arkwarden-import generates them with (see checkSettings).
 func checkModuleDir(out, dir string, files, backendConfigs []*hcl.File, allowed driftAllowed) ([]string, error) {
 	uses := &moduleUses{named: map[string]hcl.Range{}}
 	for _, f := range files {
@@ -408,7 +408,7 @@ func checkModuleDir(out, dir string, files, backendConfigs []*hcl.File, allowed 
 		what := "the " + b.Labels[0] + " backend"
 		s, ok := allowed.backends[b.Labels[0]]
 		if !ok {
-			return nil, fmt.Errorf("%s: %s, which infraharvest doesn't generate roots with (%s)", where(b.DefRange), what, strings.Join(slices.Sorted(maps.Keys(allowed.backends)), ", "))
+			return nil, fmt.Errorf("%s: %s, which arkwarden-import doesn't generate roots with (%s)", where(b.DefRange), what, strings.Join(slices.Sorted(maps.Keys(allowed.backends)), ", "))
 		}
 		// drift initialises the backend with the settings of the
 		// environment it checks, as -backend-config.
@@ -428,11 +428,11 @@ func (a driftAllowed) provider(source string, at hcl.Range, what string) error {
 	if address != refusedProvider && a.sources[address] {
 		return nil
 	}
-	return fmt.Errorf("%s: %s %s, which isn't a provider infraharvest generates roots with (%s)", where(at), what, source, strings.Join(slices.Sorted(maps.Keys(a.sources)), ", "))
+	return fmt.Errorf("%s: %s %s, which isn't a provider arkwarden-import generates roots with (%s)", where(at), what, source, strings.Join(slices.Sorted(maps.Keys(a.sources)), ", "))
 }
 
 // settings are the arguments, and the nested blocks with theirs, that
-// infraharvest generates a provider or backend block with (see
+// arkwarden-import generates a provider or backend block with (see
 // checkSettings).
 type settings struct {
 	arguments []string
@@ -458,7 +458,7 @@ func settingsOf(b harvest.BlockSettings) *settings {
 // credential_process, or send its requests, with the credentials, to
 // another host, such as through endpoints or a CA bundle; which settings
 // are safe isn't for the check to judge, so it allows only those
-// infraharvest generates.
+// arkwarden-import generates.
 func checkSettings(body hcl.Body, s *settings, what string) error {
 	if s == nil {
 		s = &settings{}
@@ -473,7 +473,7 @@ func checkSettings(body hcl.Body, s *settings, what string) error {
 	content, diags := body.Content(schema)
 	for _, d := range diags {
 		if d.Severity == hcl.DiagError && d.Subject != nil {
-			return fmt.Errorf("%s: %s sets what infraharvest doesn't generate it with, which could have it run a program or send its requests elsewhere: %s It takes only %s", where(*d.Subject), what, d.Detail, s)
+			return fmt.Errorf("%s: %s sets what arkwarden-import doesn't generate it with, which could have it run a program or send its requests elsewhere: %s It takes only %s", where(*d.Subject), what, d.Detail, s)
 		}
 	}
 	if diags.HasErrors() {
@@ -578,7 +578,7 @@ func (u *moduleUses) name(local string, where hcl.Range) {
 // provider's source, or hashicorp/<name> without one, as for a version
 // constraint alone; and its backend, which checkModuleDir checks. A
 // cloud block, which sends a token to the host it names, is refused:
-// infraharvest doesn't generate one, and drift doesn't plan with it.
+// arkwarden-import doesn't generate one, and drift doesn't plan with it.
 func (u *moduleUses) readTerraform(body hcl.Body) error {
 	content, _, diags := body.PartialContent(&hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
 		{Type: "required_providers"},
@@ -591,7 +591,7 @@ func (u *moduleUses) readTerraform(body hcl.Body) error {
 	for _, b := range content.Blocks {
 		switch b.Type {
 		case "cloud":
-			return fmt.Errorf("%s: a cloud block, which infraharvest doesn't generate roots with", where(b.DefRange))
+			return fmt.Errorf("%s: a cloud block, which arkwarden-import doesn't generate roots with", where(b.DefRange))
 		case "backend":
 			u.backends = append(u.backends, b)
 			continue
@@ -726,8 +726,8 @@ func moduleVersion(attr *hcl.Attribute) (string, error) {
 // and returns its directory for a local one: a path to a directory under
 // out, but in a .terraform or terraform.d directory, which checkDriftRoots
 // checks in turn; or a curated module of a, from the public registry, whose
-// providers are infraharvest's: the module, the submodule and the version
-// an adapter calls, as infraharvest generates the call. Any other source,
+// providers are arkwarden-import's: the module, the submodule and the version
+// an adapter calls, as arkwarden-import generates the call. Any other source,
 // such as git or a URL, could bring providers of its own, which can't be
 // checked before init downloads it; so could another submodule of a
 // curated module, or another version of it, which Terraform would
@@ -750,14 +750,14 @@ func (a driftAllowed) moduleSource(out, dir, source, version string) (string, er
 		if versions[pinnedVersion(version)] && version != "" {
 			return "", nil
 		}
-		return "", fmt.Errorf("is %s at version %q, which isn't a version infraharvest calls the curated module %s at (%s), and could bring providers of its own", source, version, address, strings.Join(slices.Sorted(maps.Keys(versions)), ", "))
+		return "", fmt.Errorf("is %s at version %q, which isn't a version arkwarden-import calls the curated module %s at (%s), and could bring providers of its own", source, version, address, strings.Join(slices.Sorted(maps.Keys(versions)), ", "))
 	}
 	for curated := range a.modules {
 		if moduleAddress(curated) == moduleAddress(source) {
-			return "", fmt.Errorf("is %s, which isn't a submodule of the curated module %s that infraharvest calls, and could bring providers of its own", source, moduleAddress(source))
+			return "", fmt.Errorf("is %s, which isn't a submodule of the curated module %s that arkwarden-import calls, and could bring providers of its own", source, moduleAddress(source))
 		}
 	}
-	return "", fmt.Errorf("is %s, which is neither under the output directory nor a curated module infraharvest calls, and could bring providers of its own", source)
+	return "", fmt.Errorf("is %s, which is neither under the output directory nor a curated module arkwarden-import calls, and could bring providers of its own", source)
 }
 
 // relativeTo returns path relative to out, for a message, or path if it

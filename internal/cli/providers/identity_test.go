@@ -12,18 +12,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	awsprovider "github.com/IgnatG/infraharvest/internal/providers/aws"
-	"github.com/IgnatG/infraharvest/internal/providers/azure"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	awsprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
 )
 
 const identitySample = `version: 1
 environments:
   dev:
-    aws: { accounts: ["111111111111"], profile: dev-sso, assume_role: infraharvest-readonly }
+    aws: { accounts: ["111111111111"], profile: dev-sso, assume_role: arkwarden-import-readonly }
     azure: { subscriptions: ["00000000-0000-0000-0000-000000000001"], tenant_id: 11111111-1111-1111-1111-111111111111 }
     google: { projects: [shop-dev], impersonate_service_account: reader@shop-dev.iam.gserviceaccount.com }
   prod:
@@ -47,7 +47,7 @@ func identityFor(t *testing.T, f *config.File, command, scope string) config.Ide
 
 func loadIdentity(t *testing.T) *config.File {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	file := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(file, []byte(identitySample), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +69,8 @@ func TestIdentitySettingsPerEnvironment(t *testing.T) {
 		apply                func(harvest.ProviderSettings, string, config.Identity) harvest.ProviderSettings
 		want                 []string
 	}{
-		{"aws dev: profile and role name", "aws", "111111111111", awsprovider.Settings{Region: "eu-west-2", Profile: "base", Role: awsprovider.AssumeRole{ARN: "arn:aws:iam::111111111111:role/infraharvest-readonly"}}, identifying(awsIdentity),
-			[]string{"eu-west-2", "dev-sso", "arn:aws:iam::111111111111:role/infraharvest-readonly"}},
+		{"aws dev: profile and role name", "aws", "111111111111", awsprovider.Settings{Region: "eu-west-2", Profile: "base", Role: awsprovider.AssumeRole{ARN: "arn:aws:iam::111111111111:role/arkwarden-import-readonly"}}, identifying(awsIdentity),
+			[]string{"eu-west-2", "dev-sso", "arn:aws:iam::111111111111:role/arkwarden-import-readonly"}},
 		{"aws prod: ARN with {account}, the run's profile", "aws", "222222222222", awsprovider.Settings{Region: "eu-west-2", Profile: "base", Role: awsprovider.AssumeRole{ARN: "x"}}, identifying(awsIdentity),
 			[]string{"eu-west-2", "base", "arn:aws:iam::222222222222:role/audit/readonly"}},
 		{"azure dev: tenant", "azure", "00000000-0000-0000-0000-000000000001", azure.Settings{ResourceGroup: "rg", Subscription: "00000000-0000-0000-0000-000000000001"}, identifying(azureIdentity),
@@ -123,9 +123,9 @@ func TestPlanAppliesIdentityPerScope(t *testing.T) {
 		}
 	}
 	want := map[string][]string{
-		"111111111111": {"dev-sso", "arn:aws:iam::111111111111:role/infraharvest-readonly"},
+		"111111111111": {"dev-sso", "arn:aws:iam::111111111111:role/arkwarden-import-readonly"},
 		"222222222222": {"base", "arn:aws:iam::222222222222:role/audit/readonly"},
-		"333333333333": {"base", "arn:aws:iam::333333333333:role/infraharvest-readonly"},
+		"333333333333": {"base", "arn:aws:iam::333333333333:role/arkwarden-import-readonly"},
 	}
 	for account, w := range want {
 		if !slices.Equal(got[account], w) {
@@ -159,7 +159,7 @@ func TestIdentityIsValidated(t *testing.T) {
 		"accounts as one":  {`aws: { accounts: "111111111111" }`, "is a list of IDs"},
 		"empty":            {`aws: { accounts: ["111111111111"], profile: "" }`, "is empty"},
 	} {
-		file := filepath.Join(t.TempDir(), "infraharvest.yaml")
+		file := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 		if err := os.WriteFile(file, []byte("version: 1\nenvironments:\n  dev:\n    "+tc.section+"\n    tags: { Environment: dev }\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}

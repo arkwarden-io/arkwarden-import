@@ -7,7 +7,7 @@ mock_provider "google" {}
 
 variables {
   project_id = "acme-prod"
-  member     = "serviceAccount:infraharvest@acme-prod.iam.gserviceaccount.com"
+  member     = "serviceAccount:arkwarden-import@acme-prod.iam.gserviceaccount.com"
 }
 
 run "data_reads_denied" {
@@ -19,7 +19,7 @@ run "data_reads_denied" {
   }
 
   assert {
-    condition     = google_iam_deny_policy.data_reads[0].rules[0].deny_rule[0].denied_principals == tolist(["principal://iam.googleapis.com/projects/-/serviceAccounts/infraharvest@acme-prod.iam.gserviceaccount.com"])
+    condition     = google_iam_deny_policy.data_reads[0].rules[0].deny_rule[0].denied_principals == tolist(["principal://iam.googleapis.com/projects/-/serviceAccounts/arkwarden-import@acme-prod.iam.gserviceaccount.com"])
     error_message = "The deny policy doesn't name the service account as a principal identifier."
   }
 

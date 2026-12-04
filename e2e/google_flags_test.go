@@ -18,13 +18,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
-// discoverGoogleWith runs infraharvest discover google with args alone,
+// discoverGoogleWith runs arkwarden-import discover google with args alone,
 // with no scope but what they say, and returns the selection file it
 // writes.
 func discoverGoogleWith(t *testing.T, e googleEstate, args ...string) *selection.File {
@@ -33,7 +33,7 @@ func discoverGoogleWith(t *testing.T, e googleEstate, args ...string) *selection
 	root := cli.NewCmdRoot()
 	root.SetArgs(append([]string{"discover", "google", "--pick=false", "--out=" + t.TempDir(), "--selection=" + path}, args...))
 	if err := root.ExecuteContext(e.ctx); err != nil {
-		t.Fatalf("infraharvest discover google %v: %v", args, err)
+		t.Fatalf("arkwarden-import discover google %v: %v", args, err)
 	}
 	f, err := selection.Load(path)
 	if err != nil {
@@ -43,7 +43,7 @@ func discoverGoogleWith(t *testing.T, e googleEstate, args ...string) *selection
 }
 
 // TestGoogleManagedStateGCS checks --managed-state with a gs:// URL, which
-// infraharvest reads (as the gcs backend keeps it) from the Cloud Storage
+// arkwarden-import reads (as the gcs backend keeps it) from the Cloud Storage
 // emulator at STORAGE_EMULATOR_HOST, as Google's own client libraries
 // do: the state of the Pub/Sub topic testdata/google creates is put in a
 // bucket, as the gcs backend would keep it, and discover leaves the topic
@@ -79,18 +79,18 @@ func TestGoogleManagedStateGCS(t *testing.T) {
 	putGCSObject(t, e.endpoint, bucket, "other/default.tfstate", `{"version":4}`)
 
 	f := discoverGoogleWith(t, e, append(googleScope(), "--managed-state=gs://"+bucket+"/prod")...)
-	managed := f.Resources[selectionEntry(t, f, "google_pubsub_topic", "/infraharvest-e2e-events")]
+	managed := f.Resources[selectionEntry(t, f, "google_pubsub_topic", "/arkwarden-import-e2e-events")]
 	if managed.Include || !strings.HasPrefix(managed.Reason, report.TerraformPrefix) {
 		t.Errorf("the topic the state in gs://%s/prod has: include=%v %q, want it left out as managed by Terraform", bucket, managed.Include, managed.Reason)
 	}
-	subscription := f.Resources[selectionEntry(t, f, "google_pubsub_subscription", "/infraharvest-e2e-worker")]
+	subscription := f.Resources[selectionEntry(t, f, "google_pubsub_subscription", "/arkwarden-import-e2e-worker")]
 	if !subscription.Include {
 		t.Errorf("the subscription, which the state doesn't have, is left out: %q", subscription.Reason)
 	}
 
 	// The prefix scopes the state read: the other prefix has no resources.
 	f = discoverGoogleWith(t, e, append(googleScope(), "--managed-state=gs://"+bucket+"/other")...)
-	if r := f.Resources[selectionEntry(t, f, "google_pubsub_topic", "/infraharvest-e2e-events")]; !r.Include {
+	if r := f.Resources[selectionEntry(t, f, "google_pubsub_topic", "/arkwarden-import-e2e-events")]; !r.Include {
 		t.Errorf("the topic is left out by the state under another prefix: %q", r.Reason)
 	}
 }
@@ -252,7 +252,7 @@ func TestGoogleBeta(t *testing.T) {
 	}
 }
 
-// importGoogleWith runs infraharvest import google with e's engine and
+// importGoogleWith runs arkwarden-import import google with e's engine and
 // args alone into a new directory it returns, failing the test unless
 // every resource is imported.
 func importGoogleWith(t *testing.T, e googleEstate, args ...string) string {
@@ -267,7 +267,7 @@ func importGoogleWith(t *testing.T, e googleEstate, args ...string) string {
 		"--all",
 	}, args...))
 	if err := root.ExecuteContext(e.ctx); err != nil {
-		t.Fatalf("infraharvest import google %v: %v", args, err)
+		t.Fatalf("arkwarden-import import google %v: %v", args, err)
 	}
 	return out
 }

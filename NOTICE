@@ -1,7 +1,7 @@
-infraharvest
+Arkwarden Import
 Copyright 2026 Gabriel Ignat
 
-infraharvest is licensed under the GNU Affero General Public License,
+Arkwarden Import is licensed under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only): see LICENSE.
 
 It embeds data read out of the following works, which are licensed under
@@ -9,7 +9,7 @@ the Mozilla Public License, version 2.0 (MPL-2.0): see LICENSES/MPL-2.0.txt
 or https://mozilla.org/MPL/2.0/. The data is the arguments' defaults and
 the constraints between them that each provider's resource schemas
 declare, at the release named, and it stays under MPL-2.0; the rest of
-infraharvest is a larger work under AGPL-3.0-only (MPL-2.0 section 3.3).
+Arkwarden Import is a larger work under AGPL-3.0-only (MPL-2.0 section 3.3).
 
 internal/catalogue/schemameta/aws.json.gz
   from terraform-provider-aws 6.73.0, Copyright IBM Corp. and HashiCorp, Inc.
@@ -24,13 +24,13 @@ internal/catalogue/schemameta/google.json.gz
   source: https://github.com/hashicorp/terraform-provider-google/tree/v8.12.0
 
 These files are the data's Source Code Form, one resource type to a line,
-gzipped: `gzip -dc <file>` reads one. They are in infraharvest's source at
+gzipped: `gzip -dc <file>` reads one. They are in Arkwarden Import's source at
 the same release, at the paths above.
 
 It also embeds the following file of the Open Policy Agent (OPA), which is
 licensed under the Apache License, version 2.0 (Apache-2.0): see
 LICENSES/Apache-2.0.txt or https://www.apache.org/licenses/LICENSE-2.0.
-It lists OPA's built-in functions, keywords and features, and infraharvest
+It lists OPA's built-in functions, keywords and features, and Arkwarden Import
 gives conftest those of them it lets policies use; the file is unchanged
 and stays under Apache-2.0.
 

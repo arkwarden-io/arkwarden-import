@@ -12,8 +12,8 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 func change(address string, actions tfjson.Actions, before, after map[string]any) *tfjson.ResourceChange {

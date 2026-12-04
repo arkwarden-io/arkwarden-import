@@ -13,10 +13,10 @@ import (
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/sqladmin/v1"
 
-	"github.com/IgnatG/infraharvest/internal/providers/workers"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // sqlDatabaseType is the Terraform type of a database in a Cloud SQL

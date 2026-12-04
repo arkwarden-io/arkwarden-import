@@ -18,10 +18,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // newRun returns a context of a run of its own, which resolves the
@@ -214,7 +214,7 @@ func TestSDKConfigRemembersFailures(t *testing.T) {
 // recordAssumeRole is STS's answer to AssumeRole.
 const recordAssumeRole = `<AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><AssumeRoleResult>` +
 	`<Credentials><AccessKeyId>ASIA</AccessKeyId><SecretAccessKey>secret</SecretAccessKey><SessionToken>token</SessionToken><Expiration>2099-01-01T00:00:00Z</Expiration></Credentials>` +
-	`<AssumedRoleUser><Arn>arn:aws:sts::123456789012:assumed-role/role/infraharvest</Arn><AssumedRoleId>AROA:infraharvest</AssumedRoleId></AssumedRoleUser>` +
+	`<AssumedRoleUser><Arn>arn:aws:sts::123456789012:assumed-role/role/arkwarden-import</Arn><AssumedRoleId>AROA:arkwarden-import</AssumedRoleId></AssumedRoleUser>` +
 	`</AssumeRoleResult></AssumeRoleResponse>`
 
 // The configurations of different accounts build at once, each assuming

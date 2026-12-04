@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 // WriteFiles writes report.json, the whole report as WriteJSON writes it,
@@ -124,7 +124,7 @@ func (r *Report) Markdown() string {
 	r.tagsMarkdown(&b)
 	d := r.directoryLines()
 	writeSection(&b, "Left out", "Terraform couldn't import these resources or generate valid configuration for them. Each directory's `rejected.hcl` has their blocks and errors.", d.leftOut)
-	writeSection(&b, "Secrets to set", "Set these variables before planning, from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`: infraharvest never writes secret values into its output.", d.secrets)
+	writeSection(&b, "Secrets to set", "Set these variables before planning, from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`: arkwarden-import never writes secret values into its output.", d.secrets)
 	writeSection(&b, "Warnings", "Look at these before using the configuration.", d.warnings)
 	r.findingsMarkdown(&b)
 	writeSection(&b, "No longer in the cloud", "The roots have these resources, but the import didn't find them, though it listed every resource of their type where they were: they have been deleted since, and the next plan of the root would create them again. Delete each one's import block, if the root's `imports.tf` still has it, then either delete its resource block, and anything that refers to it, and plan; or, if it should exist, plan to create it again. The import changed nothing the roots have.", r.notInCloudLines())
@@ -133,13 +133,13 @@ func (r *Report) Markdown() string {
 	writeSection(&b, "Kept where they were", "An earlier import generated these roots, so they keep their directories, and the resources in them, though the configuration file's environments would put those under `envs/<env>/` now: a root's state key comes from its path. To lay them out by environment, import into a new `--out`, or generate them again with `--regenerate`, which hands their resources over to the roots of their environments where removed blocks can take them all, the log saying why not.", r.keptRootLines())
 	writeSection(&b, "Split by service", "These roots had more resources than `--split-threshold`, so each became a root for each service, under the same directory: Terraform plans a root as one graph, and every step of the clean-up plans it again, so a smaller root plans faster. Plan and apply the roots separately; references between them read the other root's resources through data sources. `--split-threshold=0` keeps one root, and a `--layout` of your own is never split.", r.splitRootLines())
 	merged, apart := r.mergeLines()
-	writeSection(&b, "Environments merged", "The environments of each of these stacks share one root, with their own values in `vars/<env>/`: each environment's plan of it, with its own credentials, imports what its own root did and changes nothing else. The roots they had are kept under `.infraharvest/premerge/`. Each merged root's README says how to plan and apply an environment.", merged)
+	writeSection(&b, "Environments merged", "The environments of each of these stacks share one root, with their own values in `vars/<env>/`: each environment's plan of it, with its own credentials, imports what its own root did and changes nothing else. The roots they had are kept under `.arkwarden-import/premerge/`. Each merged root's README says how to plan and apply an environment.", merged)
 	writeSection(&b, "Environments kept apart", "The environments of each of these stacks keep a root each, as they were generated: merging them into one root wouldn't have planned the same.", apart)
 	writeSection(&b, "Handovers not finished", "One of the two roots of each of these handovers failed: do what each line says before applying either root.", r.incompleteHandoverLines())
 	r.CloudFormationStacks.Markdown(&b)
 	writeSection(&b, "Modules", "These resources are managed through module calls, each kept because it planned the same as the resources it replaced.", d.modules)
 	writeSection(&b, "Not moved into a module", "A module couldn't manage these resources the same way, so they stay in the root.", d.declined)
-	writeSection(&b, "Not importable", "infraharvest doesn't import these resource types.", r.skippedLines())
+	writeSection(&b, "Not importable", "arkwarden-import doesn't import these resource types.", r.skippedLines())
 	writeSection(&b, "Excluded", "The selection left these resources out.", r.excludedLines())
 	writeSection(&b, "Failed checks", "These directories were generated, but failed a check of the verification gate. Each directory's README lists its checks.", proseLines(r.FailedChecks()))
 	writeSection(&b, "Skipped checks", "These checks couldn't run on these directories, so they checked nothing. They don't fail the import.", proseLines(r.SkippedChecks()))

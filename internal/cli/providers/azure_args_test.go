@@ -14,16 +14,16 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // --azapi, from the command line or the configuration file's azure
 // settings, adds the provider type to what Init reads; without it, the
 // args, which name a call's inventory, are as they were before --azapi.
 func TestAzureArgs(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	file := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(file, []byte("version: 1\nproviders:\n  azure:\n    azapi: true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

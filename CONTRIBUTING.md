@@ -13,7 +13,7 @@ Thank you for helping. This page is the process: setting up, checking a change, 
 
 ## Contributor License Agreement
 
-Contributions are accepted under the [Contributor License Agreement](CLA.md). infraharvest is AGPL-3.0-only, with a commercial offering planned alongside it, and that only works if every contribution can be relicensed, which is the right the CLA grants. A DCO sign-off isn't enough: it says you had the right to submit the change, but grants no relicensing right.
+Contributions are accepted under the [Contributor License Agreement](CLA.md). Arkwarden Import is AGPL-3.0-only, with a commercial offering planned alongside it, and that only works if every contribution can be relicensed, which is the right the CLA grants. A DCO sign-off isn't enough: it says you had the right to submit the change, but grants no relicensing right.
 
 The `cla` workflow asks on your first pull request: comment
 
@@ -137,7 +137,7 @@ The pages under `docs/reference/` are generated: change the code they come from 
 To see where a run spends time or memory, or which goroutines it leaks, name files for the profiles:
 
 ```sh
-INFRAHARVEST_CPU_PROFILE=cpu.pprof INFRAHARVEST_MEM_PROFILE=mem.pprof INFRAHARVEST_GOROUTINELEAK_PROFILE=leak.pprof infraharvest import aws ...
+ARKWARDEN_IMPORT_CPU_PROFILE=cpu.pprof ARKWARDEN_IMPORT_MEM_PROFILE=mem.pprof ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.pprof arkwarden-import import aws ...
 go tool pprof -top cpu.pprof
 go tool pprof -sample_index=inuse_space -top mem.pprof
 go tool pprof -traces leak.pprof

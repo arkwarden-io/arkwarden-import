@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// MakePrivate makes dir private to the user running infraharvest: its
+// MakePrivate makes dir private to the user running arkwarden-import: its
 // access list grants full control to that user, SYSTEM and the
 // Administrators group only, and inherits nothing from the parent, so
 // that whatever the output folder lets others read, they can't read what

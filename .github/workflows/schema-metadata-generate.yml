@@ -93,7 +93,7 @@ jobs:
         run: git clone --quiet --depth 1 --branch "v$RELEASE" "https://github.com/hashicorp/terraform-provider-$PROVIDER.git" "$RUNNER_TEMP/provider"
       - name: Add the generator to it
         # The generator's files carry the ignore build constraint, which
-        # keeps them out of infraharvest's module: drop it here.
+        # keeps them out of arkwarden-import's module: drop it here.
         env:
           PROVIDER: ${{ matrix.provider }}
         run: |

@@ -17,9 +17,9 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // movesAccount is the account testdata/aws-moves creates its queues in,
@@ -27,7 +27,7 @@ import (
 const movesAccount = "555555555555"
 
 // movesProfile is the profile the test imports movesAccount as.
-const movesProfile = "infraharvest-e2e-moves"
+const movesProfile = "arkwarden-import-e2e-moves"
 
 // TestAWSRegenerateMoves imports testdata/aws-moves, one root per
 // environment (--env-tags), and applies the root, keeping its state, as
@@ -102,7 +102,7 @@ func TestAWSRegenerateMoves(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fixture.apply(ctx, t, tfexec.Var("renamed_name=infraharvest-e2e-moves-after"), tfexec.Var("handed_env=prod"))
+	fixture.apply(ctx, t, tfexec.Var("renamed_name=arkwarden-import-e2e-moves-after"), tfexec.Var("handed_env=prod"))
 	runMovesImport(ctx, t, append(args, "--regenerate")...)
 	second := coverageOf(t, out)
 	checkCoverage(t, "--regenerate", second, nil)

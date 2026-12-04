@@ -116,7 +116,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
         role-to-assume: ${{ vars.AWS_FIXTURE_ROLE_ARN }}
-        role-session-name: infraharvest-cleanup-${{ github.run_id }}
+        role-session-name: arkwarden-import-cleanup-${{ github.run_id }}
         role-duration-seconds: 7200
         aws-region: ${{ vars.AWS_REGION }}
     # Every run's tag, which only what a run failed to delete still
@@ -129,7 +129,7 @@ jobs:
         RUN_ID: ${{ github.run_id }}
       run: |
         .github/scripts/sandbox-aws-sweep.sh "$AWS_REGION" "$SANDBOX_AWS_SECOND_REGION" us-east-1
-        SWEEP_TAG_KEY=infraharvest-sandbox RUN_ID=terraform \
+        SWEEP_TAG_KEY=arkwarden-import-sandbox RUN_ID=terraform \
           .github/scripts/sandbox-aws-sweep.sh "$AWS_REGION" "$SANDBOX_AWS_SECOND_REGION" us-east-1
     # What the sweep left or doesn't know, by tag key through the Tagging
     # API, deleted through Cloud Control where the ARN names its type.
@@ -180,13 +180,13 @@ jobs:
       if: env.DELETE == 'true'
       env:
         ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       run: .github/scripts/sandbox-azure-sweep.sh
     - name: Leftovers in the subscription
       if: ${{ !cancelled() }}
       env:
         ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       run: .github/scripts/sandbox-azure-leftovers.sh
     # The second subscription, where the environments estate puts prod,
     # when it is set up. The CLI keeps both sign-ins.
@@ -201,13 +201,13 @@ jobs:
       if: ${{ !cancelled() && env.DELETE == 'true' && vars.AZURE_SECOND_SUBSCRIPTION_ID != '' }}
       env:
         ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SECOND_SUBSCRIPTION_ID }}
-        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       run: .github/scripts/sandbox-azure-sweep.sh
     - name: Leftovers in the second subscription
       if: ${{ !cancelled() && vars.AZURE_SECOND_SUBSCRIPTION_ID != '' }}
       env:
         ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SECOND_SUBSCRIPTION_ID }}
-        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       run: .github/scripts/sandbox-azure-leftovers.sh
     - name: Result
       id: result

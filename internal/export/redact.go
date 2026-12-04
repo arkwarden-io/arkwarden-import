@@ -4,7 +4,7 @@
 package export
 
 import (
-	"github.com/IgnatG/infraharvest/pkg/secretscan"
+	"github.com/arkwarden-io/arkwarden-import/pkg/secretscan"
 )
 
 // KeyEnv is the environment variable that holds the key --hash-ids hashes

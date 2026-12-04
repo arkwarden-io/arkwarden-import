@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 var lambdaPlaceholder = map[string]Placeholder{"aws_lambda_function": {

@@ -9,8 +9,8 @@ import (
 
 	"google.golang.org/api/cloudscheduler/v1"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // schedulerJobType is the Terraform type of a Cloud Scheduler job.

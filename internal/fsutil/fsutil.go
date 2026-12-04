@@ -4,7 +4,7 @@
 // Package fsutil writes files that must never be left half written,
 // checks that a directory a run writes into holds nothing that would lead
 // those writes elsewhere, and makes directories private to the user
-// running infraharvest.
+// running arkwarden-import.
 package fsutil
 
 import (

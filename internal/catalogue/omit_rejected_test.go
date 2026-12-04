@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // TestOmitDropsWhatTheProviderRejects checks that the zero values the AWS

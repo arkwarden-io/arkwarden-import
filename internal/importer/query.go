@@ -12,12 +12,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/discovery"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/tfquery"
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/discovery"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
 // usesQuery reports whether the import lists through Terraform's list
@@ -30,7 +30,7 @@ func usesQuery(options Options) bool {
 // checkQuery rejects --query-types without the query service, the query
 // service without --query-types or with OpenTofu, which has no terraform
 // query, and types that aren't provider's or that a service of
-// infraharvest's lists, which it names: its lister reads what the
+// arkwarden-import's lists, which it names: its lister reads what the
 // generated configuration needs, such as tags for the selection, which a
 // list resource doesn't return.
 func checkQuery(provider harvest.Provider, options Options) error {
@@ -93,7 +93,7 @@ func (d *queryDiscoverer) Discover(ctx context.Context) ([]harvest.Resource, err
 func (r *Run) query(c *callContext, provider harvest.Provider, listedByOthers []harvest.Resource) harvest.Query {
 	options := c.options
 	return func(ctx context.Context) ([]harvest.Resource, error) {
-		cacheDir, err := infraharvestCacheDir()
+		cacheDir, err := arkwardenImportCacheDir()
 		if err != nil {
 			return nil, err
 		}

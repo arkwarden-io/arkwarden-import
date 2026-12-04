@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/engine/drift"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 const sampleDecisions = `version: 1
@@ -114,7 +114,7 @@ func TestDecisionsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(content), "# infraharvest drift decisions") || !strings.Contains(string(content), "- accept: all\n") {
+	if !strings.HasPrefix(string(content), "# arkwarden-import drift decisions") || !strings.Contains(string(content), "- accept: all\n") {
 		t.Errorf("wrote:\n%s", content)
 	}
 	g, err := driftpolicy.LoadDecisions(path)

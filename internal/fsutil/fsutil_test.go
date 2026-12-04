@@ -367,7 +367,7 @@ func TestMkdirPrivate(t *testing.T) {
 		t.Skip("modes restrict nothing on Windows: see TestMkdirPrivateSetsAProtectedAccessList")
 	}
 	out := filepath.Join(t.TempDir(), "out")
-	dir := filepath.Join(out, ".infraharvest")
+	dir := filepath.Join(out, ".arkwarden-import")
 	if err := MkdirPrivate(dir); err != nil {
 		t.Fatal(err)
 	}

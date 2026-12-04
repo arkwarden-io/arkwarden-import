@@ -7,11 +7,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/secretdetect"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // TagFilter decides which of a resource's tags go into a report, and
-// hashes what the user asked to hash. It is what infraharvest export
+// hashes what the user asked to hash. It is what arkwarden-import export
 // applies to the tags of the inventory, with --drop-tag, --drop-tags and
 // --hash-ids. A TagFilter is not safe for concurrent use.
 type TagFilter struct {

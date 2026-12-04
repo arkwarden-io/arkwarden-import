@@ -15,10 +15,10 @@ import (
 
 	"google.golang.org/api/compute/v1"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // With an emulator set, Google API calls go there, keeping their paths.
@@ -36,14 +36,14 @@ func TestClientOptionsUseTheEmulator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := svc.Networks.List("infraharvest-e2e").Do()
+	list, err := svc.Networks.List("arkwarden-import-e2e").Do()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list.Items) != 1 || list.Items[0].Name != "main" {
 		t.Errorf("networks: %+v", list.Items)
 	}
-	if len(paths) != 1 || paths[0] != "/compute/v1/projects/infraharvest-e2e/global/networks" {
+	if len(paths) != 1 || paths[0] != "/compute/v1/projects/arkwarden-import-e2e/global/networks" {
 		t.Errorf("paths: %v", paths)
 	}
 }
@@ -63,7 +63,7 @@ func TestClientOptionsRefuseAnEndpointThatIsNotAURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.Networks.List("infraharvest-e2e").Do()
+	_, err = svc.Networks.List("arkwarden-import-e2e").Do()
 	if err == nil || !strings.Contains(err.Error(), EndpointEnv) {
 		t.Errorf("got %v, want an error naming %s", err, EndpointEnv)
 	}

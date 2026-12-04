@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/IgnatG/infraharvest/internal/filelock"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // outputLockPath is the file in the output directory out whose lock a run
@@ -64,7 +64,7 @@ func lockOutput(out string, force bool) (*filelock.Lock, error) {
 		}
 		return lock, nil
 	}
-	holder := "another infraharvest run"
+	holder := "another arkwarden-import run"
 	if h, ok := filelock.ReadHolder(path); ok {
 		holder += " (" + h.String() + ")"
 	}

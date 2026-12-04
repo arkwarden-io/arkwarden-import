@@ -272,7 +272,7 @@ func namedCloud(environment string) (cloud.Configuration, error) {
 	case "china":
 		return cloud.AzureChina, nil
 	}
-	return cloud.Configuration{}, fmt.Errorf("ARM_ENVIRONMENT %q is not a cloud infraharvest knows: use public, usgovernment, china or stack", environment)
+	return cloud.Configuration{}, fmt.Errorf("ARM_ENVIRONMENT %q is not a cloud arkwarden-import knows: use public, usgovernment, china or stack", environment)
 }
 
 // cloudEndpoints is the part of a metadata host's answer that sign-in

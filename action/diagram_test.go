@@ -14,20 +14,20 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// fakeExporter stands in for infraharvest: it logs its arguments and the
+// fakeExporter stands in for arkwarden-import: it logs its arguments and the
 // export key, and writes a graph document to --out-file, or fails when
 // FAKE_EXPORT_FAIL is set.
 const fakeExporter = `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_ARGS_LOG"
-printf 'key=%s\n' "$INFRAHARVEST_EXPORT_KEY" >> "$FAKE_ARGS_LOG"
+printf 'key=%s\n' "$ARKWARDEN_IMPORT_EXPORT_KEY" >> "$FAKE_ARGS_LOG"
 if [[ -n "$FAKE_EXPORT_FAIL" ]]; then echo "unknown document graph" >&2; exit 2; fi
 for arg in "$@"; do
   case "$arg" in --out-file=*) file=${arg#--out-file=} ;; esac
 done
-echo '{"schema":"infraharvest/graph/v1"}' > "$file"
+echo '{"schema":"arkwarden-import/graph/v1"}' > "$file"
 `
 
-// fakeNode stands in for node running the Terragram CLI: it logs its
+// fakeNode stands in for node running the Arkwarden Diagram CLI: it logs its
 // arguments and prints a flowchart, or what FAKE_NODE_OUT says. With
 // FAKE_NODE_FAIL it fails; with FAKE_NODE_FAIL_BASE, when it is given a base;
 // with FAKE_NODE_EMPTY it prints nothing.
@@ -52,8 +52,8 @@ type diagramResult struct {
 	err     error
 }
 
-// runDiagram runs diagram.sh in a directory that has the fake infraharvest
-// and node, the Terragram CLI file (tmp/terragram.mjs) and the files the
+// runDiagram runs diagram.sh in a directory that has the fake arkwarden-import
+// and node, the Arkwarden Diagram CLI file (tmp/arkwarden-diagram.mjs) and the files the
 // test asks for. $DIR in a value of env is that directory.
 func runDiagram(t *testing.T, mode string, env, files map[string]string) diagramResult {
 	t.Helper()
@@ -61,7 +61,7 @@ func runDiagram(t *testing.T, mode string, env, files map[string]string) diagram
 	if err := os.MkdirAll(filepath.Join(dir, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	all := map[string]string{"tmp/terragram.mjs": "// the CLI"}
+	all := map[string]string{"tmp/arkwarden-diagram.mjs": "// the CLI"}
 	for name, content := range files {
 		all[name] = content
 	}
@@ -74,7 +74,7 @@ func runDiagram(t *testing.T, mode string, env, files map[string]string) diagram
 			t.Fatal(err)
 		}
 	}
-	for name, content := range map[string]string{"infraharvest": fakeExporter, "node": fakeNode} {
+	for name, content := range map[string]string{"arkwarden-import": fakeExporter, "node": fakeNode} {
 		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(content), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func runDiagram(t *testing.T, mode string, env, files map[string]string) diagram
 		"RUNNER_TEMP=" + filepath.Join(dir, "tmp"),
 		"GITHUB_OUTPUT=" + githubOutput,
 		"GITHUB_STEP_SUMMARY=" + summary,
-		"BINARY=" + filepath.Join(dir, "bin", "infraharvest"),
+		"BINARY=" + filepath.Join(dir, "bin", "arkwarden-import"),
 		"OUT=out",
 		"FAKE_ARGS_LOG=" + argsLog,
 	}
@@ -114,11 +114,11 @@ func runDiagram(t *testing.T, mode string, env, files map[string]string) diagram
 // base graph when the test gives base.
 func draw(t *testing.T, env map[string]string, base bool) diagramResult {
 	t.Helper()
-	all := map[string]string{"CLI": "$DIR/tmp/terragram.mjs"}
+	all := map[string]string{"CLI": "$DIR/tmp/arkwarden-diagram.mjs"}
 	files := map[string]string{}
 	if base {
 		all["BASE"] = "$DIR/tmp/base.json"
-		files["tmp/base.json"] = `{"schema":"infraharvest/graph/v1"}`
+		files["tmp/base.json"] = `{"schema":"arkwarden-import/graph/v1"}`
 	}
 	for k, v := range env {
 		all[k] = v
@@ -146,11 +146,11 @@ func TestDrawDrawsTheWholeEstateWithoutAnEarlierGraph(t *testing.T) {
 	if res.err != nil {
 		t.Fatalf("failed: %v\n%s", res.err, res.output)
 	}
-	if !strings.Contains(res.args, "--schema=graph --out-file="+res.dir+"/tmp/infraharvest-graph.json\n") {
+	if !strings.Contains(res.args, "--schema=graph --out-file="+res.dir+"/tmp/arkwarden-import-graph.json\n") {
 		t.Errorf("the graph wasn't exported as the control plane step exports it, with no redaction:\n%s", res.args)
 	}
-	if !strings.Contains(res.args, "node "+res.dir+"/tmp/terragram.mjs graph "+res.dir+"/tmp/infraharvest-graph.json -f mermaid --title Imported estate\n") {
-		t.Errorf("terragram graph wasn't run for the whole estate:\n%s", res.args)
+	if !strings.Contains(res.args, "node "+res.dir+"/tmp/arkwarden-diagram.mjs graph "+res.dir+"/tmp/arkwarden-import-graph.json -f mermaid --title Imported estate\n") {
+		t.Errorf("arkwarden-diagram graph wasn't run for the whole estate:\n%s", res.args)
 	}
 	if strings.Contains(res.args, "--base") || strings.Contains(res.args, "--delta") {
 		t.Errorf("a base without an earlier graph:\n%s", res.args)
@@ -159,15 +159,15 @@ func TestDrawDrawsTheWholeEstateWithoutAnEarlierGraph(t *testing.T) {
 	if res.summary != body {
 		t.Errorf("job summary = %q, want %q", res.summary, body)
 	}
-	written, err := os.ReadFile(filepath.Join(res.dir, "tmp", "infraharvest-diagram.md"))
+	written, err := os.ReadFile(filepath.Join(res.dir, "tmp", "arkwarden-import-diagram.md"))
 	if err != nil || string(written) != body {
 		t.Errorf("diagram file = %q, %v", written, err)
 	}
-	if want := "diagram-path=" + res.dir + "/tmp/infraharvest-diagram.md\n"; res.outputs != want {
+	if want := "diagram-path=" + res.dir + "/tmp/arkwarden-import-diagram.md\n"; res.outputs != want {
 		t.Errorf("outputs = %q, want %q", res.outputs, want)
 	}
 	// The graph document is the control plane's kind of data: not left behind.
-	if _, err := os.Stat(filepath.Join(res.dir, "tmp", "infraharvest-graph.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(res.dir, "tmp", "arkwarden-import-graph.json")); err == nil {
 		t.Error("the exported graph was left in the runner's temp directory")
 	}
 }
@@ -179,7 +179,7 @@ func TestDrawDrawsWhatChangedSinceTheEarlierGraph(t *testing.T) {
 	}
 	want := "-f mermaid --title Changes to the imported estate --base " + res.dir + "/tmp/base.json --delta\n"
 	if !strings.Contains(res.args, want) {
-		t.Errorf("terragram graph wasn't asked for the delta (%q):\n%s", want, res.args)
+		t.Errorf("arkwarden-diagram graph wasn't asked for the delta (%q):\n%s", want, res.args)
 	}
 	if !strings.Contains(res.summary, "```mermaid") {
 		t.Errorf("job summary has no diagram:\n%s", res.summary)
@@ -197,7 +197,7 @@ func TestDrawFallsBackToTheWholeEstateWhenTheEarlierGraphFails(t *testing.T) {
 	if !strings.Contains(res.args, "--title Imported estate\n") || !strings.Contains(res.summary, "```mermaid") {
 		t.Errorf("the whole estate wasn't drawn:\n%s\n%s", res.args, res.summary)
 	}
-	// What terragram logged when it failed isn't taken for the diagram.
+	// What arkwarden-diagram logged when it failed isn't taken for the diagram.
 	if strings.Contains(res.summary, "old graph") {
 		t.Errorf("an error is in the diagram:\n%s", res.summary)
 	}
@@ -208,7 +208,7 @@ func TestDrawRedactsAsTheControlPlaneStepDoes(t *testing.T) {
 	if res.err != nil {
 		t.Fatalf("failed: %v\n%s", res.err, res.output)
 	}
-	if !strings.Contains(res.args, "--schema=graph --out-file="+res.dir+"/tmp/infraharvest-graph.json --hash-ids --drop-addresses\n") {
+	if !strings.Contains(res.args, "--schema=graph --out-file="+res.dir+"/tmp/arkwarden-import-graph.json --hash-ids --drop-addresses\n") {
 		t.Errorf("the graph wasn't exported with the redaction flags:\n%s", res.args)
 	}
 	if !strings.Contains(res.args, "key=0123456789abcdef\n") {
@@ -230,7 +230,7 @@ func TestDrawRedactsAsTheControlPlaneStepDoes(t *testing.T) {
 }
 
 func TestDrawUsesTheKeyFromTheEnvironment(t *testing.T) {
-	res := draw(t, map[string]string{"HASH_IDS": "true", "INFRAHARVEST_EXPORT_KEY": "from-the-environment"}, false)
+	res := draw(t, map[string]string{"HASH_IDS": "true", "ARKWARDEN_IMPORT_EXPORT_KEY": "from-the-environment"}, false)
 	if res.err != nil || !strings.Contains(res.args, "key=from-the-environment\n") {
 		t.Errorf("%v\n%s", res.err, res.args)
 	}
@@ -249,20 +249,20 @@ func TestDrawNamesAShortKey(t *testing.T) {
 func TestDrawOnlyWarns(t *testing.T) {
 	t.Run("no CLI", func(t *testing.T) {
 		res := runDiagram(t, "draw", map[string]string{"CLI": ""}, nil)
-		warned(t, res, "the Terragram CLI wasn't installed")
+		warned(t, res, "the Arkwarden Diagram CLI wasn't installed")
 	})
 	t.Run("missing CLI file", func(t *testing.T) {
 		res := runDiagram(t, "draw", map[string]string{"CLI": "$DIR/nowhere.mjs"}, nil)
-		warned(t, res, "the Terragram CLI wasn't installed")
+		warned(t, res, "the Arkwarden Diagram CLI wasn't installed")
 	})
 	t.Run("export fails", func(t *testing.T) {
-		warned(t, draw(t, map[string]string{"FAKE_EXPORT_FAIL": "1"}, false), "infraharvest export (graph) failed: unknown document graph")
+		warned(t, draw(t, map[string]string{"FAKE_EXPORT_FAIL": "1"}, false), "arkwarden-import export (graph) failed: unknown document graph")
 	})
-	t.Run("terragram fails", func(t *testing.T) {
-		warned(t, draw(t, map[string]string{"FAKE_NODE_FAIL": "1"}, true), "terragram graph exited with 1")
+	t.Run("arkwarden-diagram fails", func(t *testing.T) {
+		warned(t, draw(t, map[string]string{"FAKE_NODE_FAIL": "1"}, true), "arkwarden-diagram graph exited with 1")
 	})
-	t.Run("terragram writes nothing", func(t *testing.T) {
-		warned(t, draw(t, map[string]string{"FAKE_NODE_EMPTY": "1"}, false), "terragram graph wrote nothing")
+	t.Run("arkwarden-diagram writes nothing", func(t *testing.T) {
+		warned(t, draw(t, map[string]string{"FAKE_NODE_EMPTY": "1"}, false), "arkwarden-diagram graph wrote nothing")
 	})
 	t.Run("a code fence in the diagram", func(t *testing.T) {
 		warned(t, draw(t, map[string]string{"FAKE_NODE_OUT": "flowchart TB\n  a[\"```\"]"}, false), "code fence")
@@ -270,7 +270,7 @@ func TestDrawOnlyWarns(t *testing.T) {
 }
 
 func TestDrawLeavesATooLargeDiagramOutWithANote(t *testing.T) {
-	res := draw(t, map[string]string{"INFRAHARVEST_DIAGRAM_MAX": "10"}, false)
+	res := draw(t, map[string]string{"ARKWARDEN_IMPORT_DIAGRAM_MAX": "10"}, false)
 	if res.err != nil {
 		t.Fatalf("failed: %v\n%s", res.err, res.output)
 	}
@@ -290,10 +290,10 @@ func TestKeepCopiesTheEarlierGraph(t *testing.T) {
 	if res.err != nil {
 		t.Fatalf("failed: %v\n%s", res.err, res.output)
 	}
-	if want := "path=" + res.dir + "/tmp/infraharvest-graph-base.json\n"; res.outputs != want {
+	if want := "path=" + res.dir + "/tmp/arkwarden-import-graph-base.json\n"; res.outputs != want {
 		t.Errorf("outputs = %q, want %q", res.outputs, want)
 	}
-	got, err := os.ReadFile(filepath.Join(res.dir, "tmp", "infraharvest-graph-base.json"))
+	got, err := os.ReadFile(filepath.Join(res.dir, "tmp", "arkwarden-import-graph-base.json"))
 	if err != nil || string(got) != `{"earlier":true}` {
 		t.Errorf("copy = %q, %v", got, err)
 	}
@@ -325,7 +325,7 @@ func TestKeepDoesNotFollowALink(t *testing.T) {
 	if run.err != nil || run.outputs != "" || !strings.Contains(run.output, "::warning::diagram: "+earlier+" isn't a regular file") {
 		t.Errorf("%v\noutputs %q\n%s", run.err, run.outputs, run.output)
 	}
-	if _, err := os.Stat(filepath.Join(run.dir, "tmp", "infraharvest-graph-base.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(run.dir, "tmp", "arkwarden-import-graph-base.json")); err == nil {
 		t.Error("the file the link leads to was copied")
 	}
 }
@@ -384,7 +384,7 @@ func TestPullRequestBodyCarriesTheDiagram(t *testing.T) {
 		var out bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &out
 		runErr := cmd.Run()
-		got, _ := os.ReadFile(filepath.Join(temp, "infraharvest-pull-request.md"))
+		got, _ := os.ReadFile(filepath.Join(temp, "arkwarden-import-pull-request.md"))
 		return string(got), diagramResult{output: out.String(), err: runErr}
 	}
 	t.Run("after the report", func(t *testing.T) {
@@ -457,9 +457,9 @@ func TestCheckInputsStep(t *testing.T) {
 		{"diagram in a commit", map[string]string{"DIAGRAM": "true", "COMMIT": "true"}, ""},
 		{"diagram with drift", map[string]string{"DIAGRAM": "true", "DRIFT": "report"}, ""},
 		{"diagram with redaction", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "HASH_KEY": "0123456789abcdef", "DROP_ADDRESSES": "true"}, ""},
-		{"diagram with the key in the environment", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "INFRAHARVEST_EXPORT_KEY": "0123456789abcdef"}, ""},
+		{"diagram with the key in the environment", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "ARKWARDEN_IMPORT_EXPORT_KEY": "0123456789abcdef"}, ""},
 		{"diagram with a short key", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "HASH_KEY": "0123456789abcde"}, "must have at least 16 bytes"},
-		{"diagram with a short key in the environment", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "INFRAHARVEST_EXPORT_KEY": "short"}, "must have at least 16 bytes"},
+		{"diagram with a short key in the environment", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true", "ARKWARDEN_IMPORT_EXPORT_KEY": "short"}, "must have at least 16 bytes"},
 		{"diagram not true or false", map[string]string{"DIAGRAM": "yes"}, "diagram must be true or false, got 'yes'"},
 		{"diagram with discover", map[string]string{"DIAGRAM": "true", "IMPORT": "false", "DISCOVER": "true"}, "discover leaves no imported estate to draw: set diagram to false"},
 		{"diagram with verify", map[string]string{"DIAGRAM": "true", "IMPORT": "false", "VERIFY": "true"}, "verify leaves no imported estate to draw: set diagram to false"},
@@ -485,7 +485,7 @@ func TestCheckInputsStep(t *testing.T) {
 				vars[k] = v
 			}
 			for k, v := range vars {
-				if _, ok := stepEnv[k]; !ok && k != "INFRAHARVEST_EXPORT_KEY" {
+				if _, ok := stepEnv[k]; !ok && k != "ARKWARDEN_IMPORT_EXPORT_KEY" {
 					t.Fatalf("the Check inputs step has no variable %s", k)
 				}
 				env = append(env, k+"="+v)

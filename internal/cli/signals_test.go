@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // The command's context ends with its parent's, and stop releases it.

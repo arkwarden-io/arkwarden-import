@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package gate is the verification gate: the checks a root passes before
-// infraharvest calls it done, and in what order they run. A check reads
+// arkwarden-import calls it done, and in what order they run. A check reads
 // the root's files and plans it; the gate never edits a file.
 package gate
 
@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // Names of the verification gate's checks, numbered G1 to G8 (see also
@@ -438,7 +438,7 @@ func scanSecrets(dir string, sensitive []string) (Check, error) {
 func ChecksSection(checks Gate) string {
 	var b strings.Builder
 	if len(checks) > 0 {
-		b.WriteString("\n## Checks\n\ninfraharvest checked this directory after generating it. Secret variables had their values in the plan where infraharvest found them in the configuration, and placeholder values where Terraform doesn't show them.\n\n| Check | Result |\n|---|---|\n")
+		b.WriteString("\n## Checks\n\narkwarden-import checked this directory after generating it. Secret variables had their values in the plan where arkwarden-import found them in the configuration, and placeholder values where Terraform doesn't show them.\n\n| Check | Result |\n|---|---|\n")
 		for _, c := range checks {
 			status := "passed"
 			switch {

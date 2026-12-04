@@ -2,7 +2,7 @@
 # e2e/sandbox_aws_test.go) needs in an account. Its owner applies it once,
 # with rights to manage IAM (see e2e/README.md):
 #
-# - infraharvest-ci-fixture, a role that creates and destroys the estate.
+# - arkwarden-import-ci-fixture, a role that creates and destroys the estate.
 #   It has PowerUserAccess, which leaves IAM out, and may manage, in IAM,
 #   only the roles and instance profiles named ih-sbx-*, which the estates
 #   create, and only roles that carry the boundary below. So a run can't
@@ -12,7 +12,7 @@
 #   A role it makes may trust anyone, which IAM can't limit without an
 #   SCP, but can do no more than the boundary allows, and signs in to no
 #   other role.
-# - infraharvest-ci-readonly, a role that imports the estate.
+# - arkwarden-import-ci-readonly, a role that imports the estate.
 #   permissions/aws, the template users apply, makes it: ReadOnlyAccess
 #   without the reads of data.
 #
@@ -33,7 +33,7 @@ locals {
   partition = data.aws_partition.current.partition
   account   = data.aws_caller_identity.current.account_id
   issuer    = "token.actions.githubusercontent.com"
-  tags      = { project = "infraharvest-sandbox" }
+  tags      = { project = "arkwarden-import-sandbox" }
 }
 
 # The boundary of every role the estates create: what PowerUserAccess
@@ -67,8 +67,8 @@ data "aws_iam_policy_document" "boundary" {
 }
 
 resource "aws_iam_policy" "boundary" {
-  name        = "infraharvest-sandbox-boundary"
-  description = "The most a role of the infraharvest sandbox's estates can do: PowerUserAccess without IAM."
+  name        = "arkwarden-import-sandbox-boundary"
+  description = "The most a role of the arkwarden-import sandbox's estates can do: PowerUserAccess without IAM."
   policy      = data.aws_iam_policy_document.boundary.json
   tags        = local.tags
 }
@@ -98,8 +98,8 @@ data "aws_iam_policy_document" "fixture_trust" {
 }
 
 resource "aws_iam_role" "fixture" {
-  name                 = "infraharvest-ci-fixture"
-  description          = "infraharvest sandbox: creates and destroys the estate."
+  name                 = "arkwarden-import-ci-fixture"
+  description          = "arkwarden-import sandbox: creates and destroys the estate."
   assume_role_policy   = data.aws_iam_policy_document.fixture_trust.json
   max_session_duration = 7200
   tags                 = local.tags
@@ -215,7 +215,7 @@ resource "aws_iam_role_policy" "fixture_iam" {
 module "readonly" {
   source = "../../../../permissions/aws"
 
-  role_name                   = "infraharvest-ci-readonly"
+  role_name                   = "arkwarden-import-ci-readonly"
   github_oidc_subjects        = [var.github_subject]
   create_github_oidc_provider = var.create_github_oidc_provider
   max_session_duration        = 7200

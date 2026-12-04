@@ -23,10 +23,10 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // The capabilities Provider has, checked when it builds: one whose method
@@ -50,9 +50,9 @@ const providerName = "azurerm"
 // roots go under (see Profile), as AWS's and Google's go under theirs.
 const commandName = "azure"
 
-// telemetryApplicationID is how infraharvest's requests introduce
+// telemetryApplicationID is how arkwarden-import's requests introduce
 // themselves to Azure, in their User-Agent.
-const telemetryApplicationID = "infraharvest"
+const telemetryApplicationID = "arkwarden-import"
 
 // errNoSubscription is Init's error when nothing names the subscription to
 // import.
@@ -222,7 +222,7 @@ func signIn(ctx context.Context, cfg authConfig) (authConfig, azcore.TokenCreden
 		},
 		AuxiliaryTenants: cfg.auxiliaryTenants,
 		// The SDK otherwise answers a MissingSubscriptionRegistration
-		// error by registering the resource provider: infraharvest only
+		// error by registering the resource provider: arkwarden-import only
 		// reads, and the Reader role can't register one anyway.
 		DisableRPRegistration: true,
 	}

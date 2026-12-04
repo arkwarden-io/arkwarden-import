@@ -40,7 +40,7 @@ variable "create_github_oidc_provider" {
 variable "role_name" {
   description = "Name of the read-only role."
   type        = string
-  default     = "infraharvest-readonly"
+  default     = "arkwarden-import-readonly"
 }
 
 variable "max_session_duration" {

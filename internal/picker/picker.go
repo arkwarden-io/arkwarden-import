@@ -16,9 +16,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // Run lets people edit f, read from path, in the terminal, and saves it to
@@ -461,7 +461,7 @@ func (m *Model) View() tea.View {
 // render draws the picker: title, tree, summary and keys.
 func (m *Model) render() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("infraharvest pick: "+m.path) + "\n")
+	b.WriteString(titleStyle.Render("arkwarden-import pick: "+m.path) + "\n")
 	switch {
 	case m.searching:
 		b.WriteString("search: " + m.search + "▏\n")

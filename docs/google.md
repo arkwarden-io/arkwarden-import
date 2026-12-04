@@ -1,15 +1,15 @@
 # Google Cloud
 
-`infraharvest import google` and `infraharvest discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import import google` and `arkwarden-import discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 gcloud auth application-default login
-infraharvest discover google --services='*' --projects=my-project --regions=global,europe-west2
+arkwarden-import discover google --services='*' --projects=my-project --regions=global,europe-west2
 ```
 
 ## Credentials
 
-infraharvest uses [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials), as the Google Cloud client libraries and the Terraform provider do: the file `GOOGLE_APPLICATION_CREDENTIALS` names (a service account key, or a workload identity federation configuration), else the credentials `gcloud auth application-default login` saved, else, on Google Cloud, those of the environment, such as Cloud Shell's or a Compute Engine instance's service account. They are used with the `cloud-platform` scope. Like the Terraform provider, it takes these first, in this order: an access token in `GOOGLE_OAUTH_ACCESS_TOKEN`; else a credentials file, or its JSON contents, in `GOOGLE_CREDENTIALS`, `GOOGLE_CLOUD_KEYFILE_JSON` or `GCLOUD_KEYFILE_JSON`; and with either, or the default credentials, it impersonates the service account `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT` names. Credentials those variables name that can't be used fail the listing, rather than read the project as another principal than the plans.
+Arkwarden Import uses [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials), as the Google Cloud client libraries and the Terraform provider do: the file `GOOGLE_APPLICATION_CREDENTIALS` names (a service account key, or a workload identity federation configuration), else the credentials `gcloud auth application-default login` saved, else, on Google Cloud, those of the environment, such as Cloud Shell's or a Compute Engine instance's service account. They are used with the `cloud-platform` scope. Like the Terraform provider, it takes these first, in this order: an access token in `GOOGLE_OAUTH_ACCESS_TOKEN`; else a credentials file, or its JSON contents, in `GOOGLE_CREDENTIALS`, `GOOGLE_CLOUD_KEYFILE_JSON` or `GCLOUD_KEYFILE_JSON`; and with either, or the default credentials, it impersonates the service account `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT` names. Credentials those variables name that can't be used fail the listing, rather than read the project as another principal than the plans.
 
 Terraform's google provider finds the same credentials, so the generated roots plan with them. Their provider block sets the project, the region, and `add_terraform_attribution_label = false`: otherwise the provider would add its `goog-terraform-provisioned` label to every imported resource, and each would plan a change to its labels.
 
@@ -17,7 +17,7 @@ Terraform's google provider finds the same credentials, so the generated roots p
 
 ## Permissions
 
-`roles/viewer` reads resource configuration, `roles/iam.securityReviewer` the IAM policies on resources, and `roles/cloudasset.viewer` searches the project through Cloud Asset Inventory. The search also needs the Cloud Asset API (`cloudasset.googleapis.com`) enabled in the project your credentials' quota goes to. With user credentials, that project must also grant you `serviceusage.services.use` (`roles/serviceusage.serviceUsageConsumer`), which the three roles don't. The [`permissions/google`](https://github.com/IgnatG/infraharvest/tree/main/permissions/google) configuration grants the three roles on a project; see [Permissions](permissions.md#google-cloud).
+`roles/viewer` reads resource configuration, `roles/iam.securityReviewer` the IAM policies on resources, and `roles/cloudasset.viewer` searches the project through Cloud Asset Inventory. The search also needs the Cloud Asset API (`cloudasset.googleapis.com`) enabled in the project your credentials' quota goes to. With user credentials, that project must also grant you `serviceusage.services.use` (`roles/serviceusage.serviceUsageConsumer`), which the three roles don't. The [`permissions/google`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions/google) configuration grants the three roles on a project; see [Permissions](permissions.md#google-cloud).
 
 ## Projects
 
@@ -30,7 +30,7 @@ Every import names its projects; there is no default:
 Listing an organization's or a folder's projects needs `resourcemanager.projects.list` and `resourcemanager.folders.list`, which `roles/browser` and `roles/viewer` grant. Each project goes into roots of its own, so with several, a custom `--layout` must contain `{account}` (or `{provider}/{service}`, which gets the project and region put in). `--parallel` imports that many projects at once, each with its own Terraform (see [Running in parallel](usage.md#running-in-parallel)), and a project that fails is reported while the run goes on to the next.
 
 ```sh
-infraharvest import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
+arkwarden-import import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
 ```
 
 ## Regions
@@ -106,7 +106,7 @@ GKE manages the node pools of an Autopilot cluster, its default pool among them,
 
 Labels are recorded, where the listers read them (every resource `cloud_asset` lists), for the selection file's rules, the picker and the report.
 
-Since the google provider's version 5.0, a resource's `labels` holds only the labels of its configuration, which an import leaves empty, and `effective_labels` every label the resource has. So Terraform generates no labels, and infraharvest writes each resource's `labels` from its `effective_labels`, without the `goog-` labels, which Google and the provider set themselves (such as `goog-terraform-provisioned`): those stay on the resources, outside the configuration. The plan then updates `labels` and `terraform_labels` in place, in state alone: `effective_labels`, and the resource, stay as they are, and `terraform apply` changes nothing in the cloud. The verification gate accepts those updates, and the README of each root says to expect them.
+Since the google provider's version 5.0, a resource's `labels` holds only the labels of its configuration, which an import leaves empty, and `effective_labels` every label the resource has. So Terraform generates no labels, and Arkwarden Import writes each resource's `labels` from its `effective_labels`, without the `goog-` labels, which Google and the provider set themselves (such as `goog-terraform-provisioned`): those stay on the resources, outside the configuration. The plan then updates `labels` and `terraform_labels` in place, in state alone: `effective_labels`, and the resource, stay as they are, and `terraform apply` changes nothing in the cloud. The verification gate accepts those updates, and the README of each root says to expect them.
 
 The labels all resources of a root share move to the provider's `default_labels`, as `local.labels`, if the plan stays the same: not when another resource that takes labels has none, as `default_labels` would label it.
 
@@ -119,8 +119,8 @@ The labels all resources of a root share move to the provider's `default_labels`
 `--id` takes the type without `google_` and the ID the lister records: for what `cloud_asset` lists, the full name, or a bucket's name:
 
 ```sh
-infraharvest import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
-infraharvest import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
+arkwarden-import import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
+arkwarden-import import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
   --id=compute_network=projects/my-project/global/networks/shared-vpc
 ```
 

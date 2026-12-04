@@ -63,7 +63,7 @@ variable "permissions_boundary_arn" {
 
 locals {
   # The tags every resource carries, so a sweep finds what a run left.
-  sandbox_tags = { for k, v in { infraharvest-sandbox = var.suffix, infraharvest-sandbox-run = var.run_id } : k => v if v != "" }
+  sandbox_tags = { for k, v in { arkwarden-import-sandbox = var.suffix, arkwarden-import-sandbox-run = var.run_id } : k => v if v != "" }
 
   permissions_boundary = var.permissions_boundary_arn == "" ? null : var.permissions_boundary_arn
 }
@@ -94,7 +94,7 @@ data "aws_availability_zones" "available" {
 locals {
   name  = "ih-sbx-${var.suffix}"
   zonal = "${local.name}-zonal"
-  tags  = { Project = "infraharvest-sandbox" }
+  tags  = { Project = "arkwarden-import-sandbox" }
   azs   = slice(data.aws_availability_zones.available.names, 0, 2)
 }
 
@@ -379,7 +379,7 @@ resource "aws_cloudwatch_log_group" "fn" {
 # bucket of its own (a CloudWatch destination would need a role the
 # fixture role can't pass to the flow logs service). Its list resource
 # takes no arguments, unlike the metric filter's, whose log group name
-# infraharvest can't supply. AWS adds the delivery policy to the bucket.
+# arkwarden-import can't supply. AWS adds the delivery policy to the bucket.
 resource "aws_s3_bucket" "flows" {
   bucket        = "${local.name}-${data.aws_caller_identity.current.account_id}-flows"
   force_destroy = true
@@ -941,7 +941,7 @@ resource "aws_cognito_user_pool_domain" "main" {
 # nothing on their own.
 resource "aws_networkfirewall_rule_group" "stateless" {
   name        = "${local.name}-stateless"
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   type        = "STATELESS"
   capacity    = 10
   tags        = local.tags

@@ -54,5 +54,5 @@ jobs:
             --timeout 30
             --accept '100..=103,200..=299,429,503'
             --exclude '(\$\{|\$%7B|\{\{)'
-            --remap 'https://github\.com/IgnatG/infraharvest/(?:blob|tree)/main/([^#?]*).* file://${{ github.workspace }}/$1'
+            --remap 'https://github\.com/arkwarden-io/arkwarden-import/(?:blob|tree)/main/([^#?]*).* file://${{ github.workspace }}/$1'
             './**/*.md'

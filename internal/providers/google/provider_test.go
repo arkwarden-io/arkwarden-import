@@ -15,8 +15,8 @@ import (
 
 	"google.golang.org/api/compute/v1"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // The services are cloud_asset, those that list what Cloud Asset
@@ -40,7 +40,7 @@ func TestListerOfAnUnknownService(t *testing.T) {
 	t.Parallel()
 	p := &Provider{}
 	for _, name := range []string{"widgets", "networks", "sslCertificates"} {
-		if _, err := p.Lister(name); err == nil || err.Error() != `not a service of google; "infraharvest services google" lists them` {
+		if _, err := p.Lister(name); err == nil || err.Error() != `not a service of google; "arkwarden-import services google" lists them` {
 			t.Errorf("Lister(%q): %v", name, err)
 		}
 	}

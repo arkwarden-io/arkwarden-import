@@ -9,13 +9,13 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
 // QueryService is the service, of every provider that has one, that lists
 // the resource types the user names through Terraform's own list
 // resources (terraform query, Terraform 1.14 and later), rather than
-// through a lister of infraharvest's: for the types no lister covers. The
+// through a lister of arkwarden-import's: for the types no lister covers. The
 // importer runs Terraform for it (see WithQuery); the provider only lists
 // it among its services, with a QueryLister, as an opt-in one.
 const QueryService = "query"

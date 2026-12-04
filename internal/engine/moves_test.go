@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // generateAgain generates the queues of imports into a new directory, as
@@ -291,7 +291,7 @@ func TestMovesRetypes(t *testing.T) {
 		t.Errorf("unmoved: %q, want two", unmoved)
 	}
 	// A bucket that is a bucket policy now isn't another name of its type.
-	if got := Retyped(previous.Addresses, now); !slices.Contains(got, "aws_s3_bucket.logs is now aws_s3_bucket_policy.logs, of another type, not one infraharvest knows as another name of aws_s3_bucket") || len(got) != 1 {
+	if got := Retyped(previous.Addresses, now); !slices.Contains(got, "aws_s3_bucket.logs is now aws_s3_bucket_policy.logs, of another type, not one arkwarden-import knows as another name of aws_s3_bucket") || len(got) != 1 {
 		t.Errorf("Retyped: %q", got)
 	}
 

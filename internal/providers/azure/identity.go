@@ -7,7 +7,7 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // The keys of an environment's azure section, beside subscriptions, that

@@ -13,11 +13,11 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 
-	"github.com/IgnatG/infraharvest/internal/engine/fold"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/run"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/fold"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // splitFiles moves the blocks of generated.tf into the files the imports

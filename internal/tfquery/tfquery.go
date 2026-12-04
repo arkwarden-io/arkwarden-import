@@ -28,11 +28,11 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
 // Minimum is the first Terraform release with terraform query and list
@@ -68,7 +68,7 @@ type Request struct {
 	// part of, which its roots share, if set (see tfrun.SchemaCache).
 	Schemas *tfrun.SchemaCache
 	// Parent is where the working directory goes, such as the output
-	// directory's .infraharvest: it is made private, and removed when the
+	// directory's .arkwarden-import: it is made private, and removed when the
 	// listing is done.
 	Parent string
 	// Provider is the provider whose list resources list, with the block
@@ -112,7 +112,7 @@ var defaultRunner = runner{
 // List lists req.Types through Terraform's list resources, identities
 // only, and returns what they found in the scope. Types the provider has
 // no list resource for, or whose list resource needs arguments
-// infraharvest has no value for, such as the API of an API Gateway
+// arkwarden-import has no value for, such as the API of an API Gateway
 // resource, fail the listing, naming them. A type whose list failed, or
 // reached Limit, leaves the others' results standing: List returns them
 // with a partial error (see harvest.Partial) that names it.
@@ -229,7 +229,7 @@ func listBlocks(req Request, lists map[string]*tfjson.Schema) ([]byte, error) {
 		errs = append(errs, fmt.Errorf("%s has no list resource for %s: terraform query can't list them", req.Provider.Source, strings.Join(missing, ", ")))
 	}
 	if len(needs) > 0 {
-		errs = append(errs, fmt.Errorf("the list resources of %s need arguments infraharvest has no value for", strings.Join(needs, ", ")))
+		errs = append(errs, fmt.Errorf("the list resources of %s need arguments arkwarden-import has no value for", strings.Join(needs, ", ")))
 	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)

@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Command opacapabilities checks the OPA capabilities infraharvest gives
+// Command opacapabilities checks the OPA capabilities arkwarden-import gives
 // conftest (internal/engine/gate/conftest_capabilities.json) against the OPA
 // release the newest conftest is built with, and with -write bumps them to
 // it. Run from the repository root:
@@ -375,7 +375,7 @@ func suspect(b builtin) bool {
 // and the review of the newer release's built-in functions.
 func report(out io.Writer, embedded, conftest, opa string, r review) error {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "The OPA capabilities infraharvest gives conftest (`%s`) are of OPA %s; conftest %s, the newest release, is built with OPA %s. ", capabilitiesFile, embedded, conftest, opa)
+	fmt.Fprintf(&b, "The OPA capabilities arkwarden-import gives conftest (`%s`) are of OPA %s; conftest %s, the newest release, is built with OPA %s. ", capabilitiesFile, embedded, conftest, opa)
 	b.WriteString("Until they are bumped, a policy that calls a built-in function newer than OPA " + embedded + " doesn't compile.\n")
 	if len(r.Added) > 0 {
 		fmt.Fprintf(&b, "\nBuilt-in functions OPA %s adds. Policies may call each, unless `deniedBuiltins` in `%s` names it: one that reaches the network, reads files or the environment, or loads a schema belongs there.\n\n", opa, sourceFile)

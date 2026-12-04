@@ -3,7 +3,7 @@
 
 package engine
 
-import "github.com/IgnatG/infraharvest/internal/engine/run"
+import "github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 
 // ResourceKey is what a resource of type typ, imported by id, is told apart
 // by from one run to the next (see run.ResourceKey).

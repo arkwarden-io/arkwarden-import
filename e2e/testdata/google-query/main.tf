@@ -15,7 +15,7 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 }
 

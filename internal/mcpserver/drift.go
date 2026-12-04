@@ -18,8 +18,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // driftExitHelp says what the drift tools' exit codes mean, for their
@@ -124,7 +124,7 @@ func (t *tools) driftArgs(tool string, in *DriftInput) ([]string, *toolConfig, [
 	// output directory (see withRootsDigest).
 	digest, err := checkDriftRoots(in.Out, newDriftAllowed(t.providers))
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("drift runs Terraform on the roots in %s, which runs their providers and modules with this server's credentials, so it checks only roots that use what infraharvest generates them with: %w. If you trust the roots, run infraharvest drift on them yourself from a terminal", in.Out, err)
+		return nil, nil, nil, fmt.Errorf("drift runs Terraform on the roots in %s, which runs their providers and modules with this server's credentials, so it checks only roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import drift on them yourself from a terminal", in.Out, err)
 	}
 	// Terraform ignores the roots' .terraform directories, which the check
 	// doesn't read, and installs providers from their registries alone.
@@ -335,9 +335,9 @@ func driftSettings(in DriftInput) string {
 // driftRunsTerraform says, for a confirmation, what a drift run does,
 // and what config, the configuration file, if any, sets.
 func driftRunsTerraform(config *toolConfig) string {
-	return " drift runs Terraform's init and plan on each root, which run the providers and modules it names with the credentials this server has: they were checked to be those infraharvest generates roots with, but confirm only for roots you trust." +
+	return " drift runs Terraform's init and plan on each root, which run the providers and modules it names with the credentials this server has: they were checked to be those arkwarden-import generates roots with, but confirm only for roots you trust." +
 		config.message() +
-		" infraharvest reads the cloud and the roots' state and writes files; it never applies anything, nor changes the state."
+		" arkwarden-import reads the cloud and the roots' state and writes files; it never applies anything, nor changes the state."
 }
 
 // driftAcceptMessage asks the user to confirm in, a run that accepts

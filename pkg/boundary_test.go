@@ -17,7 +17,7 @@ import (
 	"testing"
 )
 
-const module = "github.com/IgnatG/infraharvest"
+const module = "github.com/arkwarden-io/arkwarden-import"
 
 // forbidden are the modules no package of pkg/ may link, at any depth.
 var forbidden = []string{
@@ -33,7 +33,7 @@ var allowedInternal = []string{
 	module + "/internal/tftypes",
 }
 
-// budgets are the most packages of infraharvest's own (the package itself
+// budgets are the most packages of arkwarden-import's own (the package itself
 // and everything of this module it links) each package of pkg/ may link.
 // A package not named here fails the test: say how much it may pull in.
 var budgets = map[string]int{
@@ -65,7 +65,7 @@ func TestPackagesLinkNoEngineAndNoTerraformExecution(t *testing.T) {
 	for _, pkg := range packages {
 		budget, ok := budgets[pkg]
 		if !ok {
-			t.Errorf("%s has no budget: add it to budgets, with how many packages of infraharvest's it may link", pkg)
+			t.Errorf("%s has no budget: add it to budgets, with how many packages of arkwarden-import's it may link", pkg)
 			continue
 		}
 		deps := goList(t, "-deps", "-f", "{{.ImportPath}}", pkg)
@@ -87,7 +87,7 @@ func TestPackagesLinkNoEngineAndNoTerraformExecution(t *testing.T) {
 			}
 		}
 		if own > budget {
-			t.Errorf("%s links %d packages of infraharvest's, more than its budget of %d: %v", pkg, own, budget, deps)
+			t.Errorf("%s links %d packages of arkwarden-import's, more than its budget of %d: %v", pkg, own, budget, deps)
 		}
 	}
 }

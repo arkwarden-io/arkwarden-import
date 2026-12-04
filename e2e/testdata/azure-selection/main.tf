@@ -17,11 +17,11 @@ provider "azurerm" {
 }
 
 resource "azurerm_network_security_group" "pulumi" {
-  name                = "infraharvest-e2e-pulumi"
+  name                = "arkwarden-import-e2e-pulumi"
   location            = "westeurope"
-  resource_group_name = "infraharvest-e2e"
+  resource_group_name = "arkwarden-import-e2e"
   tags = {
-    project    = "infraharvest-e2e"
+    project    = "arkwarden-import-e2e"
     env        = "test"
     managed-by = "Pulumi"
   }

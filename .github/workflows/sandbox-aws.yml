@@ -42,7 +42,7 @@ on:
         options: [terraform, tofu]
         default: terraform
       import-once:
-        description: Import each root once into a state snapshot its later plans read (INFRAHARVEST_IMPORT_ONCE)
+        description: Import each root once into a state snapshot its later plans read (ARKWARDEN_IMPORT_ONCE)
         type: boolean
         default: true
       policy-style:
@@ -82,7 +82,7 @@ jobs:
       # The estate's second region, which the import keeps apart.
       SANDBOX_AWS_SECOND_REGION: ${{ vars.AWS_SECOND_REGION || 'eu-west-1' }}
       E2E_ENGINE: ${{ inputs.engine }}
-      INFRAHARVEST_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
+      ARKWARDEN_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
       E2E_POLICY_STYLE: ${{ inputs.policy-style }}
       SANDBOX_AWS_FIXTURE_PROFILE: fixture
       SANDBOX_AWS_READONLY_PROFILE: readonly
@@ -141,7 +141,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
         role-to-assume: ${{ vars.AWS_FIXTURE_ROLE_ARN }}
-        role-session-name: infraharvest-fixture-${{ github.run_id }}
+        role-session-name: arkwarden-import-fixture-${{ github.run_id }}
         role-duration-seconds: 7200
         aws-region: ${{ vars.AWS_REGION }}
         aws-profile: fixture
@@ -149,7 +149,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
         role-to-assume: ${{ vars.AWS_READONLY_ROLE_ARN }}
-        role-session-name: infraharvest-readonly-${{ github.run_id }}
+        role-session-name: arkwarden-import-readonly-${{ github.run_id }}
         role-duration-seconds: 7200
         aws-region: ${{ vars.AWS_REGION }}
         aws-profile: readonly
@@ -164,10 +164,10 @@ jobs:
       run: |
         for region in $(printf '%s\n' "$AWS_REGION" "$SANDBOX_AWS_SECOND_REGION" us-east-1 | sort -u); do
           left=$(aws resourcegroupstaggingapi get-resources --profile fixture --region "$region" \
-            --tag-filters "Key=infraharvest-sandbox,Values=$E2E_ENGINE" \
+            --tag-filters "Key=arkwarden-import-sandbox,Values=$E2E_ENGINE" \
             --query 'ResourceTagMappingList[].ResourceARN' --output text)
           if [ -n "$left" ]; then
-            echo "::warning::Resources tagged infraharvest-sandbox=$E2E_ENGINE in $region: $left"
+            echo "::warning::Resources tagged arkwarden-import-sandbox=$E2E_ENGINE in $region: $left"
             echo "found=true" >> "$GITHUB_OUTPUT"
           fi
         done
@@ -184,7 +184,7 @@ jobs:
         RUN_ID: ${{ github.run_id }}
       run: |
         .github/scripts/sandbox-aws-sweep.sh "$AWS_REGION" "$SANDBOX_AWS_SECOND_REGION" us-east-1
-        SWEEP_TAG_KEY=infraharvest-sandbox RUN_ID="$E2E_ENGINE" \
+        SWEEP_TAG_KEY=arkwarden-import-sandbox RUN_ID="$E2E_ENGINE" \
           .github/scripts/sandbox-aws-sweep.sh "$AWS_REGION" "$SANDBOX_AWS_SECOND_REGION" us-east-1
     # Redshift creates a cluster through its service-linked role, which an
     # account has only once a cluster was made; created with the cluster,
@@ -204,7 +204,7 @@ jobs:
     - name: Round trip
       env:
         # Fail, rather than skip, if the test has nothing to run against.
-        INFRAHARVEST_E2E_REQUIRED: "1"
+        ARKWARDEN_IMPORT_E2E_REQUIRED: "1"
       run: |
         case "$SANDBOX_ESTATE" in
           main) test=TestSandboxAWS timeout=120m ;;
@@ -222,7 +222,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
         role-to-assume: ${{ vars.AWS_FIXTURE_ROLE_ARN }}
-        role-session-name: infraharvest-fixture-${{ github.run_id }}
+        role-session-name: arkwarden-import-fixture-${{ github.run_id }}
         role-duration-seconds: 3600
         aws-region: ${{ vars.AWS_REGION }}
         aws-profile: fixture
@@ -270,7 +270,7 @@ jobs:
     # SANDBOX_OUTPUT_KEY variable, so that only its owner can read it: the
     # artifacts of a public repository are public. Without the variable,
     # nothing more is kept. Never any state, .terraform directory or saved
-    # inventory (.infraharvest/), which lists the estate as state does. The
+    # inventory (.arkwarden-import/), which lists the estate as state does. The
     # generated vars/<env>/*.tfvars hold no secrets, and are kept.
     - name: Encrypt the output
       if: always() && vars.SANDBOX_OUTPUT_KEY != ''
@@ -282,7 +282,7 @@ jobs:
           exit 0
         fi
         printf '%s\n' "$OUTPUT_KEY" > "$RUNNER_TEMP/output-key.asc"
-        tar -C "$SANDBOX_OUTPUT_DIR" --exclude=.terraform --exclude=.infraharvest --exclude='*.tfstate*' -czf "$RUNNER_TEMP/output.tar.gz" .
+        tar -C "$SANDBOX_OUTPUT_DIR" --exclude=.terraform --exclude=.arkwarden-import --exclude='*.tfstate*' -czf "$RUNNER_TEMP/output.tar.gz" .
         gpg --batch --yes --trust-model always --recipient-file "$RUNNER_TEMP/output-key.asc" \
           --output "$RUNNER_TEMP/output.tar.gz.gpg" --encrypt "$RUNNER_TEMP/output.tar.gz"
         rm "$RUNNER_TEMP/output.tar.gz"

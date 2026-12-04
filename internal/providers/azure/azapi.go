@@ -10,7 +10,7 @@ import (
 	"github.com/magodo/azlist/azlist"
 	"github.com/magodo/aztft/aztft"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // azapiProviderType is the provider type of --azapi (see Settings.InventoryKey),

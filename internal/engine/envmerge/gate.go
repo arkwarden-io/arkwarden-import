@@ -24,12 +24,12 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // maxMergeRounds bounds how often MergeRoots merges a stack: each time a
@@ -41,7 +41,7 @@ const maxMergeRounds = 3
 // root's provider the role an environment's root assumed, for the
 // gate's plan of that environment only: the merged root sets no role of
 // its own, as each environment runs with its own credentials.
-const credentialsOverrideFileName = "infraharvest_credentials_override.tf" //nolint:gosec // G101: a file name, not a credential
+const credentialsOverrideFileName = "arkwarden_import_credentials_override.tf" //nolint:gosec // G101: a file name, not a credential
 
 // MergeOptions configure MergeRoots: what the merged root's gate checks,
 // as engine.Generate's does (see engine.Options).
@@ -458,7 +458,7 @@ func (g *mergeGate) check(ctx context.Context, m *stackMerge, w *rootWriter, fil
 			// Not imported this time, so without its credentials: it
 			// keeps its part as it was, unplanned (see MergeRoot.Terraform).
 			envs[e].Unplanned = true
-			envs[e].Gate = gate.Gate{{Name: gate.CheckPlan, Passed: true, Skipped: true, Reason: gate.ReasonNotRun, Details: []string{"environment " + m.envs[e], "not planned: the import didn't have it; plan it with its credentials, with infraharvest verify --environment " + m.envs[e]}}}
+			envs[e].Gate = gate.Gate{{Name: gate.CheckPlan, Passed: true, Skipped: true, Reason: gate.ReasonNotRun, Details: []string{"environment " + m.envs[e], "not planned: the import didn't have it; plan it with its credentials, with arkwarden-import verify --environment " + m.envs[e]}}}
 		}
 	}
 	policy := g.opts.Gate

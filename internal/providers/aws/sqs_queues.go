@@ -11,7 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // sqsPageSize is how many queue URLs one ListQueues call asks for. Without a
@@ -26,7 +26,7 @@ type SqsLister struct {
 
 // List records every queue as an aws_sqs_queue, imported by its
 // URL and named after the URL's last part, the queue name. When the
-// environment variable INFRAHARVEST_SQS_PREFIX (or SQS_PREFIX, its old
+// environment variable ARKWARDEN_IMPORT_SQS_PREFIX (or SQS_PREFIX, its old
 // name) is set, even to "", it is passed on as the queue name prefix (see
 // sqsPrefix). Any listing error fails the service.
 func (g *SqsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
@@ -56,10 +56,10 @@ func (g *SqsLister) list() error {
 
 // sqsPrefixEnv is the environment variable whose value, when it is set,
 // is the prefix the sqs service lists the queues of; sqsPrefixOldEnv is
-// its name before every variable of infraharvest's took the prefix
-// INFRAHARVEST_, still read when the new one isn't set.
+// its name before every variable of arkwarden-import's took the prefix
+// ARKWARDEN_IMPORT_, still read when the new one isn't set.
 const (
-	sqsPrefixEnv    = "INFRAHARVEST_SQS_PREFIX"
+	sqsPrefixEnv    = "ARKWARDEN_IMPORT_SQS_PREFIX"
 	sqsPrefixOldEnv = "SQS_PREFIX"
 )
 

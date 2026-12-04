@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // Args, and so the settings' key, add the external ID and the session name
@@ -115,7 +115,7 @@ func TestSDKConfigAssumesWithExternalID(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := []string{"|infraharvest", "ext-1|ci-42"}
+	want := []string{"|arkwarden-import", "ext-1|ci-42"}
 	if !slices.Equal(asked, want) {
 		t.Errorf("AssumeRole asked with %q, want %q (the second region shares the credentials)", asked, want)
 	}

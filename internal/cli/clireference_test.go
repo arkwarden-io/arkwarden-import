@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
 )
 
 // The CLI reference, docs/reference/cli.md, is generated from the commands
@@ -63,7 +63,7 @@ func renderCLIReference(root *cobra.Command) string {
 	var b strings.Builder
 	b.WriteString("# Command-line reference\n\n")
 	b.WriteString("<!-- Generated from the commands by TestGoldenCLIReference in internal/cli/clireference_test.go: don't edit. -->\n\n")
-	b.WriteString("Every provider has the same `import` and `discover` flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `infraharvest import <provider> --help` lists any provider's.\n")
+	b.WriteString("Every provider has the same `import` and `discover` flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `arkwarden-import import <provider> --help` lists any provider's.\n")
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		if c.Hidden || c.Name() == "help" || c.Name() == "completion" {

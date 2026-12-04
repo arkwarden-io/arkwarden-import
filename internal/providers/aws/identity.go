@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // profileName matches a shared-configuration profile's name.

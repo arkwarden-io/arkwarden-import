@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/report/mdtext"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
 // writeSection writes a section of the report: its title, the intro that
@@ -234,7 +234,7 @@ func (r *Report) mergeLines() (merged, apart []string) {
 			line += fmt.Sprintf(", %d kept as their environment's root had them", len(m.Residue))
 		}
 		if len(m.Unplanned) > 0 {
-			line += fmt.Sprintf("; not planned as %s, which the import didn't have: plan it with each one's credentials, with `infraharvest verify --environment`, before applying", strings.Join(m.Unplanned, ", "))
+			line += fmt.Sprintf("; not planned as %s, which the import didn't have: plan it with each one's credentials, with `arkwarden-import verify --environment`, before applying", strings.Join(m.Unplanned, ", "))
 		}
 		if len(m.Apart) > 0 {
 			kept := make([]string, len(m.Apart))
@@ -299,7 +299,7 @@ func (r *Report) findingsMarkdown(b *strings.Builder) {
 }
 
 // ListFindings returns findings as report.md lists them (see
-// writeFindings), all of them, sorted, as infraharvest verify prints
+// writeFindings), all of them, sorted, as arkwarden-import verify prints
 // them.
 func ListFindings(findings []Finding) string {
 	findings = slices.Clone(findings)

@@ -6,7 +6,7 @@ package importer
 import (
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // resourceName is what a resource's block label is made from (see

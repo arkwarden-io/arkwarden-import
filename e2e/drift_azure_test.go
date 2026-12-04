@@ -8,7 +8,7 @@ package e2e
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // TestAzureDrift imports testdata/azure, applies the root into a local
@@ -52,10 +52,10 @@ import {
 }
 
 resource "azurerm_network_security_group" "app" {
-  name                = "infraharvest-e2e-app"
+  name                = "arkwarden-import-e2e-app"
   location            = "westeurope"
   resource_group_name = "`+azureResourceGroup+`"
-  tags                = { project = "infraharvest-e2e", env = "staging" }
+  tags                = { project = "arkwarden-import-e2e", env = "staging" }
 }
 
 import {
@@ -64,10 +64,10 @@ import {
 }
 
 resource "azurerm_user_assigned_identity" "ci" {
-  name                = "infraharvest-e2e-ci"
+  name                = "arkwarden-import-e2e-ci"
   location            = "westeurope"
   resource_group_name = "`+azureResourceGroup+`"
-  tags                = { project = "infraharvest-e2e", env = "test", role = "deploy" }
+  tags                = { project = "arkwarden-import-e2e", env = "test", role = "deploy" }
 }
 `, e.execPath, e.plugins)
 

@@ -16,8 +16,8 @@ import (
 	cfn "github.com/IgnatG/cfn2tf"
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // cfn translates CloudFormation templates, so only a build with AWS has it.

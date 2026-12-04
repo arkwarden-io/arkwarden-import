@@ -20,10 +20,10 @@ import (
 	"github.com/aws/smithy-go/logging"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	ihlogging "github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	ihlogging "github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // serviceSettings are the settings each service gets (see
@@ -44,7 +44,7 @@ type serviceSettings struct {
 
 // roleSessionName names the sessions of the roles the provider assumes, as
 // CloudTrail shows them, unless --role-session-name names them otherwise.
-const roleSessionName = "infraharvest"
+const roleSessionName = "arkwarden-import"
 
 // defaultMaxAttempts is how often a call is tried, unless AWS_MAX_ATTEMPTS
 // says otherwise: the budget of every cloud (see ratelimit.MaxAttempts),

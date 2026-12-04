@@ -17,15 +17,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // optionsSkipReason is the reason of the skip rule in
 // testdata/catalogue/skip, and optionsLegacyTopic the topic it leaves out.
 const (
 	optionsSkipReason  = "retired, per the end-to-end tests' catalogue overlay"
-	optionsLegacyTopic = "arn:aws:sns:us-east-1:" + optionsAccount + ":infraharvest-e2e-options-legacy"
+	optionsLegacyTopic = "arn:aws:sns:us-east-1:" + optionsAccount + ":arkwarden-import-e2e-options-legacy"
 )
 
 // optionsCatalogue returns the directory of the catalogue overlay
@@ -48,8 +48,8 @@ func sortedIDs(ids ...string) []string {
 // TestAWSOptionsReport checks the report options, the report command and
 // what the default selection leaves out. With --format json the import
 // prints its whole report on stdout as one JSON document, with the
-// documented fields, which infraharvest report --format json prints
-// again, and infraharvest report prints report.md; --report-tags counts
+// documented fields, which arkwarden-import report --format json prints
+// again, and arkwarden-import report prints report.md; --report-tags counts
 // the resources by the value of the tag; --list-parallel=1 lists one
 // service at a time; the skip rule of a --catalogue overlay leaves the
 // legacy topic out; the queue tagged ManagedBy=Terraform is left out as
@@ -78,21 +78,21 @@ func TestAWSOptionsReport(t *testing.T) {
 	}
 	again, _, err := optionsRun(e.ctx, t, "report", "--format=json", out)
 	if err != nil {
-		t.Fatalf("infraharvest report --format json: %v", err)
+		t.Fatalf("arkwarden-import report --format json: %v", err)
 	}
 	var reread map[string]any
 	if err := json.Unmarshal([]byte(again), &reread); err != nil {
-		t.Fatalf("infraharvest report --format json printed no JSON document: %v\n%s", err, again)
+		t.Fatalf("arkwarden-import report --format json printed no JSON document: %v\n%s", err, again)
 	}
 	if !reflect.DeepEqual(printed, reread) {
-		t.Errorf("infraharvest report --format json prints another report than import --format json did:\n%s\n---\n%s", again, stdout)
+		t.Errorf("arkwarden-import report --format json prints another report than import --format json did:\n%s\n---\n%s", again, stdout)
 	}
 	text, _, err := optionsRun(e.ctx, t, "report", out)
 	if err != nil {
-		t.Fatalf("infraharvest report: %v", err)
+		t.Fatalf("arkwarden-import report: %v", err)
 	}
 	if markdown := readFile(t, filepath.Join(out, report.Dir, "report.md")); text != markdown {
-		t.Errorf("infraharvest report prints another report than report.md:\n%s\n---\n%s", text, markdown)
+		t.Errorf("arkwarden-import report prints another report than report.md:\n%s\n---\n%s", text, markdown)
 	}
 
 	r := optionsReport(t, out)

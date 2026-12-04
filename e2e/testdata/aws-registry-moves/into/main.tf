@@ -18,7 +18,7 @@ module "assets" {
   source  = "terraform-aws-modules/s3-bucket/aws"
   version = "5.18.0"
 
-  bucket = "infraharvest-e2e-registry-moves"
+  bucket = "arkwarden-import-e2e-registry-moves"
 }
 
 moved {

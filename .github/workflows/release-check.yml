@@ -136,10 +136,10 @@ jobs:
         # release has one build per cloud.
         run: |
           ls dist/*.tar.gz dist/*_SHA256SUMS dist/*.sbom.json
-          want="infraharvest v$(jq -r .version dist/metadata.json)"
+          want="arkwarden-import v$(jq -r .version dist/metadata.json)"
           for cloud in aws azure google; do
-            test -f "dist/infraharvest_$(jq -r .version dist/metadata.json)_${cloud}_linux_amd64.tar.gz"
-            bin="dist/infraharvest-${cloud}_linux_amd64_v1/infraharvest"
+            test -f "dist/arkwarden-import_$(jq -r .version dist/metadata.json)_${cloud}_linux_amd64.tar.gz"
+            bin="dist/arkwarden-import-${cloud}_linux_amd64_v1/arkwarden-import"
             got=$("$bin" version)
             if [ "$got" != "$want" ]; then
               echo "::error::the ${cloud} binary reports \"$got\", want \"$want\""
@@ -153,11 +153,11 @@ jobs:
           done
       - name: Smoke-test the images
         run: |
-          want="infraharvest v$(jq -r .version dist/metadata.json)"
+          want="arkwarden-import v$(jq -r .version dist/metadata.json)"
           for cloud in aws azure google; do
             # A snapshot tags each platform's image with its architecture
             # after the cloud (v<version>-<cloud>-amd64).
-            images=$(docker images ghcr.io/ignatg/infraharvest --format '{{.Repository}}:{{.Tag}}' | grep -E -- "-${cloud}(-(amd64|arm64))?\$" || true)
+            images=$(docker images ghcr.io/arkwarden-io/arkwarden-import --format '{{.Repository}}:{{.Tag}}' | grep -E -- "-${cloud}(-(amd64|arm64))?\$" || true)
             image=$(printf '%s\n' "$images" | grep amd64 | head -n 1 || true)
             [ -n "$image" ] || image=$(printf '%s\n' "$images" | head -n 1)
             test -n "$image"
@@ -166,7 +166,7 @@ jobs:
               echo "::error::the ${cloud} image reports \"$got\", want \"$want\""
               exit 1
             fi
-            label=$(docker inspect --format '{{ index .Config.Labels "io.github.ignatg.infraharvest.cloud" }}' "$image")
+            label=$(docker inspect --format '{{ index .Config.Labels "io.github.arkwarden-io.arkwarden-import.cloud" }}' "$image")
             if [ "$label" != "$cloud" ]; then
               echo "::error::the ${cloud} image is labelled \"$label\""
               exit 1
@@ -178,29 +178,29 @@ jobs:
           done
       - name: Install with install.sh
         env:
-          INFRAHARVEST_BASE_URL: file://${{ github.workspace }}/dist
-          INFRAHARVEST_INSTALL_DIR: ${{ runner.temp }}/bin
+          ARKWARDEN_IMPORT_BASE_URL: file://${{ github.workspace }}/dist
+          ARKWARDEN_IMPORT_INSTALL_DIR: ${{ runner.temp }}/bin
         run: |
           shellcheck install.sh
           version=$(jq -r .version dist/metadata.json)
           # A release has one build per cloud: the script must be told which.
-          if INFRAHARVEST_VERSION="$version" INFRAHARVEST_SKIP_SIGNATURE=1 sh install.sh; then
-            echo "::error::install.sh installed without INFRAHARVEST_CLOUD"
+          if ARKWARDEN_IMPORT_VERSION="$version" ARKWARDEN_IMPORT_SKIP_SIGNATURE=1 sh install.sh; then
+            echo "::error::install.sh installed without ARKWARDEN_IMPORT_CLOUD"
             exit 1
           fi
           # The snapshot is unsigned: by default the script must refuse it.
-          if INFRAHARVEST_CLOUD=aws INFRAHARVEST_VERSION="$version" sh install.sh; then
-            echo "::error::install.sh installed an unsigned release without INFRAHARVEST_SKIP_SIGNATURE=1"
+          if ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION="$version" sh install.sh; then
+            echo "::error::install.sh installed an unsigned release without ARKWARDEN_IMPORT_SKIP_SIGNATURE=1"
             exit 1
           fi
-          test ! -e "$INFRAHARVEST_INSTALL_DIR/infraharvest"
+          test ! -e "$ARKWARDEN_IMPORT_INSTALL_DIR/arkwarden-import"
           for cloud in aws azure google; do
-            INFRAHARVEST_CLOUD="$cloud" INFRAHARVEST_VERSION="$version" INFRAHARVEST_SKIP_SIGNATURE=1 sh install.sh
-            got=$("$INFRAHARVEST_INSTALL_DIR/infraharvest" version)
-            if [ "$got" != "infraharvest v$version" ]; then
-              echo "::error::the installed binary reports \"$got\", want \"infraharvest v$version\""
+            ARKWARDEN_IMPORT_CLOUD="$cloud" ARKWARDEN_IMPORT_VERSION="$version" ARKWARDEN_IMPORT_SKIP_SIGNATURE=1 sh install.sh
+            got=$("$ARKWARDEN_IMPORT_INSTALL_DIR/arkwarden-import" version)
+            if [ "$got" != "arkwarden-import v$version" ]; then
+              echo "::error::the installed binary reports \"$got\", want \"arkwarden-import v$version\""
               exit 1
             fi
-            providers=$("$INFRAHARVEST_INSTALL_DIR/infraharvest" import --help | sed -En 's/^ +(aws|azure|google) +.*/\1/p' | paste -sd, -)
+            providers=$("$ARKWARDEN_IMPORT_INSTALL_DIR/arkwarden-import" import --help | sed -En 's/^ +(aws|azure|google) +.*/\1/p' | paste -sd, -)
             test "$providers" = "$cloud"
           done

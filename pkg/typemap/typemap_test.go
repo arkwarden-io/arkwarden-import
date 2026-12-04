@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/pkg/typemap"
+	"github.com/arkwarden-io/arkwarden-import/pkg/typemap"
 )
 
 func resolver(t *testing.T) *typemap.Resolver {

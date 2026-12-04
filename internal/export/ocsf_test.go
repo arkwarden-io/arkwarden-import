@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 const (
@@ -35,7 +35,7 @@ func writeOCSFOut(t *testing.T, dir string, imported ...report.Resource) string 
 	t.Helper()
 	out := t.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws", Constraint: "~> 6.0"}
 	r.Directories = []report.Directory{{
@@ -129,7 +129,7 @@ func TestOCSFInventory(t *testing.T) {
 			t.Errorf("time %d, want %d", e.Time, fixedNow().UnixMilli())
 		}
 		m := e.Metadata
-		if m.Version != "1.9.0" || m.Product.Name != "infraharvest" || m.Product.Version != "v0.1.0" ||
+		if m.Version != "1.9.0" || m.Product.Name != "arkwarden-import" || m.Product.Version != "v0.1.0" ||
 			!slices.Equal(m.Profiles, []string{"cloud", "iac/iac_source"}) || len(m.Extensions) != 1 || m.Extensions[0].Name != "iac" {
 			t.Errorf("metadata: %+v", m)
 		}
@@ -481,7 +481,7 @@ func TestOCSFSchemaIsClosed(t *testing.T) {
 		"dropped keys null":     func(doc map[string]any) { redaction(doc)["tag_keys_dropped"] = nil },
 		"empty dropped key":     func(doc map[string]any) { redaction(doc)["tag_keys_dropped"] = []any{""} },
 		"all tags not bool":     func(doc map[string]any) { redaction(doc)["all_tags_dropped"] = 1.0 },
-		"other schema":          func(doc map[string]any) { doc["schema"] = "infraharvest/ocsf-inventory/v2" },
+		"other schema":          func(doc map[string]any) { doc["schema"] = "arkwarden-import/ocsf-inventory/v2" },
 		"other OCSF version":    func(doc map[string]any) { doc["ocsf_version"] = "1.8.0" },
 		"no OCSF version":       func(doc map[string]any) { delete(doc, "ocsf_version") },
 		"run ID not a UUID":     func(doc map[string]any) { doc["run_id"] = "x" },

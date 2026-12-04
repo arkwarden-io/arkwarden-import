@@ -16,9 +16,9 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // layoutAccount is the account testdata/aws-layout creates its resources
@@ -26,7 +26,7 @@ import (
 const layoutAccount = "121212121212"
 
 // layoutProfile is the profile the test imports layoutAccount as.
-const layoutProfile = "infraharvest-e2e-layout"
+const layoutProfile = "arkwarden-import-e2e-layout"
 
 // TestAWSRegenerateLayout imports testdata/aws-layout, two queues and a
 // topic, into one root, by the default layout, and applies the root,

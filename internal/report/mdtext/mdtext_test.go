@@ -11,7 +11,7 @@ func TestProse(t *testing.T) {
 		{"line one\nline two\r\n", "line one line two  "},
 		{"<!-- hidden -->", "&lt;!-- hidden --&gt;"},
 		{"ping @someone", "ping @<!-- -->someone"},
-		// infraharvest's own code spans render as they are.
+		// arkwarden-import's own code spans render as they are.
 		{"set `TF_VAR_<name>` for @x", "set `TF_VAR_<name>` for @<!-- -->x"},
 		{"a ``span ` with`` one", "a ``span ` with`` one"},
 		// A backtick that closes nothing opens no code span.

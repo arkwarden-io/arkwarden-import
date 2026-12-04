@@ -17,10 +17,10 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // acceptRoot writes files, by slash-separated paths, as a root at
@@ -42,7 +42,7 @@ func acceptRoot(t *testing.T, files map[string]string) (dir, staging string) {
 			t.Fatal(err)
 		}
 	}
-	return dir, filepath.Join(out, ".infraharvest", "d")
+	return dir, filepath.Join(out, ".arkwarden-import", "d")
 }
 
 // tagChange is a resource whose tag Env goes from one value to another.

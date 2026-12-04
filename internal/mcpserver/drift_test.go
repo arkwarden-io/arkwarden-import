@@ -15,8 +15,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // mergedDecisions is what fakeDrift writes as the merged decisions file.
@@ -241,7 +241,7 @@ func TestDriftAcceptNeedsTheUser(t *testing.T) {
 		want   string
 	}{
 		"declined":                {decline, "didn't confirm"},
-		"a client that can't ask": {nil, "infraharvest drift --format=json --detailed-exitcode --untrusted-roots --accept=all --"},
+		"a client that can't ask": {nil, "arkwarden-import drift --format=json --detailed-exitcode --untrusted-roots --accept=all --"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{}

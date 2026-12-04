@@ -11,8 +11,8 @@ import (
 
 	"google.golang.org/api/dns/v1"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // dnsService lists the record sets of the project's Cloud DNS zones.

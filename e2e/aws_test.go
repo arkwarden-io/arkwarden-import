@@ -28,18 +28,18 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
-// awsServices are the infraharvest services that import what
+// awsServices are the arkwarden-import services that import what
 // testdata/aws creates.
 var awsServices = []string{
 	"alb", "auto_scaling", "cloudwatch", "dynamodb", "ebs", "ecr", "ecs", "eip", "iam", "igw",
@@ -373,7 +373,7 @@ func createdValue(created []*tfjson.StateResource, resourceType, name, attribute
 	return "", false
 }
 
-// importAWS runs infraharvest import aws with engineName on the services
+// importAWS runs arkwarden-import import aws with engineName on the services
 // testdata/aws covers, into a new directory it returns.
 func importAWS(ctx context.Context, t *testing.T, engineName, execPath string, selectionArgs ...string) string {
 	t.Helper()
@@ -394,7 +394,7 @@ func importAWS(ctx context.Context, t *testing.T, engineName, execPath string, s
 		"--allow-partial",
 	}, selectionArgs...))
 	if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import: %v", err)
+		t.Fatalf("arkwarden-import import: %v", err)
 	}
 	return out
 }
@@ -438,7 +438,7 @@ func discoverAWS(ctx context.Context, t *testing.T, created []*tfjson.StateResou
 		"--selection=" + path,
 	})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest discover: %v", err)
+		t.Fatalf("arkwarden-import discover: %v", err)
 	}
 	f, err := selection.Load(path)
 	if err != nil {
@@ -465,9 +465,9 @@ func discoverAWS(ctx context.Context, t *testing.T, created []*tfjson.StateResou
 	// The bucket a CloudFormation stack owns is left out, naming the stack.
 	cfnBucket := false
 	for _, r := range f.Resources {
-		if r.Type == "aws_s3_bucket" && r.ID == "infraharvest-e2e-cfn-assets" {
+		if r.Type == "aws_s3_bucket" && r.ID == "arkwarden-import-e2e-cfn-assets" {
 			cfnBucket = true
-			if r.Include || !strings.Contains(r.Reason, "CloudFormation stack infraharvest-e2e-app") {
+			if r.Include || !strings.Contains(r.Reason, "CloudFormation stack arkwarden-import-e2e-app") {
 				t.Errorf("the bucket of a CloudFormation stack: include=%v %q", r.Include, r.Reason)
 			}
 		}
@@ -485,8 +485,8 @@ func discoverAWS(ctx context.Context, t *testing.T, created []*tfjson.StateResou
 		}
 		id, _ := r.AttributeValues["id"].(string)
 		for _, listed := range f.Resources {
-			if listed.Type == "aws_sqs_queue" && listed.ID == id && listed.Tags["Project"] != "infraharvest-e2e" {
-				t.Errorf("discover recorded the tags of queue %s as %v, want Project=infraharvest-e2e", id, listed.Tags)
+			if listed.Type == "aws_sqs_queue" && listed.ID == id && listed.Tags["Project"] != "arkwarden-import-e2e" {
+				t.Errorf("discover recorded the tags of queue %s as %v, want Project=arkwarden-import-e2e", id, listed.Tags)
 			}
 		}
 	}
@@ -509,14 +509,14 @@ func queueModule(t *testing.T) string {
 
 // stateBucket is the bucket testdata/aws creates for the generated roots'
 // state.
-const stateBucket = "infraharvest-e2e-state"
+const stateBucket = "arkwarden-import-e2e-state"
 
 // stateBackendConfig writes a configuration file that gives the generated
 // roots an S3 backend in the emulator, and lists the organisation's own
 // queue module (see queueModule).
 func stateBackendConfig(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	content := "version: 1\nbackend:\n  s3:\n    bucket: " + stateBucket + "\n    region: us-east-1\n    key_prefix: e2e\nmodules:\n  - source: " + strconv.Quote(queueModule(t)) + "\n"
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
@@ -585,7 +585,7 @@ func checkManagedState(ctx context.Context, t *testing.T, created []*tfjson.Stat
 	root := cli.NewCmdRoot()
 	root.SetArgs([]string{"discover", "aws", "--regions=us-east-1", "--services=sqs,sns", "--selection=" + path, "--managed-state=" + statePath})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest discover --managed-state: %v", err)
+		t.Fatalf("arkwarden-import discover --managed-state: %v", err)
 	}
 	f, err := selection.Load(path)
 	if err != nil {
@@ -610,16 +610,16 @@ func checkManagedState(ctx context.Context, t *testing.T, created []*tfjson.Stat
 // the role's credentials.
 func checkAssumeRole(ctx context.Context, t *testing.T, created []*tfjson.StateResource) {
 	t.Helper()
-	withRole(ctx, t, "infraharvest-readonly", func() { listThroughRole(ctx, t, created) })
+	withRole(ctx, t, "arkwarden-import-readonly", func() { listThroughRole(ctx, t, created) })
 }
 
 func listThroughRole(ctx context.Context, t *testing.T, created []*tfjson.StateResource) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "selection.yaml")
 	root := cli.NewCmdRoot()
-	root.SetArgs([]string{"discover", "aws", "--regions=us-east-1", "--services=sqs", "--selection=" + path, "--assume-role=arn:aws:iam::000000000000:role/infraharvest-readonly"})
+	root.SetArgs([]string{"discover", "aws", "--regions=us-east-1", "--services=sqs", "--selection=" + path, "--assume-role=arn:aws:iam::000000000000:role/arkwarden-import-readonly"})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest discover --assume-role: %v", err)
+		t.Fatalf("arkwarden-import discover --assume-role: %v", err)
 	}
 	f, err := selection.Load(path)
 	if err != nil {

@@ -11,15 +11,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // GitignoreFile keeps state, plans, Terraform's working directory, variable
-// values and infraharvest's checkpoints (.infraharvest) out of version
+// values and arkwarden-import's checkpoints (.arkwarden-import) out of version
 // control. Variable files can hold the secret values variables.tf asks for.
 const GitignoreFile = `.terraform/
 *.tfstate
@@ -33,7 +33,7 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
-.infraharvest/
+.arkwarden-import/
 `
 
 // readmeFile describes a directory Generate wrote: what it imports, the
@@ -56,7 +56,7 @@ func readmeFile(result *Result) []byte {
 		return handedOverReadme(result)
 	}
 	b.WriteString("# Imported resources\n\n")
-	fmt.Fprintf(&b, "infraharvest generated this configuration for %d existing %s:\n\n", total, plural(total, "resource", "resources"))
+	fmt.Fprintf(&b, "arkwarden-import generated this configuration for %d existing %s:\n\n", total, plural(total, "resource", "resources"))
 	b.WriteString("| Type | Count |\n|---|---|\n")
 	for _, t := range names {
 		fmt.Fprintf(&b, "| `%s` | %d |\n", t, types[t])
@@ -65,7 +65,7 @@ func readmeFile(result *Result) []byte {
 	b.WriteString("\n## Next steps\n\n")
 	step := 1
 	if len(result.Secrets) > 0 {
-		fmt.Fprintf(&b, "%d. Set the secret variables in `%s`. infraharvest never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n", step, hclfile.VariablesFileName)
+		fmt.Fprintf(&b, "%d. Set the secret variables in `%s`. arkwarden-import never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n", step, hclfile.VariablesFileName)
 		for _, s := range result.Secrets {
 			fmt.Fprintf(&b, "   - `%s`: %s of `%s`\n", s.Variable, s.Attribute, s.Address)
 		}
@@ -131,7 +131,7 @@ func readmeFile(result *Result) []byte {
 // now (see Vacate): what is left to do is forget them.
 func handedOverReadme(result *Result) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Handed over resources\n\ninfraharvest generated this root before. Its resources now go to other roots of the output, which import them, so it keeps only what Terraform needs to forget them: `%s`, `%s` and `%s`.\n", rootfile.VersionsFileName, rootfile.ProvidersFileName, rootfile.MovesFileName)
+	fmt.Fprintf(&b, "# Handed over resources\n\narkwarden-import generated this root before. Its resources now go to other roots of the output, which import them, so it keeps only what Terraform needs to forget them: `%s`, `%s` and `%s`.\n", rootfile.VersionsFileName, rootfile.ProvidersFileName, rootfile.MovesFileName)
 	b.WriteString("\n## Next steps\n\n")
 	fmt.Fprintf(&b, "1. Run `terraform init` and `terraform plan`. Every resource the removed blocks in `%s` remove should be planned as forgotten, not destroyed, with no other changes.\n", rootfile.MovesFileName)
 	b.WriteString("2. Run `terraform apply`, before applying the roots the resources go to (see Moves). It removes them from this root's state, and changes nothing in the cloud.\n")
@@ -161,7 +161,7 @@ func modulesSection(calls []ModuleCall) string {
 			continue
 		}
 		if made == 0 {
-			b.WriteString("These resources are managed through modules. infraharvest kept each module call only because the plan was the same as with the resources in the root.\n\n| Call | Module | Resources |\n|---|---|---|\n")
+			b.WriteString("These resources are managed through modules. arkwarden-import kept each module call only because the plan was the same as with the resources in the root.\n\n| Call | Module | Resources |\n|---|---|---|\n")
 		}
 		made++
 		source := "`" + c.Source + "`"
@@ -186,7 +186,7 @@ func modulesSection(calls []ModuleCall) string {
 // import which added to it didn't find in the cloud, where it listed all
 // there is, with what to do about them: a plan would create them again,
 // and one with its import block still in imports.tf fails, as there is
-// nothing to import. infraharvest changes nothing the root has, so the
+// nothing to import. arkwarden-import changes nothing the root has, so the
 // blocks stay for people to delete; a removed block wouldn't do, as it
 // only forgets what state has, and the resource isn't there to forget.
 func notInCloudSection(gone []rootfile.Import) string {

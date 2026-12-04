@@ -11,14 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 func writeExportReport(t *testing.T) string {
 	t.Helper()
 	out := t.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws"}
 	r.Exclude("aws/123456789012/eu-west-2", "aws_vpc", "vpc-1", report.Decided("default VPC"))
@@ -41,11 +41,11 @@ func runExport(t *testing.T, args ...string) (string, error) {
 }
 
 func TestExportCommand(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	out := writeExportReport(t)
 
 	stdout, err := runExport(t, out, "--schema", "run")
-	if err != nil || !strings.Contains(stdout, `"schema": "infraharvest/run/v1"`) {
+	if err != nil || !strings.Contains(stdout, `"schema": "arkwarden-import/run/v1"`) {
 		t.Fatalf("run document: %v\n%s", err, stdout)
 	}
 
@@ -72,7 +72,7 @@ func TestExportCommand(t *testing.T) {
 	if _, err := runExport(t, out, "--hash-key-file", file); err == nil {
 		t.Error("--hash-key-file without --hash-ids worked")
 	}
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "an-environment-key-0123")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "an-environment-key-0123")
 	stdout, err = runExport(t, out, "--hash-ids")
 	if err != nil || strings.Contains(stdout, "vpc-1") || !strings.Contains(stdout, `"ids_hashed": true`) {
 		t.Fatalf("--hash-ids: %v\n%s", err, stdout)
@@ -83,7 +83,7 @@ func TestExportCommand(t *testing.T) {
 }
 
 func TestExportTimes(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	out := writeExportReport(t)
 
 	stdout, err := runExport(t, out, "--schema", "run", "--started-at", "2026-11-03T09:30:00Z", "--finished-at", "2026-11-03T09:37:00Z")
@@ -106,7 +106,7 @@ func TestExportTimes(t *testing.T) {
 }
 
 func TestExportRunCommandAndRequestID(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	out := writeExportReport(t)
 	d := &report.Drift{Roots: []report.DriftRoot{{Path: "aws/123456789012/eu-west-2", Resources: 1}}}
 	d.Finish()
@@ -138,12 +138,12 @@ func TestExportRunCommandAndRequestID(t *testing.T) {
 // discover and verify are named with --command, and each has the documents
 // of its own run: the OCSF inventory of what was saved, or the gate.
 func TestExportDiscoverAndVerify(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
 	t.Setenv("GITHUB_REPOSITORY", "acme/infra")
 	t.Setenv("GITHUB_SHA", strings.Repeat("a", 40))
 	out := t.TempDir()
-	inventories := filepath.Join(out, ".infraharvest", "inventory")
+	inventories := filepath.Join(out, ".arkwarden-import", "inventory")
 	if err := os.MkdirAll(inventories, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestExportDiscoverAndVerify(t *testing.T) {
 }
 
 func TestExportDriftSummary(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	out := t.TempDir()
 	d := &report.Drift{
 		Roots: []report.DriftRoot{{Path: "aws/123456789012/eu-west-2", Resources: 2}},
@@ -209,7 +209,7 @@ func TestExportDriftSummary(t *testing.T) {
 	}
 
 	stdout, err := runExport(t, out, "--schema", "drift-summary")
-	if err != nil || !strings.Contains(stdout, `"schema": "infraharvest/drift-summary/v1"`) || !strings.Contains(stdout, `"aws_s3_bucket.audit"`) ||
+	if err != nil || !strings.Contains(stdout, `"schema": "arkwarden-import/drift-summary/v1"`) || !strings.Contains(stdout, `"aws_s3_bucket.audit"`) ||
 		strings.Contains(stdout, "prod-value-1") || strings.Contains(stdout, "dev-value-2") {
 		t.Fatalf("drift summary: %v\n%s", err, stdout)
 	}
@@ -217,7 +217,7 @@ func TestExportDriftSummary(t *testing.T) {
 	if err != nil || strings.Contains(stdout, "aws_s3_bucket.audit") || !strings.Contains(stdout, `"addresses": "dropped"`) {
 		t.Fatalf("--drop-addresses: %v\n%s", err, stdout)
 	}
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "an-environment-key-0123")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "an-environment-key-0123")
 	stdout, err = runExport(t, out, "--schema", "drift-summary", "--hash-ids")
 	if err != nil || strings.Contains(stdout, "aws_s3_bucket.audit") || !strings.Contains(stdout, `"addresses": "hashed"`) {
 		t.Fatalf("--hash-ids: %v\n%s", err, stdout)
@@ -236,7 +236,7 @@ func TestExportDriftSummary(t *testing.T) {
 }
 
 func TestExportOCSFInventory(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	t.Setenv("GITHUB_SERVER_URL", "")
 	t.Setenv("GITHUB_REPOSITORY", "")
 	t.Setenv("GITHUB_SHA", "")
@@ -244,7 +244,7 @@ func TestExportOCSFInventory(t *testing.T) {
 	const sha = "0123456789abcdef0123456789abcdef01234567"
 
 	stdout, err := runExport(t, out, "--schema", "ocsf-inventory", "--repo-url", "https://github.com/o/r", "--commit-sha", sha)
-	if err != nil || !strings.Contains(stdout, `"schema": "infraharvest/ocsf-inventory/v1"`) || !strings.Contains(stdout, `"class_uid": 5023`) {
+	if err != nil || !strings.Contains(stdout, `"schema": "arkwarden-import/ocsf-inventory/v1"`) || !strings.Contains(stdout, `"class_uid": 5023`) {
 		t.Fatalf("ocsf-inventory: %v\n%s", err, stdout)
 	}
 	stdout, err = runExport(t, "--schema", "ocsf-inventory", "--print-schema")
@@ -271,7 +271,7 @@ func TestExportOCSFInventory(t *testing.T) {
 // The GitHub Actions environment names the repository and the commit for
 // the OCSF inventory only, and the flags win.
 func TestExportRepoFromEnvironment(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	t.Setenv("GITHUB_SERVER_URL", "https://github.com/")
 	t.Setenv("GITHUB_REPOSITORY", "owner/infra")
 	t.Setenv("GITHUB_SHA", "0123456789abcdef0123456789abcdef01234567")
@@ -316,7 +316,7 @@ func TestExportRepoFromEnvironment(t *testing.T) {
 // --command incremental describes the import's report as an incremental
 // import, with the import's fields, and only the run document takes it.
 func TestExportIncrementalRun(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	out := writeExportReport(t)
 	stdout, err := runExport(t, out, "--schema", "run", "--command", "incremental", "--request-id", "req-1")
 	if err != nil || !strings.Contains(stdout, `"command": "incremental"`) || !strings.Contains(stdout, `"exit_code"`) || !strings.Contains(stdout, `"coverage"`) {
@@ -335,13 +335,13 @@ func TestExportIncrementalRun(t *testing.T) {
 // the repository comes from the flags or the environment as the OCSF
 // inventory's does, and the paths are hashed or left out.
 func TestExportOCSFFindings(t *testing.T) {
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "")
 	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
 	t.Setenv("GITHUB_REPOSITORY", "owner/infra")
 	t.Setenv("GITHUB_SHA", "0123456789abcdef0123456789abcdef01234567")
 	out := t.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws"}
 	r.Directories = []report.Directory{{
@@ -354,7 +354,7 @@ func TestExportOCSFFindings(t *testing.T) {
 	}
 
 	stdout, err := runExport(t, out, "--schema", "ocsf-findings")
-	for _, want := range []string{`"schema": "infraharvest/ocsf-findings/v1"`, `"class_uid": 2004`, `"title": "G6 secrets"`, `"repo_url": "https://github.com/owner/infra"`, `"path": "aws/123456789012/eu-west-2"`} {
+	for _, want := range []string{`"schema": "arkwarden-import/ocsf-findings/v1"`, `"class_uid": 2004`, `"title": "G6 secrets"`, `"repo_url": "https://github.com/owner/infra"`, `"path": "aws/123456789012/eu-west-2"`} {
 		if err != nil || !strings.Contains(stdout, want) {
 			t.Fatalf("missing %s: %v\n%s", want, err, stdout)
 		}
@@ -366,7 +366,7 @@ func TestExportOCSFFindings(t *testing.T) {
 	if err != nil || strings.Contains(stdout, `"path"`) || strings.Contains(stdout, `"uid": "aws/`) {
 		t.Errorf("--drop-addresses: %v\n%s", err, stdout)
 	}
-	t.Setenv("INFRAHARVEST_EXPORT_KEY", "0123456789abcdef-key-a")
+	t.Setenv("ARKWARDEN_IMPORT_EXPORT_KEY", "0123456789abcdef-key-a")
 	stdout, err = runExport(t, out, "--schema", "ocsf-findings", "--hash-ids")
 	if err != nil || strings.Contains(stdout, `"path": "aws/`) || !strings.Contains(stdout, `"ids_hashed": true`) {
 		t.Errorf("--hash-ids: %v\n%s", err, stdout)

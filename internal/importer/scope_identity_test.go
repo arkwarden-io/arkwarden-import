@@ -6,8 +6,8 @@ package importer
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // A run reads each scope with the identity of the environment that names

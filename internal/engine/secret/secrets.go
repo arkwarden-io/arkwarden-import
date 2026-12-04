@@ -1,10 +1,10 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package secret keeps secret values out of the configuration infraharvest
+// Package secret keeps secret values out of the configuration arkwarden-import
 // generates: it finds them, among the values Terraform marks sensitive and
 // those it writes in the open, moves them into sensitive variables, hides
-// them from the output of infraharvest's own plans, and tells whether a
+// them from the output of arkwarden-import's own plans, and tells whether a
 // file holds one. It never writes a value into the output.
 package secret
 
@@ -24,14 +24,14 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // Variable is a variable the generated configuration reads a secret value
 // from. Terraform doesn't write the values the provider marks sensitive
-// into the configuration it generates, and infraharvest moves the secrets
+// into the configuration it generates, and arkwarden-import moves the secrets
 // it finds among the others out of it (see LiteralsToVariables), so
 // the user sets the variable before planning.
 type Variable struct {
@@ -43,9 +43,9 @@ type Variable struct {
 	Type cty.Type `json:"-"`
 
 	schemaPath []string // block types and attribute name, e.g. [block password]
-	// key is the name a secret infraharvest found goes by, such as the
+	// key is the name a secret arkwarden-import found goes by, such as the
 	// environment variable API_SECRET, and value its value, which only
-	// infraharvest's own plans see (see Values); both are "" for
+	// arkwarden-import's own plans see (see Values); both are "" for
 	// values the provider marks sensitive, which Terraform doesn't show.
 	key, value string
 }
@@ -299,7 +299,7 @@ func VariablesFile(secrets []Variable, schemas *tfjson.ProviderSchemas) ([]byte,
 		b := body.AppendNewBlock("variable", []string{s.Variable}).Body()
 		why := "Terraform doesn't write secret values into the configuration it generates"
 		if s.key != "" {
-			why = "infraharvest found a secret value here and left it out of the configuration"
+			why = "arkwarden-import found a secret value here and left it out of the configuration"
 		}
 		b.SetAttributeValue("description", cty.StringVal(fmt.Sprintf("%s of %s. %s: "+secretStoreAdvice+".", s.Attribute, s.Address, why, s.Variable)))
 		ty := s.Type
@@ -498,7 +498,7 @@ func publicValue(rc *tfjson.ResourceChange) (string, bool) {
 // meets the password rules providers check before planning (Redshift's,
 // RDS's, Azure's): upper and lower case letters, a digit and a symbol, 8
 // to 41 characters, and none of / @ " ' \ or a space.
-const PlaceholderValue = "Infraharvest-Placeholder-0"
+const PlaceholderValue = "Arkwarden-Import-Placeholder-0"
 
 // Placeholders gives each secret variable without a known value (see
 // Values) a value of its type.

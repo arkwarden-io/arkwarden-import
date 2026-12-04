@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // writeListed writes an output directory of an import that listed buckets
@@ -16,7 +16,7 @@ func writeListed(t *testing.T, listings ...report.Listing) string {
 	t.Helper()
 	out := t.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws", Constraint: "~> 6.0"}
 	r.Directories = []report.Directory{{

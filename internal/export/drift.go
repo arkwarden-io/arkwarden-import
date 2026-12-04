@@ -13,8 +13,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // failRootsNotChecked is the failure code of a drift run that couldn't
@@ -44,7 +44,7 @@ type driftRead struct {
 	} `json:"changes"`
 }
 
-// readDrift reads the drift.json that infraharvest drift wrote into the
+// readDrift reads the drift.json that arkwarden-import drift wrote into the
 // output directory out, and returns it with its bytes, which name the run.
 func readDrift(out string) (*driftRead, []byte, error) {
 	content, err := os.ReadFile(filepath.Join(out, report.Dir, report.DriftJSONFile))

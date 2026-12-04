@@ -12,9 +12,9 @@ import (
 
 	goversion "github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func TestResolveAdapters(t *testing.T) {

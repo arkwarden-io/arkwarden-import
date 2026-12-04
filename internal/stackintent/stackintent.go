@@ -57,7 +57,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/convert"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // Stack is a CloudFormation stack whose template Apply carries into a root.

@@ -6,7 +6,7 @@ package importer
 import (
 	"errors"
 
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // The modes of a run are values of Options, so that what can't go
@@ -28,7 +28,7 @@ const (
 	// selection file (--all).
 	ModeAll
 	// ModeDiscover lists resources into the selection file instead of
-	// importing them (infraharvest discover).
+	// importing them (arkwarden-import discover).
 	ModeDiscover
 )
 

@@ -13,13 +13,13 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // maxOutputFile is the largest file walkOutput reads. The checks that walk
 // the output read each file whole; a file larger than this, which no root
-// infraharvest generates comes near, fails the walk rather than being
+// arkwarden-import generates comes near, fails the walk rather than being
 // skipped, as a check that skipped it would pass what it never read.
 const maxOutputFile = 512 << 20
 

@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package config reads infraharvest's configuration file. Every setting in
+// Package config reads arkwarden-import's configuration file. Every setting in
 // it is a command-line flag, which wins when given; the file adds the state
 // backend the generated roots use.
 package config
@@ -26,8 +26,8 @@ import (
 	"github.com/zclconf/go-cty/cty"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // Version is the configuration file format's version.
@@ -113,7 +113,7 @@ func Load(file string, profiles []harvest.Profile) (*File, error) {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	if f.Version != Version {
-		return nil, fmt.Errorf("%s: version %d isn't supported; this infraharvest reads version %d", file, f.Version, Version)
+		return nil, fmt.Errorf("%s: version %d isn't supported; this arkwarden-import reads version %d", file, f.Version, Version)
 	}
 	if err := f.Backend.check(); err != nil {
 		return nil, fmt.Errorf("%s: backend: %w", file, err)
@@ -161,7 +161,7 @@ func (m Module) check(dir string) (Module, error) {
 			return m, fmt.Errorf("%s: a git source takes its version from ref", m.Source)
 		}
 	case isOtherGetter(m.Source):
-		return m, fmt.Errorf("%s: use a registry module at an exact version, a git repository at a ?ref= or a directory, whose pin infraharvest can check", m.Source)
+		return m, fmt.Errorf("%s: use a registry module at an exact version, a git repository at a ?ref= or a directory, whose pin arkwarden-import can check", m.Source)
 	default:
 		if _, err := version.NewVersion(m.Version); err != nil || strings.ContainsAny(m.Version, "<>=~, ") {
 			return m, fmt.Errorf("%s: a registry module needs an exact version, not %q", m.Source, m.Version)
@@ -179,7 +179,7 @@ func isGitSource(source string) bool {
 
 // isOtherGetter reports whether a module source names another getter than
 // git's, such as s3::, gcs::, hg:: or an archive's URL, which neither a
-// version nor ?ref= pins in a way infraharvest can check.
+// version nor ?ref= pins in a way arkwarden-import can check.
 func isOtherGetter(source string) bool {
 	return !isGitSource(source) && (strings.Contains(source, "::") || strings.Contains(source, "://"))
 }
@@ -283,7 +283,7 @@ func (f *File) Apply(flags *pflag.FlagSet, provider string) error {
 				return fmt.Errorf("%q is for the command line, not a setting of the configuration file", name)
 			}
 			if flags.Lookup(name) == nil {
-				return fmt.Errorf("%q isn't a setting of infraharvest %s", name, provider)
+				return fmt.Errorf("%q isn't a setting of arkwarden-import %s", name, provider)
 			}
 			if _, replaced := section[name]; replaced && i == 1 {
 				continue
@@ -306,7 +306,7 @@ func (f *File) ApplyShared(flags *pflag.FlagSet, command string, names []string)
 	for _, provider := range slices.Sorted(maps.Keys(f.Providers)) {
 		for _, name := range slices.Sorted(maps.Keys(f.Providers[provider])) {
 			if slices.Contains(names, name) {
-				return fmt.Errorf("providers: %s: %s: infraharvest %s takes it for every provider, so set it under settings", provider, name, command)
+				return fmt.Errorf("providers: %s: %s: arkwarden-import %s takes it for every provider, so set it under settings", provider, name, command)
 			}
 		}
 	}
@@ -447,8 +447,9 @@ func gitRef(source string) string {
 	return values.Get("ref")
 }
 
-// commitSHA matches a full commit SHA, the one ref that can't move.
-var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+// commitSHA matches a full commit SHA, 40 hexadecimal digits or 64 in a SHA-256
+// repository, the one ref that can't move.
+var commitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // versionTag reports whether a ref reads as a release tag, such as v1.4.0
 // or 2.1.

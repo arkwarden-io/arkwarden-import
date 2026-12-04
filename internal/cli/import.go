@@ -6,8 +6,8 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // newImportCmd generates Terraform configuration for existing resources,
@@ -18,9 +18,9 @@ func newImportCmd() *cobra.Command {
 		Short: "Generate Terraform configuration for existing cloud resources",
 		Long: "List the existing resources of a cloud provider and generate Terraform\n" +
 			"configuration for them, with import blocks, so that Terraform or OpenTofu can\n" +
-			"take them over. Each provider is a subcommand, and infraharvest services\n" +
+			"take them over. Each provider is a subcommand, and arkwarden-import services\n" +
 			"<provider> prints the services its --services takes. Choose what to import\n" +
-			"with --all, or with a selection file infraharvest discover wrote. It never\n" +
+			"with --all, or with a selection file arkwarden-import discover wrote. It never\n" +
 			"changes your cloud or your state.",
 		SilenceUsage: true,
 	}

@@ -7,8 +7,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // Init takes the service account an environment reads its project as

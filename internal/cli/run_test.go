@@ -12,8 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 func fakeProviderCommand(run func(importer.Options) error) *cobra.Command {
@@ -32,7 +32,7 @@ func fakeProviderCommand(run func(importer.Options) error) *cobra.Command {
 
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}

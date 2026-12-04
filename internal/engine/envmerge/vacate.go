@@ -15,11 +15,11 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // variableReference matches a reference to a variable, its name the first
@@ -210,7 +210,7 @@ func parseWritable(path string) (*hclwrite.File, error) {
 // backend settings, if backend, or else in its workspace.
 func vacatedMergedReadme(envs []string, backend bool, removed []rootfile.Removal, check gate.Check) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Handed over resources\n\ninfraharvest merged this root before, for %s. Its resources, in every environment, now go to other roots of the output, which import them, so it keeps only what Terraform needs to forget them: `%s`, `%s`, and each environment's settings in `%s/<env>/`.\n", strings.Join(envs, ", "), rootfile.ProvidersFileName, rootfile.MovesFileName, hclfile.VarsDir)
+	fmt.Fprintf(&b, "# Handed over resources\n\narkwarden-import merged this root before, for %s. Its resources, in every environment, now go to other roots of the output, which import them, so it keeps only what Terraform needs to forget them: `%s`, `%s`, and each environment's settings in `%s/<env>/`.\n", strings.Join(envs, ", "), rootfile.ProvidersFileName, rootfile.MovesFileName, hclfile.VarsDir)
 	b.WriteString("\n## Next steps\n\n")
 	env := "<env>"
 	if len(envs) > 0 {

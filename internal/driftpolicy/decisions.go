@@ -17,8 +17,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // DecisionsVersion is the decisions file format's version.
@@ -34,8 +34,8 @@ const DefaultDecisionsFile = "drift.yaml"
 // Entry.Fingerprint); until then, the change is kept.
 const Undecided = "undecided"
 
-// Decisions is a decisions file: which changes infraharvest drift found
-// to accept into the code, and which to keep. infraharvest drift
+// Decisions is a decisions file: which changes arkwarden-import drift found
+// to accept into the code, and which to keep. arkwarden-import drift
 // --write-decisions writes one entry per change; people review and edit
 // it, and drift --decisions applies it.
 type Decisions struct {
@@ -159,7 +159,7 @@ type Entry struct {
 	Fingerprint string `yaml:"fingerprint"`
 	// Decision is accept, keep or undecided.
 	Decision string `yaml:"decision"`
-	// Note is for people; infraharvest keeps it.
+	// Note is for people; arkwarden-import keeps it.
 	Note string `yaml:"note,omitempty"`
 }
 
@@ -193,7 +193,7 @@ func ParseDecisions(path string, content []byte) (*Decisions, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if f.Version != DecisionsVersion {
-		return nil, fmt.Errorf("%s: version %d isn't supported; this infraharvest reads version %d", path, f.Version, DecisionsVersion)
+		return nil, fmt.Errorf("%s: version %d isn't supported; this arkwarden-import reads version %d", path, f.Version, DecisionsVersion)
 	}
 	switch f.Defaults.Decision {
 	case "", report.DriftAccept, report.DriftKeep:
@@ -332,14 +332,14 @@ func (f *Decisions) Merge(changes []report.DriftChange, checked func(root string
 }
 
 // decisionsHeader explains a decisions file to the people who edit it.
-const decisionsHeader = `# infraharvest drift decisions: which changes in the cloud to take into the code.
+const decisionsHeader = `# arkwarden-import drift decisions: which changes in the cloud to take into the code.
 #
-# infraharvest drift --write-decisions wrote one entry per change the next
+# arkwarden-import drift --write-decisions wrote one entry per change the next
 # apply would revert. Set decision to accept to write the cloud's value into
 # the code, or to keep to keep the code's, which the next apply puts back.
 # Then run:
 #
-#   infraharvest drift <output-directory> --decisions <this file>
+#   arkwarden-import drift <output-directory> --decisions <this file>
 #
 # An undecided change follows the rules (the last matching one decides) and
 # then the defaults (keep, unless they say accept). Rules match attribute,

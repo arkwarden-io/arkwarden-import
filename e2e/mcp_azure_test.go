@@ -13,9 +13,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // TestAzureMCP drives the MCP server's discover and import tools on the
@@ -49,7 +49,7 @@ func TestAzureMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ip := selectionEntry(t, f, "azurerm_public_ip", "/infraharvest-e2e-app")
+	ip := selectionEntry(t, f, "azurerm_public_ip", "/arkwarden-import-e2e-app")
 	f.Resources[ip].Include = false
 	if err := f.Save(selectionFile); err != nil {
 		t.Fatal(err)

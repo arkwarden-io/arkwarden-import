@@ -15,13 +15,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
 )
 
 // mcpSession returns a client session with the MCP server, whose files
-// stay under root, and which runs and checks infraharvest in this process,
+// stay under root, and which runs and checks arkwarden-import in this process,
 // with the engine at execPath; elicit answers its requests for the user's
 // confirmation.
 func mcpSession(ctx context.Context, t *testing.T, root, execPath string, elicit func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error)) *mcp.ClientSession {
@@ -45,7 +45,7 @@ func mcpSession(ctx context.Context, t *testing.T, root, execPath string, elicit
 		cmd.SetOut(&stdout)
 		cmd.SetErr(&stderr)
 		err := cmd.ExecuteContext(ctx)
-		t.Logf("infraharvest %s: exit %d, %v\n%s", strings.Join(args, " "), importer.ExitCode(err), err, stderr.String())
+		t.Logf("arkwarden-import %s: exit %d, %v\n%s", strings.Join(args, " "), importer.ExitCode(err), err, stderr.String())
 		return stdout.Bytes(), stderr.Bytes(), importer.ExitCode(err), nil
 	}
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()

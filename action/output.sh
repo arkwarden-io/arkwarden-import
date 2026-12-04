@@ -27,7 +27,7 @@ multiline_output() {
       return 1
     fi
   done
-  delimiter="INFRAHARVEST_$(random_token)"
+  delimiter="ARKWARDEN_IMPORT_$(random_token)"
   {
     printf '%s<<%s\n' "$name" "$delimiter"
     if (($# > 0)); then printf '%s\n' "$@"; fi
@@ -38,7 +38,7 @@ multiline_output() {
 # linked <path>: whether path, or a directory it is in, is a symbolic link,
 # below the working directory, the repository the job checked out: one the
 # repository commits, such as out/_reports/report.md to /proc/self/environ or
-# out to a directory of the runner's, would lead what infraharvest writes,
+# out to a directory of the runner's, would lead what arkwarden-import writes,
 # and what the action reads into the job summary, the pull request or a
 # commit, elsewhere. A path outside the working directory, such as one
 # under $RUNNER_TEMP, is the workflow's, not the repository's: it isn't
@@ -58,7 +58,7 @@ linked() {
   return 1
 }
 
-# short_hash_key <key>: whether key has fewer bytes than infraharvest export
+# short_hash_key <key>: whether key has fewer bytes than arkwarden-import export
 # takes as a hash key (minKeyLength in internal/export/redact.go), after the
 # ASCII white space around it is trimmed. ReadKey also trims Unicode spaces
 # such as U+00A0, so a key padded with those passes here and is refused by
@@ -78,7 +78,7 @@ random_token() {
 
 # annotation <error|warning|notice> <message>: the annotation, with the
 # message's % and line breaks escaped as workflow commands take them. A
-# message can carry what infraharvest, git or an input said, and a line
+# message can carry what arkwarden-import, git or an input said, and a line
 # break in it would start a line of its own, which the runner would take
 # for a command, such as one that sets an output.
 annotation() {
@@ -94,7 +94,7 @@ annotation() {
 # an environment variable or a mask. commands_on's token is random, so
 # nothing printed can turn commands on again; annotations wait until it.
 commands_off() {
-  commands_token="INFRAHARVEST_$(random_token)"
+  commands_token="ARKWARDEN_IMPORT_$(random_token)"
   printf '::stop-commands::%s\n' "$commands_token"
 }
 commands_on() {

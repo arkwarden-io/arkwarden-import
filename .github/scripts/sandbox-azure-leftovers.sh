@@ -9,7 +9,7 @@
 #
 #   - Every resource in the estate's resource group, which holds nothing
 #     between runs.
-#   - Every resource tagged infraharvest-sandbox elsewhere in the
+#   - Every resource tagged arkwarden-import-sandbox elsewhere in the
 #     subscription that the fixture identity can read. It can create
 #     nothing outside its group, so this finds nothing unless the group
 #     was changed, or someone else tagged something.
@@ -34,7 +34,7 @@ lower=$(tr '[:upper:]' '[:lower:]' <<< "$group")
 
 # One assignment each, so that a failed listing stops the script.
 resources=$(az resource list "${sub[@]}" -g "$group" --query '[].[resourceGroup, type, name]' -o tsv)
-elsewhere=$(az resource list "${sub[@]}" --tag infraharvest-sandbox \
+elsewhere=$(az resource list "${sub[@]}" --tag arkwarden-import-sandbox \
   --query "[?to_string(resourceGroup) != '$group' && to_string(resourceGroup) != '$lower'].[resourceGroup, type, name]" -o tsv)
 locks=$(az lock list "${sub[@]}" -g "$group" --query "[?starts_with(name, 'ih-sbx-')].['$group', type, name]" -o tsv)
 assignments=$(az role assignment list "${sub[@]}" --scope "$scope" \

@@ -6,7 +6,7 @@ package export
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/secretdetect/parity"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect/parity"
 )
 
 // redacting adapts a redactor to what the parity corpus takes.

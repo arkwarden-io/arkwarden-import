@@ -98,9 +98,9 @@ type Profile struct {
 	// each environment's account and region.
 	Merge Merge
 	// Backend is the Terraform backend that keeps state in the provider's
-	// cloud, which roots infraharvest generates may have (see
+	// cloud, which roots arkwarden-import generates may have (see
 	// config.Backend), such as AWS's s3; nil for none. Drift reads the
-	// state of the backends of the providers infraharvest is built with.
+	// state of the backends of the providers arkwarden-import is built with.
 	Backend *Backend
 }
 
@@ -108,7 +108,7 @@ type Profile struct {
 type Backend struct {
 	// Type is the backend's type, such as s3.
 	Type string
-	// Settings are the settings infraharvest configures it with, in its
+	// Settings are the settings arkwarden-import configures it with, in its
 	// block and in an environment's backend settings, such as bucket and
 	// key: what the MCP server's drift tools run it with.
 	Settings []string

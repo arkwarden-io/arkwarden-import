@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // testEnvRoot returns environment env's root of generated, with tokens,
@@ -177,40 +177,40 @@ func TestMatchResources(t *testing.T) {
 		},
 		{
 			name: "by import ID, labelled main in one environment",
-			dev:  `resource "aws_iam_role" "main" { name = "infraharvest-readonly" }`,
+			dev:  `resource "aws_iam_role" "main" { name = "arkwarden-import-readonly" }`,
 			prod: `resource "aws_iam_role" "alerts" { name = "alerts" }
-resource "aws_iam_role" "infraharvest_readonly" { name = "infraharvest-readonly" }`,
-			devIDs:  map[string]string{"aws_iam_role.main": "infraharvest-readonly"},
-			prodIDs: map[string]string{"aws_iam_role.alerts": "alerts", "aws_iam_role.infraharvest_readonly": "infraharvest-readonly"},
+resource "aws_iam_role" "arkwarden_import_readonly" { name = "arkwarden-import-readonly" }`,
+			devIDs:  map[string]string{"aws_iam_role.main": "arkwarden-import-readonly"},
+			prodIDs: map[string]string{"aws_iam_role.alerts": "alerts", "aws_iam_role.arkwarden_import_readonly": "arkwarden-import-readonly"},
 			want: []string{
 				"aws_iam_role.alerts none prod=aws_iam_role.alerts",
-				"aws_iam_role.main id dev=aws_iam_role.main prod=aws_iam_role.infraharvest_readonly",
+				"aws_iam_role.main id dev=aws_iam_role.main prod=aws_iam_role.arkwarden_import_readonly",
 			},
 		},
 		{
 			name: "module calls by the import IDs of the resources in them",
 			dev: `module "iam_role" {
   source = "terraform-aws-modules/iam/aws//modules/iam-role"
-  name   = "infraharvest-readonly"
+  name   = "arkwarden-import-readonly"
 }`,
 			prod: `module "alerts" {
   source = "terraform-aws-modules/iam/aws//modules/iam-role"
   name   = "alerts"
 }
 
-module "infraharvest_readonly" {
+module "arkwarden_import_readonly" {
   source = "terraform-aws-modules/iam/aws//modules/iam-role"
-  name   = "infraharvest-readonly"
+  name   = "arkwarden-import-readonly"
 }`,
-			devIDs: map[string]string{"module.iam_role.aws_iam_role.this[0]": "infraharvest-readonly"},
+			devIDs: map[string]string{"module.iam_role.aws_iam_role.this[0]": "arkwarden-import-readonly"},
 			prodIDs: map[string]string{
 				"module.alerts.aws_iam_role.this[0]":                                  "alerts",
 				`module.alerts.aws_iam_role_policy_attachment.this["ReadOnlyAccess"]`: "alerts/arn:aws:iam::aws:policy/ReadOnlyAccess",
-				"module.infraharvest_readonly.aws_iam_role.this[0]":                   "infraharvest-readonly",
+				"module.arkwarden_import_readonly.aws_iam_role.this[0]":               "arkwarden-import-readonly",
 			},
 			want: []string{
 				"module.alerts none prod=module.alerts",
-				"module.iam_role id dev=module.iam_role prod=module.infraharvest_readonly",
+				"module.iam_role id dev=module.iam_role prod=module.arkwarden_import_readonly",
 			},
 		},
 		{

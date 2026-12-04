@@ -2,7 +2,7 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Writes the repository's NOTICE to standard output: infraharvest's licence,
+# Writes the repository's NOTICE to standard output: arkwarden-import's licence,
 # and for each provider's gzipped schema metadata in <dir>
 # (<provider>.json.gz), the MPL-2.0 work it was read from, at the release
 # the file records, and where that work's source is, as MPL-2.0 section 3.2
@@ -25,10 +25,10 @@ if [[ -z "$opa" ]]; then
 fi
 
 cat <<'EOF'
-infraharvest
+arkwarden-import
 Copyright 2026 Gabriel Ignat
 
-infraharvest is licensed under the GNU Affero General Public License,
+arkwarden-import is licensed under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only): see LICENSE.
 
 It embeds data read out of the following works, which are licensed under
@@ -36,7 +36,7 @@ the Mozilla Public License, version 2.0 (MPL-2.0): see LICENSES/MPL-2.0.txt
 or https://mozilla.org/MPL/2.0/. The data is the arguments' defaults and
 the constraints between them that each provider's resource schemas
 declare, at the release named, and it stays under MPL-2.0; the rest of
-infraharvest is a larger work under AGPL-3.0-only (MPL-2.0 section 3.3).
+arkwarden-import is a larger work under AGPL-3.0-only (MPL-2.0 section 3.3).
 EOF
 for path in "$dir"/*.json.gz; do
   provider=$(basename "$path" .json.gz)
@@ -51,13 +51,13 @@ done
 cat <<'EOF'
 
 These files are the data's Source Code Form, one resource type to a line,
-gzipped: `gzip -dc <file>` reads one. They are in infraharvest's source at
+gzipped: `gzip -dc <file>` reads one. They are in arkwarden-import's source at
 the same release, at the paths above.
 
 It also embeds the following file of the Open Policy Agent (OPA), which is
 licensed under the Apache License, version 2.0 (Apache-2.0): see
 LICENSES/Apache-2.0.txt or https://www.apache.org/licenses/LICENSE-2.0.
-It lists OPA's built-in functions, keywords and features, and infraharvest
+It lists OPA's built-in functions, keywords and features, and arkwarden-import
 gives conftest those of them it lets policies use; the file is unchanged
 and stays under Apache-2.0.
 

@@ -14,7 +14,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 )
 
 // Run is the state of one run: its limiter and the values kept for it.

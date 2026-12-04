@@ -25,7 +25,7 @@ import (
 // terraform providers schema -json writes them (schemas.json), and the
 // versions they are of, as terraform version -json writes them
 // (versions.json). The test workflow's catalogue-schemas job sets it.
-const providerSchemasEnv = "INFRAHARVEST_PROVIDER_SCHEMAS"
+const providerSchemasEnv = "ARKWARDEN_IMPORT_PROVIDER_SCHEMAS"
 
 // Every type, argument and nested block the built-in catalogue names is in
 // the schema of the provider's newest release, the one generated roots

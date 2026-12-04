@@ -16,7 +16,7 @@ import (
 )
 
 // providerPrefixes start the names of the resource types and data sources
-// of the providers infraharvest imports with.
+// of the providers arkwarden-import imports with.
 var providerPrefixes = []string{"aws_", "azurerm_", "azapi_", "azuread_", "google_"}
 
 // cloudBackendNames are the types of Terraform's backends that keep state

@@ -15,7 +15,7 @@ import (
 
 // queryResourceGroup is the resource group testdata/azure-query creates
 // its resources in, which no other test uses.
-const queryResourceGroup = "infraharvest-e2e-query"
+const queryResourceGroup = "arkwarden-import-e2e-query"
 
 // TestAzureQuery creates an application security group in floci-az
 // (testdata/azure-query) and takes it through the query service, which
@@ -48,7 +48,7 @@ func TestAzureQuery(t *testing.T) {
 		command:  "azure",
 		scope:    []string{"--resource-group=" + queryResourceGroup},
 		typ:      "azurerm_application_security_group",
-		identity: map[string]string{"resource_group_name": queryResourceGroup, "name": "infraharvest-e2e-query-web"},
+		identity: map[string]string{"resource_group_name": queryResourceGroup, "name": "arkwarden-import-e2e-query-web"},
 		file:     "network.tf",
 		plugins:  plugins,
 	})

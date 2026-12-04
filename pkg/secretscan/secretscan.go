@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package secretscan tells secrets from other text, and keeps them out of
-// what is written about a cloud estate. It is the part of infraharvest's
+// what is written about a cloud estate. It is the part of arkwarden-import's
 // secret handling that tools reading or reporting infrastructure need: the
 // detectors that say whether a name or a value is a secret, the filter
 // that drops secret and unwanted tags from a resource's tags, and the
-// keyed hash that replaces IDs and names (infraharvest export --hash-ids),
-// so that the same key gives the same hash in infraharvest and in a tool
+// keyed hash that replaces IDs and names (arkwarden-import export --hash-ids),
+// so that the same key gives the same hash in arkwarden-import and in a tool
 // that imports this package.
 //
 // # Promises
@@ -17,20 +17,20 @@
 // credential format, never forget one. Hashes never change: the same key
 // and value give the same hash, so a hash stays valid across versions.
 //
-// The package imports no other infraharvest package that links the
+// The package imports no other arkwarden-import package that links the
 // engine, Terraform or a cloud SDK, and no module outside the standard
-// library. Until infraharvest's first tagged release, everything in
+// library. Until arkwarden-import's first tagged release, everything in
 // pkg/ is unstable.
 //
 // # Licence
 //
-// Like the rest of infraharvest it is AGPL-3.0-only. A product that is not
-// licensed under the AGPL needs infraharvest's commercial licence to
+// Like the rest of arkwarden-import it is AGPL-3.0-only. A product that is not
+// licensed under the AGPL needs arkwarden-import's commercial licence to
 // import it (see the licensing section of the README).
 package secretscan
 
 import (
-	"github.com/IgnatG/infraharvest/internal/secretdetect"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // IsSecretName reports whether key names a secret, such as API_SECRET,
@@ -54,7 +54,7 @@ func CredentialFormat(value string) string {
 // like it holds a secret: the key names one (see IsSecretName), the key or
 // the value has the format of a credential (see CredentialFormat), or the
 // value looks random enough to be a key or a token under a key someone
-// chose. It is what infraharvest export uses to drop a tag from an
+// chose. It is what arkwarden-import export uses to drop a tag from an
 // inventory.
 func LooksSecret(key, value string) bool {
 	return secretdetect.IsName(key) || secretdetect.CredentialFormat(key) != "" || secretdetect.Reason(key, value, true) != ""

@@ -21,7 +21,7 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "assets" {
-  bucket = "infraharvest-e2e-curated-moves-assets"
+  bucket = "arkwarden-import-e2e-curated-moves-assets"
 }
 
 resource "aws_s3_bucket_versioning" "assets" {
@@ -32,7 +32,7 @@ resource "aws_s3_bucket_versioning" "assets" {
 }
 
 resource "aws_s3_bucket" "backups" {
-  bucket = "infraharvest-e2e-curated-moves-backups"
+  bucket = "arkwarden-import-e2e-curated-moves-backups"
 }
 
 resource "aws_s3_bucket_versioning" "backups" {

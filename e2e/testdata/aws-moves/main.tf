@@ -22,7 +22,7 @@ provider "aws" {
 
 variable "renamed_name" {
   type    = string
-  default = "infraharvest-e2e-moves-before"
+  default = "arkwarden-import-e2e-moves-before"
 }
 
 variable "handed_env" {
@@ -31,18 +31,18 @@ variable "handed_env" {
 }
 
 resource "aws_sqs_queue" "renamed" {
-  name = "infraharvest-e2e-moves-renamed"
+  name = "arkwarden-import-e2e-moves-renamed"
   tags = { Name = var.renamed_name, Env = "dev" }
 }
 
 resource "aws_sqs_queue" "handed" {
-  name = "infraharvest-e2e-moves-handed"
+  name = "arkwarden-import-e2e-moves-handed"
   tags = { Env = var.handed_env }
 }
 
 # A queue that stays as it is, so that the root keeps more than one queue
 # and labels them by name, and keeps its address.
 resource "aws_sqs_queue" "kept" {
-  name = "infraharvest-e2e-moves-kept"
+  name = "arkwarden-import-e2e-moves-kept"
   tags = { Env = "dev" }
 }

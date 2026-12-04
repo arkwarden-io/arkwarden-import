@@ -23,13 +23,13 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/run"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // maxPlanRounds bounds how often Generate plans again after repairing the
@@ -717,7 +717,7 @@ func unresolved(command, dir string, diags []tfjson.Diagnostic) (map[string][]tf
 
 // useVariables makes the secret attributes in generated.tf read from
 // sensitive variables, declared in variables.tf with those of literal (the
-// secrets infraharvest found in the configuration, which read from
+// secrets arkwarden-import found in the configuration, which read from
 // variables already), named other than the variables in taken, and
 // validates the result. It leaves out resources that still don't validate,
 // adding them to rejections and out. It returns literal's variables first.

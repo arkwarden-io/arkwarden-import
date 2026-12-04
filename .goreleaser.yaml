@@ -6,52 +6,52 @@
 # each compiling only that cloud's SDK (`-tags minimal,<cloud>`, which is
 # 31 to 58 MB where all three together are 225 MB), for Linux, macOS and
 # Windows on amd64 and arm64. Each cloud has its own archives and container
-# image; inside them the command is still `infraharvest`. One checksum file
+# image; inside them the command is still `arkwarden-import`. One checksum file
 # for all the archives, signed with cosign (keyless, from GitHub Actions),
 # SBOMs, and the images. There is no build with every cloud: `make
 # build-all` makes one for development.
 version: 2
-project_name: infraharvest
+project_name: arkwarden-import
 
 builds:
-  - id: infraharvest-aws
+  - id: arkwarden-import-aws
     main: .
-    binary: infraharvest
+    binary: arkwarden-import
     tags: [minimal, aws]
     env:
       - CGO_ENABLED=0
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/IgnatG/infraharvest/internal/version.Version=v{{ .Version }}
+      - -s -w -X github.com/arkwarden-io/arkwarden-import/internal/version.Version=v{{ .Version }}
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     # Reproducible: the same commit gives the same binaries.
     mod_timestamp: "{{ .CommitTimestamp }}"
-  - id: infraharvest-azure
+  - id: arkwarden-import-azure
     main: .
-    binary: infraharvest
+    binary: arkwarden-import
     tags: [minimal, azure]
     env:
       - CGO_ENABLED=0
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/IgnatG/infraharvest/internal/version.Version=v{{ .Version }}
+      - -s -w -X github.com/arkwarden-io/arkwarden-import/internal/version.Version=v{{ .Version }}
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     # Reproducible: the same commit gives the same binaries.
     mod_timestamp: "{{ .CommitTimestamp }}"
-  - id: infraharvest-google
+  - id: arkwarden-import-google
     main: .
-    binary: infraharvest
+    binary: arkwarden-import
     tags: [minimal, google]
     env:
       - CGO_ENABLED=0
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/IgnatG/infraharvest/internal/version.Version=v{{ .Version }}
+      - -s -w -X github.com/arkwarden-io/arkwarden-import/internal/version.Version=v{{ .Version }}
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     # Reproducible: the same commit gives the same binaries.
@@ -64,7 +64,7 @@ builds:
 # Apache-2.0 section 4 asks it to carry.
 archives:
   - id: aws
-    ids: [infraharvest-aws]
+    ids: [arkwarden-import-aws]
     formats: [tar.gz]
     format_overrides:
       - goos: windows
@@ -77,7 +77,7 @@ archives:
       - LICENSES/Apache-2.0.txt
       - README.md
   - id: azure
-    ids: [infraharvest-azure]
+    ids: [arkwarden-import-azure]
     formats: [tar.gz]
     format_overrides:
       - goos: windows
@@ -90,7 +90,7 @@ archives:
       - LICENSES/Apache-2.0.txt
       - README.md
   - id: google
-    ids: [infraharvest-google]
+    ids: [arkwarden-import-google]
     formats: [tar.gz]
     format_overrides:
       - goos: windows
@@ -128,9 +128,9 @@ signs:
 # the cloud (CLOUD).
 dockers_v2:
   - id: aws
-    ids: [infraharvest-aws]
+    ids: [arkwarden-import-aws]
     images:
-      - ghcr.io/ignatg/infraharvest
+      - ghcr.io/arkwarden-io/arkwarden-import
     tags:
       - "v{{ .Version }}-aws"
       - "{{ if not .Prerelease }}latest-aws{{ end }}"
@@ -152,9 +152,9 @@ dockers_v2:
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
   - id: azure
-    ids: [infraharvest-azure]
+    ids: [arkwarden-import-azure]
     images:
-      - ghcr.io/ignatg/infraharvest
+      - ghcr.io/arkwarden-io/arkwarden-import
     tags:
       - "v{{ .Version }}-azure"
       - "{{ if not .Prerelease }}latest-azure{{ end }}"
@@ -176,9 +176,9 @@ dockers_v2:
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
   - id: google
-    ids: [infraharvest-google]
+    ids: [arkwarden-import-google]
     images:
-      - ghcr.io/ignatg/infraharvest
+      - ghcr.io/arkwarden-io/arkwarden-import
     tags:
       - "v{{ .Version }}-google"
       - "{{ if not .Prerelease }}latest-google{{ end }}"
@@ -205,7 +205,7 @@ docker_signs:
 
 release:
   prerelease: auto
-  # What programs that drive infraharvest read, beside the archives: the JSON
+  # What programs that drive arkwarden-import read, beside the archives: the JSON
   # Schemas of its documents (schemas/), and the command-line contract, the
   # golden file of its commands and flags, as contract.json. The wrappers
   # (Python and npm) generate their types and options from them, so they are
@@ -225,15 +225,15 @@ release:
   footer: |
     ## Install
 
-    Each cloud has its own archives and image: `aws`, `azure` or `google`. The command inside is `infraharvest` in all of them.
+    Each cloud has its own archives and image: `aws`, `azure` or `google`. The command inside is `arkwarden-import` in all of them.
 
     ```sh
-    curl -fsSL https://raw.githubusercontent.com/IgnatG/infraharvest/main/install.sh | INFRAHARVEST_CLOUD=aws INFRAHARVEST_VERSION={{ .Tag }} sh
-    docker pull ghcr.io/ignatg/infraharvest:{{ .Tag }}-aws
-    go install -tags minimal,aws github.com/IgnatG/infraharvest@{{ .Tag }}
+    curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION={{ .Tag }} sh
+    docker pull ghcr.io/arkwarden-io/arkwarden-import:{{ .Tag }}-aws
+    go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@{{ .Tag }}
     ```
 
-    The install script verifies the release's signature with cosign, which cloud shells don't include: see [Install](https://ignatg.github.io/infraharvest/install/) for how to add it there, and for the other ways to install.
+    The install script verifies the release's signature with cosign, which cloud shells don't include: see [Install](https://arkwarden-io.github.io/arkwarden-import/install/) for how to add it there, and for the other ways to install.
 
     ## Verify
 
@@ -241,13 +241,13 @@ release:
 
     ```sh
     cosign verify-blob \
-      --certificate-identity "https://github.com/IgnatG/infraharvest/.github/workflows/release.yml@refs/heads/main" \
+      --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-      --bundle infraharvest_{{ .Version }}_SHA256SUMS.sigstore.json infraharvest_{{ .Version }}_SHA256SUMS
-    sha256sum --check --ignore-missing infraharvest_{{ .Version }}_SHA256SUMS
+      --bundle arkwarden-import_{{ .Version }}_SHA256SUMS.sigstore.json arkwarden-import_{{ .Version }}_SHA256SUMS
+    sha256sum --check --ignore-missing arkwarden-import_{{ .Version }}_SHA256SUMS
 
-    cosign verify ghcr.io/ignatg/infraharvest:{{ .Tag }}-aws \
-      --certificate-identity "https://github.com/IgnatG/infraharvest/.github/workflows/release.yml@refs/heads/main" \
+    cosign verify ghcr.io/arkwarden-io/arkwarden-import:{{ .Tag }}-aws \
+      --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com
     ```
 

@@ -21,10 +21,10 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // fakePlan is what one fake plan reports: diagnostics, or err for a failure
@@ -82,7 +82,7 @@ func (f *fakeTerraform) PlanJSON(_ context.Context, w io.Writer, opts ...tfexec.
 		// the test set, where secret.Values keeps it:
 		// tfexec.VarFileOption keeps its path unexported.
 		if _, ok := opt.(*tfexec.VarFileOption); ok && f.secretsTemp != "" {
-			paths, err := filepath.Glob(filepath.Join(f.secretsTemp, "infraharvest-secrets-*", "secrets.tfvars.json"))
+			paths, err := filepath.Glob(filepath.Join(f.secretsTemp, "arkwarden-import-secrets-*", "secrets.tfvars.json"))
 			if err != nil {
 				return false, err
 			}

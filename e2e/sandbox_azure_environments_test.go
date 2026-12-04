@@ -19,9 +19,9 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // azureSlot is one sandbox subscription, as its bootstrap
@@ -51,7 +51,7 @@ type azureSlot struct {
 //     second subscription adds it into the merged root as prod's, merging
 //     dev again from its kept root, unplanned; each environment's
 //     workspace plan changes nothing, prod importing the group alone.
-//  3. infraharvest verify --environment passes for each environment.
+//  3. arkwarden-import verify --environment passes for each environment.
 //  4. prd's owner tag changes out of band: drift --environment=prod
 //     reports it, kept, and drift --environment=dev finds nothing.
 //
@@ -131,7 +131,7 @@ environments:
 			"--all",
 		}, more...))
 		if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK {
-			t.Fatalf("%s: infraharvest import azure: %v", what, err)
+			t.Fatalf("%s: arkwarden-import import azure: %v", what, err)
 		}
 		coverage := readCoverage(t, s.out)
 		checkNoAuthorizationErrors(t, logged.String(), coverage, azureAuthorizationErrors)

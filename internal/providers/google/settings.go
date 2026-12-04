@@ -8,7 +8,7 @@ import (
 
 	"google.golang.org/api/compute/v1"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // listerSettings are the settings Provider.Lister passes each lister (see

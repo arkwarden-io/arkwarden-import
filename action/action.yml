@@ -1,14 +1,14 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-name: infraharvest
+name: arkwarden-import
 description: Generate Terraform configuration that plans with no changes for existing cloud resources, find what changed in the cloud since it was applied, and summarise both.
 author: Gabriel Ignat
 branding:
   icon: download-cloud
   color: green
 
-# The action installs a release of infraharvest, verifies its signature and
+# The action installs a release of arkwarden-import, verifies its signature and
 # checksum, and runs a drift check, an import, or both: drift first, on the
 # code the repository has, then the import. Or it runs discover, which lists
 # the cloud into a selection file, or verify, which checks the roots the
@@ -17,14 +17,14 @@ branding:
 # aws-actions/configure-aws-credentials with OIDC: the action never needs
 # cloud secrets. It reads the cloud (and, for drift, the state) and writes
 # files; it never changes your cloud or your state. With diagram, it also downloads the
-# Terragram CLI, to draw the import's graph in the job summary and the pull
+# Arkwarden Diagram CLI, to draw the import's graph in the job summary and the pull
 # request.
 inputs:
   version:
-    description: The infraharvest release to install, such as v0.1.0.
+    description: The arkwarden-import release to install, such as v0.1.0.
     required: false
   binary:
-    description: An infraharvest binary to run instead of installing a release.
+    description: An arkwarden-import binary to run instead of installing a release.
     required: false
   token:
     description: Token to download the release with.
@@ -33,10 +33,10 @@ inputs:
     description: Import resources (true), or only check drift, discover or verify (false, with drift, discover or verify set).
     default: "true"
   discover:
-    description: Run infraharvest discover, which lists resources into the selection file (selection), with provider, services, regions, config and args, instead of importing. It writes nothing else but the inventory it saves in the out directory, for the control plane. With pull-request or commit, the selection file is all that is opened as a pull request or committed, for review (the out directory and its inventory stay out). Needs import false; not with verify, drift or sign-evidence.
+    description: Run arkwarden-import discover, which lists resources into the selection file (selection), with provider, services, regions, config and args, instead of importing. It writes nothing else but the inventory it saves in the out directory, for the control plane. With pull-request or commit, the selection file is all that is opened as a pull request or committed, for review (the out directory and its inventory stay out). Needs import false; not with verify, drift or sign-evidence.
     default: "false"
   verify:
-    description: Run infraharvest verify, which checks the roots in the out directory again, with config and engine, instead of importing. The roots must be in the repository already. Needs import false; not with discover, drift, pull-request, commit or sign-evidence.
+    description: Run arkwarden-import verify, which checks the roots in the out directory again, with config and engine, instead of importing. The roots must be in the repository already. Needs import false; not with discover, drift, pull-request, commit or sign-evidence.
     default: "false"
   provider:
     description: The provider command, aws, azure or google. Required when importing or discovering, and when installing a release (no binary), which has one build per cloud, to choose the build to install, also for a drift-only or verify run.
@@ -48,7 +48,7 @@ inputs:
     description: Regions to import, comma-separated.
     required: false
   selection:
-    description: Selection file saying which resources to import (from infraharvest discover). Without one, the default selection is imported (--all). With discover, the file to write, selection.yaml without it; one that is there keeps the decisions in it.
+    description: Selection file saying which resources to import (from arkwarden-import discover). Without one, the default selection is imported (--all). With discover, the file to write, selection.yaml without it; one that is there keeps the decisions in it.
     required: false
   engine:
     description: terraform or tofu. Unset, the import, drift and verify use what the configuration file sets, or terraform.
@@ -57,7 +57,7 @@ inputs:
     description: Directory to write the configuration and the report to.
     default: infrastructure
   config:
-    description: infraharvest configuration file (--config), for example with the state backend. Drift takes its settings engine, terraform-path, engine-timeout, engine-parallelism and catalogue, and verify those and policy.
+    description: arkwarden-import configuration file (--config), for example with the state backend. Drift takes its settings engine, terraform-path, engine-timeout, engine-parallelism and catalogue, and verify those and policy.
     required: false
   incremental:
     description: Add what is new to the roots already in the out directory (--incremental), after the blocks of the file of their type, instead of failing on them. A root's resources are found from its import blocks, and from managed-state.
@@ -72,13 +72,13 @@ inputs:
     description: Succeed when some resources couldn't be imported (exit code 3), keeping the rest.
     default: "false"
   drift:
-    description: Before importing, check the roots in the out directory for what changed in the cloud since they were applied (infraharvest drift). off, report (find the changes and write the decisions file, without changing the code) or accept (write the changes drift-decisions or drift-accept accept into the code).
+    description: Before importing, check the roots in the out directory for what changed in the cloud since they were applied (arkwarden-import drift). off, report (find the changes and write the decisions file, without changing the code) or accept (write the changes drift-decisions or drift-accept accept into the code).
     default: "off"
   drift-decisions:
     description: The decisions file (drift.yaml). With drift report, the file to write this run's changes into, merged with what it has, without applying it (--write-decisions=<file>). With drift accept, the file to decide the changes by (--decisions), written again with this run's changes (--write-decisions). Without one, the decisions file is drift.yaml in the out directory.
     required: false
   drift-accept:
-    description: 'With drift accept, rules for the changes to accept, one a line, which infraharvest drift reads as --rules takes them: accept or keep, then a rule as --accept takes it, such as accept attribute=tags.* or keep type=aws_security_group; a rule alone, such as all, is accepted, and lines starting with # are skipped. The last rule that matches a change decides.'
+    description: 'With drift accept, rules for the changes to accept, one a line, which arkwarden-import drift reads as --rules takes them: accept or keep, then a rule as --accept takes it, such as accept attribute=tags.* or keep type=aws_security_group; a rule alone, such as all, is accepted, and lines starting with # are skipped. The last rule that matches a change decides.'
     required: false
   environment:
     description: For roots environments share (environments in the configuration file), the environment to check drift as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials, as when one account holds them all. Without it, drift fails on roots that more than one environment shares.
@@ -87,7 +87,7 @@ inputs:
     description: Open or update a pull request with the generated configuration, with the report as its body. With discover, the pull request has the selection file only, with a count of its entries as its body, for review before the import.
     default: "false"
   pull-request-branch:
-    description: Branch for the pull request. Default infraharvest/import, infraharvest/drift when only checking drift, or infraharvest/discover with discover.
+    description: Branch for the pull request. Default arkwarden-import/import, arkwarden-import/drift when only checking drift, or arkwarden-import/discover with discover.
     required: false
   pull-request-token:
     description: Token to push the branch and open the pull request with, and to push with commit. GitHub starts no workflows for a pull request or a push the default github.token makes, so checks never run on it; pass a GitHub App token (actions/create-github-app-token) or a fine-grained personal access token for them to run.
@@ -99,13 +99,13 @@ inputs:
     description: With commit, the branch to push to. Default the branch checked out; a detached checkout, such as a pull request's, needs one. The push never forces, so it fails when the branch has commits the checkout doesn't have.
     required: false
   control-plane-url:
-    description: Send the metadata of the run (infraharvest export's documents, nothing else) to a hosted control plane at this URL, as the README says. The job's OIDC token is traded at <url>/api/v1/session for a run token, which every upload carries. https only (http for localhost). Needs id-token write permission. Empty, nothing is sent.
+    description: Send the metadata of the run (arkwarden-import export's documents, nothing else) to a hosted control plane at this URL, as the README says. The job's OIDC token is traded at <url>/api/v1/session for a run token, which every upload carries. https only (http for localhost). Needs id-token write permission. Empty, nothing is sent.
     default: ""
   control-plane-token:
-    description: With control-plane-url, a token the control plane issued (such as an organisation token, iwvr_..., with the report:write scope), sent as the bearer token of every upload in place of a session opened with the job's OIDC token. For a repository whose control plane can't vouch for it through a GitHub App. Pass a secret, such as secrets.INFRAWEAVER_API_TOKEN; with it, the job needs no id-token write permission for the upload.
+    description: With control-plane-url, a token the control plane issued (such as an organisation token, akw_..., with the report:write scope), sent as the bearer token of every upload in place of a session opened with the job's OIDC token. For a repository whose control plane can't vouch for it through a GitHub App. Pass a secret, such as secrets.ARKWARDEN_API_TOKEN; with it, the job needs no id-token write permission for the upload.
     required: false
   control-plane-audience:
-    description: With control-plane-url, the audience of the GitHub Actions OIDC token the session is opened with. Empty, it is infraharvest-api:<the origin of control-plane-url>, such as infraharvest-api:https://cp.example.com, so the token is good at that control plane only. The control plane checks it, so a value set here must be one it accepts.
+    description: With control-plane-url, the audience of the GitHub Actions OIDC token the session is opened with. Empty, it is arkwarden-import-api:<the origin of control-plane-url>, such as arkwarden-import-api:https://cp.example.com, so the token is good at that control plane only. The control plane checks it, so a value set here must be one it accepts.
     default: ""
   control-plane-drop-tags:
     description: With control-plane-url, leave all tags out of the OCSF inventory (export --drop-tags).
@@ -114,10 +114,10 @@ inputs:
     description: With control-plane-url, tag keys to leave out of the OCSF inventory (export --drop-tag), one a line or comma-separated.
     required: false
   control-plane-hash-ids:
-    description: With control-plane-url, replace IDs and names in the OCSF inventory and the graph, and the addresses in the OCSF inventory (with its paths), the graph and the drift summary, with HMAC-SHA256 hashes (export --hash-ids). Needs a key of at least 16 bytes in control-plane-hash-key, or in INFRAHARVEST_EXPORT_KEY from a secret.
+    description: With control-plane-url, replace IDs and names in the OCSF inventory and the graph, and the addresses in the OCSF inventory (with its paths), the graph and the drift summary, with HMAC-SHA256 hashes (export --hash-ids). Needs a key of at least 16 bytes in control-plane-hash-key, or in ARKWARDEN_IMPORT_EXPORT_KEY from a secret.
     default: "false"
   control-plane-hash-key:
-    description: The key control-plane-hash-ids hashes with. Pass a secret, or set INFRAHARVEST_EXPORT_KEY in the job's environment instead.
+    description: The key control-plane-hash-ids hashes with. Pass a secret, or set ARKWARDEN_IMPORT_EXPORT_KEY in the job's environment instead.
     required: false
   control-plane-drop-addresses:
     description: With control-plane-url, leave the resource addresses (and, in the OCSF inventory, the module addresses and paths) out of the OCSF inventory, the graph and the drift summary (export --drop-addresses). It wins over control-plane-hash-ids for the addresses.
@@ -133,7 +133,7 @@ inputs:
     default: "false"
   sign-evidence:
     description: >-
-      After the import, write infraharvest export's documents (inventory without tags, run, gate and,
+      After the import, write arkwarden-import export's documents (inventory without tags, run, gate and,
       where the release has it, graph) to _reports/evidence in the out directory, with copies of the report,
       a manifest.json and a SHA256SUMS file of all of them (bare names), signed keylessly with the job's
       identity (SHA256SUMS.sigstore.json, a Sigstore bundle in the new format), so that the pull request or
@@ -143,12 +143,12 @@ inputs:
     default: "false"
 
   diagram:
-    description: After the import, draw the imported estate as a Mermaid diagram (with the Terragram CLI, from infraharvest export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
+    description: After the import, draw the imported estate as a Mermaid diagram (with the Arkwarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
     default: "false"
 
 outputs:
   exit-code:
-    description: The exit code of infraharvest import, discover or verify, whichever ran (0 complete, 1 incomplete or, for verify, a check failed, 2 couldn't run or, for verify, a root couldn't be checked, 3 partial with allow-partial); empty when none ran.
+    description: The exit code of arkwarden-import import, discover or verify, whichever ran (0 complete, 1 incomplete or, for verify, a check failed, 2 couldn't run or, for verify, a root couldn't be checked, 3 partial with allow-partial); empty when none ran.
     value: ${{ steps.import.outputs.exit-code || steps.discover.outputs.exit-code || steps.verify.outputs.exit-code }}
   report:
     description: Path of the import report (report.md).
@@ -163,7 +163,7 @@ outputs:
     description: Path of the drift report (drift.md), if drift ran.
     value: ${{ steps.drift.outputs.drift-report }}
   drift-exit-code:
-    description: infraharvest drift's exit code (0 no drift left, 4 drift left, 5 an accepted change failed verification, 2 a root couldn't be checked); empty when drift didn't run.
+    description: arkwarden-import drift's exit code (0 no drift left, 4 drift left, 5 an accepted change failed verification, 2 a root couldn't be checked); empty when drift didn't run.
     value: ${{ steps.drift.outputs.exit-code }}
   pull-request-url:
     description: URL of the pull request, if one was opened.
@@ -210,8 +210,8 @@ runs:
         OPTIONAL: ${{ inputs.control-plane-optional }}
         SIGN_EVIDENCE: ${{ inputs.sign-evidence }}
         DIAGRAM: ${{ inputs.diagram }}
-      # Only what must be checked before infraharvest is installed, or what
-      # the action itself makes of its inputs: infraharvest checks the
+      # Only what must be checked before arkwarden-import is installed, or what
+      # the action itself makes of its inputs: arkwarden-import checks the
       # provider and the import's flags (see Check the import), such as
       # --services, itself.
       run: |
@@ -279,10 +279,10 @@ runs:
               *) fail "${input%%=*} must be true or false, got '${input#*=}'" ;;
             esac
           done
-          if [[ "$HASH_IDS" == true && -z "$HASH_KEY" && -z "${INFRAHARVEST_EXPORT_KEY-}" ]]; then
-            fail "control-plane-hash-ids needs a key: set control-plane-hash-key, or INFRAHARVEST_EXPORT_KEY from a secret"
+          if [[ "$HASH_IDS" == true && -z "$HASH_KEY" && -z "${ARKWARDEN_IMPORT_EXPORT_KEY-}" ]]; then
+            fail "control-plane-hash-ids needs a key: set control-plane-hash-key, or ARKWARDEN_IMPORT_EXPORT_KEY from a secret"
           fi
-          if [[ "$HASH_IDS" == true ]] && short_hash_key "${HASH_KEY:-${INFRAHARVEST_EXPORT_KEY-}}"; then
+          if [[ "$HASH_IDS" == true ]] && short_hash_key "${HASH_KEY:-${ARKWARDEN_IMPORT_EXPORT_KEY-}}"; then
             fail "the hash key for control-plane-hash-ids must have at least 16 bytes: use a random one, such as the output of openssl rand -hex 32"
           fi
         fi
@@ -326,11 +326,11 @@ runs:
         if [[ "$COMMIT" != true && -n "$COMMIT_BRANCH" ]]; then
           fail "commit-branch takes effect with commit set to true"
         fi
-        # infraharvest checks what is in out (see linked), and refuses a link
+        # arkwarden-import checks what is in out (see linked), and refuses a link
         # there that leads out of it; out, and the directories it is in, are
         # the action's to check.
         if linked "$OUT"; then
-          fail "out: $OUT, or a directory it is in, is a symbolic link, which could lead what infraharvest writes, and what a commit or pull request carries, out of the repository; remove it"
+          fail "out: $OUT, or a directory it is in, is a symbolic link, which could lead what arkwarden-import writes, and what a commit or pull request carries, out of the repository; remove it"
         fi
         if [[ -n "$DRIFT_DECISIONS" ]] && linked "$DRIFT_DECISIONS"; then
           fail "drift-decisions: $DRIFT_DECISIONS, or a directory it is in, is a symbolic link; remove it"
@@ -340,7 +340,7 @@ runs:
     - name: Install Cosign
       uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       if: inputs.binary == '' || inputs.sign-evidence == 'true'
-    - name: Install infraharvest
+    - name: Install arkwarden-import
       if: inputs.binary == ''
       shell: bash
       env:
@@ -364,17 +364,17 @@ runs:
           *) echo "::error::unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
         esac
         number="${VERSION#v}"
-        sums="infraharvest_${number}_SHA256SUMS"
-        archive="infraharvest_${number}_${PROVIDER}_${os}_${arch}.${ext}"
-        dir="$RUNNER_TEMP/infraharvest"
+        sums="arkwarden-import_${number}_SHA256SUMS"
+        archive="arkwarden-import_${number}_${PROVIDER}_${os}_${arch}.${ext}"
+        dir="$RUNNER_TEMP/arkwarden-import"
         mkdir -p "$dir"
-        gh release download "$VERSION" -R IgnatG/infraharvest -D "$dir" -p "$archive" -p "$sums" -p "$sums.sigstore.json"
+        gh release download "$VERSION" -R arkwarden-io/arkwarden-import -D "$dir" -p "$archive" -p "$sums" -p "$sums.sigstore.json"
         # The commit the release's tag names. The release workflow runs from
         # main, so its certificate names main, not the tag; it names the
         # commit too, which must be the tag's, so that a checksum file
         # another run of the workflow signed doesn't verify for this tag.
-        sha=$(gh api -H "Accept: application/vnd.github.sha" "repos/IgnatG/infraharvest/commits/$VERSION")
-        if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+        sha=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/$VERSION")
+        if [[ ! "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
           echo "::error::couldn't find the commit of $VERSION's tag"
           exit 1
         fi
@@ -382,7 +382,7 @@ runs:
         # The checksum file must be signed by this repository's release
         # workflow, run on the tag's commit.
         cosign verify-blob \
-          --certificate-identity "https://github.com/IgnatG/infraharvest/.github/workflows/release.yml@refs/heads/main" \
+          --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
           --certificate-github-workflow-sha "$sha" \
           --bundle "$sums.sigstore.json" "$sums"
@@ -390,11 +390,11 @@ runs:
         if [[ "$ext" == zip ]]; then unzip -q -o "$archive"; else tar -xzf "$archive"; fi
         echo "$dir" >> "$GITHUB_PATH"
     # Before drift, which can take long: the import's arguments are built
-    # here, and infraharvest checks them as the import would (--check),
+    # here, and arkwarden-import checks them as the import would (--check),
     # listing nothing, so that a run the import would refuse, such as one
     # without services, fails at once. The import step runs them as they
     # are. The provider, the one argument that isn't a flag, is checked
-    # first, by infraharvest services: one infraharvest doesn't have would
+    # first, by arkwarden-import services: one arkwarden-import doesn't have would
     # be taken for something else.
     - name: Check the import
       if: inputs.import == 'true'
@@ -414,8 +414,8 @@ runs:
         MANAGED_STATE: ${{ inputs.managed-state }}
       run: |
         source "$GITHUB_ACTION_PATH/output.sh"
-        bin="${BINARY:-infraharvest}"
-        # What infraharvest says goes in an annotation, escaped: it can
+        bin="${BINARY:-arkwarden-import}"
+        # What arkwarden-import says goes in an annotation, escaped: it can
         # quote the configuration or selection file.
         if ! err=$("$bin" services -- "$PROVIDER" 2>&1 > /dev/null); then
           annotation error "provider: $err (set import to false to only check drift)"
@@ -452,7 +452,7 @@ runs:
           annotation error "import: $err"
           exit 1
         fi
-        printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/infraharvest-import-args"
+        printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/arkwarden-import-import-args"
     # As the import's check, for discover: it runs after the install and
     # before anything long, so that a run it would refuse, such as one
     # without services, fails at once.
@@ -471,7 +471,7 @@ runs:
         ARGS: ${{ inputs.args }}
       run: |
         source "$GITHUB_ACTION_PATH/output.sh"
-        bin="${BINARY:-infraharvest}"
+        bin="${BINARY:-arkwarden-import}"
         if ! err=$("$bin" services -- "$PROVIDER" 2>&1 > /dev/null); then
           annotation error "provider: $err"
           exit 1
@@ -500,7 +500,7 @@ runs:
           annotation error "discover: $err"
           exit 1
         fi
-        printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/infraharvest-discover-args"
+        printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/arkwarden-import-discover-args"
     # Before drift and the import, which write the out directory: the graph
     # an earlier run signed, which the diagram shows the changes since.
     - name: Keep the earlier graph
@@ -534,7 +534,7 @@ runs:
           output drift-found false
           exit 0
         fi
-        bin="${BINARY:-infraharvest}"
+        bin="${BINARY:-arkwarden-import}"
         # Without --decisions, --write-decisions writes drift-decisions, or
         # drift.yaml in the out directory, without applying it, so drift
         # report never edits the code.
@@ -549,15 +549,15 @@ runs:
           args+=(--write-decisions)
         fi
         # A root environments share is checked once per environment, each with
-        # the credentials of this job: infraharvest refuses roots of more than
+        # the credentials of this job: arkwarden-import refuses roots of more than
         # one without --environment, as with those of one environment the
         # others' resources would look deleted. all is --environment all.
         if [[ -n "$ENVIRONMENT" ]]; then args+=("--environment=$ENVIRONMENT"); fi
         if [[ "$DRIFT" == accept ]]; then
           if [[ -n "$DRIFT_DECISIONS" ]]; then args+=("--decisions=$DRIFT_DECISIONS"); fi
-          # infraharvest reads the rules, in their order, as --rules takes them.
+          # arkwarden-import reads the rules, in their order, as --rules takes them.
           if [[ -n "$DRIFT_ACCEPT" ]]; then
-            rules="$RUNNER_TEMP/infraharvest-drift-rules"
+            rules="$RUNNER_TEMP/arkwarden-import-drift-rules"
             printf '%s\n' "$DRIFT_ACCEPT" > "$rules"
             args+=("--rules=$rules")
           fi
@@ -568,7 +568,7 @@ runs:
         discard "$OUT/_reports/drift.json"
         # drift.json goes to a file, not the log: its values are redacted,
         # but the job summary gets drift.md, which is written for people.
-        json="$RUNNER_TEMP/infraharvest-drift.json"
+        json="$RUNNER_TEMP/arkwarden-import-drift.json"
         # What drift logs comes from the cloud and the roots, which a
         # repository's content can set: the runner takes no commands from
         # it (commands_off in output.sh). Its stderr goes to stdout, after
@@ -603,7 +603,7 @@ runs:
         # doesn't fail the step. 5 (an accepted change failed verification),
         # 2 (a root couldn't be checked) and any other code do.
         if [[ "$code" != 0 && "$code" != 4 ]]; then
-          echo "::error::infraharvest drift exited with $code; see the job summary"
+          echo "::error::arkwarden-import drift exited with $code; see the job summary"
           exit "$code"
         fi
     - name: Import
@@ -616,23 +616,23 @@ runs:
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
       run: |
         source "$GITHUB_ACTION_PATH/output.sh"
-        bin="${BINARY:-infraharvest}"
+        bin="${BINARY:-arkwarden-import}"
         # The arguments Check the import checked.
         args=()
-        while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/infraharvest-import-args"
+        while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/arkwarden-import-import-args"
         code=0
         # As the drift check's: not an older report.json the repository has.
         discard "$OUT/_reports/report.json"
         # As drift's: no commands from what the import logs.
         commands_off
         started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        "$bin" "${args[@]}" 2>&1 > "$RUNNER_TEMP/infraharvest-report.json" || code=$?
+        "$bin" "${args[@]}" 2>&1 > "$RUNNER_TEMP/arkwarden-import-report.json" || code=$?
         finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
         commands_on
         report="$OUT/_reports/report.md"
         output exit-code "$code"
         # Recorded here, as the report holds no times: the Control plane step
-        # hands them to infraharvest export.
+        # hands them to arkwarden-import export.
         output started-at "$started"
         output finished-at "$finished"
         output report "$report"
@@ -643,7 +643,7 @@ runs:
           annotation warning "$report isn't a regular file that no symbolic link leads to: not adding it to the job summary"
         fi
         if [[ "$code" != 0 && ! ( "$code" == 3 && "$ALLOW_PARTIAL" == true ) ]]; then
-          echo "::error::infraharvest exited with $code; see the job summary"
+          echo "::error::arkwarden-import exited with $code; see the job summary"
           exit "$code"
         fi
     # discover and verify, which are all a run does (see Check inputs). Both
@@ -658,10 +658,10 @@ runs:
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
       run: |
         source "$GITHUB_ACTION_PATH/output.sh"
-        bin="${BINARY:-infraharvest}"
+        bin="${BINARY:-arkwarden-import}"
         # The arguments Check the discover checked.
         args=()
-        while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/infraharvest-discover-args"
+        while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/arkwarden-import-discover-args"
         code=0
         commands_off
         started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -678,7 +678,7 @@ runs:
           output selection-file "$selection"
         fi
         if [[ "$code" != 0 && ! ( "$code" == 3 && "$ALLOW_PARTIAL" == true ) ]]; then
-          echo "::error::infraharvest discover exited with $code; see the log"
+          echo "::error::arkwarden-import discover exited with $code; see the log"
           exit "$code"
         fi
     - name: Verify
@@ -696,7 +696,7 @@ runs:
           annotation error "verify: $OUT doesn't exist: there are no roots to check"
           exit 1
         fi
-        bin="${BINARY:-infraharvest}"
+        bin="${BINARY:-arkwarden-import}"
         args=(verify "$OUT")
         [[ -n "$ENGINE" ]] && args+=("--engine=$ENGINE")
         [[ -n "$CONFIG" ]] && args+=("--config=$CONFIG")
@@ -713,7 +713,7 @@ runs:
         output finished-at "$finished"
         # 1: a check failed; 2: a root couldn't be checked.
         if [[ "$code" != 0 ]]; then
-          echo "::error::infraharvest verify exited with $code; see the log"
+          echo "::error::arkwarden-import verify exited with $code; see the log"
           exit "$code"
         fi
     # After a successful import, before the pull request or the commit,
@@ -739,11 +739,11 @@ runs:
       with:
         node-version: "24"
         package-manager-cache: false
-    - name: Install the Terragram CLI
+    - name: Install the Arkwarden Diagram CLI
       id: diagram-cli
       if: inputs.diagram == 'true'
       continue-on-error: true
-      uses: arkwarden-io/arkwarden-diagram/action/install-cli@bcb2ce95d98ba1896e9e4f1a9d466ba62a259cdf # cli-v0.2.0
+      uses: arkwarden-io/arkwarden-diagram/action/install-cli@7f726c4ab8549146c1dbf5e503b570f6b5ee6b10e4789d0182b17074409206e3 # main
       with:
         version: 0.2.0
         sha256: 00dea8cc8db6d254f82db6f6748b73cb8e02bcd95793dc27d2bad9d0f5803a00

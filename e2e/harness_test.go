@@ -25,17 +25,17 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // pluginCacheEnv names the plugin cache the tests share where it is set,
 // as CI sets it to a directory it keeps between runs, so that a run
 // doesn't download every provider again for each test.
-const pluginCacheEnv = "INFRAHARVEST_E2E_PLUGIN_CACHE"
+const pluginCacheEnv = "ARKWARDEN_IMPORT_E2E_PLUGIN_CACHE"
 
 // pluginCacheDir is the plugin cache of a test whose cache directory is
 // cache: the shared one of pluginCacheEnv, or one under cache. The
@@ -234,7 +234,7 @@ var stateOnlyArguments = map[string]map[string][]string{
 
 // emulatorGaps are attributes Floci leaves out of its API responses where
 // AWS returns them, so the plan sets the provider's default. Each one is a
-// difference from AWS, not from infraharvest's output.
+// difference from AWS, not from arkwarden-import's output.
 var emulatorGaps = map[string][]string{
 	// DescribeAutoScalingGroups has no AvailabilityZoneDistribution or
 	// CapacityReservationSpecification.
@@ -270,7 +270,7 @@ func stateOnly(resourceType string, changed map[string]string) bool {
 // run against fail instead of skipping. The CI jobs that run the e2e and
 // sandbox tests set it, so a broken setup can't pass as a run that tested
 // nothing; a local run without it still skips.
-const requiredEnv = "INFRAHARVEST_E2E_REQUIRED"
+const requiredEnv = "ARKWARDEN_IMPORT_E2E_REQUIRED"
 
 // skipUnconfigured skips the test for reason, which says what to set, or
 // fails it when requiredEnv is set.
@@ -364,7 +364,7 @@ func outputFiles(t *testing.T, out string) map[string]string {
 			return err
 		}
 		if d.IsDir() {
-			// Terraform's working directories, and infraharvest's checkpoints.
+			// Terraform's working directories, and arkwarden-import's checkpoints.
 			if d.Name() == ".terraform" || d.Name() == importer.CheckpointDir {
 				return filepath.SkipDir
 			}

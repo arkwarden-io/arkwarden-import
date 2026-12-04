@@ -15,8 +15,8 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // driftBackendAccount is the account TestAWSDriftBackend creates
@@ -25,7 +25,7 @@ const driftBackendAccount = "737373737373"
 
 // driftBackendProfile is the profile the test imports driftBackendAccount
 // as.
-const driftBackendProfile = "infraharvest-e2e-drift-backend"
+const driftBackendProfile = "arkwarden-import-e2e-drift-backend"
 
 // TestAWSDriftBackend imports testdata/aws-drift-queues with an S3 backend
 // in the emulator, from the configuration file, and applies the root, so
@@ -58,7 +58,7 @@ func TestAWSDriftBackend(t *testing.T) {
 	fixture := seedApplied(ctx, t, "aws-drift-queues", execPath, plugins, account)
 	bucket := stateValue(t, fixture.resources(ctx, t), "aws_s3_bucket", "state", "bucket")
 	useAWSAccount(t, driftBackendAccount, driftBackendProfile)
-	config := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	config := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(config, []byte("version: 1\nbackend:\n  s3:\n    bucket: "+bucket+"\n    region: us-east-1\n    key_prefix: e2e\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
 )
 
 // fakeGoogle stands up a fake Google Cloud answering with handle, as the

@@ -13,10 +13,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/incremental"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // rootMode is what a run does with one of the roots it generates (see
@@ -207,7 +207,7 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 func (e rootOnDisk) refusal(dir string, resume, regenerate bool) error {
 	if !e.checkpointed {
 		if len(e.names) > 0 {
-			return fmt.Errorf("%s already holds %s, which no import by infraharvest wrote: use an empty output directory, or --incremental to add to a root an import generated", dir, strings.Join(e.names, ", "))
+			return fmt.Errorf("%s already holds %s, which no import by arkwarden-import wrote: use an empty output directory, or --incremental to add to a root an import generated", dir, strings.Join(e.names, ", "))
 		}
 		return nil
 	}
@@ -224,7 +224,7 @@ func (e rootOnDisk) refusal(dir string, resume, regenerate bool) error {
 // CheckpointDir holds, in the output directory, a checkpoint of each root
 // an import generated, so that --resume can skip it. .gitignore keeps it
 // out of version control.
-const CheckpointDir = ".infraharvest"
+const CheckpointDir = ".arkwarden-import"
 
 // checkpoint records a generated root: what it was generated from, and
 // the result, for the report.

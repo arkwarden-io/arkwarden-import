@@ -1,6 +1,6 @@
 # Resources the Google Cloud end-to-end test creates in floci-gcp before importing
 # them. The provider reaches the emulator through the GOOGLE_*_CUSTOM_ENDPOINT
-# variables the test sets, like infraharvest's output.
+# variables the test sets, like arkwarden-import's output.
 
 terraform {
   required_providers {
@@ -12,16 +12,16 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 
-  # Without the goog-terraform-provisioned label, which tells infraharvest
+  # Without the goog-terraform-provisioned label, which tells arkwarden-import
   # another state owns a resource: the import is what is tested.
   add_terraform_attribution_label = false
 }
 
 locals {
-  name = "infraharvest-e2e"
+  name = "arkwarden-import-e2e"
 }
 
 resource "google_compute_network" "main" {
@@ -88,7 +88,7 @@ resource "google_service_account" "worker" {
 }
 
 resource "google_project_iam_member" "worker" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   role    = "roles/pubsub.subscriber"
   member  = google_service_account.worker.member
 }
@@ -97,13 +97,13 @@ resource "google_project_iam_member" "worker" {
 # module's projects_iam.
 resource "google_project_iam_member" "viewers" {
   for_each = toset(["user:alice@example.com", "group:ops@example.com"])
-  project  = "infraharvest-e2e"
+  project  = "arkwarden-import-e2e"
   role     = "roles/viewer"
   member   = each.key
 }
 
 resource "google_project_iam_member" "auditor" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   role    = "roles/iam.securityReviewer"
   member  = "user:alice@example.com"
   condition {

@@ -30,7 +30,7 @@ func TestExitCode(t *testing.T) {
 }
 
 // TestExitCodesAreTheDocumentedOnes pins the exit codes, which programs
-// that drive infraharvest read (see docs/reference/stability.md), and checks
+// that drive arkwarden-import read (see docs/reference/stability.md), and checks
 // that the stability page lists each and that report.json's schema allows
 // the ones an import ends with.
 func TestExitCodesAreTheDocumentedOnes(t *testing.T) {

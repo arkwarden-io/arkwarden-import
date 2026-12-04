@@ -1,16 +1,16 @@
 # Azure
 
-`infraharvest import azure` and `infraharvest discover azure` list the resources of one or more Azure subscriptions, or of one resource group, and generate configuration for the `hashicorp/azurerm` provider. The [services reference](reference/services.md#azure) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import import azure` and `arkwarden-import discover azure` list the resources of one or more Azure subscriptions, or of one resource group, and generate configuration for the `hashicorp/azurerm` provider. The [services reference](reference/services.md#azure) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 az login
 export ARM_SUBSCRIPTION_ID=<subscription ID>
-infraharvest discover azure --services='*'
+arkwarden-import discover azure --services='*'
 ```
 
 ## Signing in
 
-infraharvest reads the `ARM_*` environment variables the azurerm provider documents, the way the provider reads them, and picks the first way of signing in they set up, in the provider's order, so that it lists as the identity the generated roots will plan as:
+Arkwarden Import reads the `ARM_*` environment variables the azurerm provider documents, the way the provider reads them, and picks the first way of signing in they set up, in the provider's order, so that it lists as the identity the generated roots will plan as:
 
 | Way | Variables |
 |---|---|
@@ -23,7 +23,7 @@ infraharvest reads the `ARM_*` environment variables the azurerm provider docume
 | Managed identity | `ARM_USE_MSI=true`, with `ARM_CLIENT_ID` for a user-assigned identity, and `ARM_MSI_ENDPOINT` (with `ARM_MSI_API_VERSION`, if it needs another) for an endpoint other than the usual one |
 | Azure CLI | none: the account `az login` signed in, in the tenant `ARM_TENANT_ID` names, if set, unless `ARM_USE_CLI=false` |
 
-`ARM_CLIENT_ID` can come from the file `ARM_CLIENT_ID_FILE_PATH` names; set both, they must agree, as must a token and a token file. infraharvest stops with a clear error rather than signing in some other way when `ARM_USE_OIDC` or `ARM_USE_AKS_WORKLOAD_IDENTITY` is set but there is no ID token or token request (and no `ARM_USE_MSI`), or when a client certificate, a secret or OIDC lacks `ARM_TENANT_ID` or `ARM_CLIENT_ID`: there the provider moves on to the next way, often the Azure CLI, and would plan as another identity. It also stops when `ARM_USE_CLI=false` leaves no way to sign in at all.
+`ARM_CLIENT_ID` can come from the file `ARM_CLIENT_ID_FILE_PATH` names; set both, they must agree, as must a token and a token file. Arkwarden Import stops with a clear error rather than signing in some other way when `ARM_USE_OIDC` or `ARM_USE_AKS_WORKLOAD_IDENTITY` is set but there is no ID token or token request (and no `ARM_USE_MSI`), or when a client certificate, a secret or OIDC lacks `ARM_TENANT_ID` or `ARM_CLIENT_ID`: there the provider moves on to the next way, often the Azure CLI, and would plan as another identity. It also stops when `ARM_USE_CLI=false` leaves no way to sign in at all.
 
 `ARM_USE_OIDC`, `ARM_USE_AKS_WORKLOAD_IDENTITY`, `ARM_USE_MSI` and `ARM_USE_CLI` are booleans, read as the azurerm provider reads them: `true`, `True`, `TRUE`, `t`, `T` or `1` turns the method on; `false`, `False`, `FALSE`, `f`, `F` or `0` turns it off, as does empty or unset, except for `ARM_USE_CLI`, which is on unless set to false; any other value, such as `yes`, stops the run with an error.
 
@@ -37,7 +37,7 @@ The configuration is written for azurerm 5, with its argument names, such as a L
 
 ## Permissions
 
-The built-in **Reader** role on the subscriptions, or on a management group above them, is enough. The [`permissions/azure`](https://github.com/IgnatG/infraharvest/tree/main/permissions/azure) configuration assigns it; see [Permissions](permissions.md#azure).
+The built-in **Reader** role on the subscriptions, or on a management group above them, is enough. The [`permissions/azure`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions/azure) configuration assigns it; see [Permissions](permissions.md#azure).
 
 ## Subscriptions and resource groups
 
@@ -51,7 +51,7 @@ Each subscription goes into roots of its own, so with several, a custom `--layou
 `--resource-group` (`-g`) narrows the import to some of the subscription's resource groups: name one, repeat the flag or separate several with commas (`-g web,data`), each group once, whatever the case of its name. Resources of a subscription span locations, so roots are split by resource group rather than by region: `<out>/azure/<subscription>/<resource group>/`, or `.../<subscription>/all/` for the whole subscription. Several groups are each listed and generated into a root of their own, so a `--layout` needs `{region}`, which stands for the group, as the default one has.
 
 ```sh
-infraharvest import azure --management-group platform --services=resource_graph --all --parallel 2
+arkwarden-import import azure --management-group platform --services=resource_graph --all --parallel 2
 ```
 
 ## Resource Graph
@@ -103,7 +103,7 @@ A custom role is listed only while every scope it can be assigned at is in the r
 `--azapi` imports what Resource Graph lists that azurerm has no resource type for, such as a type newer than azurerm, as an `azapi_resource` of the [`Azure/azapi`](https://registry.terraform.io/providers/Azure/azapi/latest) provider, which manages any Resource Manager resource by its type, API version and body, rather than leaving it out. Without it, nothing changes. Pass it to `discover` too, so the selection file lists them, as `azapi_resource` with their Azure IDs: a selection rule can pick them by type, and by ID, such as `id: "*/providers/Microsoft.Easm/*"`.
 
 ```sh
-infraharvest import azure --services=resource_graph --azapi
+arkwarden-import import azure --services=resource_graph --azapi
 ```
 
 In the [configuration file](configuration.md) it is `azapi: true` under `providers: azure:`, and through the [MCP server](mcp.md) the `azapi` parameter of an Azure scope.
@@ -122,7 +122,7 @@ Wherever the output names types, in the selection file, the report and the READM
 `resource_group`, `virtual_network`, `subnet`, `network_security_group`, `public_ip`, `network_interface` and `managed_identity` list one kind of resource at a time through Resource Manager, without Resource Graph. What they list, `resource_graph` lists too, so `--services='*'` leaves them out, and naming them together with `resource_graph` would import the same resources twice. Use them where Resource Graph isn't available, such as Azure Stack Hub (`ARM_ENVIRONMENT=stack`) or an emulator, or to list only those kinds of resource:
 
 ```sh
-infraharvest discover azure --services=resource_group,virtual_network,subnet,network_security_group
+arkwarden-import discover azure --services=resource_group,virtual_network,subnet,network_security_group
 ```
 
 `subnet` and `network_security_group` take the subnets and rules from the list of networks and of security groups, which carries them, so they make no request per network or group; only for one whose list leaves them out are they listed on their own. In a custom cloud (`ARM_ENVIRONMENT=stack`), one listed with none is asked again too, as emulators such as floci-az answer an empty list for subnets created on their own; in Azure's own clouds a network or group listed with none costs no request.
@@ -138,7 +138,7 @@ A page of `resource_group`'s list of the subscription that fails after the first
 `diagnostic_setting` imports diagnostic settings, which send a resource's logs and metrics to a Log Analytics workspace, a storage account, an event hub or a partner solution, as `azurerm_monitor_diagnostic_setting`, imported by `<target resource ID>|<name>`. Resource Graph doesn't index them, so each resource takes a request of its own: the service is opt-in, and `--services='*'` leaves it out. Name it with the services whose resources' settings you want:
 
 ```sh
-infraharvest import azure --services='*',diagnostic_setting
+arkwarden-import import azure --services='*',diagnostic_setting
 ```
 
 It lists once the other services are done, and asks only about what they listed: each resource of a type that Azure Monitor gives platform metrics or resource log categories, as its [logs](https://learn.microsoft.com/azure/azure-monitor/reference/logs-index) and [metrics](https://learn.microsoft.com/azure/azure-monitor/reference/metrics-index) indexes list them, so subnets, rules, tables and the other types that can't have diagnostic settings cost no request; the blob, file, queue and table services of each storage account, which hold its logs; and, for the whole subscription, the subscription's own settings, in one request more. A subscription of 2,000 resources of which 300 can have diagnostic settings takes about 300 requests, which the subscription's rate limit paces. Named alone, it lists the subscription's settings only.
@@ -156,7 +156,7 @@ Tags come with the listing, for the selection file's rules, the picker and the r
 `--id` takes the type without `azurerm_` and the full resource ID:
 
 ```sh
-infraharvest import azure --services=virtual_network,subnet --all \
+arkwarden-import import azure --services=virtual_network,subnet --all \
   --id=virtual_network=/subscriptions/<subscription>/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/hub
 ```
 

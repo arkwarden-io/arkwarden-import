@@ -26,9 +26,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 // cfnStackWait is how long the test waits for a stack to update or be
@@ -112,7 +112,7 @@ func TestSandboxAWSCloudFormation(t *testing.T) {
 			"--out=" + out,
 		})
 		if err := root.ExecuteContext(ctx); err != nil {
-			t.Fatalf("infraharvest import aws --cfn-stack: %v", err)
+			t.Fatalf("arkwarden-import import aws --cfn-stack: %v", err)
 		}
 		coverage := readCoverage(t, out)
 		for _, dir := range generatedDirs(t, out) {

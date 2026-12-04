@@ -17,14 +17,14 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
-	"github.com/IgnatG/infraharvest/internal/selection"
-	"github.com/IgnatG/infraharvest/internal/stackintent"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/stackintent"
 )
 
 // TestAWSSelectionCloudFormation imports the CloudFormation stack of
@@ -43,13 +43,13 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 		"--engine=" + e.engineName,
 		"--terraform-path=" + e.execPath,
 		"--regions=us-east-1",
-		"--cfn-stack=infraharvest-e2e-app",
+		"--cfn-stack=arkwarden-import-e2e-app",
 		"--out=" + out,
 		"--config=" + stateBackendConfig(t),
 		"--allow-partial",
 	})
 	if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import: %v", err)
+		t.Fatalf("arkwarden-import import: %v", err)
 	}
 	r, err := report.Read(out)
 	if err != nil {
@@ -62,7 +62,7 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 			imported = append(imported, engine.AddressType(res.Address)+" "+res.ID)
 		}
 	}
-	if !slices.Contains(imported, "aws_s3_bucket infraharvest-e2e-cfn-assets") {
+	if !slices.Contains(imported, "aws_s3_bucket arkwarden-import-e2e-cfn-assets") {
 		t.Errorf("the stack's bucket wasn't imported: %v", imported)
 	}
 	for _, res := range imported {
@@ -71,7 +71,7 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 		}
 	}
 	for _, x := range r.Excluded {
-		if x.ID != "infraharvest-e2e-cfn-assets" && !strings.HasPrefix(x.Reason, report.OutsideScopePrefix) {
+		if x.ID != "arkwarden-import-e2e-cfn-assets" && !strings.HasPrefix(x.Reason, report.OutsideScopePrefix) {
 			t.Errorf("%s %s excluded as %q, not as outside the scope", x.Type, x.ID, x.Reason)
 		}
 	}
@@ -79,7 +79,7 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 		t.Fatalf("stacks %+v", r.CloudFormationStacks)
 	}
 	s := r.CloudFormationStacks[0]
-	if s.Name != "infraharvest-e2e-app" || len(s.Resources) != 1 || s.Resources[0].Outcome != cfn.StackImported {
+	if s.Name != "arkwarden-import-e2e-app" || len(s.Resources) != 1 || s.Resources[0].Outcome != cfn.StackImported {
 		t.Errorf("stack %+v", s)
 	}
 	if s.SafeToDelete || len(s.Resources[0].Retain) == 0 {
@@ -95,7 +95,7 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 	var bucketRoot string
 	for _, d := range r.Directories {
 		for _, res := range d.Imported {
-			if res.ID == "infraharvest-e2e-cfn-assets" {
+			if res.ID == "arkwarden-import-e2e-cfn-assets" {
 				bucketRoot = d.Path
 				for _, c := range d.Checks {
 					if !c.Passed {
@@ -105,13 +105,13 @@ func TestAWSSelectionCloudFormation(t *testing.T) {
 			}
 		}
 	}
-	intent, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(bucketRoot), stackintent.FileName("infraharvest-e2e-app")))
+	intent, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(bucketRoot), stackintent.FileName("arkwarden-import-e2e-app")))
 	if err != nil {
 		t.Fatalf("the stack's template in %s: %v", bucketRoot, err)
 	}
-	for _, want := range []string{`variable "bucket_name"`, `default     = "infraharvest-e2e-cfn-assets"`, `output "assets_arn"`, `.arn`} {
+	for _, want := range []string{`variable "bucket_name"`, `default     = "arkwarden-import-e2e-cfn-assets"`, `output "assets_arn"`, `.arn`} {
 		if !strings.Contains(string(intent), want) {
-			t.Errorf("%s lacks %s:\n%s", stackintent.FileName("infraharvest-e2e-app"), want, intent)
+			t.Errorf("%s lacks %s:\n%s", stackintent.FileName("arkwarden-import-e2e-app"), want, intent)
 		}
 	}
 	uses := false
@@ -142,7 +142,7 @@ func TestAWSSelectionCloudFormationMCP(t *testing.T) {
 		asked = append(asked, req.Params.Message)
 		return &mcp.ElicitResult{Action: "accept"}, nil
 	})
-	scope := map[string]any{"provider": "aws", "regions": []string{"us-east-1"}, "cfn_stacks": []string{"infraharvest-e2e-app"}, "selection": "selection.yaml"}
+	scope := map[string]any{"provider": "aws", "regions": []string{"us-east-1"}, "cfn_stacks": []string{"arkwarden-import-e2e-app"}, "selection": "selection.yaml"}
 
 	var summary mcpserver.SelectionSummary
 	callTool(e.ctx, t, session, "discover", scope, &summary)
@@ -150,11 +150,11 @@ func TestAWSSelectionCloudFormationMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bucket := f.Resources[selectionEntry(t, f, "aws_s3_bucket", "infraharvest-e2e-cfn-assets")]; !bucket.Include {
+	if bucket := f.Resources[selectionEntry(t, f, "aws_s3_bucket", "arkwarden-import-e2e-cfn-assets")]; !bucket.Include {
 		t.Errorf("discover: the stack's bucket isn't included: %+v", bucket)
 	}
 	for _, r := range f.Resources {
-		if r.Include && r.ID != "infraharvest-e2e-cfn-assets" {
+		if r.Include && r.ID != "arkwarden-import-e2e-cfn-assets" {
 			t.Errorf("discover: %s %s, which isn't the stack's, is included", r.Type, r.ID)
 		}
 	}
@@ -167,7 +167,7 @@ func TestAWSSelectionCloudFormationMCP(t *testing.T) {
 	importArgs["out"], importArgs["engine"] = "generated", e.engineName
 	callTool(e.ctx, t, session, "import", importArgs, &imported)
 	if len(asked) != 1 || !strings.Contains(asked[0], "Import the 1 resources") ||
-		!strings.Contains(asked[0], "the aws account in us-east-1, only the resources of CloudFormation stacks infraharvest-e2e-app (the services of the stacks' resources)") {
+		!strings.Contains(asked[0], "the aws account in us-east-1, only the resources of CloudFormation stacks arkwarden-import-e2e-app (the services of the stacks' resources)") {
 		t.Errorf("import asked the user %q, want one confirmation of importing the stack's bucket", asked)
 	}
 	if imported.ExitCode != report.ExitOK || imported.Totals.Imported == 0 || len(imported.FailedChecks) != 0 || len(imported.Failures) != 0 {
@@ -184,7 +184,7 @@ func TestAWSSelectionCloudFormationMCP(t *testing.T) {
 			resources = append(resources, engine.AddressType(res.Address)+" "+res.ID)
 		}
 	}
-	if !slices.Contains(resources, "aws_s3_bucket infraharvest-e2e-cfn-assets") {
+	if !slices.Contains(resources, "aws_s3_bucket arkwarden-import-e2e-cfn-assets") {
 		t.Errorf("import: the stack's bucket wasn't imported: %v", resources)
 	}
 	for _, res := range resources {
@@ -196,7 +196,7 @@ func TestAWSSelectionCloudFormationMCP(t *testing.T) {
 		t.Fatalf("stacks %+v", r.CloudFormationStacks)
 	}
 	s := r.CloudFormationStacks[0]
-	if s.Name != "infraharvest-e2e-app" || len(s.Resources) != 1 || s.Resources[0].Outcome != cfn.StackImported || s.SafeToDelete {
+	if s.Name != "arkwarden-import-e2e-app" || len(s.Resources) != 1 || s.Resources[0].Outcome != cfn.StackImported || s.SafeToDelete {
 		t.Errorf("stack %+v, want its bucket imported, and it not safe to delete", s)
 	}
 }

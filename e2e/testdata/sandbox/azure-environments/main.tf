@@ -36,7 +36,7 @@ variable "suffix" {
 variable "resource_group" {
   description = "The estate's resource group, which each subscription's bootstrap creates under this name."
   type        = string
-  default     = "infraharvest-sandbox"
+  default     = "arkwarden-import-sandbox"
 }
 
 variable "dev_subscription_id" {
@@ -99,7 +99,7 @@ locals {
   # Everything a run creates is named after the prefix and carries the
   # tag, so a sweep finds what a run left.
   name = "ih-sbx-${var.suffix}"
-  tags = { project = "infraharvest-sandbox", infraharvest-sandbox = var.suffix }
+  tags = { project = "arkwarden-import-sandbox", arkwarden-import-sandbox = var.suffix }
 }
 
 resource "azurerm_network_security_group" "dev" {

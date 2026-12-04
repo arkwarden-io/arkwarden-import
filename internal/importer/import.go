@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/discovery"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/managed"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/discovery"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // Defaults of the flags every provider command shares.
@@ -283,7 +283,7 @@ func checkOptions(provider harvest.Provider, options Options) error {
 			}
 		}
 		if len(unknown) > 0 {
-			return fmt.Errorf("%s: %s has no service %s (infraharvest services %s lists them)", flag, provider.Name(), strings.Join(unknown, ", "), provider.Name())
+			return fmt.Errorf("%s: %s has no service %s (arkwarden-import services %s lists them)", flag, provider.Name(), strings.Join(unknown, ", "), provider.Name())
 		}
 	}
 	if err := checkQuery(provider, options); err != nil {

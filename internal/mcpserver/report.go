@@ -16,7 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // ReportInput is the report tool's input.
@@ -59,7 +59,7 @@ func (t *tools) report(_ context.Context, _ *mcp.CallToolRequest, in ReportInput
 		}
 	}
 	// Opened as any file the agent names is (see openWithin):
-	// .infraharvest or the report could be a symbolic link that leads out
+	// .arkwarden-import or the report could be a symbolic link that leads out
 	// of the root, such as one a cloned repository plants to a credentials
 	// file, or a hard link to one.
 	path, f, err := t.openWithin("report", path)

@@ -19,10 +19,10 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // sandboxEnvironmentsConfig maps the two estates of
@@ -40,7 +40,7 @@ environments:
     tokens: [prd]
 `
 
-// sandboxEnvironmentsServices are the infraharvest services that import
+// sandboxEnvironmentsServices are the arkwarden-import services that import
 // what testdata/sandbox/aws-environments creates.
 var sandboxEnvironmentsServices = []string{"s3", "sqs", "ssm"}
 

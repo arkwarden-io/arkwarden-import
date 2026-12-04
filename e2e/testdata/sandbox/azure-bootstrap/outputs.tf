@@ -15,17 +15,17 @@ output "subscription_id" {
 }
 
 output "fixture_client_id" {
-  description = "The client ID of infraharvest-ci-fixture: AZURE_FIXTURE_CLIENT_ID, or AZURE_SECOND_FIXTURE_CLIENT_ID for the second subscription."
+  description = "The client ID of arkwarden-import-ci-fixture: AZURE_FIXTURE_CLIENT_ID, or AZURE_SECOND_FIXTURE_CLIENT_ID for the second subscription."
   value       = azurerm_user_assigned_identity.fixture.client_id
 }
 
 output "readonly_client_id" {
-  description = "The client ID of infraharvest-ci-readonly: AZURE_READONLY_CLIENT_ID, or AZURE_SECOND_READONLY_CLIENT_ID for the second subscription."
+  description = "The client ID of arkwarden-import-ci-readonly: AZURE_READONLY_CLIENT_ID, or AZURE_SECOND_READONLY_CLIENT_ID for the second subscription."
   value       = azurerm_user_assigned_identity.readonly.client_id
 }
 
 output "readonly_principal_id" {
-  description = "The object ID of infraharvest-ci-readonly: the first subscription's is the second's bootstrap's first_readonly_principal_id."
+  description = "The object ID of arkwarden-import-ci-readonly: the first subscription's is the second's bootstrap's first_readonly_principal_id."
   value       = azurerm_user_assigned_identity.readonly.principal_id
 }
 

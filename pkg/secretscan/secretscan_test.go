@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/secretdetect/parity"
-	"github.com/IgnatG/infraharvest/pkg/secretscan"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect/parity"
+	"github.com/arkwarden-io/arkwarden-import/pkg/secretscan"
 )
 
 // tagger is a TagFilter and the hash of its key, as the parity corpus
@@ -27,7 +27,7 @@ func (t tagger) Dropped() []string    { return t.DroppedKeys() }
 func (t tagger) Hash(s string) string { return secretscan.Hash(t.key, s) }
 
 // The public detectors, the tag filter and the hash give what the
-// internal ones of infraharvest export and infraharvest's secrets check
+// internal ones of arkwarden-import export and arkwarden-import's secrets check
 // gave before they were shared, byte for byte (see parity).
 func TestParityWithTheInternalDetectors(t *testing.T) {
 	t.Parallel()
@@ -42,7 +42,7 @@ func TestParityWithTheInternalDetectors(t *testing.T) {
 }
 
 // --hash-ids hashes with HMAC-SHA256 of the key, in hexadecimal, as
-// infraharvest export always did.
+// arkwarden-import export always did.
 func TestHashIsHMACSHA256(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef-key")

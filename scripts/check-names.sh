@@ -4,7 +4,7 @@
 
 # Fails when a tracked file uses one of the names below, in any case: an
 # old project name, its resource label prefix and its utility package,
-# none of which infraharvest uses. The pattern is built from pieces so that
+# none of which arkwarden-import uses. The pattern is built from pieces so that
 # this script doesn't match it. A file that must mention one of them goes
 # into .github/names-allowlist.txt, with the reason. The tests workflow
 # runs it on every pull request, and scripts/fast-checks.sh before each
@@ -61,6 +61,6 @@ if [ -z "$out" ]; then
   exit 0
 fi
 while IFS=: read -r file line text; do
-  echo "::error file=$file,line=$line::$file:$line uses a name infraharvest doesn't use (see scripts/check-names.sh): $text"
+  echo "::error file=$file,line=$line::$file:$line uses a name arkwarden-import doesn't use (see scripts/check-names.sh): $text"
 done <<< "$out"
 exit 1

@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/pkg/secretscan"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/pkg/secretscan"
 )
 
 const scope = "aws/123456789012/eu-west-2"
@@ -41,7 +41,7 @@ func writeOut(t *testing.T) string {
 	t.Helper()
 	out := t.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws", Constraint: "~> 6.0"}
 	r.Directories = []report.Directory{{
@@ -514,7 +514,7 @@ func TestSchemasAreEmbeddedAndNamed(t *testing.T) {
 		if err := json.Unmarshal(content, &s); err != nil {
 			t.Fatal(err)
 		}
-		if want := "https://ignatg.github.io/infraharvest/schemas/" + document + "-v1.schema.json"; s.ID != want {
+		if want := "https://arkwarden-io.github.io/arkwarden-import/schemas/" + document + "-v1.schema.json"; s.ID != want {
 			t.Errorf("%s: $id %s, want %s", document, s.ID, want)
 		}
 		if s.Dialect != "https://json-schema.org/draft/2020-12/schema" || s.AdditionalProperties == nil || *s.AdditionalProperties {

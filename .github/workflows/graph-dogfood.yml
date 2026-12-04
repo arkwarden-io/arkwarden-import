@@ -1,8 +1,8 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# The Infra Ontology trial: builds a snapshot of the Infraweaver proxy's
-# Terraform state with infra-ontology
+# The Arkwarden Graph trial: builds a snapshot of the Arkwarden proxy's
+# Terraform state with arkwarden-graph
 # (https://github.com/arkwarden-io/arkwarden-graph), checks it, summarises it
 # and keeps it as an artifact. AWS only for now: the Azure and Google Cloud
 # readers are not wired in. Runs only when started by hand, from main (the role
@@ -12,7 +12,7 @@
 # It only reads. The one command that touches a cloud is `snapshot build`,
 # which lists and reads the state object it is given, takes no lock, and
 # creates, changes and deletes nothing (docs/permissions.md of
-# infra-ontology). No plan, apply or init runs, and infraharvest's own
+# arkwarden-graph). No plan, apply or init runs, and arkwarden-import's own
 # inventory export is not run. The calls it makes are s3:ListBucket and
 # s3:GetObject on the state's bucket and key (and kms:Decrypt if the bucket's
 # key encrypts it).
@@ -20,19 +20,19 @@
 # The sandbox estates keep no state between runs, and the sandbox roles
 # cannot read a state store (the AWS read-only role denies s3:GetObject). The
 # run signs in to a role of its own: the read-only state role of the proxy's
-# bootstrap stack (its ontology_read_role_arn output), which trusts only this
+# bootstrap stack (its graph_read_role_arn output), which trusts only this
 # repository's sandbox environment, and only this workflow on main (its
 # job_workflow_ref) run from refs/heads/main (its ref), and can read the one
 # state object and nothing else. So the workflow must be dispatched from main:
 # a run from another branch fails to sign in to the role. These variables of
 # the sandbox environment hold what the run needs:
 #
-#   ONTOLOGY_AWS_ROLE_ARN  the role's ARN
-#   ONTOLOGY_AWS_STATE     s3://<bucket>/<key>?workspace_key_prefix=<first
+#   ARKWARDEN_GRAPH_AWS_ROLE_ARN  the role's ARN
+#   ARKWARDEN_GRAPH_AWS_STATE     s3://<bucket>/<key>?workspace_key_prefix=<first
 #                          segment of the key>. The query leaves out the
 #                          S3 backend's other workspaces, which the proxy has
 #                          none of and whose listing the role does not allow
-#   ONTOLOGY_AWS_REGION    the region of the proxy and its state bucket
+#   ARKWARDEN_GRAPH_AWS_REGION    the region of the proxy and its state bucket
 #
 # The repository is public, so the artifact is too: anyone signed in to
 # GitHub can download it. The snapshot holds no attribute values, but it does
@@ -42,11 +42,11 @@
 # kinds, types, clouds, accounts, regions, counts and times. The state
 # location is masked in the log.
 #
-# The build is infra-ontology at one commit (ONTOLOGY_COMMIT), built with the
+# The build is arkwarden-graph at one commit (ARKWARDEN_GRAPH_COMMIT), built with the
 # S3 store tag and with the query engine (DuckDB, which needs cgo
 # and the runner's C++ compiler), for the summary's queries. Move the commit
 # by hand to try a newer one.
-name: Ontology dogfood
+name: Graph dogfood
 
 on:
   workflow_dispatch:
@@ -55,12 +55,13 @@ permissions: {}
 
 # One run at a time.
 concurrency:
-  group: ontology-dogfood
+  group: graph-dogfood
   cancel-in-progress: false
 
 env:
-  # The main commit of arkwarden-io/arkwarden-graph on 2026-11-25.
-  ONTOLOGY_COMMIT: a4c4a159a884ad3233a6a4d7ca92e62ab1f87526
+  # The main commit of arkwarden-io/arkwarden-graph on 2026-12-04. Move it to
+  # the first commit that has cmd/arkwarden-graph before running the workflow.
+  ARKWARDEN_GRAPH_COMMIT: 05ec63af755ebaf719b13ad584c2de7d94fab42a14c7b0ee082f8eb04b842bcc
 
 jobs:
   snapshot:
@@ -72,29 +73,29 @@ jobs:
       id-token: write # OpenID Connect, for the role
     timeout-minutes: 45
     env:
-      STATE_AWS: ${{ vars.ONTOLOGY_AWS_STATE }}
+      STATE_AWS: ${{ vars.ARKWARDEN_GRAPH_AWS_STATE }}
     steps:
     # Fails at once, rather than at the build, on an unset variable, and
     # keeps the location out of the log, which is public.
     - name: Check the variables
       env:
-        AWS_ROLE: ${{ vars.ONTOLOGY_AWS_ROLE_ARN }}
-        AWS_REGION_VAR: ${{ vars.ONTOLOGY_AWS_REGION }}
+        AWS_ROLE: ${{ vars.ARKWARDEN_GRAPH_AWS_ROLE_ARN }}
+        AWS_REGION_VAR: ${{ vars.ARKWARDEN_GRAPH_AWS_REGION }}
       run: |
         missing=()
         if [ -z "$STATE_AWS" ]; then
-          missing+=(ONTOLOGY_AWS_STATE)
+          missing+=(ARKWARDEN_GRAPH_AWS_STATE)
         else
           echo "::add-mask::$STATE_AWS"
           case "$STATE_AWS" in
             s3://*) ;;
-            *) echo "::error::ONTOLOGY_AWS_STATE is not an s3:// location."; exit 1 ;;
+            *) echo "::error::ARKWARDEN_GRAPH_AWS_STATE is not an s3:// location."; exit 1 ;;
           esac
         fi
-        if [ -z "$AWS_ROLE" ]; then missing+=(ONTOLOGY_AWS_ROLE_ARN); fi
-        if [ -z "$AWS_REGION_VAR" ]; then missing+=(ONTOLOGY_AWS_REGION); fi
+        if [ -z "$AWS_ROLE" ]; then missing+=(ARKWARDEN_GRAPH_AWS_ROLE_ARN); fi
+        if [ -z "$AWS_REGION_VAR" ]; then missing+=(ARKWARDEN_GRAPH_AWS_REGION); fi
         if [ "${#missing[@]}" -gt 0 ]; then
-          echo "::error::The sandbox environment lacks the variables ${missing[*]}. See the header of .github/workflows/ontology-dogfood.yml."
+          echo "::error::The sandbox environment lacks the variables ${missing[*]}. See the header of .github/workflows/graph-dogfood.yml."
           exit 1
         fi
     - name: Directories
@@ -114,13 +115,13 @@ jobs:
         cache: false
     # go install name@commit builds that module at that commit, whatever
     # this checkout's go.mod says.
-    - name: Build infra-ontology
+    - name: Build arkwarden-graph
       timeout-minutes: 20
       env:
         CGO_ENABLED: "1"
         GOBIN: ${{ runner.temp }}/bin
       run: |
-        go install -tags s3 "github.com/arkwarden-io/arkwarden-graph/cmd/infra-ontology@${ONTOLOGY_COMMIT}"
+        go install -tags s3 "github.com/arkwarden-io/arkwarden-graph/cmd/arkwarden-graph@${ARKWARDEN_GRAPH_COMMIT}"
         echo "$GOBIN" >> "$GITHUB_PATH"
     # Outside the snapshot's folder, which is what the artifact holds.
     - name: Make the run's hash key
@@ -131,10 +132,10 @@ jobs:
     - name: Credentials to read the AWS state
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
-        role-to-assume: ${{ vars.ONTOLOGY_AWS_ROLE_ARN }}
-        role-session-name: infraharvest-ontology-${{ github.run_id }}
+        role-to-assume: ${{ vars.ARKWARDEN_GRAPH_AWS_ROLE_ARN }}
+        role-session-name: arkwarden-import-graph-${{ github.run_id }}
         role-duration-seconds: 3600
-        aws-region: ${{ vars.ONTOLOGY_AWS_REGION }}
+        aws-region: ${{ vars.ARKWARDEN_GRAPH_AWS_REGION }}
     # Exit 3 is a partial snapshot, which a state that could not be read
     # gives: kept, summarised, and failed at the end.
     - name: Build the snapshot
@@ -142,9 +143,9 @@ jobs:
       timeout-minutes: 15
       run: |
         rc=0
-        infra-ontology snapshot build --state "$STATE_AWS" \
+        arkwarden-graph snapshot build --state "$STATE_AWS" \
           --hash-ids --hash-key-file "$HASH_KEY_FILE" \
-          --label "ontology-dogfood-$GITHUB_RUN_ID" --out "$SNAPSHOT_DIR" || rc=$?
+          --label "graph-dogfood-$GITHUB_RUN_ID" --out "$SNAPSHOT_DIR" || rc=$?
         if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
           echo "::error::snapshot build exited $rc"
           exit "$rc"
@@ -160,7 +161,7 @@ jobs:
         SNAPSHOT: ${{ steps.build.outputs.dir }}
       run: |
         rc=0
-        infra-ontology snapshot verify "$SNAPSHOT" > "$RUNNER_TEMP/verify.txt" 2>&1 || rc=$?
+        arkwarden-graph snapshot verify "$SNAPSHOT" > "$RUNNER_TEMP/verify.txt" 2>&1 || rc=$?
         cat "$RUNNER_TEMP/verify.txt"
         echo "exit=$rc" >> "$GITHUB_OUTPUT"
     # Counts only: no name, ID or location, hashed or not.
@@ -173,16 +174,16 @@ jobs:
         table() { # heading, SQL: a Markdown table of a query's rows
           echo "### $1"
           echo
-          infra-ontology query "$SNAPSHOT" --sql "$2" --json | jq -r '
+          arkwarden-graph query "$SNAPSHOT" --sql "$2" --json | jq -r '
             "| " + (.columns | join(" | ")) + " |",
             "|" + (.columns | map("---") | join("|")) + "|",
             (.rows[] | "| " + (map(tostring) | join(" | ")) + " |")'
           echo
         }
         {
-          echo "## Infra Ontology snapshot"
+          echo "## Arkwarden Graph snapshot"
           echo
-          echo "Built by infra-ontology at \`$ONTOLOGY_COMMIT\`, with hashed IDs (the key is not kept)."
+          echo "Built by arkwarden-graph at \`$ARKWARDEN_GRAPH_COMMIT\`, with hashed IDs (the key is not kept)."
           echo
           echo "- manifest status: \`$(jq -r .status "$SNAPSHOT/manifest.json")\`"
           echo "- sources that failed: $(jq -r '.coverage.failed_sources | length' "$SNAPSHOT/manifest.json")"
@@ -200,7 +201,7 @@ jobs:
       if: always() && steps.build.outputs.dir != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: ontology-snapshot-${{ github.run_id }}
+        name: graph-snapshot-${{ github.run_id }}
         path: ${{ steps.build.outputs.dir }}
         if-no-files-found: error
         retention-days: 7

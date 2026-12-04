@@ -12,7 +12,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 )
 
-// BootstrapDir is where infraharvest bootstrap writes the root that creates
+// BootstrapDir is where arkwarden-import bootstrap writes the root that creates
 // the state backend, in the output directory.
 const BootstrapDir = "bootstrap"
 
@@ -95,7 +95,7 @@ func versionsTF(requiredVersion, provider, source, version string) string {
 func bootstrapReadme(what, backend string) string {
 	return fmt.Sprintf(`# State backend
 
-This root creates %s, which holds the state of the roots infraharvest generated (see their %s). Apply it once, with rights to create storage, before you plan the generated roots:
+This root creates %s, which holds the state of the roots arkwarden-import generated (see their %s). Apply it once, with rights to create storage, before you plan the generated roots:
 
 `+"```sh\nterraform init\nterraform apply\n```"+`
 

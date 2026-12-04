@@ -8,11 +8,11 @@ import "testing"
 func TestLabel(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]string{
-		"vpc-7fe7f292":               "vpc_7fe7f292",
-		"/infraharvest-e2e/endpoint": "infraharvest_e2e_endpoint",
-		"Orders Queue":               "orders_queue",
-		"2024-backups":               "r_2024_backups",
-		"--":                         "resource",
+		"vpc-7fe7f292":                   "vpc_7fe7f292",
+		"/arkwarden-import-e2e/endpoint": "arkwarden_import_e2e_endpoint",
+		"Orders Queue":                   "orders_queue",
+		"2024-backups":                   "r_2024_backups",
+		"--":                             "resource",
 		// Words of camelCase names stay apart; before, these ran together
 		// (allowhttpapi).
 		"AllowHttpApi":   "allow_http_api",

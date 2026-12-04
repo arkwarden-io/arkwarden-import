@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const recordDocDBNS = "http://rds.amazonaws.com/doc/2014-10-31/"

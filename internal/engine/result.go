@@ -4,7 +4,7 @@
 package engine
 
 import (
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 )
 
 // redactResult replaces the values of secrets in the text of result that

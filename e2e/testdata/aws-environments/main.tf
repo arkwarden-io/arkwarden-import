@@ -229,13 +229,13 @@ locals {
 
 resource "aws_iam_role" "dev" {
   provider           = aws.dev
-  name               = "infraharvest-readonly"
+  name               = "arkwarden-import-readonly"
   assume_role_policy = local.trust_caller
 }
 
 resource "aws_iam_role" "prod" {
   provider           = aws.prod
-  name               = "infraharvest-readonly"
+  name               = "arkwarden-import-readonly"
   assume_role_policy = local.trust_caller
 }
 

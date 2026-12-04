@@ -15,8 +15,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 )
 
 // readConfig records the content of the configuration file args pass.
@@ -62,7 +62,7 @@ settings:
 func configFixture(t *testing.T, content string) (string, map[string]map[string]any) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "infraharvest.yaml"), []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "arkwarden-import.yaml"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "selection.yaml")
@@ -71,12 +71,12 @@ func configFixture(t *testing.T, content string) (string, map[string]map[string]
 	}
 	out := generatedOut(t, dir)
 	importInput := importArgs(path, out)
-	importInput["config"] = "infraharvest.yaml"
+	importInput["config"] = "arkwarden-import.yaml"
 	return dir, map[string]map[string]any{
-		"discover":     {"provider": "aws", "services": []string{"vpc"}, "selection": path, "config": "infraharvest.yaml"},
+		"discover":     {"provider": "aws", "services": []string{"vpc"}, "selection": path, "config": "arkwarden-import.yaml"},
 		"import":       importInput,
-		"drift":        {"out": out, "config": "infraharvest.yaml"},
-		"drift_accept": {"out": out, "config": "infraharvest.yaml", "rules": []string{"accept all"}},
+		"drift":        {"out": out, "config": "arkwarden-import.yaml"},
+		"drift_accept": {"out": out, "config": "arkwarden-import.yaml", "rules": []string{"accept all"}},
 	}
 }
 
@@ -109,7 +109,7 @@ func TestConfig(t *testing.T) {
 		t.Run(tool, func(t *testing.T) {
 			needProviders(t, want.needs...)
 			dir, tools := configFixture(t, want.content)
-			config := filepath.Join(dir, "infraharvest.yaml")
+			config := filepath.Join(dir, "arkwarden-import.yaml")
 			runner := &fakeRunner{}
 			var asked string
 			session := connect(t, runner, dir, func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
@@ -154,7 +154,7 @@ func TestConfig(t *testing.T) {
 // the tool's inputs set, as the confirmation describes the run from them.
 func TestConfigRefused(t *testing.T) {
 	outside := t.TempDir()
-	outsideConfig := filepath.Join(outside, "infraharvest.yaml")
+	outsideConfig := filepath.Join(outside, "arkwarden-import.yaml")
 	if err := os.WriteFile(outsideConfig, []byte(sampleDriftConfig), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -280,38 +280,38 @@ func TestConfigScopeInConfirmation(t *testing.T) {
 		"google's projects and regions": {
 			"version: 1\nproviders:\n  google:\n    projects: [p1]\n    regions: [europe-west1]\n",
 			map[string]any{"provider": "google", "services": []string{"iam"}},
-			"infraharvest reads the google projects p1 in europe-west1 (iam)",
+			"arkwarden-import reads the google projects p1 in europe-west1 (iam)",
 		},
 		"aws accounts and services": {
 			"version: 1\nsettings:\n  services: [vpc, s3]\n  accounts: [\"111111111111\", \"222222222222\"]\n",
 			map[string]any{"provider": "aws"},
-			"infraharvest reads the aws accounts 111111111111, 222222222222 (vpc, s3)",
+			"arkwarden-import reads the aws accounts 111111111111, 222222222222 (vpc, s3)",
 		},
 		"a list as one text": {
 			"version: 1\nproviders:\n  aws:\n    services: vpc,s3\n",
 			map[string]any{"provider": "aws"},
-			"infraharvest reads the aws account (vpc, s3)",
+			"arkwarden-import reads the aws account (vpc, s3)",
 		},
 		"the input wins": {
 			"version: 1\nsettings:\n  regions: [eu-west-3]\n",
 			map[string]any{"provider": "aws", "services": []string{"vpc"}, "regions": []string{"eu-west-1"}},
-			"infraharvest reads the aws account in eu-west-1 (vpc)",
+			"arkwarden-import reads the aws account in eu-west-1 (vpc)",
 		},
 		"the provider's win over the settings": {
 			"version: 1\nsettings:\n  regions: [eu-west-3]\nproviders:\n  aws:\n    regions: [eu-west-2]\n",
 			map[string]any{"provider": "aws", "services": []string{"vpc"}},
-			"infraharvest reads the aws account in eu-west-2 (vpc)",
+			"arkwarden-import reads the aws account in eu-west-2 (vpc)",
 		},
 		"the stacks": {
 			"version: 1\nproviders:\n  aws:\n    cfn-stack: [app]\n",
 			map[string]any{"provider": "aws"},
-			"infraharvest reads the aws account, only the resources of CloudFormation stacks app (the services of the stacks' resources)",
+			"arkwarden-import reads the aws account, only the resources of CloudFormation stacks app (the services of the stacks' resources)",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			needProviders(t, tc.input["provider"].(string))
 			dir, tools := configFixture(t, tc.content)
-			input := map[string]any{"selection": tools["import"]["selection"], "out": tools["import"]["out"], "config": "infraharvest.yaml"}
+			input := map[string]any{"selection": tools["import"]["selection"], "out": tools["import"]["out"], "config": "arkwarden-import.yaml"}
 			maps.Copy(input, tc.input)
 			var asked string
 			session := connect(t, &fakeRunner{}, dir, func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
@@ -370,7 +370,7 @@ func TestConfigEditedAfterConfirmation(t *testing.T) {
 			edited := strings.Replace(content, "tofu", "terraform", 1)
 			runner := &fakeRunner{}
 			session := connect(t, runner, dir, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
-				return &mcp.ElicitResult{Action: "accept"}, os.WriteFile(filepath.Join(dir, "infraharvest.yaml"), []byte(edited), 0o644)
+				return &mcp.ElicitResult{Action: "accept"}, os.WriteFile(filepath.Join(dir, "arkwarden-import.yaml"), []byte(edited), 0o644)
 			})
 
 			if res, text := call(t, session, tool, tools[tool]); !res.IsError || !strings.Contains(text, "didn't confirm") {
@@ -409,7 +409,7 @@ func TestConfigText(t *testing.T) {
 		if tc.need != "" && !builtIn(tc.need) {
 			continue
 		}
-		path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+		path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 		if err := os.WriteFile(path, []byte(tc.content), 0o644); err != nil {
 			t.Fatal(err)
 		}

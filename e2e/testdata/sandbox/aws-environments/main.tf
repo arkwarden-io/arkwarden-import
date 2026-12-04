@@ -38,7 +38,7 @@ variable "run_id" {
 
 locals {
   # The tags every resource carries, so a sweep finds what a run left.
-  sandbox_tags = { for k, v in { infraharvest-sandbox = var.suffix, infraharvest-sandbox-run = var.run_id } : k => v if v != "" }
+  sandbox_tags = { for k, v in { arkwarden-import-sandbox = var.suffix, arkwarden-import-sandbox-run = var.run_id } : k => v if v != "" }
 }
 
 provider "aws" {
@@ -52,8 +52,8 @@ data "aws_caller_identity" "current" {}
 locals {
   name    = "ih-sbx-${var.suffix}"
   account = data.aws_caller_identity.current.account_id
-  dev     = { Environment = "dev", Project = "infraharvest-sandbox" }
-  prd     = { Environment = "prd", Project = "infraharvest-sandbox" }
+  dev     = { Environment = "dev", Project = "arkwarden-import-sandbox" }
+  prd     = { Environment = "prd", Project = "arkwarden-import-sandbox" }
 }
 
 # The same queue in each environment, of another size: the merged root
@@ -95,7 +95,7 @@ resource "aws_s3_bucket" "prd_data" {
 
 # A secret in each, of another value: the merged root takes it from a
 # sensitive variable that no var file sets. String parameters, which
-# infraharvest treats as secrets by their names (token), as it would a
+# arkwarden-import treats as secrets by their names (token), as it would a
 # SecureString's value: the read-only role denies kms:Decrypt, so a
 # SecureString fails to import by design (docs/permissions.md). Standard
 # parameters cost nothing.

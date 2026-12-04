@@ -94,8 +94,8 @@ func TestCompare(t *testing.T) {
 
 func TestWriteMarkdown(t *testing.T) {
 	const header = "## Terraform list resources\n\n" +
-		"The resource types `terraform query` can discover in the newest release of each provider, and those of them no infraharvest lister lists.\n\n" +
-		"| Provider | Version | Resources | List resources | % | Not listed by infraharvest |\n|---|---|---:|---:|---:|---:|\n"
+		"The resource types `terraform query` can discover in the newest release of each provider, and those of them no arkwarden-import lister lists.\n\n" +
+		"| Provider | Version | Resources | List resources | % | Not listed by arkwarden-import |\n|---|---|---:|---:|---:|---:|\n"
 	tests := []struct {
 		name   string
 		report []Coverage
@@ -120,7 +120,7 @@ func TestWriteMarkdown(t *testing.T) {
 			want: header +
 				"| `hashicorp/aws` | 6.0.0 | 4 | 2 | 50.0 | 2 |\n" +
 				"| `hashicorp/google` | 7.1.0 | 3 | 1 | 33.3 | 0 |\n" +
-				"\n<details><summary><code>hashicorp/aws</code> 6.0.0: 2 list resources not listed by infraharvest</summary>\n\n" +
+				"\n<details><summary><code>hashicorp/aws</code> 6.0.0: 2 list resources not listed by arkwarden-import</summary>\n\n" +
 				"- `aws_iam_role`\n- `aws_s3_bucket`\n\n</details>\n",
 		},
 	}

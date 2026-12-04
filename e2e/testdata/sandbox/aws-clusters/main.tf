@@ -37,7 +37,7 @@ variable "permissions_boundary_arn" {
 
 locals {
   # The tags every resource carries, so a sweep finds what a run left.
-  sandbox_tags = { for k, v in { infraharvest-sandbox = var.suffix, infraharvest-sandbox-run = var.run_id } : k => v if v != "" }
+  sandbox_tags = { for k, v in { arkwarden-import-sandbox = var.suffix, arkwarden-import-sandbox-run = var.run_id } : k => v if v != "" }
 
   permissions_boundary = var.permissions_boundary_arn == "" ? null : var.permissions_boundary_arn
 }
@@ -56,7 +56,7 @@ data "aws_availability_zones" "available" {
 
 locals {
   name = "ih-sbx-${var.suffix}-clusters"
-  tags = { Project = "infraharvest-sandbox" }
+  tags = { Project = "arkwarden-import-sandbox" }
   # RDS and ElastiCache subnet groups, and EKS, need subnets in two zones.
   azs = slice(data.aws_availability_zones.available.names, 0, 2)
 }
@@ -171,7 +171,7 @@ resource "aws_elasticache_parameter_group" "valkey" {
 
 resource "aws_elasticache_replication_group" "main" {
   replication_group_id       = local.name
-  description                = "infraharvest sandbox cache"
+  description                = "arkwarden-import sandbox cache"
   engine                     = "valkey"
   engine_version             = "8.0"
   node_type                  = "cache.t4g.micro"

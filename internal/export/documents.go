@@ -32,13 +32,13 @@ var Documents = []string{DocInventory, DocRun, DocGate, DocGraph, DocDriftSummar
 
 // The value of each document's schema field.
 const (
-	schemaInventory     = "infraharvest/inventory/v1"
-	schemaRun           = "infraharvest/run/v1"
-	schemaGate          = "infraharvest/gate/v1"
-	schemaGraph         = "infraharvest/graph/v1"
-	schemaDriftSummary  = "infraharvest/drift-summary/v1"
-	schemaOCSFInventory = "infraharvest/ocsf-inventory/v1"
-	schemaOCSFFindings  = "infraharvest/ocsf-findings/v1"
+	schemaInventory     = "arkwarden-import/inventory/v1"
+	schemaRun           = "arkwarden-import/run/v1"
+	schemaGate          = "arkwarden-import/gate/v1"
+	schemaGraph         = "arkwarden-import/graph/v1"
+	schemaDriftSummary  = "arkwarden-import/drift-summary/v1"
+	schemaOCSFInventory = "arkwarden-import/ocsf-inventory/v1"
+	schemaOCSFFindings  = "arkwarden-import/ocsf-findings/v1"
 )
 
 // hashAlg is the algorithm --hash-ids hashes with.

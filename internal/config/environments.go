@@ -14,8 +14,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/sentence"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 )
 
 // SharedEnvironment is the environment of what no environment's tags
@@ -48,7 +48,7 @@ type Environment struct {
 	// section's scopes are read with: references to credentials, by the
 	// keys its profile names (harvest.Scope.Identity), such as
 	// assume_role. They are written beside the IDs in the section, as in
-	// aws: { accounts: [...], assume_role: infraharvest-readonly }.
+	// aws: { accounts: [...], assume_role: arkwarden-import-readonly }.
 	Identities map[string]Identity `yaml:"-"`
 	// Tags are tag keys and values (labels on Google Cloud) a resource of
 	// the environment has, all of them, compared as --env-tags compares
@@ -464,7 +464,7 @@ func unknownProvider(name string, profiles []harvest.Profile) error {
 		commands = append(commands, p.Command)
 	}
 	slices.Sort(commands)
-	return fmt.Errorf("unknown provider %q: use %s; for a provider this infraharvest was built without, build it with -tags minimal,%s, or without minimal", name, strings.Join(commands, ", "), name)
+	return fmt.Errorf("unknown provider %q: use %s; for a provider this arkwarden-import was built without, build it with -tags minimal,%s, or without minimal", name, strings.Join(commands, ", "), name)
 }
 
 // apart returns why the environments names, found in the same place,

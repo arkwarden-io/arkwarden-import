@@ -157,7 +157,7 @@ func (t *stackTemplate) retainProblems(logicalID, cfnType string) []string {
 	case deletion == nil:
 		problems = append(problems, "DeletionPolicy is Delete, the default")
 	case deletion.Kind != yaml.ScalarNode:
-		problems = append(problems, "DeletionPolicy is set by a function infraharvest doesn't evaluate")
+		problems = append(problems, "DeletionPolicy is set by a function arkwarden-import doesn't evaluate")
 	case deletion.Value == "Snapshot":
 		problems = append(problems, "DeletionPolicy is Snapshot: deleting the stack deletes it after a final snapshot")
 	case deletion.Value != retainPolicy && deletion.Value != retainExceptOnCreate:
@@ -168,7 +168,7 @@ func (t *stackTemplate) retainProblems(logicalID, cfnType string) []string {
 	case replace == nil:
 		problems = append(problems, "UpdateReplacePolicy is Delete, the default")
 	case replace.Kind != yaml.ScalarNode:
-		problems = append(problems, "UpdateReplacePolicy is set by a function infraharvest doesn't evaluate")
+		problems = append(problems, "UpdateReplacePolicy is set by a function arkwarden-import doesn't evaluate")
 	case replace.Value != retainPolicy:
 		problems = append(problems, "UpdateReplacePolicy is "+replace.Value)
 	}

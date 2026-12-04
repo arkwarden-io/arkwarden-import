@@ -11,8 +11,8 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/runtime"
 
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 )
 
 // sentTo sends one GET through the pipeline azcore builds from the retry

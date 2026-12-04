@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // recordCloud9Lifecycle is the lifecycle status the fake Cloud9 API

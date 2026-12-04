@@ -3,7 +3,7 @@
 
 package aws
 
-import "github.com/IgnatG/infraharvest/internal/providers/workers"
+import "github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 
 // resourceParallel is how many listed resources a lister reads at once
 // when each takes calls of its own, such as a key's grants or a load

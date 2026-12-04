@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/providers/aws"
-	"github.com/IgnatG/infraharvest/internal/providers/azure"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
 )
 
 // A call's inventory is where the hash of its settings' key says, as it

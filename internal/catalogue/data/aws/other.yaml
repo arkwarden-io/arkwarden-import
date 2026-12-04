@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../schema.json
 provider: aws
-# Types no infraharvest service lists yet, whose ARNs the tag lookup
+# Types no arkwarden-import service lists yet, whose ARNs the tag lookup
 # knows for resources other sources find.
 types:
   aws_ebs_snapshot:

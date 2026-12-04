@@ -16,7 +16,7 @@ import (
 func TestVerifyConfig(t *testing.T) {
 	dir := t.TempDir()
 	write := func(content string) string {
-		path := filepath.Join(dir, "infraharvest.yaml")
+		path := filepath.Join(dir, "arkwarden-import.yaml")
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}

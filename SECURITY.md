@@ -6,7 +6,7 @@ Only the latest release gets security fixes: a fix comes in a new release, not a
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately, and don't open a public issue. Use GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/IgnatG/infraharvest/security/advisories/new) (the repository's **Security → Report a vulnerability**).
+Please report vulnerabilities privately, and don't open a public issue. Use GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/arkwarden-io/arkwarden-import/security/advisories/new) (the repository's **Security → Report a vulnerability**).
 
 Include the affected version or commit, how to reproduce the issue, and its impact.
 
@@ -23,7 +23,7 @@ In scope, for example:
 
 - A secret reaching the generated configuration, the report or the logs (see [Output](docs/output.md)).
 - A permission template under `permissions/` that grants more than read access, or reads data its documentation says it denies.
-- infraharvest writing, or making Terraform apply, a change to a cloud during an import, verification or drift run.
+- Arkwarden Import writing, or making Terraform apply, a change to a cloud during an import, verification or drift run.
 - The release artifacts, container image, install script or GitHub Action: their signatures, checksums or provenance.
 
 Not in scope: vulnerabilities in Terraform, OpenTofu, the providers or the clouds themselves (report those to their maintainers), and what a configuration does once you apply it.

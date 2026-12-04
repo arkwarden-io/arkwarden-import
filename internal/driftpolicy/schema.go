@@ -12,7 +12,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/schemas"
+	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
 // decisionsSchemaFile is the schema of a decisions file's content, in the

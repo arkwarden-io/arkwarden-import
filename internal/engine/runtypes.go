@@ -3,7 +3,7 @@
 
 package engine
 
-import "github.com/IgnatG/infraharvest/internal/engine/run"
+import "github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 
 // The options and result of a run, and the types they are made of, are
 // declared in package run, which the engine's sub-packages share. They stay

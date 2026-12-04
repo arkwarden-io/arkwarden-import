@@ -16,9 +16,9 @@ import (
 // profile of the whole run, the heap profile at its end, and the goroutines
 // that leaked by then (blocked on what nothing else can reach any more).
 const (
-	cpuProfileEnv           = "INFRAHARVEST_CPU_PROFILE"
-	memProfileEnv           = "INFRAHARVEST_MEM_PROFILE"
-	goroutineLeakProfileEnv = "INFRAHARVEST_GOROUTINELEAK_PROFILE"
+	cpuProfileEnv           = "ARKWARDEN_IMPORT_CPU_PROFILE"
+	memProfileEnv           = "ARKWARDEN_IMPORT_MEM_PROFILE"
+	goroutineLeakProfileEnv = "ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE"
 )
 
 // startProfiles starts the profiles getenv asks for, and returns the

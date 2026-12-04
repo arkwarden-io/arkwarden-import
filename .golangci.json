@@ -21,7 +21,7 @@
     "settings": {
       "goimports": {
         "local-prefixes": [
-          "github.com/IgnatG/infraharvest"
+          "github.com/arkwarden-io/arkwarden-import"
         ]
       }
     }
@@ -100,23 +100,23 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers",
                 "desc": "the engine runs Terraform for any provider and never sees a lister"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/harvest",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/harvest",
                 "desc": "the engine takes import blocks, not listed resources; harvest is the listers' API"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
                 "desc": "the importer drives the engine, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the engine knows nothing of commands or flags"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "the engine knows nothing of the MCP server"
               }
             ]
@@ -133,7 +133,7 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/engine$",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/engine$",
                 "desc": "the engine's parts know nothing of the engine, so that its stages can move out of it"
               }
             ]
@@ -144,27 +144,27 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/report",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/report",
                 "desc": "harvest is the API listers implement; the report is the importer's"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/engine",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/engine",
                 "desc": "harvest lists and never runs Terraform"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
                 "desc": "the importer drives harvest, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers",
                 "desc": "providers implement harvest; harvest knows none of them"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "harvest knows nothing of commands or flags"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "harvest knows nothing of the MCP server"
               }
             ]
@@ -175,11 +175,11 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "listers are registered by internal/cli/providers and never reach back into the commands"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "listers know nothing of the MCP server"
               }
             ]
@@ -191,7 +191,7 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
                 "desc": "listers implement harvest; the importer drives them, not the other way round"
               }
             ]
@@ -202,11 +202,11 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/azure",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/azure",
                 "desc": "each provider stands alone, so that -tags minimal,aws builds one SDK"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/google",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/google",
                 "desc": "each provider stands alone, so that -tags minimal,aws builds one SDK"
               }
             ]
@@ -217,11 +217,11 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/aws",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/aws",
                 "desc": "each provider stands alone, so that -tags minimal,azure builds one SDK"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/google",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/google",
                 "desc": "each provider stands alone, so that -tags minimal,azure builds one SDK"
               }
             ]
@@ -232,11 +232,11 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/aws",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/aws",
                 "desc": "each provider stands alone, so that -tags minimal,google builds one SDK"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/azure",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/azure",
                 "desc": "each provider stands alone, so that -tags minimal,google builds one SDK"
               }
             ]
@@ -247,12 +247,12 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers/",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers/",
                 "desc": "the MCP server is passed what it knows of the providers compiled in (see mcpserver.Providers), never a lister"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
-                "desc": "the MCP server runs the infraharvest binary for imports and drift; it reads drift's rules and decisions through internal/driftpolicy"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
+                "desc": "the MCP server runs the arkwarden-import binary for imports and drift; it reads drift's rules and decisions through internal/driftpolicy"
               }
             ]
           },
@@ -263,7 +263,7 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the commands start the MCP server and pass it the providers compiled in (see cli.MCPProviders); the server knows nothing of commands, and internal/cli/providers would bring every lister and cloud SDK in"
               }
             ]
@@ -274,15 +274,15 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
                 "desc": "the importer applies what driftpolicy decides, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the commands use driftpolicy, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "driftpolicy knows nothing of the MCP server"
               }
             ]
@@ -293,15 +293,15 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers",
                 "desc": "config.Load takes the providers' profiles from its caller; it can't import the providers"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the configuration file is read by the commands, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "the configuration file knows nothing of the MCP server"
               }
             ]
@@ -313,19 +313,19 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/importer",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/importer",
                 "desc": "the importer uses the selection and the report, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/providers",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/providers",
                 "desc": "the selection and the report read listed resources through harvest, not a provider's code"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the selection and the report know nothing of commands or flags"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "the selection and the report know nothing of the MCP server"
               }
             ]
@@ -338,7 +338,7 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/engine",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/engine",
                 "desc": "the engine reads the catalogue's schema metadata; the importer maps the catalogue into engine options"
               }
             ]
@@ -349,13 +349,13 @@
             ],
             "list-mode": "lax",
             "allow": [
-              "github.com/IgnatG/infraharvest/internal/catalogue",
-              "github.com/IgnatG/infraharvest/internal/secretdetect",
-              "github.com/IgnatG/infraharvest/internal/tftypes"
+              "github.com/arkwarden-io/arkwarden-import/internal/catalogue",
+              "github.com/arkwarden-io/arkwarden-import/internal/secretdetect",
+              "github.com/arkwarden-io/arkwarden-import/internal/tftypes"
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
                 "desc": "pkg/ is the public surface other modules import: it reaches only the leaf packages the catalogue, the type names and the secret detectors are, never the engine, the export, harvest, the providers or the commands, which would bring Terraform and the cloud SDKs with them"
               }
             ]
@@ -382,8 +382,8 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
-                "desc": "the secret detectors import nothing of infraharvest's, so that pkg/secretscan, the engine, the export and the drift summary can all use them without a cycle or the engine"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+                "desc": "the secret detectors import nothing of arkwarden-import's, so that pkg/secretscan, the engine, the export and the drift summary can all use them without a cycle or the engine"
               }
             ]
           },
@@ -399,8 +399,8 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
-                "desc": "a leaf helper imports nothing of infraharvest's, so that anything can use it without a cycle"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+                "desc": "a leaf helper imports nothing of arkwarden-import's, so that anything can use it without a cycle"
               }
             ]
           },
@@ -410,12 +410,12 @@
             ],
             "list-mode": "lax",
             "allow": [
-              "github.com/IgnatG/infraharvest/internal/ratelimit"
+              "github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
-                "desc": "a run's state imports only the leaf ratelimit of infraharvest's, so that every provider and the engine can use it without a cycle"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+                "desc": "a run's state imports only the leaf ratelimit of arkwarden-import's, so that every provider and the engine can use it without a cycle"
               }
             ]
           },
@@ -425,12 +425,12 @@
             ],
             "list-mode": "lax",
             "allow": [
-              "github.com/IgnatG/infraharvest/internal/fsutil"
+              "github.com/arkwarden-io/arkwarden-import/internal/fsutil"
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
-                "desc": "the lock imports only the leaf fsutil of infraharvest's, to check its file the way the output's other files are"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+                "desc": "the lock imports only the leaf fsutil of arkwarden-import's, to check its file the way the output's other files are"
               }
             ]
           },
@@ -440,12 +440,12 @@
       ],
       "list-mode": "lax",
       "allow": [
-        "github.com/IgnatG/infraharvest/internal/tftypes"
+        "github.com/arkwarden-io/arkwarden-import/internal/tftypes"
       ],
       "deny": [
         {
-          "pkg": "github.com/IgnatG/infraharvest/internal",
-          "desc": "the managed-resource reader imports only the leaf tftypes of infraharvest's, so that the importer and the engine can use it without a cycle"
+          "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+          "desc": "the managed-resource reader imports only the leaf tftypes of arkwarden-import's, so that the importer and the engine can use it without a cycle"
         }
       ]
     },
@@ -455,7 +455,7 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/pkg/cfn",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/pkg/cfn",
                 "desc": "the CloudFormation translator is the module github.com/IgnatG/cfn2tf; import that"
               }
             ]
@@ -466,15 +466,15 @@
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/picker",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/picker",
                 "desc": "the importer leaves the selection file it wrote to the command, which decides whether to open the picker on it"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/cli",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/cli",
                 "desc": "the commands drive the importer, not the other way round"
               },
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal/mcpserver",
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal/mcpserver",
                 "desc": "the importer knows nothing of the MCP server, which runs the binary"
               }
             ]
@@ -485,12 +485,12 @@
             ],
             "list-mode": "lax",
             "allow": [
-              "github.com/IgnatG/infraharvest/internal/harvest"
+              "github.com/arkwarden-io/arkwarden-import/internal/harvest"
             ],
             "deny": [
               {
-                "pkg": "github.com/IgnatG/infraharvest/internal",
-                "desc": "discovery reads listed resources through harvest and nothing else of infraharvest's; the importer drives it"
+                "pkg": "github.com/arkwarden-io/arkwarden-import/internal",
+                "desc": "discovery reads listed resources through harvest and nothing else of arkwarden-import's; the importer drives it"
               }
             ]
           }

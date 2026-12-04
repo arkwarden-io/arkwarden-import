@@ -41,7 +41,7 @@ on:
         options: [terraform, tofu]
         default: terraform
       import-once:
-        description: Import each root once into a state snapshot its later plans read (INFRAHARVEST_IMPORT_ONCE)
+        description: Import each root once into a state snapshot its later plans read (ARKWARDEN_IMPORT_ONCE)
         type: boolean
         default: true
 
@@ -68,8 +68,8 @@ jobs:
     env:
       SANDBOX_ESTATE: ${{ inputs.estate }}
       E2E_ENGINE: ${{ inputs.engine }}
-      INFRAHARVEST_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
-      # Terraform, OpenTofu and infraharvest sign in with the job's GitHub
+      ARKWARDEN_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
+      # Terraform, OpenTofu and arkwarden-import sign in with the job's GitHub
       # ID token, as the identity ARM_CLIENT_ID names: the test sets it to
       # the fixture's to create the estate and to the read-only one's to
       # import it.
@@ -78,12 +78,12 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       SANDBOX_AZURE_FIXTURE_CLIENT_ID: ${{ vars.AZURE_FIXTURE_CLIENT_ID }}
       SANDBOX_AZURE_READONLY_CLIENT_ID: ${{ vars.AZURE_READONLY_CLIENT_ID }}
-      SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+      SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       # The second subscription, which the environments estate puts prod in.
       SANDBOX_AZURE_SECOND_SUBSCRIPTION_ID: ${{ vars.AZURE_SECOND_SUBSCRIPTION_ID }}
       SANDBOX_AZURE_SECOND_FIXTURE_CLIENT_ID: ${{ vars.AZURE_SECOND_FIXTURE_CLIENT_ID }}
       SANDBOX_AZURE_SECOND_READONLY_CLIENT_ID: ${{ vars.AZURE_SECOND_READONLY_CLIENT_ID }}
-      SANDBOX_AZURE_SECOND_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+      SANDBOX_AZURE_SECOND_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
     steps:
     # First in the run's summary, where it shows at once.
     - name: Clean-up
@@ -112,7 +112,7 @@ jobs:
         engine: ${{ inputs.engine }}
         scanners: "true"
     # The Azure CLI, as the fixture identity, for the sweeps; Terraform and
-    # infraharvest don't use it.
+    # arkwarden-import don't use it.
     - name: Azure CLI as the fixture identity
       uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
       with:
@@ -152,7 +152,7 @@ jobs:
     - name: Round trip
       env:
         # Fail, rather than skip, if the test has nothing to run against.
-        INFRAHARVEST_E2E_REQUIRED: "1"
+        ARKWARDEN_IMPORT_E2E_REQUIRED: "1"
       run: |
         case "$SANDBOX_ESTATE" in
           main) test=TestSandboxAzure ;;
@@ -214,13 +214,13 @@ jobs:
       if: always() && inputs.estate == 'environments'
       env:
         ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SECOND_SUBSCRIPTION_ID }}
-        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'infraharvest-sandbox' }}
+        SANDBOX_AZURE_RESOURCE_GROUP: ${{ vars.AZURE_SECOND_RESOURCE_GROUP || 'arkwarden-import-sandbox' }}
       run: .github/scripts/sandbox-azure-sweep.sh
     # The generated configuration, encrypted to the OpenPGP key in the
     # SANDBOX_OUTPUT_KEY variable, so that only its owner can read it: the
     # artifacts of a public repository are public. Without the variable,
     # nothing more is kept. Never any state, .terraform directory or saved
-    # inventory (.infraharvest/), which lists the estate as state does. The
+    # inventory (.arkwarden-import/), which lists the estate as state does. The
     # generated vars/<env>/*.tfvars hold no secrets, and are kept.
     - name: Encrypt the output
       if: always() && vars.SANDBOX_OUTPUT_KEY != ''
@@ -232,7 +232,7 @@ jobs:
           exit 0
         fi
         printf '%s\n' "$OUTPUT_KEY" > "$RUNNER_TEMP/output-key.asc"
-        tar -C "$SANDBOX_OUTPUT_DIR" --exclude=.terraform --exclude=.infraharvest --exclude='*.tfstate*' -czf "$RUNNER_TEMP/output.tar.gz" .
+        tar -C "$SANDBOX_OUTPUT_DIR" --exclude=.terraform --exclude=.arkwarden-import --exclude='*.tfstate*' -czf "$RUNNER_TEMP/output.tar.gz" .
         gpg --batch --yes --trust-model always --recipient-file "$RUNNER_TEMP/output-key.asc" \
           --output "$RUNNER_TEMP/output.tar.gz.gpg" --encrypt "$RUNNER_TEMP/output.tar.gz"
         rm "$RUNNER_TEMP/output.tar.gz"

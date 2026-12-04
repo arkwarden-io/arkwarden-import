@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/filelock"
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 )
 
 // hangingTerraform is a Terraform whose plans and inits run until their
@@ -159,7 +159,7 @@ func TestLockPluginCache(t *testing.T) {
 	}
 }
 
-// The Terraform infraharvest downloads is of the minor release the
+// The Terraform arkwarden-import downloads is of the minor release the
 // container image has, which Dependabot raises: a raise that leaves Tested
 // behind fails here, and the release that raises it is the one tested
 // with the new Terraform.
@@ -186,7 +186,7 @@ func TestTestedTerraformIsTheImages(t *testing.T) {
 	}
 }
 
-// The OpenTofu infraharvest downloads is of the minor release the
+// The OpenTofu arkwarden-import downloads is of the minor release the
 // container image has, as for Terraform.
 func TestTestedOpenTofuIsTheImages(t *testing.T) {
 	t.Parallel()

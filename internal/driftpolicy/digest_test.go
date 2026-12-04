@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 )
 
 // writeFiles writes files, by path relative to dir, under dir.

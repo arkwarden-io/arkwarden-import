@@ -18,7 +18,7 @@ provider "aws" {
 }
 
 locals {
-  name = "infraharvest-e2e-options"
+  name = "arkwarden-import-e2e-options"
   tags = { Project = local.name }
 }
 

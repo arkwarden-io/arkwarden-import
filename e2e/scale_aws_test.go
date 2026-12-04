@@ -43,10 +43,10 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
-// The scale harness times infraharvest on an estate of INFRAHARVEST_SCALE_SIZE
+// The scale harness times arkwarden-import on an estate of ARKWARDEN_IMPORT_SCALE_SIZE
 // resources in the AWS emulator, for docs/performance.md. It is behind the
 // scale tag and never runs in CI; scripts/scale-aws.sh runs it (see
 // docs/performance.md):
@@ -54,8 +54,8 @@ import (
 //	scripts/scale-aws.sh 1000 2500 5000
 //
 // The test seeds the estate into an empty emulator, runs the binary
-// INFRAHARVEST_SCALE_BIN (built with the aws tag) through a counting proxy,
-// and appends one JSON line a run to INFRAHARVEST_SCALE_RESULTS. Restart the
+// ARKWARDEN_IMPORT_SCALE_BIN (built with the aws tag) through a counting proxy,
+// and appends one JSON line a run to ARKWARDEN_IMPORT_SCALE_RESULTS. Restart the
 // emulator between sizes: it can't hold two estates and keeps everything in
 // memory.
 
@@ -63,7 +63,7 @@ import (
 const scaleServices = "vpc,subnet,sg,s3,iam,sqs,sns"
 
 // scaleMix is how many of each object the estate of a size has. The share
-// is of the resources infraharvest discovers: a security group has an egress
+// is of the resources arkwarden-import discovers: a security group has an egress
 // rule, and a bucket has an ownership controls, a public access block and an
 // encryption configuration, so they count twice and four times.
 type scaleMix struct {
@@ -105,7 +105,7 @@ type scaleRun struct {
 	Roots       int              `json:"roots"`
 	Plans       map[string]int   `json:"terraform_plans_by_step,omitempty"`
 	PeakTreeMiB int              `json:"peak_tree_rss_mib"`
-	PeakSelfMiB int              `json:"peak_infraharvest_rss_mib"`
+	PeakSelfMiB int              `json:"peak_arkwarden_import_rss_mib"`
 	PeakProcMiB int              `json:"largest_process_rss_mib"`
 	APICalls    int64            `json:"api_calls"`
 	APIByHost   map[string]int64 `json:"api_calls_by_service"`
@@ -116,7 +116,7 @@ type scaleRun struct {
 }
 
 // scaleTerraform is Terraform's own plan -generate-config-out on the
-// largest generated root's import blocks, without infraharvest.
+// largest generated root's import blocks, without arkwarden-import.
 type scaleTerraform struct {
 	Resources int     `json:"resources"`
 	Wall      float64 `json:"wall_s"`
@@ -125,24 +125,24 @@ type scaleTerraform struct {
 }
 
 func TestAWSScale(t *testing.T) {
-	sizeEnv := os.Getenv("INFRAHARVEST_SCALE_SIZE")
+	sizeEnv := os.Getenv("ARKWARDEN_IMPORT_SCALE_SIZE")
 	endpoint := os.Getenv("AWS_ENDPOINT_URL")
-	bin := os.Getenv("INFRAHARVEST_SCALE_BIN")
+	bin := os.Getenv("ARKWARDEN_IMPORT_SCALE_BIN")
 	if sizeEnv == "" || endpoint == "" || bin == "" {
-		skipUnconfigured(t, "set INFRAHARVEST_SCALE_SIZE, INFRAHARVEST_SCALE_BIN and AWS_ENDPOINT_URL (scripts/scale-aws.sh does)")
+		skipUnconfigured(t, "set ARKWARDEN_IMPORT_SCALE_SIZE, ARKWARDEN_IMPORT_SCALE_BIN and AWS_ENDPOINT_URL (scripts/scale-aws.sh does)")
 	}
 	if !isLoopback(endpoint) {
 		t.Fatalf("AWS_ENDPOINT_URL=%s: the test creates resources, so it only runs against a local emulator", endpoint)
 	}
 	size, err := strconv.Atoi(sizeEnv)
 	if err != nil || size < 10 {
-		t.Fatalf("INFRAHARVEST_SCALE_SIZE=%s: use a number of resources, 10 or more", sizeEnv)
+		t.Fatalf("ARKWARDEN_IMPORT_SCALE_SIZE=%s: use a number of resources, 10 or more", sizeEnv)
 	}
 	isolateAWSConfig(t)
-	label := os.Getenv("INFRAHARVEST_SCALE_LABEL")
-	results := os.Getenv("INFRAHARVEST_SCALE_RESULTS")
-	runs := strings.Split(scaleEnvOr("INFRAHARVEST_SCALE_RUNS", "discover,import"), ",")
-	extra := strings.Fields(os.Getenv("INFRAHARVEST_SCALE_ARGS"))
+	label := os.Getenv("ARKWARDEN_IMPORT_SCALE_LABEL")
+	results := os.Getenv("ARKWARDEN_IMPORT_SCALE_RESULTS")
+	runs := strings.Split(scaleEnvOr("ARKWARDEN_IMPORT_SCALE_RUNS", "discover,import"), ",")
+	extra := strings.Fields(os.Getenv("ARKWARDEN_IMPORT_SCALE_ARGS"))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Hour)
 	t.Cleanup(cancel)
@@ -154,7 +154,7 @@ func TestAWSScale(t *testing.T) {
 
 	proxy := newScaleProxy(t, endpoint)
 	t.Setenv("AWS_ENDPOINT_URL", scaleChildEndpoint(t, proxy.URL()))
-	execPath, err := exec.LookPath(scaleEnvOr("INFRAHARVEST_SCALE_TERRAFORM", "terraform"))
+	execPath, err := exec.LookPath(scaleEnvOr("ARKWARDEN_IMPORT_SCALE_TERRAFORM", "terraform"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAWSScale(t *testing.T) {
 			// nothing changed.
 			args = []string{"import", "aws", "--all", "--allow-partial", "--resume", "--regions=us-east-1", "--services=" + scaleServices, "--out=" + imported, "--terraform-path=" + execPath}
 		default:
-			t.Fatalf("INFRAHARVEST_SCALE_RUNS: unknown run %q (discover, discover-rate, import, scoped, resume)", name)
+			t.Fatalf("ARKWARDEN_IMPORT_SCALE_RUNS: unknown run %q (discover, discover-rate, import, scoped, resume)", name)
 		}
 		if !strings.HasPrefix(name, "discover") {
 			args = append(args, extra...)
@@ -387,7 +387,7 @@ func newScaleProxy(t *testing.T, endpoint string) *scaleProxy {
 
 func (p *scaleProxy) URL() string { return p.server.URL }
 
-// scaleChildEndpoint is the proxy's URL as infraharvest and Terraform should
+// scaleChildEndpoint is the proxy's URL as arkwarden-import and Terraform should
 // reach it. The AWS provider reads a bucket's tags from S3 Control, at
 // <account ID>.<endpoint host>, which an IP address makes unresolvable: the
 // provider's read of every bucket fails, Terraform generates nothing for it
@@ -735,11 +735,11 @@ func scaleMachine() string {
 }
 
 // scalePlainTerraform runs Terraform's own plan -generate-config-out on the
-// import blocks of the largest root infraharvest generated in out, without
-// infraharvest, so that the table can say how much of an import is
-// Terraform's and how much infraharvest's. Only the blocks that import into
+// import blocks of the largest root arkwarden-import generated in out, without
+// arkwarden-import, so that the table can say how much of an import is
+// Terraform's and how much arkwarden-import's. Only the blocks that import into
 // the root itself count: those into a module's resources can't be
-// generated, and infraharvest moves them in afterwards.
+// generated, and arkwarden-import moves them in afterwards.
 func scalePlainTerraform(ctx context.Context, t *testing.T, execPath, out string) *scaleTerraform {
 	t.Helper()
 	var best string
@@ -773,7 +773,7 @@ func scalePlainTerraform(ctx context.Context, t *testing.T, execPath, out string
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := append(os.Environ(), "TF_PLUGIN_CACHE_DIR="+filepath.Join(cache, "infraharvest", "plugins"), "TF_IN_AUTOMATION=1")
+	env := append(os.Environ(), "TF_PLUGIN_CACHE_DIR="+filepath.Join(cache, "arkwarden-import", "plugins"), "TF_IN_AUTOMATION=1")
 	initCmd := exec.CommandContext(ctx, execPath, "init", "-input=false", "-no-color")
 	initCmd.Dir, initCmd.Env = dir, env
 	if output, err := initCmd.CombinedOutput(); err != nil {

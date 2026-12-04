@@ -18,10 +18,10 @@ import (
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // catalogueAdapters returns the adapters of own, the organisation's
@@ -42,7 +42,7 @@ const fetchModulesParallel = 4
 // forOtherProvider reports whether m is a registry module for a provider
 // other than provider, such as google, or google-beta's google: one an
 // import of provider has no use for, which it needn't fetch. A registry
-// module whose source ends with a provider infraharvest imports, one with
+// module whose source ends with a provider arkwarden-import imports, one with
 // a built-in catalogue, is for that provider's resources only; one for
 // any other provider may have provider's too.
 func forOtherProvider(m config.Module, provider string) bool {
@@ -167,7 +167,7 @@ func isDir(path string) bool {
 // that directory: a root with one module call, m, which Terraform
 // installs under .terraform/modules.
 func fetchInto(ctx context.Context, tools *callTools, execPath, parent string, m config.Module) (string, error) {
-	dir, err := os.MkdirTemp(parent, "infraharvest-module-")
+	dir, err := os.MkdirTemp(parent, "arkwarden-import-module-")
 	if err != nil {
 		return "", err
 	}

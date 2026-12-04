@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/envmerge"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	awsprovider "github.com/IgnatG/infraharvest/internal/providers/aws"
-	azureprovider "github.com/IgnatG/infraharvest/internal/providers/azure"
-	googleprovider "github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	awsprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
+	azureprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
+	googleprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 func TestStackLayout(t *testing.T) {
@@ -56,7 +56,7 @@ func TestMergeRefusal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stack, "main.tf"), []byte("# hand-written\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if reason := mergeRefusal(out, stack, []mergeMember{dev, prod}, false); !strings.Contains(reason, "no merge by infraharvest wrote") {
+	if reason := mergeRefusal(out, stack, []mergeMember{dev, prod}, false); !strings.Contains(reason, "no merge by arkwarden-import wrote") {
 		t.Errorf("a directory with configuration of its own: %q", reason)
 	}
 	if reason := mergeRefusal(out, stack, []mergeMember{dev, prod}, true); reason != "" {

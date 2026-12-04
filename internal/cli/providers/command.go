@@ -13,19 +13,19 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/managed"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/sentence"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 )
 
 // DocsURL is the address of the documentation site, which flag help points
 // to: a page's address is DocsURL followed by its name and a slash, such as
 // DocsURL + "usage/#filtering".
-const DocsURL = "https://ignatg.github.io/infraharvest/"
+const DocsURL = "https://arkwarden-io.github.io/arkwarden-import/"
 
 // A provider command is described by a definition, which command turns
 // into the cobra command import and discover add. When the command runs,
@@ -67,7 +67,7 @@ type definition struct {
 	// place of the command's own: its profile, role, tenant or service
 	// account (see identifying).
 	identitySettings func(settings harvest.ProviderSettings, scope string, id config.Identity) harvest.ProviderSettings
-	// settings are what infraharvest writes the provider blocks of the
+	// settings are what arkwarden-import writes the provider blocks of the
 	// provider's roots with, by source address: its own and those of the
 	// providers its curated modules use (see Settings).
 	settings map[string]harvest.BlockSettings
@@ -238,7 +238,7 @@ const CheckFlag = "check"
 // Roots once the flags and the configuration file have been read.
 func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampleIDs string) *ModeFlags {
 	// What to list.
-	flags.StringSliceVarP(&options.Services, "services", "s", nil, "services to import, such as "+sampleRes+`, or "*" for all (infraharvest services <provider> lists them)`)
+	flags.StringSliceVarP(&options.Services, "services", "s", nil, "services to import, such as "+sampleRes+`, or "*" for all (arkwarden-import services <provider> lists them)`)
 	flags.StringSliceVar(&options.Skip, "skip", nil, "services to leave out of --services, such as "+sampleRes)
 	flags.StringSliceVar(&options.QueryTypes, "query-types", nil, "resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see "+DocsURL+"usage/#listing-through-terraform)")
 	flags.StringArrayVar(&options.IDFilters, "id", nil, "keep only the resources of a type with these IDs, as <type>=<id>[,<id>...] such as "+sampleIDs+"; repeat for other types (see "+DocsURL+"usage/#filtering)")
@@ -267,7 +267,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	})
 
 	// Which resources to import, and how earlier runs count.
-	flags.StringVar(&options.Selection, "selection", "", "selection file from infraharvest discover, saying which resources to import (discover: the file to write, default selection.yaml)")
+	flags.StringVar(&options.Selection, "selection", "", "selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml)")
 	modes := &ModeFlags{}
 	flags.BoolVar(&modes.all, "all", false, "import everything the default selection includes, without a selection file")
 	flags.StringSliceVar(&options.ManagedState, "managed-state", nil, "leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state")
@@ -276,7 +276,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	flags.BoolVar(&options.Resume, "resume", false, "skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way")
 	flags.BoolVar(&modes.regenerate, "regenerate", false, "generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed")
 	flags.BoolVar(&modes.incremental, "incremental", false, "add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have")
-	flags.BoolVar(&options.ReuseInventory, "reuse-inventory", false, "import from the resources infraharvest discover listed into the same --out, instead of listing them again")
+	flags.BoolVar(&options.ReuseInventory, "reuse-inventory", false, "import from the resources arkwarden-import discover listed into the same --out, instead of listing them again")
 	return modes
 }
 

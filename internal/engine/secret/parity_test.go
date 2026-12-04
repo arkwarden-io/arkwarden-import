@@ -6,7 +6,7 @@ package secret
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/secretdetect/parity"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect/parity"
 )
 
 // The detectors this package offers give what they gave before they moved

@@ -38,10 +38,10 @@ func discoverDetails(t *testing.T, yq string, extra map[string]string, prepare f
 	}
 	dir = t.TempDir()
 	for file, content := range map[string]string{
-		"out/.infraharvest/inventory/aws.json": "{}",
-		"out/.gitignore":                       ".infraharvest/\n",
-		"selection.yaml":                       "version: 1\n",
-		"main.tf":                              "",
+		"out/.arkwarden-import/inventory/aws.json": "{}",
+		"out/.gitignore": ".arkwarden-import/\n",
+		"selection.yaml": "version: 1\n",
+		"main.tf":        "",
 	} {
 		path := filepath.Join(dir, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -112,7 +112,7 @@ func discoverDetails(t *testing.T, yq string, extra map[string]string, prepare f
 		}
 		outputs[name] = value
 	}
-	got, _ := os.ReadFile(filepath.Join(temp, "infraharvest-pull-request.md"))
+	got, _ := os.ReadFile(filepath.Join(temp, "arkwarden-import-pull-request.md"))
 	return dir, outputs, addPaths, string(got), buf.String(), err
 }
 
@@ -147,9 +147,9 @@ func TestDiscoverPullRequestCarriesTheSelectionFileOnly(t *testing.T) {
 				t.Fatalf("failed: %v\n%s", err, log)
 			}
 			for name, want := range map[string]string{
-				"title":          "Review the resources infraharvest discovered",
-				"commit-message": "chore: record the resources infraharvest discovered for review",
-				"branch":         "infraharvest/discover",
+				"title":          "Review the resources arkwarden-import discovered",
+				"commit-message": "chore: record the resources arkwarden-import discovered for review",
+				"branch":         "arkwarden-import/discover",
 			} {
 				if outputs[name] != want {
 					t.Errorf("%s is %q, want %q", name, outputs[name], want)
@@ -256,7 +256,7 @@ func TestImportPullRequestIgnoresTheSelection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed: %v\n%s", err, log)
 	}
-	if outputs["branch"] != "infraharvest/import" || len(addPaths) != 1 || addPaths[0] != "out" {
-		t.Errorf("branch %q, add-paths %q; want infraharvest/import and out", outputs["branch"], addPaths)
+	if outputs["branch"] != "arkwarden-import/import" || len(addPaths) != 1 || addPaths[0] != "out" {
+		t.Errorf("branch %q, add-paths %q; want arkwarden-import/import and out", outputs["branch"], addPaths)
 	}
 }

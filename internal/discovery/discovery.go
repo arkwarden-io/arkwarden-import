@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // Discoverer lists the resources of one service in one scope.

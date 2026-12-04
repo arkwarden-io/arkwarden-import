@@ -9,5 +9,5 @@ resource "azurerm_role_assignment" "reader" {
   scope                = coalesce(var.scope, "/subscriptions/${var.subscription_id}")
   role_definition_name = "Reader"
   principal_id         = var.principal_id
-  description          = "infraharvest: read-only access to resource configuration."
+  description          = "arkwarden-import: read-only access to resource configuration."
 }

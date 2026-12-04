@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package driftpolicy decides what infraharvest drift does with each
+// Package driftpolicy decides what arkwarden-import drift does with each
 // change it finds in the cloud: accept it into the code, or keep the
 // code's value, which the next apply puts back. It holds the rules of
 // --accept, --keep and --rules, the decisions file people review and
@@ -18,8 +18,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // Rule decides, for the changes it matches, whether to accept the

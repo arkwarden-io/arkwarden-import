@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // writeLargeOut writes an output directory of n imported resources over
@@ -19,7 +19,7 @@ func writeLargeOut(tb testing.TB, n int) string {
 	tb.Helper()
 	out := tb.TempDir()
 	r := &report.Report{}
-	r.Tool = report.Component{Name: "infraharvest", Version: "v0.1.0"}
+	r.Tool = report.Component{Name: "arkwarden-import", Version: "v0.1.0"}
 	r.Engine = report.Component{Name: "terraform", Version: "1.17.0"}
 	r.Provider = report.Provider{Source: "hashicorp/aws", Constraint: "~> 6.0"}
 	const scopes = 10

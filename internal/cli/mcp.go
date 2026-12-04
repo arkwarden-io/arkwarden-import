@@ -18,18 +18,18 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
-// newMCPCmd serves infraharvest to AI agents over MCP on stdin and stdout.
+// newMCPCmd serves arkwarden-import to AI agents over MCP on stdin and stdout.
 func newMCPCmd() *cobra.Command {
 	var root string
 	cmd := &cobra.Command{
 		Use:   "mcp",
-		Short: "Serve infraharvest to AI agents over the Model Context Protocol (stdio)",
-		Long: "Serve infraharvest to AI agents over the Model Context Protocol, on stdin and\n" +
+		Short: "Serve arkwarden-import to AI agents over the Model Context Protocol (stdio)",
+		Long: "Serve arkwarden-import to AI agents over the Model Context Protocol, on stdin and\n" +
 			"stdout. The tools run this binary: discover lists resources into a selection file,\n" +
 			"import generates configuration from one after the user confirms it, report\n" +
 			"reads an import's report or the drift report, drift reports what changed in\n" +
@@ -53,7 +53,7 @@ func newMCPCmd() *cobra.Command {
 				}
 			}
 			// Standard output is the protocol's.
-			fmt.Fprintf(cmd.ErrOrStderr(), "infraharvest mcp: the tools read and write files under %s\n", root)
+			fmt.Fprintf(cmd.ErrOrStderr(), "arkwarden-import mcp: the tools read and write files under %s\n", root)
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			return mcpserver.New(version.Version, root, execRunner(self), CheckRun, MCPProviders()).Run(ctx, &mcp.StdioTransport{})

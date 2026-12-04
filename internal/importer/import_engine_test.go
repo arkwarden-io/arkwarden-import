@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func TestImportsByDir(t *testing.T) {
@@ -314,7 +314,7 @@ func TestImportsByDirKeepRawNames(t *testing.T) {
 			harvest.RecordBare("logs-2024-a", "logs-2024-a", "aws_s3_bucket", "aws"),
 			harvest.RecordBare("logs-2025-a", "logs-2025-a", "aws_s3_bucket", "aws"),
 		},
-		"ssm": {harvest.RecordBare("/infraharvest-e2e/endpoint", "/infraharvest-e2e/endpoint", "aws_ssm_parameter", "aws")},
+		"ssm": {harvest.RecordBare("/arkwarden-import-e2e/endpoint", "/arkwarden-import-e2e/endpoint", "aws_ssm_parameter", "aws")},
 	}
 	options := Options{Layout: "{out}/{provider}/", Out: "out"}
 
@@ -324,7 +324,7 @@ func TestImportsByDirKeepRawNames(t *testing.T) {
 	for _, imp := range got[filepath.Join("out", "aws")] {
 		names[imp.Name] = true
 	}
-	for _, want := range []string{"my-2024-backups", "logs-2024-a", "logs-2025-a", "/infraharvest-e2e/endpoint"} {
+	for _, want := range []string{"my-2024-backups", "logs-2024-a", "logs-2025-a", "/arkwarden-import-e2e/endpoint"} {
 		if !names[want] {
 			t.Errorf("name %q lost; got %v", want, names)
 		}

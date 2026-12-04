@@ -1,12 +1,12 @@
 # Drift
 
-Once the roots are applied, people still change things in the cloud: a tag in the console, a security group rule during an incident. `infraharvest drift` finds those changes, and says which ones the next `terraform apply` of the code would undo. With `--accept`, or a decisions file you review change by change, it writes the cloud's values of the changes you choose into the code instead.
+Once the roots are applied, people still change things in the cloud: a tag in the console, a security group rule during an incident. `arkwarden-import drift` finds those changes, and says which ones the next `terraform apply` of the code would undo. With `--accept`, or a decisions file you review change by change, it writes the cloud's values of the changes you choose into the code instead.
 
 ```sh
-infraharvest drift [output-directory]
-infraharvest drift [output-directory] --accept 'attribute=tags.*'
-infraharvest drift [output-directory] --write-decisions
-infraharvest drift [output-directory] --decisions infrastructure/drift.yaml
+arkwarden-import drift [output-directory]
+arkwarden-import drift [output-directory] --accept 'attribute=tags.*'
+arkwarden-import drift [output-directory] --write-decisions
+arkwarden-import drift [output-directory] --decisions infrastructure/drift.yaml
 ```
 
 It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the state or the cloud. Without `--accept` or `--decisions`, it doesn't change the code either.
@@ -16,7 +16,7 @@ It checks every root an import generated in the output directory (default `infra
 For each root, with one refresh of the cloud:
 
 1. It initialises the root with its backend (`terraform init -input=false -reconfigure`) and pulls the state (`terraform state pull`).
-2. It copies the root into a private directory under `<out>/.infraharvest/drift`, which it removes when done: the state holds secrets. The copy has no `backend.tf`, uses the pulled state as its local state, and calls the same local modules, but for the generated modules under `<out>/modules`, which it calls copies of, so that an edit of one (see [Resources in module calls](#resources-in-module-calls)) is planned before the module itself is written.
+2. It copies the root into a private directory under `<out>/.arkwarden-import/drift`, which it removes when done: the state holds secrets. The copy has no `backend.tf`, uses the pulled state as its local state, and calls the same local modules, but for the generated modules under `<out>/modules`, which it calls copies of, so that an edit of one (see [Resources in module calls](#resources-in-module-calls)) is planned before the module itself is written.
 3. In the copy, `terraform plan -refresh-only` reads the cloud. Its `resource_drift` lists each resource that differs from the state.
 4. It applies that plan to the copy's local state only. A saved plan applies without reading the cloud again.
 5. `terraform plan -refresh=false` then compares the code with the refreshed state, again without reading the cloud.
@@ -38,7 +38,7 @@ Each attribute that changed in the cloud gets an outcome:
 | `not_assessable` | It can't be told here, such as a secret whose variable has no value |
 | `absorbed` | The code doesn't set it, such as an attribute the provider computes, or one `ignore_changes` names, or, with Google, a label added in the cloud that neither the resource nor the provider's `default_labels` set, as the google provider manages only the labels the code sets: the next apply keeps the cloud's value |
 
-Each change also has a `decision`: `accept` when an `--accept` rule or the [decisions file](#decisions-file) chose it, else `keep`, and a `decision_source` that says what decided it: `default` (nothing did, so it is kept), `decisions_defaults`, `decisions_rule` or `decisions_change` (the decisions file's defaults, one of its rules, or the change's own entry), or `flag` (a rule of `--accept`, `--keep` or `--rules`, of the [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md)'s `drift-accept` lines, or of the [MCP server](mcp.md)'s `rules`). `decision_stale` marks a change whose entry was decided for other values, which is kept unless `--accept` accepts it (see [When the cloud changes again](#when-the-cloud-changes-again)). A change whose old value the next apply can only put back by replacing the resource has `forces_replacement`, and its reason says so: accepting it is how to keep the resource.
+Each change also has a `decision`: `accept` when an `--accept` rule or the [decisions file](#decisions-file) chose it, else `keep`, and a `decision_source` that says what decided it: `default` (nothing did, so it is kept), `decisions_defaults`, `decisions_rule` or `decisions_change` (the decisions file's defaults, one of its rules, or the change's own entry), or `flag` (a rule of `--accept`, `--keep` or `--rules`, of the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md)'s `drift-accept` lines, or of the [MCP server](mcp.md)'s `rules`). `decision_stale` marks a change whose entry was decided for other values, which is kept unless `--accept` accepts it (see [When the cloud changes again](#when-the-cloud-changes-again)). A change whose old value the next apply can only put back by replacing the resource has `forces_replacement`, and its reason says so: accepting it is how to keep the resource.
 
 A resource deleted in the cloud is reported once, as `deleted`. Some changes are left out: arguments the provider keeps only in state, as the catalogue names them (with `--catalogue <directory>`, the directory of catalogue files the import used, on top of the built-in one, or the `catalogue` setting of the import's configuration file, with `--config`, which also sets `engine`, `terraform-path`, `engine-timeout` and `engine-parallelism` (see [Configuration](configuration.md)): see [Overriding entries](catalogue.md#overriding-entries)), write-only arguments (`*_wo`), and resources the root still imports. Changes to `tags_all`, `effective_labels` and `terraform_labels` are reported as changes to `tags` and `labels`. A tag that every resource gets from one place, the provider's default tags or a shared `local.tags`, and that changed the same way on all of them, is reported once, for that place (see [Tags several resources share](#tags-several-resources-share)).
 
@@ -46,7 +46,7 @@ Resources the root's import blocks import, but that the state doesn't have yet, 
 
 The report goes into `<out>/_reports/drift.json` and `<out>/_reports/drift.md`, apart from the import's report (see [Output](output.md#report)). `drift.md` lists the changes accepted into the code (with the file and line), those kept, which the next apply reverts, those that need a hand edit, the secrets and those not assessable, then those absorbed. Values the provider marks sensitive, values that look like credentials, and values whose key names a secret, as import judges a key (see [Secrets](output.md#secrets)), are shown as `(sensitive value)`, in a map or a JSON document such as a container definition too. The report gives the file and line where the root's code sets the attribute, as best it can tell. For a resource in a module call (`module_call`), that is the call's argument the module gets it from, and `source.module_path` says how the module reads it, such as `../../../modules/s3_bucket_0a1b2c3d/main.tf:4 var.tags` (see [Resources in module calls](#resources-in-module-calls)).
 
-`drift.json` has a `schema` field, `infraharvest/drift/v1`, and a JSON Schema ([`drift-v1.schema.json`](https://github.com/IgnatG/infraharvest/blob/main/schemas/drift-v1.schema.json), no fields beyond the ones it lists) describes it. It holds values, so it stays with you: what a control plane may receive of it is the [drift summary](export.md#the-drift-summary) of `infraharvest export`, which has counts and, if you allow them, addresses, and never values.
+`drift.json` has a `schema` field, `arkwarden-import/drift/v1`, and a JSON Schema ([`drift-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/drift-v1.schema.json), no fields beyond the ones it lists) describes it. It holds values, so it stays with you: what a control plane may receive of it is the [drift summary](export.md#the-drift-summary) of `arkwarden-import export`, which has counts and, if you allow them, addresses, and never values.
 
 ## Accepting changes
 
@@ -62,7 +62,7 @@ The report goes into `<out>/_reports/drift.json` and `<out>/_reports/drift.md`, 
 
 `*` matches any text. For example, `--accept all --keep 'type=aws_security_group'` accepts everything but security group changes.
 
-`--rules <file>` reads rules from a file, one a line: `accept` or `keep`, then a rule, such as `accept attribute=tags.*` or `keep type=aws_security_group`. A rule alone is accepted, and blank lines and lines starting with `#` are skipped. Its rules join those of `--accept` and `--keep` where the flag is, in the file's order, so the last rule that matches still decides. The [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md)'s `drift-accept` and the [MCP server](mcp.md)'s `rules` take rules the same way.
+`--rules <file>` reads rules from a file, one a line: `accept` or `keep`, then a rule, such as `accept attribute=tags.*` or `keep type=aws_security_group`. A rule alone is accepted, and blank lines and lines starting with `#` are skipped. Its rules join those of `--accept` and `--keep` where the flag is, in the file's order, so the last rule that matches still decides. The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md)'s `drift-accept` and the [MCP server](mcp.md)'s `rules` take rules the same way.
 
 A change of tags several resources share (see [below](#tags-several-resources-share)) has the address of where the root keeps them, such as `local.tags`, and lists the resources in `covers`. `attribute=` and `root=` rules match it as any other change. A `type=` rule matches it if one of the resources it covers is of that type; an `address=` rule, if its own address or one of theirs matches. So `--accept 'type=aws_s3_bucket'` accepts a change of `local.tags` that covers a bucket and a queue, editing the tag for both; to keep it, add `--keep 'address=local.tags'` after it.
 
@@ -141,7 +141,7 @@ An argument can reach more than the resource that changed: every resource the mo
 
 ### Secrets
 
-A value the provider marks sensitive, or one infraharvest would take for a secret (see [Secrets](output.md#secrets)), is never written into the code or the report. Accepting it reports it as `secret`: where the code reads it from a sensitive variable, update the secret store or the `TF_VAR_` variable; elsewhere, move it into a sensitive variable by hand.
+A value the provider marks sensitive, or one Arkwarden Import would take for a secret (see [Secrets](output.md#secrets)), is never written into the code or the report. Accepting it reports it as `secret`: where the code reads it from a sensitive variable, update the secret store or the `TF_VAR_` variable; elsewhere, move it into a sensitive variable by hand.
 
 ### What is a hand edit for now
 
@@ -154,7 +154,7 @@ A value the provider marks sensitive, or one infraharvest would take for a secre
 `--accept` and `--keep` decide changes by rule. To review them one by one instead, write a decisions file, `drift.yaml`:
 
 ```sh
-infraharvest drift [output-directory] --write-decisions
+arkwarden-import drift [output-directory] --write-decisions
 ```
 
 It goes into the output directory, to the file `--decisions` names, or to the one `--write-decisions=<file>` names, such as `--write-decisions=decisions/drift.yaml` to keep it outside the output directory. It has an entry for each change the next apply would revert, whatever its outcome; changes the code absorbs, and those not assessable, have nothing to decide and aren't listed:
@@ -177,7 +177,7 @@ changes:
 Set each change's `decision` to `accept` or `keep`, then apply the file:
 
 ```sh
-infraharvest drift [output-directory] --decisions infrastructure/drift.yaml
+arkwarden-import drift [output-directory] --decisions infrastructure/drift.yaml
 ```
 
 Without `--decisions`, `--write-decisions` doesn't apply the file it writes, so a first run never edits the code; nor does `--write-decisions=<file>`, unless `--decisions` names the same file (naming another one is an error).
@@ -198,7 +198,7 @@ A change is decided, in order:
 
 A rule the command line takes is a rule of the file with one field: `--accept 'attribute=tags.*'` is `- accept: { attribute: "tags.*" }`, and `--keep all` is `- keep: all`.
 
-The file is checked against a JSON Schema, [`drift-decisions-v1.schema.json`](https://github.com/IgnatG/infraharvest/blob/main/schemas/drift-decisions-v1.schema.json), when `--decisions` reads it, so an entry with a decision that isn't `accept`, `keep` or `undecided`, a value that isn't text, or a field the file doesn't have is refused with a message that names the file. The schema describes the YAML read as JSON, so an editor that takes JSON Schemas for YAML can check the file as you write it.
+The file is checked against a JSON Schema, [`drift-decisions-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/drift-decisions-v1.schema.json), when `--decisions` reads it, so an entry with a decision that isn't `accept`, `keep` or `undecided`, a value that isn't text, or a field the file doesn't have is refused with a message that names the file. The schema describes the YAML read as JSON, so an editor that takes JSON Schemas for YAML can check the file as you write it.
 
 ### When the cloud changes again
 
@@ -224,7 +224,7 @@ With `--decisions`, it writes into that file after applying it. The changes are 
 - **Off by default.** CloudTrail answers two lookups a second in an account and region, so drift looks up at most 50 resources a run and says how many more drifted. A change of tags several resources share (see [Tags several resources share](#tags-several-resources-share)) has no last change of its own.
 - **Permission.** `ReadOnlyAccess` grants `cloudtrail:LookupEvents`, but the read-only templates deny it as a data read, since an event holds the parameters of the call. The drift template lifts that deny alone with `-var allow_change_history=true` (see [Permissions](permissions.md#aws-permissionsaws-drift)). Without the permission, the run goes on and logs why it has no last changes.
 - **What it can tell.** The event is the newest one that changed the resource, which is usually, but not always, the one that made this change; a change older than 90 days, or made through a service that records it under another resource's name, has none. Azure and Google Cloud aren't looked up yet.
-- **Where it goes.** Names of people and roles go into `drift.json` and `drift.md`, and with the [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md), into the pull request.
+- **Where it goes.** Names of people and roles go into `drift.json` and `drift.md`, and with the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md), into the pull request.
 
 ## Credentials
 
@@ -237,7 +237,7 @@ Drift never takes the state's lock: `terraform state pull` takes none, and every
 
 Applying the saved refresh plan to the private copy writes only its local state, but Terraform configures the provider again for it: with AWS, that calls `sts:GetCallerIdentity`, which every principal may call and no policy can deny, so the drift templates grant nothing for it; with Azure and Google Cloud, it signs in again. The credentials must still be valid then, after the refresh, and the cloud's sign-in endpoint reachable, such as an STS VPC endpoint whose policy allows the call: with AWS, make the session last the whole run (the drift template's `max_session_duration`).
 
-The read-only roles in [`permissions/`](https://github.com/IgnatG/infraharvest/tree/main/permissions) don't read the state: the AWS role denies `s3:GetObject` and `kms:Decrypt` everywhere, Azure's `Reader` has no data actions, and Google Cloud's template denies reading and listing objects (`storage.objects.get`, `storage.objects.list`) with an IAM deny policy (`deny_data_reads`, on by default). The drift templates beside them, `permissions/aws-drift`, `permissions/azure-drift` and `permissions/google-drift`, grant the same read-only access and read access to the state alone (see [Permissions](permissions.md#drift-reading-the-state)). What to grant for each backend, with policy snippets, is in the GitHub Action's [Permissions for drift](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#permissions-for-drift). For an azurerm backend, set `ARM_USE_AZUREAD=true`, so that the backend reads the state with your identity's token, with the **Storage Blob Data Reader** role, rather than with the storage account's access key.
+The read-only roles in [`permissions/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions) don't read the state: the AWS role denies `s3:GetObject` and `kms:Decrypt` everywhere, Azure's `Reader` has no data actions, and Google Cloud's template denies reading and listing objects (`storage.objects.get`, `storage.objects.list`) with an IAM deny policy (`deny_data_reads`, on by default). The drift templates beside them, `permissions/aws-drift`, `permissions/azure-drift` and `permissions/google-drift`, grant the same read-only access and read access to the state alone (see [Permissions](permissions.md#drift-reading-the-state)). What to grant for each backend, with policy snippets, is in the GitHub Action's [Permissions for drift](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#permissions-for-drift). For an azurerm backend, set `ARM_USE_AZUREAD=true`, so that the backend reads the state with your identity's token, with the **Storage Blob Data Reader** role, rather than with the storage account's access key.
 
 Set the root's secret variables with `TF_VAR_` environment variables or an `.auto.tfvars` file. A variable without a value gets a placeholder, and the report lists what it sets as `not_assessable`.
 
@@ -274,8 +274,8 @@ Changes written into the code, and those the code absorbs, exit 0. A root that c
 
 ## In GitHub Actions
 
-The [GitHub Action](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift) runs drift on a schedule with `drift: report` or `drift: accept`, before an import or on its own (`import: "false"`). It adds `drift.md` to the job summary, sets the `drift-found` output, and can open a pull request with the accepted edits and the decisions file, whose body is the reports. Exit code 4 (drift left) doesn't fail its step; 2 and 5 do. For roots environments share, its `environment` input is `--environment`: run a job per environment, such as a matrix, each with that environment's credentials (see [Roots environments share](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#roots-environments-share)); without it, drift refuses roots of more than one environment, and `all` is `--environment all`. Drift runs the roots' providers and modules with the job's credentials, so run it on code you trust, not on a pull request's content (see [Drift](https://github.com/IgnatG/infraharvest/blob/main/action/README.md#drift)).
+The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#drift) runs drift on a schedule with `drift: report` or `drift: accept`, before an import or on its own (`import: "false"`). It adds `drift.md` to the job summary, sets the `drift-found` output, and can open a pull request with the accepted edits and the decisions file, whose body is the reports. Exit code 4 (drift left) doesn't fail its step; 2 and 5 do. For roots environments share, its `environment` input is `--environment`: run a job per environment, such as a matrix, each with that environment's credentials (see [Roots environments share](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#roots-environments-share)); without it, drift refuses roots of more than one environment, and `all` is `--environment all`. Drift runs the roots' providers and modules with the job's credentials, so run it on code you trust, not on a pull request's content (see [Drift](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#drift)).
 
 ## From an AI agent
 
-`infraharvest mcp` serves drift to AI agents as two tools: `drift`, which only reports, and `drift_accept`, which takes changes into the code. Both run only roots whose providers and modules are those infraharvest generates roots with, and only once the user confirms, as Terraform runs the roots' providers with the server's credentials; the `report` tool reads `drift.md` with `kind: drift` (see [AI agents](mcp.md)).
+`arkwarden-import mcp` serves drift to AI agents as two tools: `drift`, which only reports, and `drift_accept`, which takes changes into the code. Both run only roots whose providers and modules are those Arkwarden Import generates roots with, and only once the user confirms, as Terraform runs the roots' providers with the server's credentials; the `report` tool reads `drift.md` with `kind: drift` (see [AI agents](mcp.md)).

@@ -16,12 +16,12 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // appliedFixture is a fixture under testdata, applied in a directory of
@@ -74,14 +74,14 @@ func (f *appliedFixture) resources(ctx context.Context, t *testing.T) []*tfjson.
 	return state.Values.RootModule.Resources
 }
 
-// runMovesImport runs infraharvest with args, failing the test if it
+// runMovesImport runs arkwarden-import with args, failing the test if it
 // fails.
 func runMovesImport(ctx context.Context, t *testing.T, args ...string) {
 	t.Helper()
 	root := cli.NewCmdRoot()
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest %s: %v", strings.Join(args, " "), err)
+		t.Fatalf("arkwarden-import %s: %v", strings.Join(args, " "), err)
 	}
 }
 
@@ -382,7 +382,7 @@ func rootOf(t *testing.T, coverage report.Report, id string) string {
 	return ""
 }
 
-// runPartialImport runs infraharvest with args, failing the test unless
+// runPartialImport runs arkwarden-import with args, failing the test unless
 // it imports everything or, with --allow-partial, some of it: the checks
 // on report.json then fail the test for what isn't the emulator's.
 func runPartialImport(ctx context.Context, t *testing.T, args ...string) {
@@ -390,6 +390,6 @@ func runPartialImport(ctx context.Context, t *testing.T, args ...string) {
 	root := cli.NewCmdRoot()
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest %s: %v", strings.Join(args, " "), err)
+		t.Fatalf("arkwarden-import %s: %v", strings.Join(args, " "), err)
 	}
 }

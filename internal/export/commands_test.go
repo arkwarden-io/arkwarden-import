@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // writeDiscovered writes an output directory of a discover run: saved
@@ -196,7 +196,7 @@ func TestDiscoverNeedsAnInventory(t *testing.T) {
 }
 
 // writeVerifyFile writes verify.json into a new output directory: the
-// roots as infraharvest verify --format json has them, with details and
+// roots as arkwarden-import verify --format json has them, with details and
 // findings that name a secret.
 func writeVerifyFile(t *testing.T, roots []map[string]any) string {
 	t.Helper()

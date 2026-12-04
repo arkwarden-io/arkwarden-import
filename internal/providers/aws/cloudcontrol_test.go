@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // newCloudControlLister returns a lister of the built-in catalogue's
@@ -206,7 +206,7 @@ func TestCloudControlName(t *testing.T) {
 // schemas, unzipped from
 // https://schema.cloudformation.us-east-1.amazonaws.com/CloudformationSchema.zip,
 // for TestCloudControlIdentifiersMatchSchemas.
-const CloudFormationSchemasEnv = "INFRAHARVEST_CFN_SCHEMAS"
+const CloudFormationSchemasEnv = "ARKWARDEN_IMPORT_CFN_SCHEMAS"
 
 // Every Cloud Control type names the identifier its import IDs come from.
 func TestCloudControlIdentifiers(t *testing.T) {

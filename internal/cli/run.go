@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // withEngineRun makes runE a provider command's RunE, in a run of the
@@ -56,7 +56,7 @@ func withEngineRun(runE providers.RunFunc) func(*cobra.Command, []string) error 
 }
 
 // pickSelection opens the picker, through open, on the selection file
-// path discover wrote, when --pick is set and infraharvest runs in a
+// path discover wrote, when --pick is set and arkwarden-import runs in a
 // terminal, and returns the run's err, or the picker's if it failed. The
 // picker opens even when what failed in part makes err an error, on what
 // did list.

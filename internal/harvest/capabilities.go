@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 // The interfaces in this file are capabilities a Provider may have

@@ -92,7 +92,7 @@ locals {
 # session must still be valid then (max_session_duration).
 resource "aws_iam_role" "drift" {
   name                 = var.role_name
-  description          = "Drift checks for infraharvest: configuration metadata and the roots' state, no other data-plane reads."
+  description          = "Drift checks for arkwarden-import: configuration metadata and the roots' state, no other data-plane reads."
   assume_role_policy   = data.aws_iam_policy_document.trust.json
   max_session_duration = var.max_session_duration
   tags                 = var.tags

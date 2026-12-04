@@ -57,7 +57,7 @@ runs:
         version: v0.76.2
     # An install can end in success with nothing on PATH (setup-opentofu
     # once did): stop here, where it reads as a broken install, rather
-    # than in a test, where it reads as a failure of infraharvest.
+    # than in a test, where it reads as a failure of arkwarden-import.
     - name: Check the installs
       shell: bash
       env:

@@ -3,13 +3,13 @@
 # once, in Azure Cloud Shell, signed in as an Owner of the subscription
 # (see e2e/README.md):
 #
-# - infraharvest-ci-fixture, a user-assigned managed identity that creates
+# - arkwarden-import-ci-fixture, a user-assigned managed identity that creates
 #   and destroys the estate. It is Contributor on the estate's resource
 #   group alone, and may manage the group's management locks, which
 #   Contributor can't, and is User Access Administrator on it, for the
 #   estate's role assignments and custom role: it can't change anything
 #   else in the subscription.
-# - infraharvest-ci-readonly, a user-assigned managed identity that
+# - arkwarden-import-ci-readonly, a user-assigned managed identity that
 #   imports the estate. permissions/azure, the template users apply,
 #   grants it what it grants users: Reader on the whole subscription.
 #
@@ -51,11 +51,11 @@ data "azurerm_client_config" "current" {}
 locals {
   github_issuer   = "https://token.actions.githubusercontent.com"
   github_audience = "api://AzureADTokenExchange"
-  tags            = { project = "infraharvest-sandbox" }
+  tags            = { project = "arkwarden-import-sandbox" }
 
   # Custom role names are unique in the tenant, which the second
   # subscription shares.
-  lock_role_name = var.slot == "" ? "infraharvest sandbox lock operator" : "infraharvest sandbox lock operator (${var.slot})"
+  lock_role_name = var.slot == "" ? "arkwarden-import sandbox lock operator" : "arkwarden-import sandbox lock operator (${var.slot})"
 }
 
 resource "azurerm_resource_group" "identities" {
@@ -70,12 +70,12 @@ resource "azurerm_resource_group" "identities" {
 resource "azurerm_resource_group" "estate" {
   name     = var.estate_resource_group
   location = var.location
-  tags     = merge(local.tags, { purpose = "infraharvest-sandbox-estate" })
+  tags     = merge(local.tags, { purpose = "arkwarden-import-sandbox-estate" })
 }
 
 # Creates and destroys the estate.
 resource "azurerm_user_assigned_identity" "fixture" {
-  name                = "infraharvest-ci-fixture"
+  name                = "arkwarden-import-ci-fixture"
   location            = var.location
   resource_group_name = azurerm_resource_group.identities.name
   tags                = local.tags
@@ -83,7 +83,7 @@ resource "azurerm_user_assigned_identity" "fixture" {
 
 # Imports the estate, with what permissions/azure grants.
 resource "azurerm_user_assigned_identity" "readonly" {
-  name                = "infraharvest-ci-readonly"
+  name                = "arkwarden-import-ci-readonly"
   location            = var.location
   resource_group_name = azurerm_resource_group.identities.name
   tags                = local.tags
@@ -127,7 +127,7 @@ resource "azurerm_role_assignment" "fixture_contributor" {
   role_definition_name = "Contributor"
   principal_id         = azurerm_user_assigned_identity.fixture.principal_id
   principal_type       = "ServicePrincipal"
-  description          = "infraharvest sandbox: create and destroy the estate."
+  description          = "arkwarden-import sandbox: create and destroy the estate."
 }
 
 # Contributor can't create or delete management locks
@@ -136,7 +136,7 @@ resource "azurerm_role_assignment" "fixture_contributor" {
 resource "azurerm_role_definition" "locks" {
   name        = local.lock_role_name
   scope       = azurerm_resource_group.estate.id
-  description = "Create and delete the management locks of the infraharvest sandbox estate."
+  description = "Create and delete the management locks of the arkwarden-import sandbox estate."
 
   permissions {
     actions = [
@@ -154,7 +154,7 @@ resource "azurerm_role_assignment" "fixture_locks" {
   role_definition_id = azurerm_role_definition.locks.role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.fixture.principal_id
   principal_type     = "ServicePrincipal"
-  description        = "infraharvest sandbox: create and delete the estate's management lock."
+  description        = "arkwarden-import sandbox: create and delete the estate's management lock."
 }
 
 # The estate assigns roles to its identity, one of them a custom role it
@@ -168,7 +168,7 @@ resource "azurerm_role_assignment" "fixture_access" {
   role_definition_name = "User Access Administrator"
   principal_id         = azurerm_user_assigned_identity.fixture.principal_id
   principal_type       = "ServicePrincipal"
-  description          = "infraharvest sandbox: assign roles in the estate, and define the custom role it assigns."
+  description          = "arkwarden-import sandbox: assign roles in the estate, and define the custom role it assigns."
 }
 
 # The template users apply, as they apply it: the sandbox validates it.
@@ -190,5 +190,5 @@ resource "azurerm_role_assignment" "first_readonly" {
   role_definition_name = "Reader"
   principal_id         = var.first_readonly_principal_id
   principal_type       = "ServicePrincipal"
-  description          = "infraharvest sandbox: the first subscription's read-only identity, for the environments estate's first import."
+  description          = "arkwarden-import sandbox: the first subscription's read-only identity, for the environments estate's first import."
 }

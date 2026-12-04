@@ -18,11 +18,11 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // fakeSecret makes a 64-character hex secret from seed, like the Lambda
@@ -123,7 +123,7 @@ func TestGenerateMovesEnvironmentSecretsToVariables(t *testing.T) {
 	if readme := readFile(t, dir, rootfile.ReadmeFileName); !strings.Contains(readme, "`aws_lambda_function_api_webhook_secret`") {
 		t.Errorf("README doesn't list the variable:\n%s", readme)
 	}
-	// Infraharvest's own plans had the value, from outside the output, so
+	// Arkwarden Import's own plans had the value, from outside the output, so
 	// the plan stays clean; the file is gone afterwards.
 	if len(tf.varFiles) == 0 {
 		t.Fatal("no plan was given the secret's value")

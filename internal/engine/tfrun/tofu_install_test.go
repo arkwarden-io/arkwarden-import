@@ -112,14 +112,14 @@ func newKey(t *testing.T) *openpgp.Entity {
 	return key
 }
 
-// The OpenTofu infraharvest downloads is the newest release it is tested
+// The OpenTofu arkwarden-import downloads is the newest release it is tested
 // with, from an archive whose checksums the project's key signed.
 func TestInstallLatestTofu(t *testing.T) {
 	key := newKey(t)
 	tofuServer(t, key,
 		tofuRelease{version: "1.13.2", binary: "old"},
 		tofuRelease{version: "1.13.11", binary: "newest tested"},
-		// Newer than the minor release infraharvest is tested with.
+		// Newer than the minor release arkwarden-import is tested with.
 		tofuRelease{version: "1.14.1", binary: "too new"},
 		// Not a release, and one without an archive for this platform.
 		tofuRelease{version: "1.13.12-rc1", binary: "candidate"},
@@ -136,7 +136,7 @@ func TestInstallLatestTofu(t *testing.T) {
 		t.Errorf("path %q, want %q", path, want)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "newest tested" {
-		t.Errorf("the binary holds %q (%v), want the newest release infraharvest is tested with", got, err)
+		t.Errorf("the binary holds %q (%v), want the newest release arkwarden-import is tested with", got, err)
 	}
 	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
 		t.Errorf("the binary isn't executable: %v, %v", info, err)
@@ -219,7 +219,7 @@ func TestChecksumOf(t *testing.T) {
 	}
 }
 
-// The key infraharvest trusts is the one the OpenTofu project publishes,
+// The key arkwarden-import trusts is the one the OpenTofu project publishes,
 // and verifies its releases' checksums.
 func TestTofuSigningKey(t *testing.T) {
 	keys, err := readTofuKeyring()

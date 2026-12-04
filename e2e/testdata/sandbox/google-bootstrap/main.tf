@@ -8,13 +8,13 @@
 #   tokens of the repository's sandbox environment, and only those: the
 #   repository's and its owner's immutable IDs and the environment are its
 #   condition, so no other repository's tokens get in, whatever its name;
-# - infraharvest-ci-fixture, a service account that creates and destroys
+# - arkwarden-import-ci-fixture, a service account that creates and destroys
 #   the estate, with the predefined roles that manage the estate's kinds
 #   of resources in the project, and nothing else;
-# - infraharvest-ci-function, a service account that Cloud Build builds
+# - arkwarden-import-ci-function, a service account that Cloud Build builds
 #   the estate's function as and the function runs as, which the fixture
 #   may deploy it as;
-# - infraharvest-ci-readonly, a service account that imports the estate.
+# - arkwarden-import-ci-readonly, a service account that imports the estate.
 #   permissions/google, the template users apply, grants it what it grants
 #   users: Viewer, Security Reviewer and Cloud Asset Viewer on the project.
 #
@@ -87,11 +87,11 @@ locals {
   # role to names under a prefix, so they apply to the whole project,
   # which is why the sandbox should have a project of its own.
   fixture_roles = toset([
-    # Functions: deploy and delete them, as infraharvest-ci-function,
+    # Functions: deploy and delete them, as arkwarden-import-ci-function,
     # which the fixture may act as (see fixture_function below). Cloud
     # Functions creates and deletes the Cloud Run service itself.
     "roles/cloudfunctions.developer",
-    # The Cloud Run service, as infraharvest-ci-function, which the
+    # The Cloud Run service, as arkwarden-import-ci-function, which the
     # fixture may act as, but not who may call it.
     "roles/run.developer",
     # Networks, subnetworks, routers and the load balancer (addresses,
@@ -140,7 +140,7 @@ locals {
     "roles/viewer",
   ])
 
-  # What infraharvest-ci-function needs to build the function, as a
+  # What arkwarden-import-ci-function needs to build the function, as a
   # custom build service account, and nothing to run it: write the
   # build's logs, push its image and read its source.
   function_roles = toset([
@@ -187,8 +187,8 @@ moved {
 
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = var.pool_id
-  display_name              = "infraharvest GitHub"
-  description               = "GitHub Actions jobs of the infraharvest sandbox environment."
+  display_name              = "arkwarden-import GitHub"
+  description               = "GitHub Actions jobs of the arkwarden-import sandbox environment."
 
   depends_on = [google_project_service.enabled]
 }
@@ -224,18 +224,18 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 
 # Creates and destroys the estate.
 resource "google_service_account" "fixture" {
-  account_id   = "infraharvest-ci-fixture"
-  display_name = "infraharvest CI fixture"
-  description  = "infraharvest sandbox: creates and destroys the estate."
+  account_id   = "arkwarden-import-ci-fixture"
+  display_name = "arkwarden-import CI fixture"
+  description  = "arkwarden-import sandbox: creates and destroys the estate."
 
   depends_on = [google_project_service.enabled]
 }
 
 # Imports the estate, with what permissions/google grants.
 resource "google_service_account" "readonly" {
-  account_id   = "infraharvest-ci-readonly"
-  display_name = "infraharvest CI read-only"
-  description  = "infraharvest sandbox: imports the estate, with what permissions/google grants."
+  account_id   = "arkwarden-import-ci-readonly"
+  display_name = "arkwarden-import CI read-only"
+  description  = "arkwarden-import sandbox: imports the estate, with what permissions/google grants."
 
   # The template's grants come after the APIs through the account's
   # email: a module with a provider of its own can't take depends_on.
@@ -254,9 +254,9 @@ resource "google_project_iam_member" "fixture" {
 # runs it: since July 2024, a new project's default Cloud Build service
 # account may lack what building a function needs.
 resource "google_service_account" "function" {
-  account_id   = "infraharvest-ci-function"
-  display_name = "infraharvest CI function"
-  description  = "infraharvest sandbox: builds and runs the estate's function."
+  account_id   = "arkwarden-import-ci-function"
+  display_name = "arkwarden-import CI function"
+  description  = "arkwarden-import sandbox: builds and runs the estate's function."
 
   depends_on = [google_project_service.enabled]
 }
@@ -319,7 +319,7 @@ locals {
 }
 
 resource "google_project_iam_member" "first_readonly" {
-  # checkov:skip=CKV_GCP_117:roles/viewer is the read-only access infraharvest needs to read resource configuration, granted on purpose
+  # checkov:skip=CKV_GCP_117:roles/viewer is the read-only access arkwarden-import needs to read resource configuration, granted on purpose
   for_each = var.first_readonly_service_account == "" ? toset([]) : toset(module.readonly.granted_roles)
 
   project = var.project_id
@@ -331,8 +331,8 @@ resource "google_iam_deny_policy" "first_readonly_data_reads" {
   count = var.first_readonly_service_account != "" && length(module.readonly.denied_permissions) > 0 ? 1 : 0
 
   parent       = urlencode("cloudresourcemanager.googleapis.com/projects/${var.project_id}")
-  name         = "infraharvest-deny-data-reads-first"
-  display_name = "infraharvest: no data reads (first project's account)"
+  name         = "arkwarden-import-deny-data-reads-first"
+  display_name = "arkwarden-import: no data reads (first project's account)"
 
   rules {
     description = "Deny the first sandbox project's read-only service account the data reads roles/viewer allows."

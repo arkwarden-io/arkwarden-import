@@ -6,7 +6,7 @@ package export
 import (
 	"slices"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // completeness is what the report says of how whole the listing of each

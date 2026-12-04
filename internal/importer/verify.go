@@ -22,18 +22,18 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/envmerge"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // verifiedRoot is one root's gate results, as --format json prints them.
@@ -101,7 +101,7 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		defer func() { _ = lock.Unlock() }()
 	}
 	binary := engineBinary(engineName)
-	cacheDir, err := infraharvestCacheDir()
+	cacheDir, err := arkwardenImportCacheDir()
 	if err != nil {
 		return err
 	}
@@ -158,11 +158,11 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 // finishVerify writes verify.json and returns the error verify exits with.
 // A verify.json that can't be written, such as in an output directory that is
 // mounted read-only, is a warning: the checks have run, and their results
-// decide the exit code, not whether a file for infraharvest export could be
+// decide the exit code, not whether a file for arkwarden-import export could be
 // written.
 func finishVerify(out string, results []verifiedRoot) error {
 	if err := writeVerifiedFile(out, results); err != nil {
-		logging.Warnf("%s isn't written (%v); infraharvest export can't describe this run", filepath.Join(report.Dir, report.VerifyJSONFile), err)
+		logging.Warnf("%s isn't written (%v); arkwarden-import export can't describe this run", filepath.Join(report.Dir, report.VerifyJSONFile), err)
 	}
 	return verifyExit(results)
 }
@@ -295,7 +295,7 @@ func verifyExit(results []verifiedRoot) error {
 }
 
 // writeVerifiedFile writes the results into verify.json in the report
-// directory of out, as --format json prints them, so that infraharvest
+// directory of out, as --format json prints them, so that arkwarden-import
 // export can describe the run (see report.VerifyJSONFile). It is written
 // whatever the format and the results are, so that a run that failed its
 // checks leaves its file too.

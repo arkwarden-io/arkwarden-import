@@ -1,7 +1,7 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# infraharvest in Azure Pipelines: steps that run an import in the signed
+# arkwarden-import in Azure Pipelines: steps that run an import in the signed
 # release image and open a pull request in Azure Repos with the generated
 # configuration. See docs/ci.md for the parameters, the credentials of
 # each cloud, and why it runs only on the default branch.
@@ -12,9 +12,9 @@
 #
 #   resources:
 #     repositories:
-#       - repository: infraharvest
+#       - repository: arkwarden-import
 #         type: github
-#         name: IgnatG/infraharvest
+#         name: arkwarden-io/arkwarden-import
 #         ref: refs/tags/v0.1.0
 #         endpoint: <GitHub service connection>
 #
@@ -29,7 +29,7 @@
 #   steps:
 #     - checkout: self
 #       persistCredentials: true
-#     - template: ci/azure-pipelines/infraharvest.yml@infraharvest
+#     - template: ci/azure-pipelines/arkwarden-import.yml@arkwarden-import
 #       parameters:
 #         version: v0.1.0
 #         provider: azure
@@ -69,7 +69,7 @@ parameters:
     default: true
   - name: pullRequestBranch
     type: string
-    default: infraharvest/import
+    default: arkwarden-import/import
   # The cloud's credentials, as environment variables, passed into the
   # container by name: ARM_*, AWS_* or GOOGLE_* ones, and
   # SYSTEM_ACCESSTOKEN for Azure's OIDC in Azure Pipelines. A secret
@@ -86,18 +86,18 @@ steps:
   - bash: |
       set -euo pipefail
       # One image per cloud: <release>-<cloud>.
-      image="ghcr.io/ignatg/infraharvest:${INFRAHARVEST_VERSION}-${INFRAHARVEST_PROVIDER}"
+      image="ghcr.io/arkwarden-io/arkwarden-import:${ARKWARDEN_IMPORT_VERSION}-${ARKWARDEN_IMPORT_PROVIDER}"
       docker pull -q "$image"
       # Signed by this repository's release workflow, keylessly, as
       # docs/install.md checks it.
       docker run --rm "$COSIGN_IMAGE" verify "$image" \
-        --certificate-identity "https://github.com/IgnatG/infraharvest/.github/workflows/release.yml@refs/heads/main" \
+        --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
         --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-      echo "##vso[task.setvariable variable=INFRAHARVEST_IMAGE]$image"
-    displayName: Verify the infraharvest image
+      echo "##vso[task.setvariable variable=ARKWARDEN_IMPORT_IMAGE]$image"
+    displayName: Verify the arkwarden-import image
     env:
-      INFRAHARVEST_VERSION: ${{ parameters.version }}
-      INFRAHARVEST_PROVIDER: ${{ parameters.provider }}
+      ARKWARDEN_IMPORT_VERSION: ${{ parameters.version }}
+      ARKWARDEN_IMPORT_PROVIDER: ${{ parameters.provider }}
       COSIGN_IMAGE: ${{ parameters.cosignImage }}
 
   - bash: |
@@ -105,46 +105,46 @@ steps:
       # The variables the env parameter names go into the container, and
       # the pipeline's OIDC request URI, which Azure's OIDC reads.
       pass=(-e SYSTEM_OIDCREQUESTURI)
-      for marker in "${!INFRAHARVEST_PASS_@}"; do pass+=(-e "${!marker}"); done
-      set -f   # INFRAHARVEST_ARGS is split into flags, not globbed: --services=*
+      for marker in "${!ARKWARDEN_IMPORT_PASS_@}"; do pass+=(-e "${!marker}"); done
+      set -f   # ARKWARDEN_IMPORT_ARGS is split into flags, not globbed: --services=*
       # shellcheck disable=SC2206
-      args=($INFRAHARVEST_ARGS)
+      args=($ARKWARDEN_IMPORT_ARGS)
       set +f
       code=0
       # As the agent's user, so that what the import writes in the
       # checkout belongs to the steps after it.
       docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "$BUILD_SOURCESDIRECTORY:/work" -w /work "${pass[@]}" \
-        "$INFRAHARVEST_IMAGE" import "$INFRAHARVEST_PROVIDER" --out="$INFRAHARVEST_OUT" "${args[@]}" || code=$?
-      report="$BUILD_SOURCESDIRECTORY/$INFRAHARVEST_OUT/_reports/report.md"
+        "$ARKWARDEN_IMPORT_IMAGE" import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" "${args[@]}" || code=$?
+      report="$BUILD_SOURCESDIRECTORY/$ARKWARDEN_IMPORT_OUT/_reports/report.md"
       if [[ -f "$report" && ! -L "$report" ]]; then
         echo "##vso[task.uploadsummary]$report"
       fi
-      if [[ "$code" != 0 && ! ( "$code" == 3 && "${INFRAHARVEST_ALLOW_PARTIAL,,}" == true ) ]]; then
-        echo "##vso[task.logissue type=error]infraharvest exited with $code; see the report in the run's summary"
+      if [[ "$code" != 0 && ! ( "$code" == 3 && "${ARKWARDEN_IMPORT_ALLOW_PARTIAL,,}" == true ) ]]; then
+        echo "##vso[task.logissue type=error]arkwarden-import exited with $code; see the report in the run's summary"
         exit "$code"
       fi
-    displayName: Import with infraharvest
+    displayName: Import with arkwarden-import
     env:
       ${{ each pair in parameters.env }}:
         ${{ pair.key }}: ${{ pair.value }}
         # Names the variable, for the loop above to pass into the container.
-        INFRAHARVEST_PASS_${{ pair.key }}: ${{ pair.key }}
-      INFRAHARVEST_PROVIDER: ${{ parameters.provider }}
-      INFRAHARVEST_ARGS: ${{ parameters.args }}
-      INFRAHARVEST_OUT: ${{ parameters.out }}
-      INFRAHARVEST_ALLOW_PARTIAL: ${{ parameters.allowPartial }}
+        ARKWARDEN_IMPORT_PASS_${{ pair.key }}: ${{ pair.key }}
+      ARKWARDEN_IMPORT_PROVIDER: ${{ parameters.provider }}
+      ARKWARDEN_IMPORT_ARGS: ${{ parameters.args }}
+      ARKWARDEN_IMPORT_OUT: ${{ parameters.out }}
+      ARKWARDEN_IMPORT_ALLOW_PARTIAL: ${{ parameters.allowPartial }}
 
   - ${{ if eq(parameters.pullRequest, true) }}:
       - bash: |
           set -euo pipefail
-          git add -- "$INFRAHARVEST_OUT"
+          git add -- "$ARKWARDEN_IMPORT_OUT"
           if git diff --cached --quiet; then
             echo "Nothing new to import: no pull request"
             exit 0
           fi
-          git -c user.name="infraharvest" -c user.email="infraharvest@dev.azure.com" \
-            commit -q -m "feat: import existing resources with infraharvest"
+          git -c user.name="arkwarden-import" -c user.email="arkwarden-import@dev.azure.com" \
+            commit -q -m "feat: import existing resources with arkwarden-import"
           git push --force origin "HEAD:refs/heads/$BRANCH"
           target="${BUILD_SOURCEBRANCH#refs/heads/}"
           existing=$(az repos pr list --source-branch "$BRANCH" --target-branch "$target" --status active \
@@ -156,12 +156,12 @@ steps:
           fi
           az repos pr create --source-branch "$BRANCH" --target-branch "$target" \
             --org "$SYSTEM_COLLECTIONURI" --project "$SYSTEM_TEAMPROJECT" --repository "$BUILD_REPOSITORY_NAME" \
-            --title "Import existing resources with infraharvest" \
-            --description "Generated by infraharvest $INFRAHARVEST_VERSION. The report is $INFRAHARVEST_OUT/_reports/report.md." \
+            --title "Import existing resources with arkwarden-import" \
+            --description "Generated by arkwarden-import $ARKWARDEN_IMPORT_VERSION. The report is $ARKWARDEN_IMPORT_OUT/_reports/report.md." \
             --delete-source-branch true --output none
         displayName: Open the pull request
         env:
           AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
-          INFRAHARVEST_VERSION: ${{ parameters.version }}
-          INFRAHARVEST_OUT: ${{ parameters.out }}
+          ARKWARDEN_IMPORT_VERSION: ${{ parameters.version }}
+          ARKWARDEN_IMPORT_OUT: ${{ parameters.out }}
           BRANCH: ${{ parameters.pullRequestBranch }}

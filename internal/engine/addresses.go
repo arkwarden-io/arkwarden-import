@@ -11,10 +11,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/run"
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
 // ImportedAddresses returns what the import blocks of dir import, and
@@ -147,7 +147,7 @@ func Retyped(previous, now []Managed) []string {
 			continue
 		}
 		for _, m := range byID[p.ID] {
-			changed = append(changed, fmt.Sprintf("%s is now %s, of another type, not one infraharvest knows as another name of %s", p.Address, m.Address, p.Type))
+			changed = append(changed, fmt.Sprintf("%s is now %s, of another type, not one arkwarden-import knows as another name of %s", p.Address, m.Address, p.Type))
 		}
 	}
 	sort.Strings(changed)

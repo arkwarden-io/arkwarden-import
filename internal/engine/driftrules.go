@@ -7,7 +7,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
-	"github.com/IgnatG/infraharvest/internal/engine/drift"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
 )
 
 // DriftRules returns the rules of the output that drift holds the edits

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find the message you see, or the exit code, below. infraharvest logs to stderr, and records what an import did in the `_reports/` directory of the output (`infrastructure/_reports/` by default): `report.md` for people and `report.json` for tools (see [Report](output.md#report)). `infraharvest report [output-directory]` prints it again.
+Find the message you see, or the exit code, below. Arkwarden Import logs to stderr, and records what an import did in the `_reports/` directory of the output (`infrastructure/_reports/` by default): `report.md` for people and `report.json` for tools (see [Report](output.md#report)). `arkwarden-import report [output-directory]` prints it again.
 
 ## Exit codes
 
@@ -10,8 +10,8 @@ Find the message you see, or the exit code, below. infraharvest logs to stderr, 
 | 1 | Something couldn't be imported; the log ends with `output is incomplete; rerun with --allow-partial to accept partial output` | `report.json`, below |
 | 2 | The import couldn't run: no credentials, no Terraform, a registry out of reach, state that can't be read | The last line of the log |
 | 3 | Something couldn't be imported, `--allow-partial` is set (`output is incomplete (--allow-partial is set)`), and the output has the rest | `report.json`, below |
-| 4 | `infraharvest drift --detailed-exitcode` found drift the code doesn't take yet | `_reports/drift.md` (see [Drift](drift.md)) |
-| 5 | `infraharvest drift --detailed-exitcode`: a change it was told to accept failed verification, so its edit wasn't written | `_reports/drift.md`: the change's reason (see [Drift](drift.md#accepting-changes)) |
+| 4 | `arkwarden-import drift --detailed-exitcode` found drift the code doesn't take yet | `_reports/drift.md` (see [Drift](drift.md)) |
+| 5 | `arkwarden-import drift --detailed-exitcode`: a change it was told to accept failed verification, so its edit wasn't written | `_reports/drift.md`: the change's reason (see [Drift](drift.md#accepting-changes)) |
 | 130 | The import was interrupted with Ctrl-C (SIGINT) | `report.json` lists what was done before it stopped |
 | 143 | The import was terminated (SIGTERM), as by a CI runner cancelling the job or a timeout | `report.json`, as for 130 |
 
@@ -41,7 +41,7 @@ A service fails with the cloud's denial in its message, `service <name>: ...`, a
 - On AWS, the templates deny `kms:Decrypt`, so SSM `SecureString` parameters fail to import by design (see [Permissions](permissions.md#aws)).
 - On Google Cloud, `roles/viewer` can't read a Memorystore for Redis instance's AUTH string, so an instance with AUTH enabled fails to import by design, with `Error reading AuthString` (see [Permissions](permissions.md#google-cloud)).
 - `--allow-partial` keeps everything else and exits 3; `--skip=<service>` leaves out a service you can't read.
-- If the templates should grant what was denied, please [open an issue](https://github.com/IgnatG/infraharvest/issues) with the resource type and the message.
+- If the templates should grant what was denied, please [open an issue](https://github.com/arkwarden-io/arkwarden-import/issues) with the resource type and the message.
 
 ## A service took too long
 
@@ -49,11 +49,11 @@ A service fails with the cloud's denial in its message, `service <name>: ...`, a
 
 ## A Terraform command took too long
 
-`terraform plan: timed out after 1h0m0s` (or `terraform init: ...`, `terraform validate: ...`) means one Terraform or OpenTofu command of a root ran longer than `--engine-timeout`, one hour by default. The command is stopped and that root fails; with `--parallel`, the other accounts, subscriptions or projects carry on. A provider retrying an endpoint it can't reach, or a module download that stalls, are the usual causes: run with `TF_LOG=debug` to see which. For a very large root, raise `--engine-timeout` (`0` for no limit). Terraform plans and applies ten resources at once; `--engine-parallelism <n>` (or `engine-parallelism` in the configuration file) passes `-parallelism=<n>` to every plan and apply infraharvest runs, which a very large root whose provider allows more calls finishes sooner with, and infraharvest warns when a root has more than 2,000 resources, where splitting it with `--layout` helps too. Setting `TF_CLI_ARGS` does not do this: infraharvest runs Terraform without it. `infraharvest verify` takes the flag too.
+`terraform plan: timed out after 1h0m0s` (or `terraform init: ...`, `terraform validate: ...`) means one Terraform or OpenTofu command of a root ran longer than `--engine-timeout`, one hour by default. The command is stopped and that root fails; with `--parallel`, the other accounts, subscriptions or projects carry on. A provider retrying an endpoint it can't reach, or a module download that stalls, are the usual causes: run with `TF_LOG=debug` to see which. For a very large root, raise `--engine-timeout` (`0` for no limit). Terraform plans and applies ten resources at once; `--engine-parallelism <n>` (or `engine-parallelism` in the configuration file) passes `-parallelism=<n>` to every plan and apply Arkwarden Import runs, which a very large root whose provider allows more calls finishes sooner with, and Arkwarden Import warns when a root has more than 2,000 resources, where splitting it with `--layout` helps too. Setting `TF_CLI_ARGS` does not do this: Arkwarden Import runs Terraform without it. `arkwarden-import verify` takes the flag too.
 
 ## AWS: Resource Explorer isn't set up
 
-With `--resource-explorer`, a log line such as `aws: Resource Explorer can't rule out services in eu-west-2: no index; listing every service` isn't an error: infraharvest lists every service in that region, as it does without the flag, which only takes longer. The reason after the region says what is missing:
+With `--resource-explorer`, a log line such as `aws: Resource Explorer can't rule out services in eu-west-2: no index; listing every service` isn't an error: Arkwarden Import lists every service in that region, as it does without the flag, which only takes longer. The reason after the region says what is missing:
 
 | Reason | Fix |
 |---|---|
@@ -87,30 +87,30 @@ A project without the Cloud DNS, Cloud SQL Admin or Cloud Scheduler API enabled 
 
 The import exits 2 when it has no engine to run:
 
-- `install terraform: ...`: no Terraform 1.5 or later was on `PATH` or in infraharvest's cache, and downloading the newest tested release from `releases.hashicorp.com` failed, as it does offline or behind a firewall that blocks it. Install Terraform yourself, or pass its path with `--terraform-path`.
-- `install tofu: ...`: no OpenTofu 1.6 or later was on `PATH` or in infraharvest's cache, and downloading the newest tested release from `get.opentofu.org` and `github.com` failed, as it does offline or behind a firewall that blocks them, or `the checksums aren't signed by OpenTofu's key` or `doesn't match its checksum`, when what came back isn't what the OpenTofu project published: nothing is installed then. Install OpenTofu yourself, or pass its path with `--terraform-path`.
+- `install terraform: ...`: no Terraform 1.5 or later was on `PATH` or in Arkwarden Import's cache, and downloading the newest tested release from `releases.hashicorp.com` failed, as it does offline or behind a firewall that blocks it. Install Terraform yourself, or pass its path with `--terraform-path`.
+- `install tofu: ...`: no OpenTofu 1.6 or later was on `PATH` or in Arkwarden Import's cache, and downloading the newest tested release from `get.opentofu.org` and `github.com` failed, as it does offline or behind a firewall that blocks them, or `the checksums aren't signed by OpenTofu's key` or `doesn't match its checksum`, when what came back isn't what the OpenTofu project published: nothing is installed then. Install OpenTofu yourself, or pass its path with `--terraform-path`.
 - A log line `terraform: not using <path>: ...` says why a binary on `PATH` was passed over, such as a version older than 1.5.
 
-The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform or OpenTofu is kept in infraharvest's cache directory (below) for the next run, and replaced if it is newer than the release infraharvest is tested with.
+The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform or OpenTofu is kept in Arkwarden Import's cache directory (below) for the next run, and replaced if it is newer than the release Arkwarden Import is tested with.
 
-An import also needs the registry: `look up registry.terraform.io/hashicorp/aws versions: ...` means infraharvest couldn't ask it for the provider's releases, which it pins the newest of, and Terraform downloads the provider from it too, so there is no fully offline import. Behind a proxy, set `HTTPS_PROXY` (and `NO_PROXY`), which infraharvest and Terraform both read; a proxy that re-signs TLS needs its certificate authority trusted (see [Behind a TLS-intercepting proxy](configuration.md#behind-a-tls-intercepting-proxy)). Where the registry's modules can't be reached, `--modules=local` uses generated local modules only (see [Modules](modules.md)).
+An import also needs the registry: `look up registry.terraform.io/hashicorp/aws versions: ...` means Arkwarden Import couldn't ask it for the provider's releases, which it pins the newest of, and Terraform downloads the provider from it too, so there is no fully offline import. Behind a proxy, set `HTTPS_PROXY` (and `NO_PROXY`), which Arkwarden Import and Terraform both read; a proxy that re-signs TLS needs its certificate authority trusted (see [Behind a TLS-intercepting proxy](configuration.md#behind-a-tls-intercepting-proxy)). Where the registry's modules can't be reached, `--modules=local` uses generated local modules only (see [Modules](modules.md)).
 
 ## Disk space for providers
 
-`terraform init` failing with `no space left on device` means the providers didn't fit: the AWS provider alone is about 700 MB unpacked. infraharvest gives every Terraform it runs one plugin cache, so each provider version is downloaded once, and Terraform links the roots' providers to it where it can. The cache is `infraharvest/plugins` under the user cache directory: `$XDG_CACHE_HOME`, or `~/.cache`, on Linux, `~/Library/Caches` on macOS and `%LocalAppData%` on Windows. It replaces any `TF_PLUGIN_CACHE_DIR` you set. Runs on one machine share it: each `terraform init` holds the lock of `infraharvest/plugins.lock` next to it, so another run waits, logging that it does, rather than install the same provider at the same time. The system releases the lock of a run that is killed.
+`terraform init` failing with `no space left on device` means the providers didn't fit: the AWS provider alone is about 700 MB unpacked. Arkwarden Import gives every Terraform it runs one plugin cache, so each provider version is downloaded once, and Terraform links the roots' providers to it where it can. The cache is `arkwarden-import/plugins` under the user cache directory: `$XDG_CACHE_HOME`, or `~/.cache`, on Linux, `~/Library/Caches` on macOS and `%LocalAppData%` on Windows. It replaces any `TF_PLUGIN_CACHE_DIR` you set. Runs on one machine share it: each `terraform init` holds the lock of `arkwarden-import/plugins.lock` next to it, so another run waits, logging that it does, rather than install the same provider at the same time. The system releases the lock of a run that is killed.
 
 - Leave a few GB free there, and more for both engines: Terraform's and OpenTofu's registries give the same provider separate copies.
-- Each new provider release adds a version; deleting `infraharvest/plugins` frees them all, and the next import downloads what it needs again.
+- Each new provider release adds a version; deleting `arkwarden-import/plugins` frees them all, and the next import downloads what it needs again.
 - On Linux, `XDG_CACHE_HOME` moves the cache to a larger disk.
 
 The lock file a root gets, `.terraform.lock.hcl`, holds the provider's checksums for every platform, so the root initialises on Linux, macOS and Windows alike. If you set `TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE`, or a provider mirror in your CLI configuration, Terraform and OpenTofu record the current platform's checksum only, and say so; run `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64` (with the platforms your team uses) in the root before you commit it.
 
 ## Emulators
 
-infraharvest can list a local emulator instead of a cloud, as its end-to-end tests do:
+Arkwarden Import can list a local emulator instead of a cloud, as its end-to-end tests do:
 
 - **AWS:** `AWS_ENDPOINT_URL=http://localhost:4566` sends the AWS SDK's calls, and the Terraform provider's, to an emulator such as [Floci](https://github.com/floci-io/floci).
-- **Google Cloud:** `INFRAHARVEST_GOOGLE_ENDPOINT=http://localhost:4588` sends the listers' calls to an emulator, without credentials. Point the Terraform provider there too, with its `GOOGLE_*_CUSTOM_ENDPOINT` variables.
+- **Google Cloud:** `ARKWARDEN_IMPORT_GOOGLE_ENDPOINT=http://localhost:4588` sends the listers' calls to an emulator, without credentials. Point the Terraform provider there too, with its `GOOGLE_*_CUSTOM_ENDPOINT` variables.
 - **Azure:** `ARM_ENVIRONMENT=stack` with `ARM_METADATA_HOSTNAME` names an emulator as a custom cloud, which the host must trust the TLS certificate of. An emulator without Resource Graph needs the [services that list through Resource Manager](azure.md#services-to-name) instead of `--services='*'`.
 
-An emulator doesn't enforce permissions or return every attribute a cloud does, so an import that works there can still fail on a real account. The [end-to-end tests' README](https://github.com/IgnatG/infraharvest/blob/main/e2e/README.md) shows each setup and what each emulator lacks.
+An emulator doesn't enforce permissions or return every attribute a cloud does, so an import that works there can still fail on a real account. The [end-to-end tests' README](https://github.com/arkwarden-io/arkwarden-import/blob/main/e2e/README.md) shows each setup and what each emulator lacks.

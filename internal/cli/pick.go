@@ -10,11 +10,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/picker"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/picker"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // errNoTerminal is returned when the picker can't run.
@@ -25,7 +25,7 @@ func newPickCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "pick",
 		Short: "Choose in the terminal what a selection file imports",
-		Long: "Open a selection file from infraharvest discover in the terminal: a tree of its\n" +
+		Long: "Open a selection file from arkwarden-import discover in the terminal: a tree of its\n" +
 			"resources by account, region and type, to include or exclude one at a time or a\n" +
 			"group at once, with a summary of what an import of it would bring under\n" +
 			"Terraform. s saves the file; q leaves it as it was.",
@@ -35,7 +35,7 @@ func newPickCmd() *cobra.Command {
 			return pick(path)
 		},
 	}
-	cmd.Flags().StringVar(&path, "selection", importer.DefaultSelectionFile, "selection file to edit, from infraharvest discover")
+	cmd.Flags().StringVar(&path, "selection", importer.DefaultSelectionFile, "selection file to edit, from arkwarden-import discover")
 	return cmd
 }
 
@@ -60,7 +60,7 @@ func pick(path string) error {
 	return nil
 }
 
-// interactive reports whether infraharvest runs in a terminal someone can
+// interactive reports whether arkwarden-import runs in a terminal someone can
 // use: standard input and output both are one.
 func interactive() bool {
 	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// failingBinary stands in for infraharvest failing before it wrote any
+// failingBinary stands in for arkwarden-import failing before it wrote any
 // report; writingBinary for an import that writes its report and succeeds.
 const (
 	failingBinary = "#!/usr/bin/env bash\necho 'failed before writing a report' >&2\nexit 1\n"
@@ -40,7 +40,7 @@ func runStep(t *testing.T, name string, binary string, reports map[string]string
 			t.Fatal(err)
 		}
 	}
-	bin := filepath.Join(dir, "bin", "infraharvest")
+	bin := filepath.Join(dir, "bin", "arkwarden-import")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func runStep(t *testing.T, name string, binary string, reports map[string]string
 	}
 	// What Check the import wrote for the Import step: one argument a line,
 	// ended by a NUL.
-	if err := os.WriteFile(filepath.Join(dir, "infraharvest-import-args"), []byte("import\x00"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "arkwarden-import-import-args"), []byte("import\x00"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), "bash", "-eo", "pipefail", "-c", script)
@@ -95,7 +95,7 @@ func TestStepsRemoveTheReportOfAnEarlierRun(t *testing.T) {
 			others := map[string]string{"report.json": "stale", "drift.json": "stale", "verify.json": "stale"}
 			dir, out, err := runStep(t, tc.step, failingBinary, others, tc.env)
 			if err == nil {
-				t.Fatalf("the step passed although infraharvest failed:\n%s", out)
+				t.Fatalf("the step passed although arkwarden-import failed:\n%s", out)
 			}
 			reports := filepath.Join(dir, "out", "_reports")
 			if _, err := os.Stat(filepath.Join(reports, tc.file)); !os.IsNotExist(err) {

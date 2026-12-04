@@ -39,7 +39,7 @@ func TestReportIsTheSameFromEveryOrder(t *testing.T) {
 	discovered := map[string]int{"aws_sqs_queue": 2, "aws_sns_topic": 1, "aws_lb": 2, "aws_vpc": 2, "aws_subnet": 1, "aws_iam_role": 2}
 
 	render := func(order []int) (string, string) {
-		r := &Report{Tool: Component{Name: "infraharvest", Version: "v0.1.0"}, Engine: Component{Name: "terraform", Version: "1.16.5"}}
+		r := &Report{Tool: Component{Name: "arkwarden-import", Version: "v0.1.0"}, Engine: Component{Name: "terraform", Version: "1.16.5"}}
 		for _, i := range order {
 			d := directories[i%len(directories)]
 			d.Imported = slices.Clone(d.Imported)

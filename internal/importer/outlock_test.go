@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // One run at a time holds an output directory's lock: another is refused,
@@ -28,7 +28,7 @@ func TestLockOutput(t *testing.T) {
 		_ = second.Unlock()
 		t.Fatal("a second lock of the output directory was taken")
 	}
-	for _, want := range []string{out + " is in use by another infraharvest run", fmt.Sprintf("process %d on ", os.Getpid()), "--force-unlock"} {
+	for _, want := range []string{out + " is in use by another arkwarden-import run", fmt.Sprintf("process %d on ", os.Getpid()), "--force-unlock"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q doesn't say %q", err, want)
 		}
@@ -73,7 +73,7 @@ func TestRunLocksTheOutput(t *testing.T) {
 	other.used = true
 	other.options = Options{Out: out}
 	err := other.finish(nil)
-	if code := ExitCode(err); code != report.ExitCouldNotRun || !strings.Contains(err.Error(), "is in use by another infraharvest run") {
+	if code := ExitCode(err); code != report.ExitCouldNotRun || !strings.Contains(err.Error(), "is in use by another arkwarden-import run") {
 		t.Errorf("exit code %d, error %v; want %d and the holder named", code, err, report.ExitCouldNotRun)
 	}
 	if _, statErr := os.Stat(filepath.Join(out, report.Dir)); statErr == nil {

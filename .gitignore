@@ -1,8 +1,8 @@
 .idea
-# The binary, including builds with a tag set such as infraharvest-aws
-/infraharvest
-/infraharvest-*
-/infraharvest.exe
+# The binary, including builds with a tag set such as arkwarden-import-aws
+/arkwarden-import
+/arkwarden-import-*
+/arkwarden-import.exe
 # The default output directory of an import
 /infrastructure/
 .DS_Store

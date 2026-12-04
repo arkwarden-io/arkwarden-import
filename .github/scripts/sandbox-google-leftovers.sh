@@ -8,7 +8,7 @@
 # anything is.
 #
 #   - One Cloud Asset Inventory search of every kind of resource in the
-#     project, kept to what is labelled infraharvest-sandbox or named
+#     project, kept to what is labelled arkwarden-import-sandbox or named
 #     ih-sbx- (ih_sbx_ for BigQuery), which covers the kinds that take no
 #     labels too.
 #   - KMS key rings and keys can't be deleted, and every run leaves its
@@ -37,7 +37,7 @@ search() {
     jq -r '.[]
       | select((.name | test("/ih[-_]sbx[-_]"))
         or ((.displayName // "") | test("^ih[-_]sbx[-_]"))
-        or ((.labels // {}) | has("infraharvest-sandbox")))
+        or ((.labels // {}) | has("arkwarden-import-sandbox")))
       | select(.assetType | startswith("cloudkms.googleapis.com/") | not)
       | "\(.assetType) \(.name | sub("^//[^/]+/projects/[^/]+/"; "")) \(.displayName // "")"'
 }

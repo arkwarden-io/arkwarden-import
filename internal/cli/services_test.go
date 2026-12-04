@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
-// infraharvest services <provider> prints the provider's services, one
+// arkwarden-import services <provider> prints the provider's services, one
 // per line.
 func TestServicesCommand(t *testing.T) {
 	for _, name := range providers.Names() {

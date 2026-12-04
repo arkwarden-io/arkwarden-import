@@ -16,9 +16,9 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 func TestAWSAccounts(t *testing.T) {
@@ -67,7 +67,7 @@ func TestAWSPlanOfAccounts(t *testing.T) {
 			roles = append(roles, c.Settings.InventoryKey()[2])
 		}
 	}
-	want := []string{"arn:aws:iam::111122223333:role/infraharvest-readonly", "arn:aws:iam::444455556666:role/infraharvest-readonly"}
+	want := []string{"arn:aws:iam::111122223333:role/arkwarden-import-readonly", "arn:aws:iam::444455556666:role/arkwarden-import-readonly"}
 	if !slices.Equal(roles, want) {
 		t.Errorf("roles %v, want %v", roles, want)
 	}
@@ -186,9 +186,9 @@ func TestAWSCallsInOtherPartitions(t *testing.T) {
 		globalRegion, home string
 		wantRole           string
 	}{
-		{"GovCloud", []string{"us-gov-west-1", "us-gov-east-1"}, "aws-us-gov-global", "us-gov-west-1", "arn:aws-us-gov:iam::111122223333:role/infraharvest-readonly"},
-		{"China", []string{"cn-north-1"}, "aws-cn-global", "cn-north-1", "arn:aws-cn:iam::111122223333:role/infraharvest-readonly"},
-		{"the commercial partition", []string{"eu-west-1"}, "aws-global", "us-east-1", "arn:aws:iam::111122223333:role/infraharvest-readonly"},
+		{"GovCloud", []string{"us-gov-west-1", "us-gov-east-1"}, "aws-us-gov-global", "us-gov-west-1", "arn:aws-us-gov:iam::111122223333:role/arkwarden-import-readonly"},
+		{"China", []string{"cn-north-1"}, "aws-cn-global", "cn-north-1", "arn:aws-cn:iam::111122223333:role/arkwarden-import-readonly"},
+		{"the commercial partition", []string{"eu-west-1"}, "aws-global", "us-east-1", "arn:aws:iam::111122223333:role/arkwarden-import-readonly"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			scope := &awsScope{assumeRole: DefaultAssumeRole}
@@ -279,7 +279,7 @@ func TestCheckAWSStacksRefuses(t *testing.T) {
 // A configuration file sets --cfn-stack and --cfn-ignore, one value per
 // item of a list, as the command line takes them.
 func TestCloudFormationFlagsFromConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(path, []byte("version: 1\nproviders:\n  aws:\n    cfn-stack: [app, \"arn:aws:cloudformation:eu-west-2:111111111111:stack/old/1\"]\n    cfn-ignore: [app/Seed]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ func TestAWSManagedStateSource(t *testing.T) {
 // --external-id and --role-session-name come from the configuration file
 // too, reach every account's call, and are checked before anything runs.
 func TestAWSRoleSettings(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(path, []byte("version: 1\nproviders:\n  aws:\n    external-id: ext-1\n    role-session-name: ci-42\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestAWSRoleSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := p.calls(importer.Options{}, "111122223333")[0].args()
-	if want := []string{"profile", "", "arn:aws:iam::111122223333:role/infraharvest-readonly", "ext-1", "ci-42"}; !slices.Equal(args[2:], want[2:]) {
+	if want := []string{"profile", "", "arn:aws:iam::111122223333:role/arkwarden-import-readonly", "ext-1", "ci-42"}; !slices.Equal(args[2:], want[2:]) {
 		t.Errorf("args %q, want the role with %q", args, want[2:])
 	}
 

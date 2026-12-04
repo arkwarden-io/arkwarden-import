@@ -15,8 +15,8 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // driftAccount is the account testdata/aws-drift creates its resources
@@ -24,12 +24,12 @@ import (
 const driftAccount = "666666666666"
 
 // driftProfile is the profile the test imports driftAccount as.
-const driftProfile = "infraharvest-e2e-drift"
+const driftProfile = "arkwarden-import-e2e-drift"
 
 // TestAWSDrift imports testdata/aws-drift, applies the roots into local
 // states, as a team would, and changes the resources out of band, by
 // applying the fixture again with other variables. It then checks what
-// infraharvest drift reports and writes:
+// arkwarden-import drift reports and writes:
 //
 //   - Report only: a queue's tag and retention are kept, with
 //     --detailed-exitcode exiting 4, and the code isn't changed.
@@ -71,7 +71,7 @@ func TestAWSDrift(t *testing.T) {
 	}
 	plugins := pluginCacheDir(cache)
 	fixture := seedApplied(ctx, t, "aws-drift", execPath, plugins)
-	vars := map[string]string{"project": "infraharvest-e2e-drift", "team": "web", "retention": "86400", "bucket_team": "data"}
+	vars := map[string]string{"project": "arkwarden-import-e2e-drift", "team": "web", "retention": "86400", "bucket_team": "data"}
 	change := func(values map[string]string) {
 		t.Helper()
 		var opts []tfexec.ApplyOption
@@ -197,12 +197,12 @@ func TestAWSDrift(t *testing.T) {
 
 	// The tag every resource shares, and the bucket's own tag, in a call
 	// of the s3-bucket module.
-	change(map[string]string{"project": "infraharvest-e2e-drift-v2", "bucket_team": "ops"})
+	change(map[string]string{"project": "arkwarden-import-e2e-drift-v2", "bucket_team": "ops"})
 	code = codeFiles(t, out)
 	d = drift.mustExit(t, report.ExitDrift, "--detailed-exitcode")
 	checkCodeUnchanged(t, "shared tags", code, out)
 	shared := driftChange(t, "shared tags", d, "", "tags.Project")
-	checkDriftChange(t, "shared tags", shared, "infraharvest-e2e-drift", "infraharvest-e2e-drift-v2", report.DriftKeep, report.DriftDecidedByDefault, report.DriftKept)
+	checkDriftChange(t, "shared tags", shared, "arkwarden-import-e2e-drift", "arkwarden-import-e2e-drift-v2", report.DriftKeep, report.DriftDecidedByDefault, report.DriftKept)
 	if !strings.HasPrefix(shared.Address, "local.") && !strings.HasPrefix(shared.Address, "provider.") {
 		t.Errorf("shared tags: the change is of %s, want the place the root keeps them", shared.Address)
 	}
@@ -226,9 +226,9 @@ func TestAWSDrift(t *testing.T) {
 		t.Errorf("a module call: %s isn't traced through its module call %q: %+v", bucket.Address, bucket.ModuleCall, bucket.Source)
 	}
 	d = drift.mustExit(t, report.ExitOK, "--accept", "attribute=tags.*", "--detailed-exitcode")
-	checkDriftChange(t, "shared tags accepted", driftChange(t, "shared tags accepted", d, "", "tags.Project"), "infraharvest-e2e-drift", "infraharvest-e2e-drift-v2", report.DriftAccept, report.DriftDecidedByFlag, report.DriftWritten)
+	checkDriftChange(t, "shared tags accepted", driftChange(t, "shared tags accepted", d, "", "tags.Project"), "arkwarden-import-e2e-drift", "arkwarden-import-e2e-drift-v2", report.DriftAccept, report.DriftDecidedByFlag, report.DriftWritten)
 	checkDriftChange(t, "a module call accepted", driftChange(t, "a module call accepted", d, "aws_s3_bucket", "tags.team"), "data", "ops", report.DriftAccept, report.DriftDecidedByFlag, report.DriftWritten)
-	if !codeMatches(t, out, `"infraharvest-e2e-drift-v2"`) || codeMatches(t, out, `"infraharvest-e2e-drift"`) {
+	if !codeMatches(t, out, `"arkwarden-import-e2e-drift-v2"`) || codeMatches(t, out, `"arkwarden-import-e2e-drift"`) {
 		t.Errorf("shared tags accepted: the code doesn't have the new Project tag in place of the old")
 	}
 	if codeMatches(t, out, `team\s*=\s*"data"`) {
@@ -262,7 +262,7 @@ func TestAWSDrift(t *testing.T) {
 	}
 	// The emulator drops a bucket's other tags when its team tag alone
 	// changes, so the Project tag changes too.
-	change(map[string]string{"project": "infraharvest-e2e-drift-v3", "team": "qa", "bucket_team": "qa"})
+	change(map[string]string{"project": "arkwarden-import-e2e-drift-v3", "team": "qa", "bucket_team": "qa"})
 	drift = driftRun{ctx: ctx, engineName: engineName, execPath: execPath, out: split}
 	code = codeFiles(t, split)
 	d = drift.mustExitJSON(t, report.ExitDrift, "--parallel=3", "--detailed-exitcode")

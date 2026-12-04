@@ -34,16 +34,16 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
-// sandboxAWSServices are the infraharvest services that import what
+// sandboxAWSServices are the arkwarden-import services that import what
 // testdata/sandbox/aws creates.
 var sandboxAWSServices = []string{
 	"alb", "api_gateway", "api_gatewayv2", "cloudfront", "cloudwatch", "cognito", "dynamodb", "ebs",
@@ -67,7 +67,7 @@ const sandboxAWSQueried = "aws_flow_log"
 // of its second region, unless SANDBOX_AWS_SECOND_REGION names another.
 const sandboxSecondRegion = "eu-west-1"
 
-// sandboxClusterServices are the infraharvest services that import what
+// sandboxClusterServices are the arkwarden-import services that import what
 // testdata/sandbox/aws-clusters creates.
 var sandboxClusterServices = []string{"eks", "elasticache", "iam", "rds", "sg", "subnet", "vpc"}
 
@@ -79,7 +79,7 @@ var sandboxClusterServices = []string{"eks", "elasticache", "iam", "rds", "sg", 
 // it with both regions at once (see checkResume), and at the end it adds
 // a resource to the estate and imports again with --incremental. It
 // checks what the import leaves out of what AWS creates on its own (see
-// checkSandboxAWSDefaults), and runs infraharvest drift on the roots (see
+// checkSandboxAWSDefaults), and runs arkwarden-import drift on the roots (see
 // checkSandboxDrift and checkSandboxDriftRejected). It destroys the estate
 // when it is done. The sandbox-aws workflow runs it,
 // after approval; see e2e/README.md.
@@ -134,7 +134,7 @@ func TestSandboxAWSClusters(t *testing.T) {
 	checkEKSClusterGroup(t, coverage, state)
 }
 
-// sandboxDataServices are the infraharvest services that import what
+// sandboxDataServices are the arkwarden-import services that import what
 // testdata/sandbox/aws-data creates.
 var sandboxDataServices = []string{"ec2_instance", "iam", "lambda", "logs", "rds", "redshift", "s3", "sg", "subnet", "vpc"}
 
@@ -387,7 +387,7 @@ func checkEKSClusterGroup(t *testing.T, coverage report.Report, created []*tfjso
 	t.Errorf("the import doesn't leave out %s, the security group EKS created for the cluster", group)
 }
 
-// sandboxImport runs infraharvest import aws on the sandbox estate, with
+// sandboxImport runs arkwarden-import import aws on the sandbox estate, with
 // args besides the flags every import of it takes.
 type sandboxImport func(ctx context.Context, args ...string) error
 
@@ -395,7 +395,7 @@ type sandboxImport func(ctx context.Context, args ...string) error
 func (run sandboxImport) must(ctx context.Context, t *testing.T, args ...string) {
 	t.Helper()
 	if err := run(ctx, args...); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import aws %v: %v", args, err)
+		t.Fatalf("arkwarden-import import aws %v: %v", args, err)
 	}
 }
 
@@ -847,7 +847,7 @@ func checkRegenerated(ctx context.Context, t *testing.T, s *sandbox, estate *san
 	applyPlanned(ctx, t, root, s.execPath, s.plugins, secretValues(t, filepath.Join(out, filepath.FromSlash(rel)), created))
 
 	// Only the log group's tags: the rest stays as the import found it.
-	created = estate.apply(ctx, t, tfexec.Var("extra=true"), tfexec.Var("extra_name=infraharvest-sandbox-renamed"), tfexec.Target("aws_cloudwatch_log_group.extra"))
+	created = estate.apply(ctx, t, tfexec.Var("extra=true"), tfexec.Var("extra_name=arkwarden-import-sandbox-renamed"), tfexec.Target("aws_cloudwatch_log_group.extra"))
 	run.must(ctx, t, "--regenerate")
 	coverage = readCoverage(t, out)
 	for _, f := range coverage.Failures {
@@ -917,7 +917,7 @@ func checkRegenerated(ctx context.Context, t *testing.T, s *sandbox, estate *san
 
 // checkSandboxDrift does what a team does when someone changes a resource
 // of an applied root outside Terraform: it gives the extra log group
-// another Name tag, as the fixture profile, and runs infraharvest drift,
+// another Name tag, as the fixture profile, and runs arkwarden-import drift,
 // as the read-only profile, on the root of rel that checkRegenerated
 // applied in work. Drift must report the tag as kept, exit with 4 with
 // --detailed-exitcode, and leave the code as it was; accepted, the tag
@@ -934,7 +934,7 @@ func checkRegenerated(ctx context.Context, t *testing.T, s *sandbox, estate *san
 // that changed.
 func checkSandboxDrift(ctx context.Context, t *testing.T, s *sandbox, estate *sandboxEstate, work, rel string, created []*tfjson.StateResource) {
 	t.Helper()
-	const before, after = "infraharvest-sandbox-renamed", "infraharvest-sandbox-drifted"
+	const before, after = "arkwarden-import-sandbox-renamed", "arkwarden-import-sandbox-drifted"
 	estate.apply(ctx, t, tfexec.Var("extra=true"), tfexec.Var("extra_name="+after), tfexec.Target("aws_cloudwatch_log_group.extra"))
 	drift := driftRun{ctx: ctx, engineName: s.engineName, execPath: s.execPath, out: work}
 	root := filepath.Join(work, filepath.FromSlash(rel))
@@ -1056,7 +1056,7 @@ func inModuleCall(m report.Module, address string) bool {
 
 // writeSecretVars gives the root in dir the values of its secret
 // variables, by name, in a secrets.auto.tfvars that Terraform and
-// infraharvest drift read by themselves, as a team gives them. The file
+// arkwarden-import drift read by themselves, as a team gives them. The file
 // is private, and the root is a copy the test removes.
 func writeSecretVars(t *testing.T, dir string, values map[string]string) {
 	t.Helper()

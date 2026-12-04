@@ -19,10 +19,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // fakeRunner records the arguments of each run, and writes a selection
@@ -376,7 +376,7 @@ func TestImportNeedsTheUser(t *testing.T) {
 		want   string
 	}{
 		"declined":                {decline, "didn't confirm"},
-		"a client that can't ask": {nil, "infraharvest import aws --services=vpc"},
+		"a client that can't ask": {nil, "arkwarden-import import aws --services=vpc"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{}

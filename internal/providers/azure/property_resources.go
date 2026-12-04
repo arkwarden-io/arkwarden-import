@@ -9,7 +9,7 @@ import (
 
 	"github.com/magodo/azlist/azlist"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // The Resource Manager types whose properties hold resources azurerm

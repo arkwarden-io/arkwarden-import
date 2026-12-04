@@ -16,8 +16,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // ImportInput is the import tool's input.
@@ -181,13 +181,13 @@ func (t *tools) importPaths(in *ImportInput) error {
 func importMessage(in ImportInput, summary *SelectionSummary, reads string) string {
 	switch {
 	case in.Regenerate:
-		return fmt.Sprintf("Generate the roots in %q again, from scratch, from the %d resources that %q includes (%d excluded)? Their files are written again, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was. infraharvest reads %s and writes files; it never changes your cloud or your state.",
+		return fmt.Sprintf("Generate the roots in %q again, from scratch, from the %d resources that %q includes (%d excluded)? Their files are written again, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Out, summary.Included, in.Selection, summary.Excluded, reads)
 	case in.Incremental:
-		return fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. infraharvest reads %s and writes files; it never changes your cloud or your state.",
+		return fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Selection, summary.Excluded, in.Out, reads)
 	}
-	return fmt.Sprintf("Import the %d resources that %q includes (%d excluded) into Terraform configuration in %q? infraharvest reads %s and writes files; it never changes your cloud or your state.",
+	return fmt.Sprintf("Import the %d resources that %q includes (%d excluded) into Terraform configuration in %q? arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 		summary.Included, in.Selection, summary.Excluded, in.Out, reads)
 }
 
@@ -250,7 +250,7 @@ func warnings(r *report.Report) []string {
 }
 
 // stopped reports whether a run that exited with code was stopped by a
-// signal: one it caught, with the exit code infraharvest exits with on
+// signal: one it caught, with the exit code arkwarden-import exits with on
 // SIGINT or SIGTERM, or one that killed it, for which the exit code is
 // negative.
 func stopped(code int) bool {
@@ -306,7 +306,7 @@ type userConfirmation struct {
 func (t *tools) confirm(req *mcp.CallToolRequest, c userConfirmation) *mcp.CallToolResult {
 	if len(req.Params.InputResponses) == 0 {
 		if !canAsk(req.Session) {
-			return errorResult(fmt.Sprintf("%s, and this client can't ask them. Ask the user to run it themselves:\n\ninfraharvest %s", c.cannotAsk, shellJoin(c.command)))
+			return errorResult(fmt.Sprintf("%s, and this client can't ask them. Ask the user to run it themselves:\n\narkwarden-import %s", c.cannotAsk, shellJoin(c.command)))
 		}
 		t.issue(c.state)
 		return &mcp.CallToolResult{

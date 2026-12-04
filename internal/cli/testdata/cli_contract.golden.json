@@ -1,7 +1,7 @@
 [
   {
-    "path": "infraharvest",
-    "use": "infraharvest",
+    "path": "arkwarden-import",
+    "use": "arkwarden-import",
     "run_e": false,
     "run": false,
     "args": "unset",
@@ -19,7 +19,7 @@
     ]
   },
   {
-    "path": "infraharvest bootstrap",
+    "path": "arkwarden-import bootstrap",
     "use": "bootstrap",
     "run_e": true,
     "run": false,
@@ -44,7 +44,7 @@
     ]
   },
   {
-    "path": "infraharvest cfn",
+    "path": "arkwarden-import cfn",
     "use": "cfn",
     "run_e": false,
     "run": false,
@@ -53,7 +53,7 @@
     "silence_errors": false
   },
   {
-    "path": "infraharvest cfn convert",
+    "path": "arkwarden-import cfn convert",
     "use": "convert <template>",
     "run_e": true,
     "run": false,
@@ -91,7 +91,7 @@
     ]
   },
   {
-    "path": "infraharvest discover",
+    "path": "arkwarden-import discover",
     "use": "discover",
     "run_e": false,
     "run": false,
@@ -115,7 +115,7 @@
     ]
   },
   {
-    "path": "infraharvest discover aws",
+    "path": "arkwarden-import discover aws",
     "use": "aws",
     "run_e": true,
     "run": false,
@@ -146,7 +146,7 @@
       {
         "name": "assume-role",
         "type": "string",
-        "default": "arn:aws:iam::{account}:role/infraharvest-readonly",
+        "default": "arn:aws:iam::{account}:role/arkwarden-import-readonly",
         "persistent": true
       },
       {
@@ -436,7 +436,7 @@
     ]
   },
   {
-    "path": "infraharvest discover azure",
+    "path": "arkwarden-import discover azure",
     "use": "azure",
     "run_e": true,
     "run": false,
@@ -715,7 +715,7 @@
     ]
   },
   {
-    "path": "infraharvest discover google",
+    "path": "arkwarden-import discover google",
     "use": "google",
     "run_e": true,
     "run": false,
@@ -999,7 +999,7 @@
     ]
   },
   {
-    "path": "infraharvest drift",
+    "path": "arkwarden-import drift",
     "use": "drift [output-directory]",
     "run_e": true,
     "run": false,
@@ -1143,7 +1143,7 @@
     ]
   },
   {
-    "path": "infraharvest export",
+    "path": "arkwarden-import export",
     "use": "export [output-directory]",
     "run_e": true,
     "run": false,
@@ -1255,7 +1255,7 @@
     ]
   },
   {
-    "path": "infraharvest fold",
+    "path": "arkwarden-import fold",
     "use": "fold <directory>",
     "run_e": true,
     "run": false,
@@ -1286,7 +1286,7 @@
     ]
   },
   {
-    "path": "infraharvest import",
+    "path": "arkwarden-import import",
     "use": "import",
     "run_e": false,
     "run": false,
@@ -1303,7 +1303,7 @@
     ]
   },
   {
-    "path": "infraharvest import aws",
+    "path": "arkwarden-import import aws",
     "use": "aws",
     "run_e": true,
     "run": false,
@@ -1334,7 +1334,7 @@
       {
         "name": "assume-role",
         "type": "string",
-        "default": "arn:aws:iam::{account}:role/infraharvest-readonly",
+        "default": "arn:aws:iam::{account}:role/arkwarden-import-readonly",
         "persistent": true
       },
       {
@@ -1624,7 +1624,7 @@
     ]
   },
   {
-    "path": "infraharvest import azure",
+    "path": "arkwarden-import import azure",
     "use": "azure",
     "run_e": true,
     "run": false,
@@ -1903,7 +1903,7 @@
     ]
   },
   {
-    "path": "infraharvest import google",
+    "path": "arkwarden-import import google",
     "use": "google",
     "run_e": true,
     "run": false,
@@ -2187,7 +2187,7 @@
     ]
   },
   {
-    "path": "infraharvest mcp",
+    "path": "arkwarden-import mcp",
     "use": "mcp",
     "run_e": true,
     "run": false,
@@ -2204,7 +2204,7 @@
     ]
   },
   {
-    "path": "infraharvest pick",
+    "path": "arkwarden-import pick",
     "use": "pick",
     "run_e": true,
     "run": false,
@@ -2221,7 +2221,7 @@
     ]
   },
   {
-    "path": "infraharvest report",
+    "path": "arkwarden-import report",
     "use": "report [output-directory]",
     "run_e": true,
     "run": false,
@@ -2245,7 +2245,7 @@
     ]
   },
   {
-    "path": "infraharvest services",
+    "path": "arkwarden-import services",
     "use": "services <provider>",
     "run_e": true,
     "run": false,
@@ -2254,7 +2254,7 @@
     "silence_errors": false
   },
   {
-    "path": "infraharvest verify",
+    "path": "arkwarden-import verify",
     "use": "verify [output-directory]",
     "run_e": true,
     "run": false,
@@ -2339,7 +2339,7 @@
     ]
   },
   {
-    "path": "infraharvest version",
+    "path": "arkwarden-import version",
     "use": "version",
     "run_e": true,
     "run": false,

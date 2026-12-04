@@ -15,8 +15,8 @@ import (
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // awsAccessKeyIDTag finds a tag key that is an AWS access key ID.
@@ -48,7 +48,7 @@ func accessKeyTagWarnings(address string, body *hclsyntax.Body) []string {
 // string is replaced in the string (as ${jsonencode(var.name)}) where
 // jsonencode writes it as the string has it; otherwise the whole string
 // moves into the variable.
-// It returns the variables, with the values, which infraharvest's own plans
+// It returns the variables, with the values, which arkwarden-import's own plans
 // need (see Values), and warnings about tags named after AWS access
 // key IDs.
 func LiteralsToVariables(path string, taken map[string]bool) ([]Variable, []string, error) {

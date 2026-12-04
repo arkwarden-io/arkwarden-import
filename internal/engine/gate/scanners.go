@@ -93,7 +93,7 @@ func (f Finding) String() string {
 type Scanner struct {
 	Name string
 	// Blocking scanners check the configuration itself, such as tflint:
-	// their findings are infraharvest's doing and fail the check. Others,
+	// their findings are arkwarden-import's doing and fail the check. Others,
 	// such as trivy, check the settings of the infrastructure, which the
 	// configuration must mirror: their findings are reported, never fixed.
 	Blocking bool
@@ -109,11 +109,11 @@ func DefaultScanners(policies []string) []Scanner {
 	var scanners []Scanner
 	if path, err := exec.LookPath("tflint"); err == nil {
 		scanners = append(scanners, Scanner{Name: "tflint", Blocking: true, Run: func(ctx context.Context, dir string) ([]Finding, error) {
-			// A configuration of infraharvest's own, not the user's
+			// A configuration of arkwarden-import's own, not the user's
 			// ~/.tflint.hcl, whose plugins would run and whose rules would
 			// change what fails the check: the bundled Terraform rules, at
 			// their recommended preset.
-			config, err := writeTemp("infraharvest-tflint-*.hcl", []byte(tflintConfig))
+			config, err := writeTemp("arkwarden-import-tflint-*.hcl", []byte(tflintConfig))
 			if err != nil {
 				return nil, err
 			}
@@ -127,11 +127,11 @@ func DefaultScanners(policies []string) []Scanner {
 	}
 	if path, err := exec.LookPath("trivy"); err == nil {
 		scanners = append(scanners, Scanner{Name: "trivy", Run: func(ctx context.Context, dir string) ([]Finding, error) {
-			// An empty configuration and ignore file of infraharvest's own,
+			// An empty configuration and ignore file of arkwarden-import's own,
 			// not the trivy.yaml and .trivyignore of the directory it
 			// scans, which it runs in: those could change what it checks,
 			// or hide what it finds.
-			empty, err := writeTemp("infraharvest-trivy-*.yaml", nil)
+			empty, err := writeTemp("arkwarden-import-trivy-*.yaml", nil)
 			if err != nil {
 				return nil, err
 			}
@@ -151,7 +151,7 @@ func DefaultScanners(policies []string) []Scanner {
 			// every file but the local state of a root applied without a
 			// backend, which holds secret values (see tfrun.LocalStateFile). It
 			// reads the .checkov.yaml of the directory it scans whatever
-			// --config-file names: a root infraharvest generates has none,
+			// --config-file names: a root arkwarden-import generates has none,
 			// and the copy verify checks leaves a root's out (see
 			// VerifyCopy).
 			out, err := runTool(ctx, dir, path, "--directory", dir, "--skip-path", ".terraform", "--skip-path", `\.tfstate`, "--output", "json", "--quiet", "--compact", "--soft-fail", "--skip-download")
@@ -191,7 +191,7 @@ func conftestScanner(path string, policies []string) Scanner {
 		if err != nil {
 			return nil, fmt.Errorf("OPA capabilities: %w", err)
 		}
-		capabilities, err := writeTemp("infraharvest-opa-capabilities-*.json", content)
+		capabilities, err := writeTemp("arkwarden-import-opa-capabilities-*.json", content)
 		if err != nil {
 			return nil, err
 		}
@@ -242,7 +242,7 @@ const tflintConfig = `plugin "terraform" {
 `
 
 // runTool runs a scanner in dir, the directory it scans, so that it reads
-// no configuration file of the directory infraharvest runs in, such as a
+// no configuration file of the directory arkwarden-import runs in, such as a
 // .checkov.yaml or trivy.yaml, and returns its standard output. The
 // scanner gets the environment without credentials (see scannerEnv).
 func runTool(ctx context.Context, dir, path string, args ...string) ([]byte, error) {

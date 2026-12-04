@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 )
 
 // configUse is what a tool takes of a configuration file: the settings
@@ -120,7 +120,7 @@ func (t *tools) loadConfig(path *string, use configUse) (*toolConfig, error) {
 		return nil, err
 	}
 	*path = within
-	copied, err := newSnapshot("infraharvest.yaml", content)
+	copied, err := newSnapshot("arkwarden-import.yaml", content)
 	if err != nil {
 		return nil, err
 	}

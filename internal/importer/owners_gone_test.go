@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func TestListedByImportIDNamesWhatIsImportedByItsListedID(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // The OCSF inventory is the inventory document's resources as events of
@@ -35,7 +35,7 @@ const (
 	ocsfActivityID  = 2 // Collect
 	ocsfSeverityID  = 1 // Informational
 	ocsfTypeUID     = ocsfClassUID*100 + ocsfActivityID
-	ocsfProduct     = "infraharvest"
+	ocsfProduct     = "arkwarden-import"
 	ocsfExtension   = "iac"
 	// ocsfExtensionUID is OCSF's shared development uid: the extension
 	// isn't in OCSF's extension registry yet.

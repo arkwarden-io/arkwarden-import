@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/graph-v1.schema.json",
-  "title": "infraharvest graph, version 1",
-  "description": "What infraharvest export writes of how the imported resources fit together: a node for each imported resource, named as the inventory names it, and for each module call, named by its registry source alone; an edge for each reference the generated configuration writes between them. A node may also have the environment of its root, from the importer's environments, the address of the resource or module call (module.<name>), and the root it was generated in, as a path relative to the output directory, which redaction.addresses says were left as they are, hashed or dropped. No names, attributes or values.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/graph-v1.schema.json",
+  "title": "arkwarden-import graph, version 1",
+  "description": "What arkwarden-import export writes of how the imported resources fit together: a node for each imported resource, named as the inventory names it, and for each module call, named by its registry source alone; an edge for each reference the generated configuration writes between them. A node may also have the environment of its root, from the importer's environments, the address of the resource or module call (module.<name>), and the root it was generated in, as a path relative to the output directory, which redaction.addresses says were left as they are, hashed or dropped. No names, attributes or values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "generated_at", "tool", "cloud", "nodes", "edges", "redaction"],
   "properties": {
-    "schema": {"const": "infraharvest/graph/v1"},
+    "schema": {"const": "arkwarden-import/graph/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "generated_at": {"$ref": "#/$defs/timestamp"},
     "tool": {"$ref": "#/$defs/component"},

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/tftypes"
-	"github.com/IgnatG/infraharvest/pkg/tfstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 // wholeResource is what Parse read of a resource of a state before it was

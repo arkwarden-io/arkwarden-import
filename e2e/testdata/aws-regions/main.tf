@@ -30,7 +30,7 @@ provider "aws" {
 
 resource "aws_iam_role" "app" {
   provider = aws.west
-  name     = "infraharvest-e2e-regions"
+  name     = "arkwarden-import-e2e-regions"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -43,12 +43,12 @@ resource "aws_iam_role" "app" {
 
 resource "aws_cloudwatch_log_group" "west" {
   provider          = aws.west
-  name              = "/infraharvest-e2e-regions/eu-west-1"
+  name              = "/arkwarden-import-e2e-regions/eu-west-1"
   retention_in_days = 7
 }
 
 resource "aws_cloudwatch_log_group" "central" {
   provider          = aws.central
-  name              = "/infraharvest-e2e-regions/eu-central-1"
+  name              = "/arkwarden-import-e2e-regions/eu-central-1"
   retention_in_days = 7
 }

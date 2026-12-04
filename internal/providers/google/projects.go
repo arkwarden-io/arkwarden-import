@@ -12,7 +12,7 @@ import (
 
 	"google.golang.org/api/cloudresourcemanager/v3"
 
-	"github.com/IgnatG/infraharvest/internal/providers/workers"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 )
 
 // Projects returns the IDs of the active projects under organization (an

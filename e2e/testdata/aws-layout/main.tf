@@ -20,13 +20,13 @@ provider "aws" {
 }
 
 resource "aws_sqs_queue" "orders" {
-  name = "infraharvest-e2e-layout-orders"
+  name = "arkwarden-import-e2e-layout-orders"
 }
 
 resource "aws_sqs_queue" "jobs" {
-  name = "infraharvest-e2e-layout-jobs"
+  name = "arkwarden-import-e2e-layout-jobs"
 }
 
 resource "aws_sns_topic" "events" {
-  name = "infraharvest-e2e-layout-events"
+  name = "arkwarden-import-e2e-layout-events"
 }

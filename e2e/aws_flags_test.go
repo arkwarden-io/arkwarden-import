@@ -20,8 +20,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/organizations"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // localAWS skips the test without an AWS emulator, fails it for any other
@@ -115,11 +115,11 @@ func TestAWSOrganization(t *testing.T) {
 	// organization, the management account's too.
 	role := func(account string) {
 		cfg := accountConfig(ctx, t, account)
-		if _, err := iam.NewFromConfig(cfg).CreateRole(ctx, &iam.CreateRoleInput{RoleName: awssdk.String("infraharvest-readonly"), AssumeRolePolicyDocument: awssdk.String(trust)}); err != nil {
+		if _, err := iam.NewFromConfig(cfg).CreateRole(ctx, &iam.CreateRoleInput{RoleName: awssdk.String("arkwarden-import-readonly"), AssumeRolePolicyDocument: awssdk.String(trust)}); err != nil {
 			t.Fatalf("create the role of account %s: %v", account, err)
 		}
 		t.Cleanup(func() {
-			_, _ = iam.NewFromConfig(cfg).DeleteRole(context.Background(), &iam.DeleteRoleInput{RoleName: awssdk.String("infraharvest-readonly")})
+			_, _ = iam.NewFromConfig(cfg).DeleteRole(context.Background(), &iam.DeleteRoleInput{RoleName: awssdk.String("arkwarden-import-readonly")})
 		})
 	}
 	role(management)
@@ -140,7 +140,7 @@ func TestAWSOrganization(t *testing.T) {
 
 	f, logged, err := discoverAWSSQS(ctx, t, "--organization")
 	if err != nil {
-		t.Fatalf("infraharvest discover aws --organization: %v\n%s", err, logged)
+		t.Fatalf("arkwarden-import discover aws --organization: %v\n%s", err, logged)
 	}
 	for account, url := range queues {
 		found := false
@@ -196,7 +196,7 @@ func TestAWSResourceExplorer(t *testing.T) {
 
 	f, logged, err = discoverAWSSQS(ctx, t, "--resource-explorer")
 	if err != nil {
-		t.Fatalf("infraharvest discover aws --resource-explorer: %v\n%s", err, logged)
+		t.Fatalf("arkwarden-import discover aws --resource-explorer: %v\n%s", err, logged)
 	}
 	if !listed(f) {
 		t.Errorf("--resource-explorer leaves out queue %s, which the index is too new to rule out", url)

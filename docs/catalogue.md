@@ -1,6 +1,6 @@
 # Catalogue
 
-The catalogue is what infraharvest knows about each Terraform resource type, kept as data rather than code:
+The catalogue is what Arkwarden Import knows about each Terraform resource type, kept as data rather than code:
 
 - the ID Terraform imports a resource with, when it isn't the ID the lister found;
 - types Terraform can't import;
@@ -11,14 +11,14 @@ The catalogue is what infraharvest knows about each Terraform resource type, kep
 - for AWS, where a type's ARNs name its resources (to find their tags), and the CloudFormation type of the types listed through Cloud Control;
 - the type a cloud's inventory API lists a resource type as: Azure Resource Graph, Google Cloud Asset Inventory.
 
-It is YAML, one file per provider and service under [`internal/catalogue/data/`](https://github.com/IgnatG/infraharvest/tree/main/internal/catalogue/data), built into the binary. A type the catalogue doesn't mention imports with the ID its lister found, and nothing else changes. The `azapi` catalogue is for the `azapi_resource` an Azure import with `--azapi` brings in for what azurerm has no type for (see [Azure](azure.md#resources-azurerm-has-no-type-for)): its entries join the azurerm catalogue's, whose entry for every type, `"*"`, covers those resources too.
+It is YAML, one file per provider and service under [`internal/catalogue/data/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/internal/catalogue/data), built into the binary. A type the catalogue doesn't mention imports with the ID its lister found, and nothing else changes. The `azapi` catalogue is for the `azapi_resource` an Azure import with `--azapi` brings in for what azurerm has no type for (see [Azure](azure.md#resources-azurerm-has-no-type-for)): its entries join the azurerm catalogue's, whose entry for every type, `"*"`, covers those resources too.
 
 ## Format
 
 ```yaml
 # yaml-language-server: $schema=../../schema.json
 provider: aws          # the Terraform provider's local name
-service: route_table   # the infraharvest service that lists these types
+service: route_table   # the arkwarden-import service that lists these types
 types:
   aws_route_table:
     data_source: { type: aws_route_table, argument: route_table_id }
@@ -31,15 +31,15 @@ types:
     not_importable: Terraform can't import it; the VPC's main_route_table_id records the main route table.
 ```
 
-The comment on the first line lets editors with the YAML language server check files against [`internal/catalogue/schema.json`](https://github.com/IgnatG/infraharvest/blob/main/internal/catalogue/schema.json) as you type. The relative path works for the built-in files only; in a directory of your own for `--catalogue` (see [Overriding entries](#overriding-entries)), name the schema by its address instead:
+The comment on the first line lets editors with the YAML language server check files against [`internal/catalogue/schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/internal/catalogue/schema.json) as you type. The relative path works for the built-in files only; in a directory of your own for `--catalogue` (see [Overriding entries](#overriding-entries)), name the schema by its address instead:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/IgnatG/infraharvest/main/internal/catalogue/schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/internal/catalogue/schema.json
 ```
 
 | Field | Meaning |
 |---|---|
-| `service` | The infraharvest service that lists the type, if not the file's. |
+| `service` | The Arkwarden Import service that lists the type, if not the file's. |
 | `import_id` | A template, or a list of them: the first whose fields all have values builds the import ID. `{id}` is the ID the lister found and `{<name>}` one of the attributes it recorded. Filters change a field: `{id\|after_last:/}` keeps what follows the last `/`; `before_last`, `trim_prefix` and `trim_suffix` work the same way. When no template has all its fields, the resource is reported as not importable. |
 | `not_importable` | Why Terraform can't import the type. Its resources are reported, not imported. |
 | `omit` | Arguments to leave out of generated configuration. Each must be optional, and computed or never read back (such as a password AWS doesn't return), so that leaving it out changes no plan. `name=value` leaves an attribute out only where it is set to that value, such as a default the cloud reports that the provider rejects as an argument (`default_encryption_scope=$account-encryption-key`). `a.b` reaches into nested blocks, `*.b` into nested blocks of any type (such as the `tags_all` AWS computes in an instance's `root_block_device`), and conditions after ` when ` narrow where an entry applies (see [Leaving out arguments](#leaving-out-arguments)). Under the type `"*"`, they apply to every type. |
@@ -110,9 +110,9 @@ types:
         defaults: [allow_nested_items_to_be_public=false]
 ```
 
-An import applies the entries whose constraint accepts the provider version it pins (`~> 4.81` pins 4.81 and later 4.x releases, so `< 5.0` applies), after the entry's own; `infraharvest verify` applies those that accept the version in the root's lock file. Constraints take the operators Terraform's do (`=`, `!=`, `>`, `>=`, `<`, `<=`, `~>`, joined with commas). An entry under a constraint must add something, and not repeat what the entry has for every version.
+An import applies the entries whose constraint accepts the provider version it pins (`~> 4.81` pins 4.81 and later 4.x releases, so `< 5.0` applies), after the entry's own; `arkwarden-import verify` applies those that accept the version in the root's lock file. Constraints take the operators Terraform's do (`=`, `!=`, `>`, `>=`, `<`, `<=`, `~>`, joined with commas). An entry under a constraint must add something, and not repeat what the entry has for every version.
 
-Defaults of optional arguments that the provider doesn't compute need no entry: infraharvest finds them by plan (see [Tidying](output.md#tidying)). What needs a `defaults` entry is a default the cloud sets for an argument the provider computes, which a plan can't tell from a setting. The entry for every type, `"*"`, takes no `defaults`. A `defaults` entry for an argument the provider gives a default of its own must be that default (see [Schema metadata](#schema-metadata)): the provider sends it when the configuration leaves the argument out, whatever the cloud would give, and `go test ./internal/catalogue` fails on one that isn't, for the release the metadata was read from.
+Defaults of optional arguments that the provider doesn't compute need no entry: Arkwarden Import finds them by plan (see [Tidying](output.md#tidying)). What needs a `defaults` entry is a default the cloud sets for an argument the provider computes, which a plan can't tell from a setting. The entry for every type, `"*"`, takes no `defaults`. A `defaults` entry for an argument the provider gives a default of its own must be that default (see [Schema metadata](#schema-metadata)): the provider sends it when the configuration leaves the argument out, whatever the cloud would give, and `go test ./internal/catalogue` fails on one that isn't, for the release the metadata was read from.
 
 ## Schema metadata
 
@@ -130,7 +130,7 @@ A proven default the plan shows changing a resource, as a wrong default or one a
 
 ### Overrides
 
-`internal/catalogue/schemameta/overrides.json` holds infraharvest's own corrections and additions, by provider and resource type, merged over the generated files when they load: for what the generator can't read, such as a Plugin Framework resource's constraints, or reads wrong. Each argument replaces the generated one whole, `null` removes an argument, and a type set to `null` is removed, so that the engine falls back to plans for it:
+`internal/catalogue/schemameta/overrides.json` holds Arkwarden Import's own corrections and additions, by provider and resource type, merged over the generated files when they load: for what the generator can't read, such as a Plugin Framework resource's constraints, or reads wrong. Each argument replaces the generated one whole, `null` removes an argument, and a type set to `null` is removed, so that the engine falls back to plans for it:
 
 ```json
 {
@@ -152,15 +152,15 @@ The file starts empty (`{}`). Its fields are those of the generated files: `defa
 
 ### Licences
 
-The generated files are read out of the HashiCorp providers' code (`hashicorp/terraform-provider-aws`, `-azurerm` and `-google`, at the release each file records), which is MPL-2.0, and so are they: `REUSE.toml` marks them so, with the licence in `LICENSES/MPL-2.0.txt`. The generator (`gen/`), the overrides and the code that reads them are infraharvest's own, AGPL-3.0-only.
+The generated files are read out of the HashiCorp providers' code (`hashicorp/terraform-provider-aws`, `-azurerm` and `-google`, at the release each file records), which is MPL-2.0, and so are they: `REUSE.toml` marks them so, with the licence in `LICENSES/MPL-2.0.txt`. The generator (`gen/`), the overrides and the code that reads them are Arkwarden Import's own, AGPL-3.0-only.
 
-The binary embeds both, and MPL-2.0 lets it be distributed as a larger work under AGPL-3.0-only (its section 3.3) on condition that the MPL-2.0 files stay under MPL-2.0 and that recipients are told so, and where their source is (its section 3.2). `NOTICE`, at the repository's root, says that: which files are MPL-2.0, which provider release each was read from, with its address, and that the files are in infraharvest's source at the same release. Every release archive and image carries `NOTICE`, `LICENSE`, `LICENSES/MPL-2.0.txt` and `LICENSES/Apache-2.0.txt` (the image in `/usr/share/doc/infraharvest/`, its licence label `AGPL-3.0-only AND MPL-2.0 AND Apache-2.0`). The schema-metadata workflows write `NOTICE` with the files (`.github/scripts/schema-metadata-notice.sh`), and a test of the package fails if it names another release than a file records.
+The binary embeds both, and MPL-2.0 lets it be distributed as a larger work under AGPL-3.0-only (its section 3.3) on condition that the MPL-2.0 files stay under MPL-2.0 and that recipients are told so, and where their source is (its section 3.2). `NOTICE`, at the repository's root, says that: which files are MPL-2.0, which provider release each was read from, with its address, and that the files are in Arkwarden Import's source at the same release. Every release archive and image carries `NOTICE`, `LICENSE`, `LICENSES/MPL-2.0.txt` and `LICENSES/Apache-2.0.txt` (the image in `/usr/share/doc/arkwarden-import/`, its licence label `AGPL-3.0-only AND MPL-2.0 AND Apache-2.0`). The schema-metadata workflows write `NOTICE` with the files (`.github/scripts/schema-metadata-notice.sh`), and a test of the package fails if it names another release than a file records.
 
 The binary also embeds OPA's capabilities file (`internal/engine/gate/conftest_capabilities.json`, see [Your own policies](output.md#your-own-policies)), copied unchanged from OPA 1.21.1, which is Apache-2.0. `REUSE.toml` marks it so, with the licence in `LICENSES/Apache-2.0.txt`, and `NOTICE` names the OPA release and the file's address in OPA's repository, as Apache-2.0 asks (its section 4).
 
 ### Regenerating
 
-The files are generated, never edited by hand: corrections go into the overrides. The `schema-metadata` task of the `remote` workflow checks out each provider at its newest release that its import cap allows (`internal/importer/provider_caps.json`, the one generated roots pin), or at the releases `versions` names, adds the generator (`internal/catalogue/schemameta/gen`, which isn't part of infraharvest's module) to the checkout, runs it there, gzips what it writes, and uploads the files, with the `NOTICE` that names their releases, as the artifact `schema-metadata`. Its job summary says, per provider, the release before and after and the resource types added, removed and changed, as a diff of gzipped files can't:
+The files are generated, never edited by hand: corrections go into the overrides. The `schema-metadata` task of the `remote` workflow checks out each provider at its newest release that its import cap allows (`internal/importer/provider_caps.json`, the one generated roots pin), or at the releases `versions` names, adds the generator (`internal/catalogue/schemameta/gen`, which isn't part of Arkwarden Import's module) to the checkout, runs it there, gzips what it writes, and uploads the files, with the `NOTICE` that names their releases, as the artifact `schema-metadata`. Its job summary says, per provider, the release before and after and the resource types added, removed and changed, as a diff of gzipped files can't:
 
 ```sh
 make ci-schema-metadata                      # or VERSIONS="aws=6.70.0"
@@ -209,7 +209,7 @@ types:
 
 ## Golden tests
 
-Each entry that changes what an import does (an import ID, a skip rule, children, a data source, arguments to omit or that only state holds, a placeholder, lifecycle settings, or `not_importable`) has a golden test in [`internal/catalogue/testdata/`](https://github.com/IgnatG/infraharvest/tree/main/internal/catalogue/testdata). So do these AWS and Google network, DNS, identity and key types, whatever their entries hold: `aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`, `aws_route_table`, `aws_route_table_association`, `aws_main_route_table_association`, `aws_vpc_endpoint`, `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule`, `aws_vpc_security_group_egress_rule`, `aws_iam_role`, `aws_iam_policy`, `aws_iam_instance_profile`, `aws_iam_role_policy`, `aws_iam_role_policy_attachment`, `aws_route53_zone`, `aws_route53_record`, `aws_kms_key`, `aws_kms_alias`, `google_compute_network`, `google_compute_subnetwork`, `google_compute_firewall`, `google_compute_route`, `google_dns_managed_zone`, `google_service_account`, `google_project_iam_custom_role`, `google_kms_key_ring`, `google_kms_crypto_key`. The files are:
+Each entry that changes what an import does (an import ID, a skip rule, children, a data source, arguments to omit or that only state holds, a placeholder, lifecycle settings, or `not_importable`) has a golden test in [`internal/catalogue/testdata/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/internal/catalogue/testdata). So do these AWS and Google network, DNS, identity and key types, whatever their entries hold: `aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`, `aws_route_table`, `aws_route_table_association`, `aws_main_route_table_association`, `aws_vpc_endpoint`, `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule`, `aws_vpc_security_group_egress_rule`, `aws_iam_role`, `aws_iam_policy`, `aws_iam_instance_profile`, `aws_iam_role_policy`, `aws_iam_role_policy_attachment`, `aws_route53_zone`, `aws_route53_record`, `aws_kms_key`, `aws_kms_alias`, `google_compute_network`, `google_compute_subnetwork`, `google_compute_firewall`, `google_compute_route`, `google_dns_managed_zone`, `google_service_account`, `google_project_iam_custom_role`, `google_kms_key_ring`, `google_kms_crypto_key`. The files are:
 
 - `<provider>/<type>.json` holds resources as a lister records them: `id`, `name` and `attributes`;
 - `<provider>/<type>.golden.tf` holds what the catalogue makes of them: the import blocks, the resources left out or not importable and why, the data sources, the children, and the arguments left out;
@@ -226,7 +226,7 @@ Without a local Go toolchain, push the branch as `golden/<anything>` (or run `gh
 The golden tests render what the catalogue says, so they can't tell a mistyped or renamed argument from a real one. The tests workflow's `catalogue-schemas` job does: it dumps the schemas of the newest aws, azapi, azurerm and google releases with `terraform providers schema -json` and checks that every type, child type and data source the built-in catalogue names exists, that every `omit`, `defaults`, `state_only`, `keep_empty` and placeholder path is an argument or nested block in it (`provider_versions` lists only where their constraint accepts that release), and that each default converts to its attribute's type. To run it locally, put the two files it reads in a directory and name it:
 
 ```sh
-INFRAHARVEST_PROVIDER_SCHEMAS=<dir> go test ./internal/catalogue -run TestCatalogueMatchesProviderSchemas
+ARKWARDEN_IMPORT_PROVIDER_SCHEMAS=<dir> go test ./internal/catalogue -run TestCatalogueMatchesProviderSchemas
 ```
 
 where `<dir>` holds `schemas.json` (`terraform providers schema -json`) and `versions.json` (`terraform version -json`), both from an initialised root that requires the three providers.

@@ -3,7 +3,7 @@
 
 package engine
 
-import "github.com/IgnatG/infraharvest/internal/engine/run"
+import "github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 
 // ModuleRefs counts the roots that call each module of a modules directory
 // (see run.ModuleRefs).

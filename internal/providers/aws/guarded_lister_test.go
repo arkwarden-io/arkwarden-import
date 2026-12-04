@@ -16,7 +16,7 @@ import (
 
 	"github.com/aws/smithy-go"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // failingService is a service whose listing fails with err.

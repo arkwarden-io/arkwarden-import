@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // position is where in the directory a scanner found something: a file,

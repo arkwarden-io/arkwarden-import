@@ -34,10 +34,10 @@ func TestS3Object(t *testing.T) {
 
 func TestShellArg(t *testing.T) {
 	for in, want := range map[string]string{
-		"app-1":                  "app-1",
-		"file://.infraharvest/a": "file://.infraharvest/a",
-		"it's":                   `'it'\''s'`,
-		"a`b`\n$(c)":             "'ab$(c)'",
+		"app-1":                      "app-1",
+		"file://.arkwarden-import/a": "file://.arkwarden-import/a",
+		"it's":                       `'it'\''s'`,
+		"a`b`\n$(c)":                 "'ab$(c)'",
 	} {
 		if got := shellArg(in); got != want {
 			t.Errorf("shellArg(%q) = %q, want %q", in, got, want)

@@ -50,34 +50,34 @@ selection_table() {
 # for review.
 case "${DISCOVER-}/$DRIFT/$IMPORT" in
   true/*)
-    title="Review the resources infraharvest discovered"
-    commit="chore: record the resources infraharvest discovered for review"
-    branch=infraharvest/discover
+    title="Review the resources arkwarden-import discovered"
+    commit="chore: record the resources arkwarden-import discovered for review"
+    branch=arkwarden-import/discover
     ;;
   */off/*)
-    title="Import existing resources with infraharvest"
-    commit="feat: import existing resources with infraharvest"
-    branch=infraharvest/import
+    title="Import existing resources with arkwarden-import"
+    commit="feat: import existing resources with arkwarden-import"
+    branch=arkwarden-import/import
     ;;
   */accept/true)
     title="Accept cloud changes (drift) and import new resources"
-    commit="fix: accept drift found by infraharvest"
-    branch=infraharvest/import
+    commit="fix: accept drift found by arkwarden-import"
+    branch=arkwarden-import/import
     ;;
   */accept/*)
     title="Accept cloud changes (drift)"
-    commit="fix: accept drift found by infraharvest"
-    branch=infraharvest/drift
+    commit="fix: accept drift found by arkwarden-import"
+    branch=arkwarden-import/drift
     ;;
   */report/true)
     title="Import new resources, and record cloud changes (drift) for review"
-    commit="feat: import new resources and record drift found by infraharvest"
-    branch=infraharvest/import
+    commit="feat: import new resources and record drift found by arkwarden-import"
+    branch=arkwarden-import/import
     ;;
   *)
     title="Record cloud changes (drift) for review"
-    commit="chore: record drift found by infraharvest for review"
-    branch=infraharvest/drift
+    commit="chore: record drift found by arkwarden-import for review"
+    branch=arkwarden-import/drift
     ;;
 esac
 # Drift checked as some environments, in a job per environment: each
@@ -91,7 +91,7 @@ fi
 if [[ -n "${BRANCH-}" ]]; then branch="$BRANCH"; fi
 # The body is the import's report, then the drift report, but not through
 # a symbolic link the repository commits (see unlinked in output.sh).
-body="$RUNNER_TEMP/infraharvest-pull-request.md"
+body="$RUNNER_TEMP/arkwarden-import-pull-request.md"
 : > "$body"
 for file in "${IMPORT_REPORT-}" "${DRIFT_REPORT-}"; do
   [[ -z "$file" ]] && continue
@@ -114,7 +114,7 @@ if [[ "${DISCOVER-}" == true ]]; then
   name=${selection//\`/}
   {
     # shellcheck disable=SC2016  # the backticks are Markdown
-    printf 'infraharvest discover listed the cloud into `%s`. Review it: set `include` on an entry to choose whether to import it, and remove `new: true` once you have decided on one. Import what it includes with `selection: %s`.\n' "$name" "$name"
+    printf 'arkwarden-import discover listed the cloud into `%s`. Review it: set `include` on an entry to choose whether to import it, and remove `new: true` once you have decided on one. Import what it includes with `selection: %s`.\n' "$name" "$name"
     if table=$(selection_table "$selection"); then
       printf '\n%s\n' "$table"
     else

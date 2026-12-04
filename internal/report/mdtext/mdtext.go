@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package mdtext writes text infraharvest doesn't control into Markdown.
+// Package mdtext writes text arkwarden-import doesn't control into Markdown.
 package mdtext
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 // The Markdown reports become pull request bodies and job summaries, and
-// hold text infraharvest doesn't control: tag keys and values, IDs, stack
+// hold text arkwarden-import doesn't control: tag keys and values, IDs, stack
 // names, Terraform's and the clouds' errors. Such text could end a list
 // item or a table row with a line break, hide what follows in an HTML
 // comment, or mention people. Text from outside goes through Prose, or,

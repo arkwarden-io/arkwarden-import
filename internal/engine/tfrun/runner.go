@@ -98,7 +98,7 @@ func (r *Runner) Apply(ctx context.Context, opts ...tfexec.ApplyOption) error {
 }
 
 // Init runs terraform init holding the plugin cache's lock (see
-// lockPluginCache): other processes, such as another infraharvest run on
+// lockPluginCache): other processes, such as another arkwarden-import run on
 // the machine, share the cache, and Terraform doesn't guarantee that
 // installs into it at the same time are safe.
 func (r *Runner) Init(ctx context.Context, opts ...tfexec.InitOption) error {

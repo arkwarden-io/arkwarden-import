@@ -49,17 +49,17 @@ variable "suffix" {
 variable "resource_group" {
   description = "The estate's resource group, which the bootstrap creates."
   type        = string
-  default     = "infraharvest-sandbox"
+  default     = "arkwarden-import-sandbox"
 }
 
 variable "drift_tag" {
-  description = "A drift tag for the network security group, which a second apply adds out of band of the applied root for infraharvest drift to find."
+  description = "A drift tag for the network security group, which a second apply adds out of band of the applied root for arkwarden-import drift to find."
   type        = string
   default     = ""
 }
 
 variable "drift_shared" {
-  description = "Another value of the sweep's infraharvest-sandbox tag on every resource that takes local.tags, which a second apply sets out of band of the applied root for infraharvest drift to find as one change of the tags they share."
+  description = "Another value of the sweep's arkwarden-import-sandbox tag on every resource that takes local.tags, which a second apply sets out of band of the applied root for arkwarden-import drift to find as one change of the tags they share."
   type        = string
   default     = ""
 }
@@ -108,7 +108,7 @@ locals {
   compact  = "ihsbx${var.suffix}${random_string.id.result}"
   location = data.azurerm_resource_group.sandbox.location
   rg       = data.azurerm_resource_group.sandbox.name
-  tags     = { project = "infraharvest-sandbox", infraharvest-sandbox = var.drift_shared == "" ? var.suffix : var.drift_shared }
+  tags     = { project = "arkwarden-import-sandbox", arkwarden-import-sandbox = var.drift_shared == "" ? var.suffix : var.drift_shared }
 }
 
 resource "azurerm_virtual_network" "main" {
@@ -271,7 +271,7 @@ resource "azurerm_log_analytics_workspace" "main" {
   tags                = local.tags
 }
 
-# A workspace data source, which infraharvest lists by kind.
+# A workspace data source, which arkwarden-import lists by kind.
 resource "azurerm_log_analytics_datasource_windows_event" "application" {
   name                = "${local.name}-application"
   resource_group_name = local.rg
@@ -294,7 +294,7 @@ resource "azurerm_management_lock" "app" {
   name       = "${local.name}-keep"
   scope      = azurerm_user_assigned_identity.app.id
   lock_level = "CanNotDelete"
-  notes      = "infraharvest sandbox: the import must find this lock."
+  notes      = "arkwarden-import sandbox: the import must find this lock."
 }
 
 # A template spec, which azurerm has no resource type for (it has a data
@@ -310,7 +310,7 @@ resource "azapi_resource" "template_spec" {
 
   body = {
     properties = {
-      description = "infraharvest sandbox: the import with --azapi must find this template spec."
+      description = "arkwarden-import sandbox: the import with --azapi must find this template spec."
     }
   }
 }
