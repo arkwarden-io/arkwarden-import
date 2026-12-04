@@ -16,15 +16,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/envmerge"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // stackLayout returns the layout of the root the environments of a stack
@@ -295,7 +295,7 @@ func mergeRefusal(out, stack string, members []mergeMember, adopted bool) string
 			return fmt.Sprintf("its merge checkpoint can't be read: %v", err)
 		}
 		if c == nil && !adopted {
-			return fmt.Sprintf("%s already holds %s, which no merge by infraharvest wrote", relativePath(out, stack), strings.Join(names, ", "))
+			return fmt.Sprintf("%s already holds %s, which no merge by arkwarden-import wrote", relativePath(out, stack), strings.Join(names, ", "))
 		}
 	}
 	return ""
@@ -493,7 +493,7 @@ func checkpointMembers(out string, members []mergeMember) []mergeCheckpointMembe
 	return recorded
 }
 
-// mergeFingerprint identifies what a stack's merge merges: infraharvest's
+// mergeFingerprint identifies what a stack's merge merges: arkwarden-import's
 // version, and each member's environment, tokens, path and fingerprint.
 func mergeFingerprint(out string, members []mergeMember) (string, error) {
 	type member struct {

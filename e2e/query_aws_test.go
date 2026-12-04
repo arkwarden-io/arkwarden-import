@@ -19,7 +19,7 @@ import (
 const (
 	queryAccount = "131313131313"
 	queryRegion  = "ap-southeast-2"
-	queryProfile = "infraharvest-e2e-query"
+	queryProfile = "arkwarden-import-e2e-query"
 )
 
 // TestAWSQuery creates a VPC flow log in an account of the emulator of its

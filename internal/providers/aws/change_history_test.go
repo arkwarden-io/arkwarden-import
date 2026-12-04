@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // lookupEventsRequest is what LastChanges asks of LookupEvents.

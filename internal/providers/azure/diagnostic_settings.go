@@ -10,10 +10,10 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/monitor/armmonitor"
 	"github.com/magodo/armid"
 
-	"github.com/IgnatG/infraharvest/internal/providers/workers"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // diagnosticSettingService lists diagnostic settings. It is opt-in: *

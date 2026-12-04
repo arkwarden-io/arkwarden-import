@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 )
 
 func TestReadmeFile(t *testing.T) {
@@ -26,12 +26,12 @@ func TestReadmeFile(t *testing.T) {
 	got := string(readmeFile(result))
 
 	want := "# Imported resources\n\n" +
-		"infraharvest generated this configuration for 2 existing resources:\n\n" +
+		"arkwarden-import generated this configuration for 2 existing resources:\n\n" +
 		"| Type | Count |\n|---|---|\n" +
 		"| `aws_sqs_queue` | 1 |\n" +
 		"| `aws_ssm_parameter` | 1 |\n" +
 		"\n## Next steps\n\n" +
-		"1. Set the secret variables in `variables.tf`. infraharvest never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n" +
+		"1. Set the secret variables in `variables.tf`. arkwarden-import never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n" +
 		"   - `aws_ssm_parameter_token_value`: value of `aws_ssm_parameter.token`\n\n" +
 		"2. Run `terraform init` and `terraform plan`. Every resource should be planned for import, with no changes.\n" +
 		"3. Run `terraform apply` to record the resources in state. It changes nothing in the cloud.\n" +

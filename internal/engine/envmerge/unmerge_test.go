@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // writeUnmergeRoot writes a root dev and prod share into a new directory

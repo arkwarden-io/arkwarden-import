@@ -14,7 +14,7 @@ import (
 	cftypes "github.com/aws/aws-sdk-go-v2/service/cloudformation/types"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 
-	"github.com/IgnatG/infraharvest/internal/providers/workers"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 )
 
 // reasonCloudFormation is why the default selection leaves out a resource

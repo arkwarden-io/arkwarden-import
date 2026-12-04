@@ -3,7 +3,7 @@
 
 package azure
 
-import "github.com/IgnatG/infraharvest/internal/harvest"
+import "github.com/arkwarden-io/arkwarden-import/internal/harvest"
 
 // traits returns what Azure's resources and the values that identify them
 // are like: resource IDs, which start with /subscriptions/, identify a

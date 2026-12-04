@@ -11,11 +11,11 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // VerifyMerged runs the verification gate on the root environments share

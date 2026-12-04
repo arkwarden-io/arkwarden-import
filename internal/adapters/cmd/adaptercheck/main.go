@@ -37,9 +37,9 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/adapters/moduleinterface"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters/moduleinterface"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 )
 
 func main() {

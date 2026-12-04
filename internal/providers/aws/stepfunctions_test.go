@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const recordSfnARN = "arn:aws:states:us-east-1:123456789012:"

@@ -13,7 +13,7 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // The google command needs one of the flags its profile names: a run

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // The staging directory is always its own directory under the output's

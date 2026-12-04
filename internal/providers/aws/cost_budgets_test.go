@@ -6,7 +6,7 @@ package aws
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const recordBudgetsSTSNS = "https://sts.amazonaws.com/doc/2011-06-15/"

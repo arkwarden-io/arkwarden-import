@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // The addresses come from the import blocks, module calls and index keys
@@ -126,7 +126,7 @@ func TestRetyped(t *testing.T) {
 		{Type: "aws_s3_bucket", ID: "logs", Address: "aws_s3_bucket.logs"},
 		{Type: "aws_s3_bucket_versioning", ID: "logs", Address: "aws_s3_bucket_versioning.logs"},
 	}
-	want := []string{"aws_s3_bucket.data is now aws_s3_bucket_policy.data, of another type, not one infraharvest knows as another name of aws_s3_bucket"}
+	want := []string{"aws_s3_bucket.data is now aws_s3_bucket_policy.data, of another type, not one arkwarden-import knows as another name of aws_s3_bucket"}
 	if got := Retyped(previous, now); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

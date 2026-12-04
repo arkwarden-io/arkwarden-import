@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 )
 
 // AddDiscovered counts n resources listed in scope (see Coverage.Scopes).
@@ -320,7 +320,7 @@ func (r *Report) countByTag() []TagCount {
 }
 
 // incomplete reports whether something listed wasn't imported, other than
-// types infraharvest doesn't import, or a directory failed a check.
+// types arkwarden-import doesn't import, or a directory failed a check.
 func (r *Report) incomplete() bool {
 	return len(r.Failures) > 0 || r.Totals.LeftOut > 0 || r.Totals.Failed > 0 || len(r.FailedChecks()) > 0
 }

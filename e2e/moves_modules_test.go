@@ -17,11 +17,11 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // moduleMovesAccount is the account testdata/aws-module-moves creates its
@@ -30,7 +30,7 @@ const moduleMovesAccount = "999999999999"
 
 // moduleMovesProfile is the profile the test imports moduleMovesAccount
 // as.
-const moduleMovesProfile = "infraharvest-e2e-module-moves"
+const moduleMovesProfile = "arkwarden-import-e2e-module-moves"
 
 // TestAWSRegenerateModules imports testdata/aws-module-moves, two roles
 // each with a policy of its own, with --modules=none, so that each is a
@@ -65,7 +65,7 @@ const curatedMovesAccount = "989898989898"
 
 // curatedMovesProfile is the profile the test imports curatedMovesAccount
 // as.
-const curatedMovesProfile = "infraharvest-e2e-curated-moves"
+const curatedMovesProfile = "arkwarden-import-e2e-curated-moves"
 
 // TestAWSRegenerateCuratedModules is TestAWSRegenerateModules with
 // testdata/aws-curated-moves, two buckets each with its versioning, and

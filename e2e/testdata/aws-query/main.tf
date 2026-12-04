@@ -26,12 +26,12 @@ resource "aws_vpc" "main" {
 }
 
 resource "aws_cloudwatch_log_group" "flows" {
-  name              = "/infraharvest-e2e-query/flows"
+  name              = "/arkwarden-import-e2e-query/flows"
   retention_in_days = 7
 }
 
 resource "aws_iam_role" "flows" {
-  name = "infraharvest-e2e-query-flows"
+  name = "arkwarden-import-e2e-query-flows"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

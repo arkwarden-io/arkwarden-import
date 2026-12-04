@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 func PrintReport(out, format string, w io.Writer) error {

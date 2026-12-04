@@ -14,8 +14,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 // SchemaVersion is the version of the JSON documents. It changes only
@@ -35,10 +35,10 @@ const (
 	// ExitPartial: something couldn't be imported and --allow-partial is
 	// set; the output has the rest.
 	ExitPartial = 3
-	// ExitDrift: infraharvest drift --detailed-exitcode found drift (see
+	// ExitDrift: arkwarden-import drift --detailed-exitcode found drift (see
 	// Drift.DriftFound).
 	ExitDrift = 4
-	// ExitDriftRejected: infraharvest drift --detailed-exitcode accepted a
+	// ExitDriftRejected: arkwarden-import drift --detailed-exitcode accepted a
 	// change whose edit the plan of the edited code, or a check of it,
 	// rejected (see DriftTotals.RejectedByPlan and RejectedByCheck).
 	ExitDriftRejected = 5
@@ -57,7 +57,7 @@ const DefaultOut = "infrastructure"
 // Dir is the directory of the output the report files go into.
 const Dir = "_reports"
 
-// VerifyJSONFile is the file infraharvest verify writes into the report
+// VerifyJSONFile is the file arkwarden-import verify writes into the report
 // directory: each root's checks, as verify --format json prints them. It
 // sits apart from the import's report, as drift.json does, so that the
 // import's report stays the same.
@@ -593,7 +593,7 @@ func mergeKeptRoots(kept []KeptRoot) []KeptRoot {
 	return merged
 }
 
-// Skipped counts resources of a type infraharvest doesn't import.
+// Skipped counts resources of a type arkwarden-import doesn't import.
 type Skipped struct {
 	Type   string `json:"type"`
 	Count  int    `json:"count"`

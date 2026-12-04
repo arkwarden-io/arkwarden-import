@@ -19,7 +19,7 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // driftUntrustedAccount is the account TestAWSDriftUntrustedRoots creates
@@ -28,7 +28,7 @@ const driftUntrustedAccount = "838383838383"
 
 // driftUntrustedProfile is the profile the test imports
 // driftUntrustedAccount as.
-const driftUntrustedProfile = "infraharvest-e2e-drift-untrusted"
+const driftUntrustedProfile = "arkwarden-import-e2e-drift-untrusted"
 
 // TestAWSDriftUntrustedRoots imports testdata/aws-drift-queues, applies
 // the root into a local state, and changes a queue's tag out of band. The
@@ -36,7 +36,7 @@ const driftUntrustedProfile = "infraharvest-e2e-drift-untrusted"
 // .terraform directory that is a script, and a filesystem mirror, a
 // terraform.d/plugins directory, with a script as the provider version its
 // lock file pins; each records its run in a file outside the root.
-// infraharvest drift --untrusted-roots must ignore both, as it installs
+// arkwarden-import drift --untrusted-roots must ignore both, as it installs
 // the providers from their registry alone and keeps its working files out
 // of the root: it reports the change, kept, exiting 4 with
 // --detailed-exitcode, and, with --accept, writes it into the code, as it

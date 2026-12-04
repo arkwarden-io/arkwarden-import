@@ -4,11 +4,11 @@
 
 The services each provider lists, as `--services` and `--skip` name them, and the Terraform resource types each one lists. The types are those named in the service's lister code, those the [catalogue](../catalogue.md) assigns to the service, and the child resources the catalogue imports with them. A service lists only the types an account has, and a few services decide the type of a resource from what the cloud returns, so the cloud can add types not shown here.
 
-`--services=*` lists every service except the opt-in ones: name them to use them. Azure's list through the cloud's inventory API what other services already list, and AWS's list services that have reached end of support. Every provider's `query` service lists through Terraform's own list resources the types `--query-types` names (see [Listing through Terraform](../usage.md#listing-through-terraform)). `infraharvest services <provider>` prints a provider's services.
+`--services=*` lists every service except the opt-in ones: name them to use them. Azure's list through the cloud's inventory API what other services already list, and AWS's list services that have reached end of support. Every provider's `query` service lists through Terraform's own list resources the types `--query-types` names (see [Listing through Terraform](../usage.md#listing-through-terraform)). `arkwarden-import services <provider>` prints a provider's services.
 
 ## AWS
 
-`infraharvest import aws` has 106 services, and 4 opt-in.
+`arkwarden-import import aws` has 106 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -125,7 +125,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Azure
 
-`infraharvest import azure` has 5 services, and 9 opt-in.
+`arkwarden-import import azure` has 5 services, and 9 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -146,7 +146,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Google Cloud
 
-`infraharvest import google` has 5 services, and 1 opt-in.
+`arkwarden-import import google` has 5 services, and 1 opt-in.
 
 | Service | Terraform types |
 |---|---|

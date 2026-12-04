@@ -14,12 +14,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/envmerge"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // keptAsMerged reports whether the merged root in stack, of which prev is

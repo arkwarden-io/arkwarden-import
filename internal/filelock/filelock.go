@@ -16,7 +16,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // ErrLocked is the error of TryLock for a file whose lock another holder

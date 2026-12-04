@@ -6,7 +6,7 @@ package report
 import (
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 )
 
 // OutsideScopePrefix starts the reason of an exclusion for a resource the

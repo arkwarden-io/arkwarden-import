@@ -8,10 +8,10 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // Managed is a resource a root imports: its type and import ID, and its

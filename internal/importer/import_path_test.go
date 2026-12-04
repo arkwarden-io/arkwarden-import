@@ -16,14 +16,14 @@ import (
 
 	goversion "github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/envmerge"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/incremental"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // rootsProvider lists, for each service, one fake_thing named after the
@@ -521,7 +521,7 @@ func TestListCallRecordsRootsThatFail(t *testing.T) {
 	if got := directoryPaths(run); !slices.Equal(got, []string{"fake/alpha (failed)", "fake/beta", "fake/gamma (failed)"}) {
 		t.Errorf("reported directories %v", got)
 	}
-	if len(run.failures) != 2 || !strings.Contains(run.failures[0].Error(), "no import by infraharvest wrote") || !strings.Contains(run.failures[1].Error(), "plan failed") {
+	if len(run.failures) != 2 || !strings.Contains(run.failures[0].Error(), "no import by arkwarden-import wrote") || !strings.Contains(run.failures[1].Error(), "plan failed") {
 		t.Errorf("failures %v", run.failures)
 	}
 	if run.failed["fake_thing"] != 2 {

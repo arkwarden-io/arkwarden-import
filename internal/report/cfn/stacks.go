@@ -20,15 +20,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // TemplatesDir is where, under the output directory, the report writes the
 // templates of the CloudFormation stacks an import is scoped to (see
-// Stack): inside .infraharvest, which the output's .gitignore keeps out of
+// Stack): inside .arkwarden-import, which the output's .gitignore keeps out of
 // version control, as a template may hold values that are secret.
-const TemplatesDir = ".infraharvest/cloudformation"
+const TemplatesDir = ".arkwarden-import/cloudformation"
 
 // What became of a resource of a CloudFormation stack (see
 // Resource.Outcome).

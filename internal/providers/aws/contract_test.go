@@ -11,8 +11,8 @@ import (
 
 	"github.com/aws/smithy-go/encoding/cbor"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
 )
 
 // Every lister of serviceTable keeps the listers' contract (see

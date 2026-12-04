@@ -13,9 +13,9 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // driftSession is one check of a root for drift: the root in dir, the

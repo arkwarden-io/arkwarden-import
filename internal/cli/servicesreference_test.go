@@ -18,10 +18,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // The services reference, docs/reference/services.md, lists each
@@ -35,7 +35,7 @@ const servicesReference = "../../docs/reference/services.md"
 
 // modulePath is the module's import path, which the import paths of the
 // provider packages start with.
-const modulePath = "github.com/IgnatG/infraharvest/"
+const modulePath = "github.com/arkwarden-io/arkwarden-import/"
 
 // providerTitles are the headings of referenceProviders on the page; a
 // provider without one is headed by its name.
@@ -83,7 +83,7 @@ func renderServicesReference() (string, error) {
 	b.WriteString("`--services=*` lists every service except the opt-in ones: name them to use them. " +
 		"Azure's list through the cloud's inventory API what other services already list, and AWS's list services that have reached end of support. " +
 		"Every provider's `query` service lists through Terraform's own list resources the types `--query-types` names (see [Listing through Terraform](../usage.md#listing-through-terraform)). " +
-		"`infraharvest services <provider>` prints a provider's services.\n")
+		"`arkwarden-import services <provider>` prints a provider's services.\n")
 	for _, name := range referenceProviders {
 		if err := writeProviderServices(&b, name); err != nil {
 			return "", fmt.Errorf("%s: %w", name, err)
@@ -113,7 +113,7 @@ func writeProviderServices(b *strings.Builder, name string) error {
 		title = name
 	}
 	fmt.Fprintf(b, "\n## %s\n\n", title)
-	fmt.Fprintf(b, "`infraharvest import %s` has %d services", name, len(services))
+	fmt.Fprintf(b, "`arkwarden-import import %s` has %d services", name, len(services))
 	if len(optIn) > 0 {
 		fmt.Fprintf(b, ", and %d opt-in", len(optIn))
 	}

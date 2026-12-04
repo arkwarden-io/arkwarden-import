@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // keysBody merges the bodies of keys, resources of one type, as keys of

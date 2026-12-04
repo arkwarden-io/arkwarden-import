@@ -14,7 +14,7 @@ import (
 type File struct {
 	// Provider is the Terraform provider's local name: aws, google.
 	Provider string `yaml:"provider"`
-	// Service is the infraharvest service that lists the file's types,
+	// Service is the arkwarden-import service that lists the file's types,
 	// unless an entry names another.
 	Service string            `yaml:"service,omitempty"`
 	Types   map[string]*Entry `yaml:"types"`
@@ -23,7 +23,7 @@ type File struct {
 // Entry is what the catalogue knows about one Terraform resource type.
 // Every field is optional; an empty entry changes nothing.
 type Entry struct {
-	// Service is the infraharvest service that lists the type.
+	// Service is the arkwarden-import service that lists the type.
 	Service string `yaml:"service,omitempty"`
 	// ImportID builds the ID Terraform imports a resource with from what
 	// its lister recorded: the first template whose fields all have

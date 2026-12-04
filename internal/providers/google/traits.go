@@ -6,7 +6,7 @@ package google
 import (
 	"regexp"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // regionIDs matches the names of Google Cloud's regions and zones, such as

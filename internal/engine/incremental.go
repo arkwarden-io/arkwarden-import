@@ -6,9 +6,9 @@ package engine
 import (
 	"context"
 
-	"github.com/IgnatG/infraharvest/internal/engine/incremental"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // Add adds the resources of imports to root, a root an earlier import

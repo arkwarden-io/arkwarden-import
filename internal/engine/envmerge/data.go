@@ -13,7 +13,7 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // stackData is a data source the roots of a stack read, by its address

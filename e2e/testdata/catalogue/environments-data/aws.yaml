@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/IgnatG/infraharvest/main/internal/catalogue/schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/internal/catalogue/schema.json
 # A --catalogue overlay for TestAWSEnvironmentsData
 # (environments_aws_test.go): a skip rule that leaves prod's alerts
 # policy of testdata/aws-environments-data out of the default selection,

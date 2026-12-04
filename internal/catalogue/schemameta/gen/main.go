@@ -9,7 +9,7 @@
 // ConflictsWith, AtLeastOneOf, RequiredWith), as the JSON the schemameta
 // package embeds.
 //
-// It is never built with infraharvest's module, which doesn't depend on
+// It is never built with arkwarden-import's module, which doesn't depend on
 // any provider (hence the ignore constraint): the schema-metadata task of
 // the remote workflow copies this file, meta.go and the provider's own one
 // (provider_<name>.go, which defines loadProvider) into a checkout of the

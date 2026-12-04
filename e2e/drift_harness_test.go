@@ -21,18 +21,18 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
-// The checks of the tests of infraharvest drift, which apply the roots an
+// The checks of the tests of arkwarden-import drift, which apply the roots an
 // import generated, change resources out of band, and check what drift
 // reports and writes into the code.
 
-// driftRun runs infraharvest drift on the output directory out with
+// driftRun runs arkwarden-import drift on the output directory out with
 // engineName's engine at execPath.
 type driftRun struct {
 	ctx                  context.Context
@@ -40,7 +40,7 @@ type driftRun struct {
 	out                  string
 }
 
-// run runs infraharvest drift with args and returns its exit code and the
+// run runs arkwarden-import drift with args and returns its exit code and the
 // report it wrote. A root it couldn't check fails the test, as does a
 // report whose schema isn't drift.json's.
 func (r driftRun) run(t *testing.T, args ...string) (int, report.Drift) {
@@ -49,7 +49,7 @@ func (r driftRun) run(t *testing.T, args ...string) (int, report.Drift) {
 	return code, d
 }
 
-// output runs infraharvest drift with args, as run does, and returns what
+// output runs arkwarden-import drift with args, as run does, and returns what
 // it printed too.
 func (r driftRun) output(t *testing.T, args ...string) (int, report.Drift, string) {
 	t.Helper()
@@ -66,39 +66,39 @@ func (r driftRun) output(t *testing.T, args ...string) (int, report.Drift, strin
 	root.SetOut(&stdout)
 	err := root.ExecuteContext(r.ctx)
 	code := importer.ExitCode(err)
-	t.Logf("infraharvest %s: exit %d, %v\n%s", strings.Join(all[2:], " "), code, err, stdout.String())
+	t.Logf("arkwarden-import %s: exit %d, %v\n%s", strings.Join(all[2:], " "), code, err, stdout.String())
 	content, readErr := os.ReadFile(path)
 	if readErr != nil {
-		t.Fatalf("infraharvest drift %v: %v; no %s: %v", args, err, report.DriftJSONFile, readErr)
+		t.Fatalf("arkwarden-import drift %v: %v; no %s: %v", args, err, report.DriftJSONFile, readErr)
 	}
 	var d report.Drift
 	if err := json.Unmarshal(content, &d); err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
 	if code == report.ExitCouldNotRun || d.Totals.Failed > 0 {
-		t.Fatalf("infraharvest drift %v: %v; roots %+v", args, err, d.Roots)
+		t.Fatalf("arkwarden-import drift %v: %v; roots %+v", args, err, d.Roots)
 	}
 	if d.SchemaVersion != 1 {
 		t.Errorf("%s: schema_version %d, want 1", report.DriftJSONFile, d.SchemaVersion)
 	}
 	if _, err := os.Stat(filepath.Join(r.out, report.Dir, report.DriftMarkdownFile)); err != nil {
-		t.Errorf("infraharvest drift %v wrote no %s: %v", args, report.DriftMarkdownFile, err)
+		t.Errorf("arkwarden-import drift %v wrote no %s: %v", args, report.DriftMarkdownFile, err)
 	}
 	return code, d, stdout.String()
 }
 
-// mustExit runs infraharvest drift with args and fails the test unless it
+// mustExit runs arkwarden-import drift with args and fails the test unless it
 // exits with want.
 func (r driftRun) mustExit(t *testing.T, want int, args ...string) report.Drift {
 	t.Helper()
 	code, d := r.run(t, args...)
 	if code != want {
-		t.Errorf("infraharvest drift %v: exit %d, want %d; changes:\n%s", args, code, want, driftChanges(d))
+		t.Errorf("arkwarden-import drift %v: exit %d, want %d; changes:\n%s", args, code, want, driftChanges(d))
 	}
 	return d
 }
 
-// mustExitJSON runs infraharvest drift with args and --format=json, and
+// mustExitJSON runs arkwarden-import drift with args and --format=json, and
 // fails the test unless it exits with want and prints drift.json, as it
 // wrote it, and nothing else.
 func (r driftRun) mustExitJSON(t *testing.T, want int, args ...string) report.Drift {
@@ -106,18 +106,18 @@ func (r driftRun) mustExitJSON(t *testing.T, want int, args ...string) report.Dr
 	args = append(slices.Clone(args), "--format=json")
 	code, d, stdout := r.output(t, args...)
 	if code != want {
-		t.Errorf("infraharvest drift %v: exit %d, want %d; changes:\n%s", args, code, want, driftChanges(d))
+		t.Errorf("arkwarden-import drift %v: exit %d, want %d; changes:\n%s", args, code, want, driftChanges(d))
 	}
 	path := filepath.Join(r.out, report.Dir, report.DriftJSONFile)
 	if written := readFile(t, path); stdout != written {
-		t.Errorf("infraharvest drift %v printed other than %s:\n%s\nwant\n%s", args, path, stdout, written)
+		t.Errorf("arkwarden-import drift %v printed other than %s:\n%s\nwant\n%s", args, path, stdout, written)
 	}
 	var printed report.Drift
 	if err := json.Unmarshal([]byte(stdout), &printed); err != nil {
-		t.Fatalf("infraharvest drift %v printed no drift.json: %v", args, err)
+		t.Fatalf("arkwarden-import drift %v printed no drift.json: %v", args, err)
 	}
 	if !reflect.DeepEqual(printed, d) {
-		t.Errorf("infraharvest drift %v printed\n%+v\nwant what %s has:\n%+v", args, printed, report.DriftJSONFile, d)
+		t.Errorf("arkwarden-import drift %v printed\n%+v\nwant what %s has:\n%+v", args, printed, report.DriftJSONFile, d)
 	}
 	return d
 }
@@ -348,7 +348,7 @@ type sharedDrift struct {
 	// key, which the run doesn't change. Empty, they look at all of it.
 	dir string
 	// sharedAttribute is the shared key's attribute, such as
-	// tags.infraharvest-sandbox, which changed from sharedBefore to
+	// tags.arkwarden-import-sandbox, which changed from sharedBefore to
 	// sharedAfter. sharedNew and sharedOld are regular expressions the
 	// code matches with the new value of the key in place of the old.
 	sharedAttribute, sharedBefore, sharedAfter string
@@ -360,7 +360,7 @@ type sharedDrift struct {
 	ownNew                                     string
 }
 
-// checkSharedDrift runs infraharvest drift, as drift, on out, with the
+// checkSharedDrift runs arkwarden-import drift, as drift, on out, with the
 // root of p changed in the cloud as p says, and checks what it reports and
 // writes for the tags several resources share, which only the AWS tests
 // change everywhere else, with the decisions and the rules that decide

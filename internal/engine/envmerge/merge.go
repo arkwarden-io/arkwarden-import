@@ -22,7 +22,7 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // The variables a merged root always has, or has for its placeholders.

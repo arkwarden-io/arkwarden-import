@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"github.com/IgnatG/infraharvest/schemas"
+	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
 func sampleDrift() *Drift {
@@ -305,7 +305,7 @@ func TestDriftJSONMatchesItsSchema(t *testing.T) {
 		if err := validateDriftJSON(t, schema, b.Bytes()); err != nil {
 			t.Errorf("%s: %v\n%s", name, err, b.String())
 		}
-		if !strings.Contains(b.String(), `"schema": "infraharvest/drift/v1"`) {
+		if !strings.Contains(b.String(), `"schema": "arkwarden-import/drift/v1"`) {
 			t.Errorf("%s: no schema field:\n%s", name, b.String())
 		}
 	}
@@ -336,7 +336,7 @@ func TestDriftSchemaIsClosed(t *testing.T) {
 	for name, mutate := range map[string]func(doc map[string]any){
 		"top-level field":  func(doc map[string]any) { doc["x"] = 1 },
 		"no schema":        func(doc map[string]any) { delete(doc, "schema") },
-		"other schema":     func(doc map[string]any) { doc["schema"] = "infraharvest/drift/v2" },
+		"other schema":     func(doc map[string]any) { doc["schema"] = "arkwarden-import/drift/v2" },
 		"change field":     func(doc map[string]any) { change(doc)["x"] = 1 },
 		"outcome":          func(doc map[string]any) { change(doc)["outcome"] = "fixed" },
 		"root field":       func(doc map[string]any) { doc["roots"].([]any)[0].(map[string]any)["x"] = 1 },

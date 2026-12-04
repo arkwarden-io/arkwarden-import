@@ -100,7 +100,7 @@ func TestListerFor(t *testing.T) {
 		t.Errorf("a lister without settings: got %v, %v", untyped, err)
 	}
 	_, err = ListerFor("aws", "nothing", newLister, "eu-west-1")
-	if err == nil || !strings.Contains(err.Error(), `not a service of aws; "infraharvest services aws" lists them`) {
+	if err == nil || !strings.Contains(err.Error(), `not a service of aws; "arkwarden-import services aws" lists them`) {
 		t.Errorf("a service it lacks: got %v", err)
 	}
 }

@@ -4,7 +4,7 @@
 // Package secretdetect decides whether a name or a value is a secret: the
 // detectors the secrets check (G6), the export's tag filter and the drift
 // summary share, and pkg/secretscan offers. It is a leaf: it imports none
-// of infraharvest's packages, nor Terraform or HCL, so that anything can
+// of arkwarden-import's packages, nor Terraform or HCL, so that anything can
 // use it without bringing the engine in, and its answers are one set, so
 // that what an export drops is what the check finds.
 package secretdetect

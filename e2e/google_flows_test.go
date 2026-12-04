@@ -18,9 +18,9 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // useAssetSearch sends the listers' requests to a stand-in for Cloud
@@ -50,7 +50,7 @@ func TestGoogleSelection(t *testing.T) {
 	if r := f.Resources[rule]; r.Include || !strings.Contains(r.Reason, "default network") {
 		t.Errorf("the rule named like the default network's: include=%v %q, want it left out for its name", r.Include, r.Reason)
 	}
-	subscription := selectionEntry(t, f, "google_pubsub_subscription", "infraharvest-e2e-worker")
+	subscription := selectionEntry(t, f, "google_pubsub_subscription", "arkwarden-import-e2e-worker")
 	f.Resources[rule].Include = true
 	f.Resources[subscription].Include = false
 	edited := filepath.Join(t.TempDir(), "selection.yaml")
@@ -163,7 +163,7 @@ func TestGoogleIncremental(t *testing.T) {
 
 	importGoogle(t, e, out, "--all", "--incremental")
 	after := outputFiles(t, out)
-	checkAddedTo(t, out, filepath.Join(out, "google", googleProject, "global"), "google_pubsub_topic", "infraharvest-e2e-added", before, after)
+	checkAddedTo(t, out, filepath.Join(out, "google", googleProject, "global"), "google_pubsub_topic", "arkwarden-import-e2e-added", before, after)
 	coverage := coverageOf(t, out)
 	checkCoverage(t, "--incremental", coverage, nil)
 	if !slices.ContainsFunc(coverage.Excluded, func(x report.Excluded) bool { return x.Owner == report.OwnerTerraformRoot }) {
@@ -193,7 +193,7 @@ func TestGoogleIncremental(t *testing.T) {
 	if len(coverage.NotInCloud) != 1 {
 		t.Fatalf("--incremental after deleting the topic: no longer in the cloud %+v, want the topic", coverage.NotInCloud)
 	}
-	if gone := coverage.NotInCloud[0]; gone.Path != "google/"+googleProject+"/global" || !strings.HasPrefix(gone.Address, "google_pubsub_topic.") || !strings.HasSuffix(gone.ID, "infraharvest-e2e-added") || gone.Scope == "" {
+	if gone := coverage.NotInCloud[0]; gone.Path != "google/"+googleProject+"/global" || !strings.HasPrefix(gone.Address, "google_pubsub_topic.") || !strings.HasSuffix(gone.ID, "arkwarden-import-e2e-added") || gone.Scope == "" {
 		t.Errorf("no longer in the cloud: got %+v, want the deleted topic", gone)
 	}
 }

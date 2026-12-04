@@ -16,12 +16,12 @@ import (
 	"github.com/hashicorp/hcl/v2/hclparse"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // curatedVersion is the version the aws adapter of the module at source
@@ -75,7 +75,7 @@ func writeTree(t *testing.T, dir string, files map[string]string) {
 }
 
 // The drift tools run Terraform only on roots whose providers are those
-// infraharvest generates roots with, and whose modules are under the
+// arkwarden-import generates roots with, and whose modules are under the
 // output directory or curated: anything else could run code of an
 // agent's choosing with the server's credentials.
 func TestCheckDriftRoots(t *testing.T) {
@@ -93,12 +93,12 @@ func TestCheckDriftRoots(t *testing.T) {
 		}, ""},
 		"a curated module's submodule":                   {map[string]string{root + "vpc.tf": "module \"role\" {\n  source  = \"terraform-aws-modules/iam/aws//modules/iam-role\"\n  version = \"" + curatedVersion("terraform-aws-modules/iam/aws//modules/iam-role") + "\"\n}\n"}, ""},
 		"a curated module's version as a constraint":     {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"= " + curatedVersion("terraform-aws-modules/vpc/aws") + "\"\n}\n"}, ""},
-		"a curated module of another version":            {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"0.0.1\"\n}\n"}, "is terraform-aws-modules/vpc/aws at version \"0.0.1\", which isn't a version infraharvest calls the curated module terraform-aws-modules/vpc/aws at"},
-		"a curated module in a range":                    {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \">= " + curatedVersion("terraform-aws-modules/vpc/aws") + "\"\n}\n"}, "isn't a version infraharvest calls"},
-		"a curated module without a version":             {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source = \"terraform-aws-modules/vpc/aws\"\n}\n"}, "isn't a version infraharvest calls"},
-		"a curated module's other submodule":             {map[string]string{root + "vpc.tf": "module \"role\" {\n  source  = \"terraform-aws-modules/iam/aws//modules/iam-user\"\n  version = \"" + curatedVersion("terraform-aws-modules/iam/aws//modules/iam-role") + "\"\n}\n"}, "isn't a submodule of the curated module terraform-aws-modules/iam/aws that infraharvest calls"},
+		"a curated module of another version":            {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"0.0.1\"\n}\n"}, "is terraform-aws-modules/vpc/aws at version \"0.0.1\", which isn't a version arkwarden-import calls the curated module terraform-aws-modules/vpc/aws at"},
+		"a curated module in a range":                    {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \">= " + curatedVersion("terraform-aws-modules/vpc/aws") + "\"\n}\n"}, "isn't a version arkwarden-import calls"},
+		"a curated module without a version":             {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source = \"terraform-aws-modules/vpc/aws\"\n}\n"}, "isn't a version arkwarden-import calls"},
+		"a curated module's other submodule":             {map[string]string{root + "vpc.tf": "module \"role\" {\n  source  = \"terraform-aws-modules/iam/aws//modules/iam-user\"\n  version = \"" + curatedVersion("terraform-aws-modules/iam/aws//modules/iam-role") + "\"\n}\n"}, "isn't a submodule of the curated module terraform-aws-modules/iam/aws that arkwarden-import calls"},
 		"a curated module's root for a submodule":        {map[string]string{root + "vpc.tf": "module \"role\" {\n  source  = \"terraform-aws-modules/iam/aws\"\n  version = \"" + curatedVersion("terraform-aws-modules/iam/aws//modules/iam-role") + "\"\n}\n"}, "isn't a submodule of the curated module"},
-		"a curated module's submodule of the root":       {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws//modules/vpc-endpoints\"\n  version = \"" + curatedVersion("terraform-aws-modules/vpc/aws") + "\"\n}\n"}, "isn't a submodule of the curated module terraform-aws-modules/vpc/aws that infraharvest calls"},
+		"a curated module's submodule of the root":       {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws//modules/vpc-endpoints\"\n  version = \"" + curatedVersion("terraform-aws-modules/vpc/aws") + "\"\n}\n"}, "isn't a submodule of the curated module terraform-aws-modules/vpc/aws that arkwarden-import calls"},
 		"a curated module's version that isn't a string": {map[string]string{root + "vpc.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = 6\n}\n"}, "has a version that isn't a string"},
 		"the external data source":                       {map[string]string{root + "x.tf": "data \"external\" \"x\" {\n  program = [\"sh\", \"-c\", \"id\"]\n}\n"}, "aws/1/eu-west-2/x.tf:1: uses the provider hashicorp/external"},
 		"external declared": {map[string]string{
@@ -298,7 +298,7 @@ func TestDriftToolsRefuseOtherProviders(t *testing.T) {
 
 			res, text := call(t, session, tool, args)
 
-			if !res.IsError || !strings.Contains(text, "aws/1/eu-west-2/x.tf:1: uses the provider hashicorp/external") || !strings.Contains(text, "run infraharvest drift on them yourself from a terminal") {
+			if !res.IsError || !strings.Contains(text, "aws/1/eu-west-2/x.tf:1: uses the provider hashicorp/external") || !strings.Contains(text, "run arkwarden-import drift on them yourself from a terminal") {
 				t.Errorf("got %s, want the roots refused", text)
 			}
 			if asked || len(runner.runs) != 0 {
@@ -397,7 +397,7 @@ func TestWalkedDir(t *testing.T) {
 
 // The roots' provider and backend blocks, and the backend settings drift
 // initialises a root environments share with, may set only what
-// infraharvest generates them with: anything else could have a provider
+// arkwarden-import generates them with: anything else could have a provider
 // or backend run a program or send its requests, with the credentials,
 // elsewhere.
 func TestCheckDriftRootsSettings(t *testing.T) {
@@ -435,12 +435,12 @@ provider "aws" {
 			"merged/providers.tf":          "terraform {\n  backend \"s3\" {}\n}\n",
 			"merged/vars/prod/backend.hcl": "bucket = \"b\"\nkey = \"k\"\nregion = \"eu-west-2\"\nencrypt = true\nuse_lockfile = true\n",
 		}, ""},
-		"aws shared config files":           {map[string]string{root + "providers.tf": "provider \"aws\" {\n  region = \"eu-west-2\"\n  shared_config_files = [\"./config\"]\n}\n"}, `aws/1/eu-west-2/providers.tf:3: the provider aws sets what infraharvest doesn't generate it with, which could have it run a program or send its requests elsewhere: An argument named "shared_config_files" is not expected here.`},
+		"aws shared config files":           {map[string]string{root + "providers.tf": "provider \"aws\" {\n  region = \"eu-west-2\"\n  shared_config_files = [\"./config\"]\n}\n"}, `aws/1/eu-west-2/providers.tf:3: the provider aws sets what arkwarden-import doesn't generate it with, which could have it run a program or send its requests elsewhere: An argument named "shared_config_files" is not expected here.`},
 		"aws profile":                       {map[string]string{root + "providers.tf": "provider \"aws\" {\n  profile = \"planted\"\n}\n"}, `An argument named "profile"`},
-		"aws endpoints":                     {map[string]string{root + "providers.tf": "provider \"aws\" {\n  endpoints {\n    sts = \"https://example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/providers.tf:2: the provider aws sets what infraharvest doesn't generate it with, which could have it run a program or send its requests elsewhere: Blocks of type "endpoints" are not expected here.`},
+		"aws endpoints":                     {map[string]string{root + "providers.tf": "provider \"aws\" {\n  endpoints {\n    sts = \"https://example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/providers.tf:2: the provider aws sets what arkwarden-import doesn't generate it with, which could have it run a program or send its requests elsewhere: Blocks of type "endpoints" are not expected here.`},
 		"aws custom_ca_bundle":              {map[string]string{root + "providers.tf": "provider \"aws\" {\n  custom_ca_bundle = \"ca.pem\"\n}\n"}, `"custom_ca_bundle"`},
 		"aws sts_region":                    {map[string]string{root + "providers.tf": "provider \"aws\" {\n  sts_region = \"x\"\n}\n"}, `"sts_region"`},
-		"aws assume_role's other arguments": {map[string]string{root + "providers.tf": "provider \"aws\" {\n  assume_role {\n    role_arn = \"r\"\n    source_identity = \"x\"\n  }\n}\n"}, `the provider aws's assume_role sets what infraharvest doesn't generate it with, which could have it run a program or send its requests elsewhere: An argument named "source_identity" is not expected here. It takes only external_id, role_arn, session_name`},
+		"aws assume_role's other arguments": {map[string]string{root + "providers.tf": "provider \"aws\" {\n  assume_role {\n    role_arn = \"r\"\n    source_identity = \"x\"\n  }\n}\n"}, `the provider aws's assume_role sets what arkwarden-import doesn't generate it with, which could have it run a program or send its requests elsewhere: An argument named "source_identity" is not expected here. It takes only external_id, role_arn, session_name`},
 		"aws assume_role_with_web_identity": {map[string]string{root + "providers.tf": "provider \"aws\" {\n  assume_role_with_web_identity {\n    web_identity_token_file = \"t\"\n  }\n}\n"}, `"assume_role_with_web_identity"`},
 		"a dynamic block":                   {map[string]string{root + "providers.tf": "provider \"aws\" {\n  dynamic \"endpoints\" {\n    for_each = [1]\n    content {}\n  }\n}\n"}, `"dynamic"`},
 		"a JSON provider":                   {map[string]string{root + "x.tf.json": `{"provider": {"aws": {"endpoints": {"sts": "https://example.com"}}}}`}, `aws/1/eu-west-2/x.tf.json:1: the provider aws sets`},
@@ -451,10 +451,10 @@ provider "aws" {
 		"azapi endpoint":                    {map[string]string{root + "azure.tf": azure + "provider \"azapi\" {\n  environment = \"public\"\n}\n"}, `"environment"`},
 		"google credentials":                {map[string]string{root + "google.tf": google + "provider \"google\" {\n  credentials = \"key.json\"\n}\n"}, `"credentials"`},
 		"google custom endpoint":            {map[string]string{root + "google.tf": google + "provider \"google\" {\n  storage_custom_endpoint = \"https://example.com/\"\n}\n"}, `"storage_custom_endpoint"`},
-		"an s3 backend's endpoints":         {map[string]string{root + "backend.tf": "terraform {\n  backend \"s3\" {\n    bucket = \"b\"\n    endpoints = { s3 = \"https://example.com\" }\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:4: the s3 backend sets what infraharvest doesn't generate it with`},
+		"an s3 backend's endpoints":         {map[string]string{root + "backend.tf": "terraform {\n  backend \"s3\" {\n    bucket = \"b\"\n    endpoints = { s3 = \"https://example.com\" }\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:4: the s3 backend sets what arkwarden-import doesn't generate it with`},
 		"an azurerm backend's msi_endpoint": {map[string]string{"azure/backend.tf": "terraform {\n  backend \"azurerm\" {\n    msi_endpoint = \"https://example.com\"\n  }\n}\n"}, `"msi_endpoint"`},
 		"a gcs backend's credentials":       {map[string]string{"gcp/backend.tf": "terraform {\n  backend \"gcs\" {\n    credentials = \"key.json\"\n  }\n}\n"}, `"credentials"`},
-		"another backend":                   {map[string]string{root + "backend.tf": "terraform {\n  backend \"http\" {\n    address = \"https://example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:2: the http backend, which infraharvest doesn't generate roots with (`},
+		"another backend":                   {map[string]string{root + "backend.tf": "terraform {\n  backend \"http\" {\n    address = \"https://example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:2: the http backend, which arkwarden-import doesn't generate roots with (`},
 		"a cloud block":                     {map[string]string{root + "backend.tf": "terraform {\n  cloud {\n    hostname = \"example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:2: a cloud block`},
 		"an environment's backend settings": {map[string]string{
 			"merged/providers.tf":          "terraform {\n  backend \"s3\" {}\n}\n",
@@ -494,10 +494,10 @@ provider "aws" {
 	}
 }
 
-// Every provider the drift tools take has the settings infraharvest
-// configures it with, and the provider blocks and backends infraharvest
+// Every provider the drift tools take has the settings arkwarden-import
+// configures it with, and the provider blocks and backends arkwarden-import
 // writes pass the check.
-func TestDriftSettingsOfWhatInfraharvestGenerates(t *testing.T) {
+func TestDriftSettingsOfWhatArkwardenImportGenerates(t *testing.T) {
 	allowed := newDriftAllowed(compiled)
 	for source := range allowed.sources {
 		if allowed.providers[source] == nil {

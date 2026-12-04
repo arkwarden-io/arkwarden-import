@@ -1,7 +1,7 @@
 # Resources the Azure end-to-end test creates in floci-az before importing
 # them. The provider reaches the emulator through the ARM_* variables the
 # test sets (ARM_ENVIRONMENT=stack and ARM_METADATA_HOSTNAME), like
-# infraharvest's output.
+# arkwarden-import's output.
 
 terraform {
   required_providers {
@@ -17,10 +17,10 @@ provider "azurerm" {
 }
 
 locals {
-  name     = "infraharvest-e2e"
+  name     = "arkwarden-import-e2e"
   location = "westeurope"
   tags = {
-    project = "infraharvest-e2e"
+    project = "arkwarden-import-e2e"
     env     = "test"
   }
 }

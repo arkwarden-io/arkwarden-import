@@ -25,10 +25,10 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // fakeDriftTerraform is a tfrun.DriftTerraform for Check's tests: it records
@@ -276,7 +276,7 @@ func driftRoot(t *testing.T, files map[string]string) (dir, staging string) {
 			t.Fatal(err)
 		}
 	}
-	return dir, filepath.Join(out, ".infraharvest", "d")
+	return dir, filepath.Join(out, ".arkwarden-import", "d")
 }
 
 func driftResource(address, typ string, actions tfjson.Actions, before, after any) *tfjson.ResourceChange {
@@ -605,7 +605,7 @@ func TestDriftHoldsTheRootLock(t *testing.T) {
 	}
 }
 
-// cloudBackends are the backends the clouds of the providers infraharvest
+// cloudBackends are the backends the clouds of the providers arkwarden-import
 // is built with keep state in, as the drift command gives them.
 var cloudBackends = []string{"s3", "gcs", "azurerm"}
 

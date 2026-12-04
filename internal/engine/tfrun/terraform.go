@@ -24,8 +24,8 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/filelock"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // DefaultRegistry is the registry provider sources without a host use.
@@ -79,10 +79,10 @@ type Binary struct {
 	// Minimum is the first release with import blocks and
 	// `plan -generate-config-out`.
 	Minimum *version.Version
-	// Tested is the newest release infraharvest is tested with: a binary it
+	// Tested is the newest release arkwarden-import is tested with: a binary it
 	// downloads, or keeps in its cache, is of that minor release or older,
 	// so that a new minor release reaches users only with a release of
-	// infraharvest. A binary the user installs may be newer. Nil for an
+	// arkwarden-import. A binary the user installs may be newer. Nil for an
 	// engine that isn't downloaded.
 	Tested *version.Version
 	// install downloads the newest release b allows into a directory and
@@ -187,7 +187,7 @@ func (b Binary) checkVersion(ctx context.Context, execPath string, versionOf ver
 	return nil
 }
 
-// checkTested checks that the binary at execPath, one infraharvest
+// checkTested checks that the binary at execPath, one arkwarden-import
 // downloaded, is of b.Tested's minor release or older.
 func (b Binary) checkTested(ctx context.Context, execPath string, versionOf versionOf) error {
 	if b.Tested == nil {
@@ -198,12 +198,12 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 		return fmt.Errorf("%s at %s: %w", b.Name, execPath, err)
 	}
 	if !b.downloads().Check(v) {
-		return fmt.Errorf("%s at %s is %s, newer than the %s infraharvest is tested with", b.Name, execPath, v, b.Tested)
+		return fmt.Errorf("%s at %s is %s, newer than the %s arkwarden-import is tested with", b.Name, execPath, v, b.Tested)
 	}
 	return nil
 }
 
-// downloads returns the releases infraharvest downloads of b: from
+// downloads returns the releases arkwarden-import downloads of b: from
 // b.Minimum up to b.Tested's minor release.
 func (b Binary) downloads() version.Constraints {
 	s := b.Tested.Segments()
@@ -478,7 +478,7 @@ func (t *timedDriftTerraform) ShowStateFile(ctx context.Context, statePath strin
 }
 
 // EmptyStatePattern names the temporary directories of EmptyState.
-const EmptyStatePattern = "infraharvest-state-"
+const EmptyStatePattern = "arkwarden-import-state-"
 
 // EmptyState returns the path of a state file that doesn't exist, in a
 // new temporary directory, and a function that removes the directory.

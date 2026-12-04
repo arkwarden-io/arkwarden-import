@@ -48,13 +48,13 @@ variable "dev_api" {
 
 resource "azurerm_resource_group" "dev" {
   provider = azurerm.dev
-  name     = "infraharvest-e2e-envs"
+  name     = "arkwarden-import-e2e-envs"
   location = "westeurope"
 }
 
 resource "azurerm_resource_group" "prod" {
   provider = azurerm.prod
-  name     = "infraharvest-e2e-envs"
+  name     = "arkwarden-import-e2e-envs"
   location = "westeurope"
 }
 

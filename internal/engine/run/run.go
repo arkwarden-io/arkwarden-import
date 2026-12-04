@@ -7,8 +7,8 @@
 package run
 
 import (
-	"github.com/IgnatG/infraharvest/internal/engine/fold"
-	"github.com/IgnatG/infraharvest/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/fold"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 )
 
 // Run is one run of the pipeline, Generate's, of a root of its own (see

@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // ReadProvider returns provider name as the root in dir, which

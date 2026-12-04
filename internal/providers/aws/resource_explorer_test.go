@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/discovery"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/discovery"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 const explorerViewARN = "arn:aws:resource-explorer-2:eu-west-2:123456789012:view/default/1111"

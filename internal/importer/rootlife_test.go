@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/incremental"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // mergedRoot generates the root of services in out/fake/all, with a
@@ -176,7 +176,7 @@ func TestDecideRoot(t *testing.T) {
 		restored bool
 	}{
 		{name: "new", dir: filepath.Join(out, "fake", "new"), set: func(*Options) {}, want: rootFresh},
-		{name: "foreign", dir: foreign, set: func(*Options) {}, want: rootRefused, reason: "no import by infraharvest wrote"},
+		{name: "foreign", dir: foreign, set: func(*Options) {}, want: rootRefused, reason: "no import by arkwarden-import wrote"},
 		{name: "in use", dir: alpha, set: func(*Options) {}, want: rootRefused, reason: "--regenerate"},
 		{name: "regenerate", dir: alpha, set: func(o *Options) { o.Roots = RootsRegenerate }, want: rootRegenerated},
 		{name: "resume", dir: alpha, set: func(o *Options) { o.Resume = true }, want: rootResumed},

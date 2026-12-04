@@ -37,14 +37,14 @@ var documents = []string{"ocsf-inventory", "run", "gate", "graph"}
 // is joined at run time so secret scanners don't read it as a real JWT.
 var oidcToken = strings.Join([]string{"eyJhbGciOiJSUzI1NiJ9", "eyJhdWQiOiJ4In0", "c2lnbmF0dXJl"}, ".")
 
-// fakeBinary stands in for infraharvest: it records its arguments and
+// fakeBinary stands in for arkwarden-import: it records its arguments and
 // writes a document with a run_id to --out-file. As the real export does,
 // the drift summary and the run of --command drift have the run_id of the
 // drift check, the run document has the command and the request_id, and the
 // OCSF inventory has its version and events.
 const fakeBinary = `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_ARGS_LOG"
-printf 'key=%s\n' "$INFRAHARVEST_EXPORT_KEY" >> "$FAKE_ARGS_LOG"
+printf 'key=%s\n' "$ARKWARDEN_IMPORT_EXPORT_KEY" >> "$FAKE_ARGS_LOG"
 command=import request=
 for arg in "$@"; do
   case "$arg" in
@@ -239,7 +239,7 @@ func runIn(t *testing.T, mode string, env map[string]string, files layout) resul
 		}
 	}
 	if files.inventory {
-		inventories := filepath.Join(dir, "out", ".infraharvest", "inventory")
+		inventories := filepath.Join(dir, "out", ".arkwarden-import", "inventory")
 		if files.linkInventory {
 			// The repository commits a link where the inventories go.
 			elsewhere := filepath.Join(dir, "elsewhere")
@@ -250,7 +250,7 @@ func runIn(t *testing.T, mode string, env map[string]string, files layout) resul
 			if err := os.MkdirAll(inventories, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(elsewhere, filepath.Join(dir, "out", ".infraharvest")); err != nil {
+			if err := os.Symlink(elsewhere, filepath.Join(dir, "out", ".arkwarden-import")); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -264,7 +264,7 @@ func runIn(t *testing.T, mode string, env map[string]string, files layout) resul
 	if files.evidence {
 		writeEvidence(t, filepath.Join(dir, "out", "_reports", "evidence"))
 	}
-	bin := filepath.Join(dir, "bin", "infraharvest")
+	bin := filepath.Join(dir, "bin", "arkwarden-import")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func runIn(t *testing.T, mode string, env map[string]string, files layout) resul
 		"IMPORT=true",
 		"IMPORT_OUTCOME=success",
 		"FAKE_ARGS_LOG=" + argsLog,
-		"INFRAHARVEST_UPLOAD_RETRY_DELAY=0",
+		"ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY=0",
 	}
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
@@ -443,7 +443,7 @@ func TestUploadSendsEachDocument(t *testing.T) {
 	if len(exported) != len(documents) || !strings.Contains(exported[len(exported)-1], "--schema=graph") {
 		t.Errorf("exports: %q", exported)
 	}
-	if want := "infraharvest-api:" + cp.URL; cp.audience != want {
+	if want := "arkwarden-import-api:" + cp.URL; cp.audience != want {
 		t.Errorf("token audience is %q, want %q", cp.audience, want)
 	}
 	if !strings.Contains(res.outputs, "control-plane-run-id="+runID+"\n") {
@@ -481,16 +481,16 @@ func TestUploadUsesTheAudience(t *testing.T) {
 // goes nowhere (nothing listens at these ports): only the token request is looked at.
 func TestUploadDefaultAudienceNamesTheOriginOfTheURL(t *testing.T) {
 	for _, tt := range []struct{ url, want string }{
-		{"https://localhost:1", "infraharvest-api:https://localhost:1"},
-		{"https://LocalHost:1/base/path/", "infraharvest-api:https://localhost:1"},
-		{"https://localhost:8443//", "infraharvest-api:https://localhost:8443"},
-		{"https://localhost:443/api", "infraharvest-api:https://localhost"},
-		{"https://localhost:0443", "infraharvest-api:https://localhost"},
-		{"https://localhost:", "infraharvest-api:https://localhost"},
-		{"http://localhost:80/x", "infraharvest-api:http://localhost"},
-		{"http://localhost:443", "infraharvest-api:http://localhost:443"},
-		{"https://localhost:80", "infraharvest-api:https://localhost:80"},
-		{"http://127.0.0.1:1", "infraharvest-api:http://127.0.0.1:1"},
+		{"https://localhost:1", "arkwarden-import-api:https://localhost:1"},
+		{"https://LocalHost:1/base/path/", "arkwarden-import-api:https://localhost:1"},
+		{"https://localhost:8443//", "arkwarden-import-api:https://localhost:8443"},
+		{"https://localhost:443/api", "arkwarden-import-api:https://localhost"},
+		{"https://localhost:0443", "arkwarden-import-api:https://localhost"},
+		{"https://localhost:", "arkwarden-import-api:https://localhost"},
+		{"http://localhost:80/x", "arkwarden-import-api:http://localhost"},
+		{"http://localhost:443", "arkwarden-import-api:http://localhost:443"},
+		{"https://localhost:80", "arkwarden-import-api:https://localhost:80"},
+		{"http://127.0.0.1:1", "arkwarden-import-api:http://127.0.0.1:1"},
 	} {
 		t.Run(tt.url, func(t *testing.T) {
 			cp := newControlPlane(t)
@@ -506,8 +506,8 @@ func TestUploadDefaultAudienceNamesTheOriginOfTheURL(t *testing.T) {
 // input wins over what the URL gives.
 func TestUploadAudienceInputWinsOverTheDefault(t *testing.T) {
 	cp := newControlPlane(t)
-	upload(t, cp, map[string]string{"URL": "https://localhost:1", "AUDIENCE": "infraharvest-api"})
-	if cp.audience != "infraharvest-api" {
+	upload(t, cp, map[string]string{"URL": "https://localhost:1", "AUDIENCE": "arkwarden-import-api"})
+	if cp.audience != "arkwarden-import-api" {
 		t.Errorf("token audience is %q", cp.audience)
 	}
 }
@@ -872,7 +872,7 @@ func TestCheckInputs(t *testing.T) {
 		{"audience", map[string]string{"URL": "https://cp.example.com", "AUDIENCE": "https://cp.example.com/api"}, ""},
 		{"bad audience", map[string]string{"URL": "https://cp.example.com", "AUDIENCE": "a&b=c"}, "control-plane-audience"},
 		{"default audience of a host that has none", map[string]string{"URL": "http://[::1]:8080"}, "set control-plane-audience"},
-		{"audience for a host that has no default", map[string]string{"URL": "http://[::1]:8080", "AUDIENCE": "infraharvest-api"}, ""},
+		{"audience for a host that has no default", map[string]string{"URL": "http://[::1]:8080", "AUDIENCE": "arkwarden-import-api"}, ""},
 		{"default audience", map[string]string{"URL": "https://cp.example.com:8443/base"}, ""},
 		{"drift only", map[string]string{"URL": "https://cp.example.com", "IMPORT": "false", "DRIFT": "report"}, ""},
 		{"request id", map[string]string{"URL": "https://cp.example.com", "REQUEST_ID": "01HZX-7:a.b_c"}, ""},
@@ -884,17 +884,17 @@ func TestCheckInputs(t *testing.T) {
 		{"bad drop addresses", map[string]string{"URL": "https://cp.example.com", "DROP_ADDRESSES": "yes"}, "control-plane-drop-addresses must be true or false"},
 		{"bad boolean", map[string]string{"URL": "https://cp.example.com", "OPTIONAL": "yes"}, "must be true or false"},
 		{"hash without key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true"}, "needs a key"},
-		{"hash with env key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "INFRAHARVEST_EXPORT_KEY": "0123456789abcdef"}, ""},
+		{"hash with env key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "ARKWARDEN_IMPORT_EXPORT_KEY": "0123456789abcdef"}, ""},
 		{"hash with a short key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "0123456789abcde"}, "at least 16 bytes"},
-		{"hash with a short env key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "INFRAHARVEST_EXPORT_KEY": "k"}, "at least 16 bytes"},
+		{"hash with a short env key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "ARKWARDEN_IMPORT_EXPORT_KEY": "k"}, "at least 16 bytes"},
 		{"hash with a short key between spaces", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "  0123456789abcde \n"}, "at least 16 bytes"},
 		{"hash with a 16 byte key", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "0123456789abcdef"}, ""},
 		{"hash with a key of 8 characters and 16 bytes", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "éééééééé"}, ""},
 		{"hash with a key of 8 characters and 15 bytes", map[string]string{"URL": "https://cp.example.com", "HASH_IDS": "true", "HASH_KEY": "ééééééée"}, "at least 16 bytes"},
 		{"key without hash", map[string]string{"URL": "https://cp.example.com", "HASH_KEY": "k"}, "takes effect"},
 		{"no oidc", map[string]string{"URL": "https://cp.example.com", "ACTIONS_ID_TOKEN_REQUEST_URL": ""}, "id-token: write"},
-		{"no oidc with a token", map[string]string{"URL": "https://cp.example.com", "ACTIONS_ID_TOKEN_REQUEST_URL": "", "TOKEN": "iwvr_abc"}, ""},
-		{"token with a space", map[string]string{"URL": "https://cp.example.com", "TOKEN": "iwvr abc"}, "control-plane-token"},
+		{"no oidc with a token", map[string]string{"URL": "https://cp.example.com", "ACTIONS_ID_TOKEN_REQUEST_URL": "", "TOKEN": "akw_abc"}, ""},
+		{"token with a space", map[string]string{"URL": "https://cp.example.com", "TOKEN": "akw abc"}, "control-plane-token"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1655,7 +1655,7 @@ func TestUploadWaitsAsLongAsARateLimitAsks(t *testing.T) {
 		cp := newControlPlane(t)
 		cp.retryAfterMs = 3_600_000
 		cp.queue("/api/v1/ingest/run", 429, 200)
-		res := upload(t, cp, map[string]string{"INFRAHARVEST_UPLOAD_MAX_WAIT": "1"})
+		res := upload(t, cp, map[string]string{"ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT": "1"})
 		if res.err != nil {
 			t.Fatalf("upload failed: %v\n%s", res.err, res.output)
 		}
@@ -1666,7 +1666,7 @@ func TestUploadWaitsAsLongAsARateLimitAsks(t *testing.T) {
 	t.Run("nothing asked", func(t *testing.T) {
 		cp := newControlPlane(t)
 		cp.queue("/api/v1/ingest/run", 429, 200)
-		res := upload(t, cp, map[string]string{"INFRAHARVEST_UPLOAD_RETRY_DELAY": "0"})
+		res := upload(t, cp, map[string]string{"ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY": "0"})
 		if res.err != nil || !strings.Contains(res.output, "got 429 (curl exit 22); trying again in 0.000s") {
 			t.Errorf("didn't fall back to the delay: %v\n%s", res.err, res.output)
 		}

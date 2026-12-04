@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// IdentityID returns the ID infraharvest tells a resource imported by its
+// IdentityID returns the ID arkwarden-import tells a resource imported by its
 // resource identity by, rather than by an import ID: the identity's
 // attributes as key=value, sorted by key and joined by commas, as
 // Terraform writes an identity in its own log, such as

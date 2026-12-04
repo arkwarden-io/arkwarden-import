@@ -9,10 +9,10 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/catalogue/schemameta"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue/schemameta"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // PolicyDocuments says how to write policies as data sources.
@@ -176,7 +176,7 @@ type Options struct {
 	Refine func(ctx context.Context, dir string, addresses []Managed, schemas *tfjson.ProviderSchemas) ([]string, error) `json:"-"`
 	// ImportOnce, if set, has Generate import the root's resources once
 	// into a private state snapshot, which its later plans read (see
-	// ImportOnce). The importer sets it unless INFRAHARVEST_IMPORT_ONCE
+	// ImportOnce). The importer sets it unless ARKWARDEN_IMPORT_IMPORT_ONCE
 	// switches it off: the output is the same with and without it.
 	ImportOnce *ImportOnce `json:"-"`
 	// RefineKey identifies what Refine carries into the root, such as the

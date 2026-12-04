@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 )
 
 // Kept makes a key's value once for each Run, however many ask at once,

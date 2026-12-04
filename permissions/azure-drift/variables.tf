@@ -9,7 +9,7 @@ variable "subscription_id" {
 }
 
 variable "scope" {
-  description = "Where infraharvest may read: a subscription (/subscriptions/<id>) or a management group (/providers/Microsoft.Management/managementGroups/<name>). Defaults to the whole subscription."
+  description = "Where arkwarden-import may read: a subscription (/subscriptions/<id>) or a management group (/providers/Microsoft.Management/managementGroups/<name>). Defaults to the whole subscription."
   type        = string
   default     = null
 
@@ -20,7 +20,7 @@ variable "scope" {
 }
 
 variable "principal_id" {
-  description = "Object ID of the user, group, service principal or managed identity that runs infraharvest drift."
+  description = "Object ID of the user, group, service principal or managed identity that runs arkwarden-import drift."
   type        = string
 }
 

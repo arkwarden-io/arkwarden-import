@@ -5,7 +5,7 @@
 
 // The generator's parts that read no provider: the file's format and how it
 // is written. They sit apart from main.go, which imports the provider's SDK
-// and framework that infraharvest's module doesn't have, so that meta_test.go
+// and framework that arkwarden-import's module doesn't have, so that meta_test.go
 // can test them (see there for how it runs).
 package main
 

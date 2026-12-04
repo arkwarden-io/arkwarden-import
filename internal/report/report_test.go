@@ -16,7 +16,7 @@ import (
 
 func sample() *Report {
 	return &Report{
-		Tool:     Component{Name: "infraharvest", Version: "v0.1.0"},
+		Tool:     Component{Name: "arkwarden-import", Version: "v0.1.0"},
 		Engine:   Component{Name: "terraform", Version: "1.16.5"},
 		Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.67", Version: "6.67.0"},
 		Directories: []Directory{
@@ -61,7 +61,7 @@ func TestFinish(t *testing.T) {
 	}
 }
 
-// Types infraharvest doesn't import don't make an import incomplete.
+// Types arkwarden-import doesn't import don't make an import incomplete.
 func TestFinishComplete(t *testing.T) {
 	t.Parallel()
 	r := &Report{
@@ -156,7 +156,7 @@ func TestMarkdown(t *testing.T) {
 	got := r.Markdown()
 
 	for _, want := range []string{
-		"infraharvest v0.1.0, terraform 1.16.5, provider `registry.terraform.io/hashicorp/aws` ~> 6.67 (6.67.0).",
+		"arkwarden-import v0.1.0, terraform 1.16.5, provider `registry.terraform.io/hashicorp/aws` ~> 6.67 (6.67.0).",
 		"| 3 | 2 | 0 | 1 | 1 | 0 |",
 		"| `aws_lb` | 1 | 0 | 0 | 1 | 0 | 0 |",
 		// Nothing is managed, but what isn't is counted all the same.
@@ -325,10 +325,10 @@ func TestCountsByTag(t *testing.T) {
 func TestMerge(t *testing.T) {
 	t.Parallel()
 	var r Report
-	first := Report{Tool: Component{Name: "infraharvest", Version: "1.0.0"}, Provider: Provider{Source: "hashicorp/aws"}}
+	first := Report{Tool: Component{Name: "arkwarden-import", Version: "1.0.0"}, Provider: Provider{Source: "hashicorp/aws"}}
 	first.Directories = []Directory{{Path: "aws/111111111111/eu-west-2", Scope: "aws/111111111111/eu-west-2"}}
 	first.AddDiscovered("aws/111111111111/eu-west-2", 3)
-	second := Report{Tool: Component{Name: "infraharvest", Version: "1.0.0"}, Provider: Provider{Source: "hashicorp/aws", Version: "6.1.0"}}
+	second := Report{Tool: Component{Name: "arkwarden-import", Version: "1.0.0"}, Provider: Provider{Source: "hashicorp/aws", Version: "6.1.0"}}
 	second.Directories = []Directory{{Path: "aws/222222222222/eu-west-2", Scope: "aws/222222222222/eu-west-2"}}
 	second.Excluded = []Excluded{{Type: "aws_vpc", ID: "vpc-1", Reason: "default VPC", Scope: "aws/222222222222/eu-west-2"}}
 	second.Failures = []string{"aws/222222222222/eu-west-2: a check failed"}
@@ -340,7 +340,7 @@ func TestMerge(t *testing.T) {
 	r.Merge(&first)
 	r.Merge(&second)
 
-	if r.Tool.Name != "infraharvest" || r.Provider.Version != "6.1.0" {
+	if r.Tool.Name != "arkwarden-import" || r.Provider.Version != "6.1.0" {
 		t.Errorf("manifest %+v", r.Manifest)
 	}
 	if len(r.Directories) != 2 || len(r.Excluded) != 1 || len(r.Failures) != 1 {
@@ -395,9 +395,9 @@ func TestMarkdownFailures(t *testing.T) {
 func TestManifestAdd(t *testing.T) {
 	t.Parallel()
 	var m Manifest
-	m.Add(Manifest{Tool: Component{Name: "infraharvest"}, Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.67", Version: "6.67.0"},
+	m.Add(Manifest{Tool: Component{Name: "arkwarden-import"}, Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.67", Version: "6.67.0"},
 		Modules: []ModuleVersion{{Source: "terraform-aws-modules/vpc/aws", Version: "6.0.0", Latest: "6.1.0"}}})
-	m.Add(Manifest{Tool: Component{Name: "infraharvest"}, Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.50", HeldBack: "terraform-aws-modules/eks/aws 21.0.0 accepts < 6.51"},
+	m.Add(Manifest{Tool: Component{Name: "arkwarden-import"}, Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.50", HeldBack: "terraform-aws-modules/eks/aws 21.0.0 accepts < 6.51"},
 		Modules: []ModuleVersion{{Source: "terraform-aws-modules/vpc/aws", Version: "6.0.0", Latest: "6.1.0"}, {Source: "terraform-aws-modules/eks/aws", Version: "21.0.0", Latest: "21.1.0"}},
 		Unused:  []UnusedModule{{Source: "terraform-aws-modules/old/aws", Version: "1.0.0", Accepts: "< 6.0"}}})
 	if len(m.Modules) != 2 || len(m.Unused) != 1 {

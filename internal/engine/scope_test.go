@@ -13,9 +13,9 @@ import (
 	"github.com/zclconf/go-cty/cty/function"
 	"github.com/zclconf/go-cty/cty/function/stdlib"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/run"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 )
 
 // awsScope is what an AWS root of account 680077350850 reads of its own
@@ -257,11 +257,11 @@ func TestScopeWordIndex(t *testing.T) {
 		{"https://sqs.eu-west-2.amazonaws.com/123456789012/orders", "123456789012", 36},
 		{"logs-eu-west-2", "eu-west-2", -1},
 		{"eu-west-2-logs", "eu-west-2", -1},
-		{"/infraharvest-e2e-regions/eu-west-1", "eu-west-1", -1},
-		{"//pubsub.googleapis.com/projects/infraharvest-e2e/topics/orders", "infraharvest-e2e", 33},
-		{"infraharvest-e2e-added", "infraharvest-e2e", -1},
-		{"projects/infraharvest-e2e/topics/orders", "infraharvest-e2e", 9},
-		{"app@infraharvest-e2e.iam.gserviceaccount.com", "infraharvest-e2e", 4},
+		{"/arkwarden-import-e2e-regions/eu-west-1", "eu-west-1", -1},
+		{"//pubsub.googleapis.com/projects/arkwarden-import-e2e/topics/orders", "arkwarden-import-e2e", 33},
+		{"arkwarden-import-e2e-added", "arkwarden-import-e2e", -1},
+		{"projects/arkwarden-import-e2e/topics/orders", "arkwarden-import-e2e", 9},
+		{"app@arkwarden-import-e2e.iam.gserviceaccount.com", "arkwarden-import-e2e", 4},
 		{"/subscriptions/1d07be38-3c3a-4758-bc19-1df3fc4daea6/resourceGroups/app", "1d07be38-3c3a-4758-bc19-1df3fc4daea6", 15},
 		{"$123456789012", "123456789012", -1},
 		{"", "123456789012", -1},

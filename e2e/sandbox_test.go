@@ -22,9 +22,9 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // What the sandbox tests of every cloud share: they create an estate of
@@ -310,7 +310,7 @@ func copyOutput(out, dst string) error {
 	})
 }
 
-// checkVerified runs infraharvest verify on the output directory out as
+// checkVerified runs arkwarden-import verify on the output directory out as
 // environment env, with the credentials the process has then, as that
 // environment's team runs it, and checks that the root environments share
 // at path, relative to out, passes every check as env.
@@ -321,14 +321,14 @@ func checkVerified(ctx context.Context, t *testing.T, engineName, execPath, out,
 	root.SetArgs([]string{"verify", out, "--engine=" + engineName, "--terraform-path=" + execPath, "--environment=" + env})
 	root.SetOut(&stdout)
 	err := root.ExecuteContext(ctx)
-	t.Logf("infraharvest verify --environment=%s: %v\n%s", env, err, stdout.String())
+	t.Logf("arkwarden-import verify --environment=%s: %v\n%s", env, err, stdout.String())
 	if err != nil {
-		t.Errorf("infraharvest verify --environment=%s: %v", env, err)
+		t.Errorf("arkwarden-import verify --environment=%s: %v", env, err)
 	}
 	// One line per root and environment: "<path> (<env>): <status>".
 	if !slices.ContainsFunc(strings.Split(stdout.String(), "\n"), func(line string) bool {
 		return strings.HasPrefix(line, path+" ("+env+"): passed")
 	}) {
-		t.Errorf("infraharvest verify --environment=%s: %s didn't pass as %s:\n%s", env, path, env, stdout.String())
+		t.Errorf("arkwarden-import verify --environment=%s: %s didn't pass as %s:\n%s", env, path, env, stdout.String())
 	}
 }

@@ -12,7 +12,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue/schemameta"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue/schemameta"
 )
 
 // A catalogue default for an argument the provider's code gives a default

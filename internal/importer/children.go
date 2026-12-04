@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // withChildImports adds to each service's resources the child resources

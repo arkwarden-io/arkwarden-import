@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 func TestImportID(t *testing.T) {
@@ -55,15 +55,15 @@ func TestProviderBlockAssumesTheRole(t *testing.T) {
 	t.Setenv("AWS_REGION", "")
 	t.Setenv("AWS_PROFILE", "")
 	p := &Provider{}
-	if err := p.Init(t.Context(), Settings{Region: "eu-west-2", Profile: "default", Role: AssumeRole{ARN: "arn:aws:iam::111122223333:role/infraharvest-readonly"}}); err != nil {
+	if err := p.Init(t.Context(), Settings{Region: "eu-west-2", Profile: "default", Role: AssumeRole{ARN: "arn:aws:iam::111122223333:role/arkwarden-import-readonly"}}); err != nil {
 		t.Fatal(err)
 	}
 	config := p.ProviderBlock()["provider"].(map[string]interface{})["aws"].(map[string]interface{})
 	role, ok := config["assume_role"].(map[string]interface{})
-	if !ok || role["role_arn"] != "arn:aws:iam::111122223333:role/infraharvest-readonly" || config["region"] != "eu-west-2" {
+	if !ok || role["role_arn"] != "arn:aws:iam::111122223333:role/arkwarden-import-readonly" || config["region"] != "eu-west-2" {
 		t.Errorf("provider config: %v", config)
 	}
-	if got := p.settings().roleARN; got != "arn:aws:iam::111122223333:role/infraharvest-readonly" {
+	if got := p.settings().roleARN; got != "arn:aws:iam::111122223333:role/arkwarden-import-readonly" {
 		t.Errorf("service settings: %v", got)
 	}
 
@@ -116,7 +116,7 @@ func TestProviderBlockPinsTheAccountAndRegion(t *testing.T) {
 }
 
 // A global cluster is listed in its primary cluster's region only, and
-// the queues by INFRAHARVEST_SQS_PREFIX when it is set: absent from one region's
+// the queues by ARKWARDEN_IMPORT_SQS_PREFIX when it is set: absent from one region's
 // listing, they may still be there.
 func TestPartialTypes(t *testing.T) {
 	// Restored when the test ends.

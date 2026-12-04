@@ -75,7 +75,7 @@ variable "state_kms_key_arn" {
 variable "role_name" {
   description = "Name of the drift role."
   type        = string
-  default     = "infraharvest-drift"
+  default     = "arkwarden-import-drift"
 }
 
 variable "max_session_duration" {
@@ -102,7 +102,7 @@ variable "tags" {
 }
 
 variable "allow_change_history" {
-  description = "Allow cloudtrail:LookupEvents, which the read-only role denies as a data read, so that infraharvest drift --last-change can say who last changed each resource that drifted. CloudTrail's events hold the requests' parameters, which can include data."
+  description = "Allow cloudtrail:LookupEvents, which the read-only role denies as a data read, so that arkwarden-import drift --last-change can say who last changed each resource that drifted. CloudTrail's events hold the requests' parameters, which can include data."
   type        = bool
   default     = false
 }

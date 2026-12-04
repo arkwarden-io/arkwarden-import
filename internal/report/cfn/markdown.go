@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/report/mdtext"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
 // Markdown renders the stacks for report.md, nothing when there are none.
@@ -19,7 +19,7 @@ func (all Stacks) Markdown(b *strings.Builder) {
 	if len(all) == 0 {
 		return
 	}
-	b.WriteString("\n## CloudFormation stacks\n\nThe resources of the stacks `--cfn-stack` names, and their nested stacks, and whether each stack can be deleted without deleting what was imported: every resource imported, left out by the selection file or, where Terraform can't import it, acknowledged with `--cfn-ignore`, every root that imports them passing its gate, so that its plan changes nothing, and `DeletionPolicy` and `UpdateReplacePolicy` `Retain` on every resource. infraharvest changes no stack: update it with the copy of its template that has `Retain` added, a nested stack through its root stack, check the change set, apply the roots, then delete the stack.\n")
+	b.WriteString("\n## CloudFormation stacks\n\nThe resources of the stacks `--cfn-stack` names, and their nested stacks, and whether each stack can be deleted without deleting what was imported: every resource imported, left out by the selection file or, where Terraform can't import it, acknowledged with `--cfn-ignore`, every root that imports them passing its gate, so that its plan changes nothing, and `DeletionPolicy` and `UpdateReplacePolicy` `Retain` on every resource. arkwarden-import changes no stack: update it with the copy of its template that has `Retain` added, a nested stack through its root stack, check the change set, apply the roots, then delete the stack.\n")
 	for _, s := range all {
 		status := s.Status
 		if s.Unreadable != "" {

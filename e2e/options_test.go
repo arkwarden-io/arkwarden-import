@@ -29,14 +29,14 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // optionsAccount is the account testdata/aws-options creates its
@@ -123,7 +123,7 @@ func (e optionsEstate) id(t *testing.T, resourceType, name string) string {
 	return ""
 }
 
-// importAWS runs infraharvest import aws --all with args on the estate's
+// importAWS runs arkwarden-import import aws --all with args on the estate's
 // account, in optionsRegion and the global services, into a new directory
 // it returns with what the import printed on stdout and logged. It fails
 // the test unless the import exits with want.
@@ -139,7 +139,7 @@ func (e optionsEstate) importAWS(t *testing.T, want int, args ...string) (out, s
 		"--all",
 	}, args...)...)
 	if got := importer.ExitCode(err); got != want {
-		t.Fatalf("infraharvest import aws %s: exit code %d, want %d: %v", strings.Join(args, " "), got, want, err)
+		t.Fatalf("arkwarden-import import aws %s: exit code %d, want %d: %v", strings.Join(args, " "), got, want, err)
 	}
 	return out, stdout, logged
 }
@@ -157,7 +157,7 @@ func (e optionsEstate) planAll(t *testing.T, out string) map[string]int {
 	return imported
 }
 
-// optionsRun runs infraharvest with args, and returns what it printed on
+// optionsRun runs arkwarden-import with args, and returns what it printed on
 // stdout, what it logged and its error. An import prints its --format
 // json report on the process's stdout, so that is a file for the length
 // of the run.
@@ -529,7 +529,7 @@ func TestAWSOptionsModules(t *testing.T) {
 // testdata/aws-options sets.
 var retention = regexp.MustCompile(`(message_retention_seconds\s*=\s*)86400\b`)
 
-// checkVerify runs infraharvest verify on out: every root passes as
+// checkVerify runs arkwarden-import verify on out: every root passes as
 // generated, and once the file of the region's root that sets the orders
 // queue's retention says another, the root fails the plan check and
 // verify exits with 1, while the global root still passes. It puts the
@@ -550,11 +550,11 @@ func (e optionsEstate) checkVerify(t *testing.T, out string) {
 	}
 	statuses, stdout, err := verify()
 	if err != nil {
-		t.Errorf("infraharvest verify of the generated output: %v\n%s", err, stdout)
+		t.Errorf("arkwarden-import verify of the generated output: %v\n%s", err, stdout)
 	}
 	for _, root := range []string{optionsRoot, optionsGlobalRoot} {
 		if !strings.HasPrefix(statuses[root], "passed") {
-			t.Errorf("infraharvest verify of the generated output: %s didn't pass:\n%s", root, stdout)
+			t.Errorf("arkwarden-import verify of the generated output: %s didn't pass:\n%s", root, stdout)
 		}
 	}
 
@@ -580,12 +580,12 @@ func (e optionsEstate) checkVerify(t *testing.T, out string) {
 	}()
 	statuses, stdout, err = verify()
 	if code := importer.ExitCode(err); code != report.ExitIncomplete {
-		t.Errorf("infraharvest verify after a change to %s: exit code %d, want %d: %v", edited, code, report.ExitIncomplete, err)
+		t.Errorf("arkwarden-import verify after a change to %s: exit code %d, want %d: %v", edited, code, report.ExitIncomplete, err)
 	}
 	if status := statuses[optionsRoot]; !strings.HasPrefix(status, "failed") || !strings.Contains(status, gate.CheckPlan) {
-		t.Errorf("infraharvest verify after a change to %s: %s didn't fail %s:\n%s", edited, optionsRoot, gate.CheckPlan, stdout)
+		t.Errorf("arkwarden-import verify after a change to %s: %s didn't fail %s:\n%s", edited, optionsRoot, gate.CheckPlan, stdout)
 	}
 	if !strings.HasPrefix(statuses[optionsGlobalRoot], "passed") {
-		t.Errorf("infraharvest verify after a change to %s: %s, which it didn't change, didn't pass:\n%s", edited, optionsGlobalRoot, stdout)
+		t.Errorf("arkwarden-import verify after a change to %s: %s, which it didn't change, didn't pass:\n%s", edited, optionsGlobalRoot, stdout)
 	}
 }

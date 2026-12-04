@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/inventory-v1.schema.json",
-  "title": "infraharvest inventory, version 1",
-  "description": "What infraharvest export writes of an estate: each resource's type, ID, account and who manages it, with the tags the customer chose to share. No attributes and no values.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/inventory-v1.schema.json",
+  "title": "arkwarden-import inventory, version 1",
+  "description": "What arkwarden-import export writes of an estate: each resource's type, ID, account and who manages it, with the tags the customer chose to share. No attributes and no values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "generated_at", "tool", "cloud", "scopes", "resources", "redaction", "coverage"],
   "properties": {
-    "schema": {"const": "infraharvest/inventory/v1"},
+    "schema": {"const": "arkwarden-import/inventory/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "generated_at": {"$ref": "#/$defs/timestamp"},
     "tool": {"$ref": "#/$defs/component"},

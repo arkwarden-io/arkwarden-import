@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/quicksight"
 	quicksighttypes "github.com/aws/aws-sdk-go-v2/service/quicksight/types"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // quickSightNoAnalyses is the code QuickSight answers with when the

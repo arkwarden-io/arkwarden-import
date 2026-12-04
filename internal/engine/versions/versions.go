@@ -21,10 +21,10 @@ import (
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // registryTimeout bounds one registry request; registryBodyLimit bounds
@@ -283,7 +283,7 @@ func fetchVersions(ctx context.Context, client *http.Client, url string) (conten
 	}
 	// Cut off, the answer would fail as JSON that ends too soon.
 	if len(content) > registryBodyLimit {
-		return nil, false, fmt.Errorf("%s answered with more than %d MiB, the most infraharvest reads", url, registryBodyLimit>>20)
+		return nil, false, fmt.Errorf("%s answered with more than %d MiB, the most arkwarden-import reads", url, registryBodyLimit>>20)
 	}
 	return content, false, nil
 }

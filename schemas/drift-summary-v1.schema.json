@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/drift-summary-v1.schema.json",
-  "title": "infraharvest drift summary, version 1",
-  "description": "What infraharvest export writes of one drift run: for each root and environment, how many changes in the cloud there are by what became of them and by resource type, and which resources changed. No attributes and no values.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/drift-summary-v1.schema.json",
+  "title": "arkwarden-import drift summary, version 1",
+  "description": "What arkwarden-import export writes of one drift run: for each root and environment, how many changes in the cloud there are by what became of them and by resource type, and which resources changed. No attributes and no values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "generated_at", "drift_found", "totals", "roots", "redaction"],
   "properties": {
-    "schema": {"const": "infraharvest/drift-summary/v1"},
+    "schema": {"const": "arkwarden-import/drift-summary/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "generated_at": {"$ref": "#/$defs/timestamp"},
     "drift_found": {"type": "boolean"},

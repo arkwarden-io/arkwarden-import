@@ -12,7 +12,7 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // testProfiles are profiles like those of the provider commands, as far
@@ -217,7 +217,7 @@ func TestSectionsOfProvidersNotBuiltIn(t *testing.T) {
 	for name, tc := range map[string]struct{ content, want string }{
 		"an environment's section": {
 			"version: 1\nenvironments:\n  dev: { aws: { accounts: [\"111111111111\"] }, azure: { subscriptions: [s] } }\n",
-			`environments: dev: unknown provider "azure": use aws; for a provider this infraharvest was built without, build it with -tags minimal,azure, or without minimal`,
+			`environments: dev: unknown provider "azure": use aws; for a provider this arkwarden-import was built without, build it with -tags minimal,azure, or without minimal`,
 		},
 		"a section without IDs": {
 			"version: 1\nenvironments:\n  dev: { google: { projects: [] }, tags: { Environment: dev } }\n",
@@ -235,7 +235,7 @@ func TestSectionsOfProvidersNotBuiltIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	fs, _, _, _, _ := flags()
-	if err := f.Apply(fs, "aws"); err == nil || !strings.Contains(err.Error(), `providers: unknown provider "google": use aws; for a provider this infraharvest was built without, build it with -tags minimal,google`) {
+	if err := f.Apply(fs, "aws"); err == nil || !strings.Contains(err.Error(), `providers: unknown provider "google": use aws; for a provider this arkwarden-import was built without, build it with -tags minimal,google`) {
 		t.Errorf("google's settings: got %v", err)
 	}
 }

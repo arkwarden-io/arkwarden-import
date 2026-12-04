@@ -16,10 +16,10 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
-// Values holds the values of the secret variables infraharvest
+// Values holds the values of the secret variables arkwarden-import
 // found in the configuration, for its own plans: in a .tfvars.json file in
 // a private temporary directory outside the output, which Remove deletes.
 // They are never written into the output.
@@ -41,7 +41,7 @@ func NewValues() (*Values, error) {
 
 // The temporary directories of Values, and the file in each.
 const (
-	secretValuesPattern = "infraharvest-secrets-"
+	secretValuesPattern = "arkwarden-import-secrets-"
 	secretValuesFile    = "secrets.tfvars.json" //nolint:gosec // G101: a file name, not a credential
 )
 
@@ -179,7 +179,7 @@ func Literals(f *hclfile.File) []string {
 	return findings
 }
 
-// KnownValues returns the values of the secrets infraharvest found, which
+// KnownValues returns the values of the secrets arkwarden-import found, which
 // no file may contain.
 func KnownValues(secrets []Variable) []string {
 	var values []string

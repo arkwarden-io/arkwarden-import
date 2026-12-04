@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // The lister lists each CloudHSM v2 cluster by ID, across pages, followed

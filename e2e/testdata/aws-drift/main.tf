@@ -1,4 +1,4 @@
-# Resources the end-to-end test of infraharvest drift (drift_test.go)
+# Resources the end-to-end test of arkwarden-import drift (drift_test.go)
 # creates in an account of the emulator of its own, which takes a 12-digit
 # access key ID as the account. The endpoint and region come from the
 # environment the test sets. Applied again with other variables, it
@@ -22,7 +22,7 @@ provider "aws" {
 
 variable "project" {
   type    = string
-  default = "infraharvest-e2e-drift"
+  default = "arkwarden-import-e2e-drift"
 }
 
 variable "team" {
@@ -41,7 +41,7 @@ variable "bucket_team" {
 }
 
 locals {
-  name = "infraharvest-e2e-drift"
+  name = "arkwarden-import-e2e-drift"
   tags = { Project = var.project }
 }
 

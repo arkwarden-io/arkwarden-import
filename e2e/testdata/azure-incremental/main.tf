@@ -16,11 +16,11 @@ provider "azurerm" {
 }
 
 resource "azurerm_network_security_group" "added" {
-  name                = "infraharvest-e2e-added"
+  name                = "arkwarden-import-e2e-added"
   location            = "westeurope"
-  resource_group_name = "infraharvest-e2e"
+  resource_group_name = "arkwarden-import-e2e"
   tags = {
-    project = "infraharvest-e2e"
+    project = "arkwarden-import-e2e"
     env     = "test"
   }
 }

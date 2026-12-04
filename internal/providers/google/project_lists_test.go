@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // A project's list that fails is kept, unless its context ended.

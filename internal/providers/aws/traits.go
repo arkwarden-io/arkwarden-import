@@ -6,7 +6,7 @@ package aws
 import (
 	"regexp"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // awsManagedPolicy matches the ARNs of AWS-managed policies, such as

@@ -80,7 +80,7 @@ func writeTestCertificate(t *testing.T) string {
 	}
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "infraharvest test"},
+		Subject:      pkix.Name{CommonName: "arkwarden-import test"},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(time.Hour),
 	}

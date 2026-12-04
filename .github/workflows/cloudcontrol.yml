@@ -50,5 +50,5 @@ jobs:
           unzip -q "$RUNNER_TEMP/schemas.zip" -d "$RUNNER_TEMP/schemas"
       - name: Check the identifiers
         env:
-          INFRAHARVEST_CFN_SCHEMAS: ${{ runner.temp }}/schemas
+          ARKWARDEN_IMPORT_CFN_SCHEMAS: ${{ runner.temp }}/schemas
         run: go test -run 'TestCloudControlIdentifiers' -v ./internal/providers/aws/

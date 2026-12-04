@@ -8,14 +8,14 @@ import (
 	"os"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const recordSQSURL = "https://sqs.us-east-1.amazonaws.com/123456789012/"
 
 // TestSqsPaginates (pagination_test.go) pins the IDs across two pages and
 // MaxResults. This records the names (the URL's last part) and the
-// INFRAHARVEST_SQS_PREFIX environment variable, which, when set even to "", is the
+// ARKWARDEN_IMPORT_SQS_PREFIX environment variable, which, when set even to "", is the
 // queue name prefix.
 func TestRecordSqsListsQueuesByURL(t *testing.T) {
 	for name, tc := range map[string]struct {

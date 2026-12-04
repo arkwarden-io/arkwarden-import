@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // parallelAccounts are the accounts testdata/aws-accounts creates a queue
 // in, each named after its account's place.
 var parallelAccounts = map[string]string{
-	"111111111111": "infraharvest-e2e-first-account",
-	"222222222222": "infraharvest-e2e-second-account",
+	"111111111111": "arkwarden-import-e2e-first-account",
+	"222222222222": "arkwarden-import-e2e-second-account",
 }
 
 // TestAWSParallelAccounts imports two accounts of the emulator at once
@@ -64,7 +64,7 @@ func TestAWSParallelAccounts(t *testing.T) {
 		"--all",
 	})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest import --accounts --parallel: %v", err)
+		t.Fatalf("arkwarden-import import --accounts --parallel: %v", err)
 	}
 
 	var coverage report.Report
@@ -110,7 +110,7 @@ var accountEnvironments = map[string]string{
 // environment, which imports it.
 func checkAccountEnvironments(ctx context.Context, t *testing.T, out, engineName, execPath, plugins string) {
 	t.Helper()
-	config := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	config := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	content := "version: 1\nenvironments:\n"
 	for _, account := range []string{"111111111111", "222222222222"} {
 		content += "  " + accountEnvironments[account] + ":\n    aws: { accounts: [\"" + account + "\"] }\n"
@@ -137,7 +137,7 @@ func checkAccountEnvironments(ctx context.Context, t *testing.T, out, engineName
 			"--all",
 		}, more...))
 		if err := root.ExecuteContext(ctx); err != nil {
-			t.Fatalf("infraharvest import with environments %v: %v", more, err)
+			t.Fatalf("arkwarden-import import with environments %v: %v", more, err)
 		}
 		var coverage report.Report
 		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(out, report.Dir, "report.json"))), &coverage); err != nil {

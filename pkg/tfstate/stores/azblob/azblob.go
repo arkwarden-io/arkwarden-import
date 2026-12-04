@@ -17,7 +17,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	sdkazblob "github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 
-	"github.com/IgnatG/infraharvest/pkg/tfstate"
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 // Store reads state from Azure Blob Storage: containers are buckets.

@@ -20,8 +20,8 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // reconcile makes the snapshot fit the import blocks the next plan reads.
@@ -207,7 +207,7 @@ type MoveCopier func(ctx context.Context) (*MoveCopy, error)
 
 // SnapshotMovesFile is the file of moved blocks of the private copy a
 // snapshot's moves are made in.
-const SnapshotMovesFile = "infraharvest_snapshot_moves.tf"
+const SnapshotMovesFile = "arkwarden_import_snapshot_moves.tf"
 
 // maxMoveRounds is how many plans moveAll makes of its moves at most: the
 // first, and one more for each time it leaves out the moves a plan did more

@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/IgnatG/infraharvest/internal/managed"
-	"github.com/IgnatG/infraharvest/pkg/tfstate/stores/hcp"
+	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate/stores/hcp"
 )
 
 // compiledStores are the stores of the providers compiled in: each
@@ -46,5 +46,5 @@ func managedStores(compiled managed.Stores) managed.Stores {
 // notCompiledIn is the error of reading the state of backend in a build
 // without the provider whose build tag is tag.
 func notCompiledIn(backend, tag string) error {
-	return fmt.Errorf("reading the %s backend's state needs the %s provider, which this infraharvest was built without: build it with -tags minimal,%s, or without minimal", backend, tag, tag)
+	return fmt.Errorf("reading the %s backend's state needs the %s provider, which this arkwarden-import was built without: build it with -tags minimal,%s, or without minimal", backend, tag, tag)
 }

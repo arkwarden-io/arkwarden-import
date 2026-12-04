@@ -16,15 +16,15 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // writeConfig writes content, a configuration file, into a new directory,
 // and returns its path.
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func checkMerged(t *testing.T, out string, coverage report.Report, path string, 
 		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(root.Path))); err == nil {
 			t.Errorf("%s (%s) is still in the output beside %s", root.Path, root.Env, path)
 		}
-		if _, err := os.Stat(filepath.Join(out, ".infraharvest", "premerge", filepath.FromSlash(root.Path), "versions.tf")); err != nil {
+		if _, err := os.Stat(filepath.Join(out, ".arkwarden-import", "premerge", filepath.FromSlash(root.Path), "versions.tf")); err != nil {
 			t.Errorf("%s (%s) isn't kept under the checkpoints: %v", root.Path, root.Env, err)
 		}
 	}

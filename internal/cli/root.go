@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package cli is infraharvest's command line: the root command and its
+// Package cli is arkwarden-import's command line: the root command and its
 // subcommands.
 package cli
 
@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // verboseFlag is the name of the flag that makes the logs more detailed.
@@ -24,12 +24,12 @@ const verboseFlag = "verbose"
 // without AWS has no such command.
 var awsCommands []func() *cobra.Command
 
-// NewCmdRoot returns a new tree of infraharvest's commands.
+// NewCmdRoot returns a new tree of arkwarden-import's commands.
 func NewCmdRoot() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "infraharvest",
+		Use:   "arkwarden-import",
 		Short: "Import existing infrastructure into Terraform code",
-		Long: "infraharvest lists the resources that already exist in a cloud account and\n" +
+		Long: "arkwarden-import lists the resources that already exist in a cloud account and\n" +
 			"generates Terraform code for them: roots with import blocks, ready for\n" +
 			"Terraform or OpenTofu to plan and take over. Start with discover to review\n" +
 			"what would be imported, or import directly.",

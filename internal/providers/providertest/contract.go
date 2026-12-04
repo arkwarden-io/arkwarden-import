@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // Contract is what every lister of a provider must do, whatever it lists:

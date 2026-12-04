@@ -10,7 +10,7 @@
 #
 # The estate's locks first, which would stop the rest, the estate's role
 # assignments and custom roles, then every resource in the estate's
-# resource group tagged infraharvest-sandbox or named ih-sbx-, whatever
+# resource group tagged arkwarden-import-sandbox or named ih-sbx-, whatever
 # its kind, a few rounds over, as some can only go once what uses them
 # has. Only the sandbox's own resources are deleted: anything else in the
 # group stays, and so do the group itself and the locks, role
@@ -75,7 +75,7 @@ while IFS= read -r role; do
 done <<< "$roles"
 # What is the sandbox's, by its tag or its name: a resource that takes
 # no tags, such as a virtual machine's OS disk, is named ih-sbx-.
-query="[?tags.\"infraharvest-sandbox\" != null || starts_with(name, 'ih-sbx-')].id"
+query="[?tags.\"arkwarden-import-sandbox\" != null || starts_with(name, 'ih-sbx-')].id"
 for round in 1 2 3 4 5 6; do
   ids=$(az resource list "${sub[@]}" -g "$group" --query "$query" -o tsv)
   if [ -z "$ids" ]; then

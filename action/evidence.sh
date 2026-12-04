@@ -4,7 +4,7 @@
 
 # Writes and signs the evidence of an import (the Sign the evidence step of
 # action.yml, with sign-evidence true), in <out>/_reports/evidence/: the
-# documents infraharvest export writes (inventory, run, gate and, where the
+# documents arkwarden-import export writes (inventory, run, gate and, where the
 # release has it, graph), a copy of the report (report.json, report.md), a
 # manifest.json that says which repository, commit and workflow run wrote
 # them, a SHA256SUMS file of all of these, and SHA256SUMS.sigstore.json, a
@@ -20,7 +20,7 @@
 #
 # The directory is flat: SHA256SUMS lists every file by its bare name, with no
 # path, and manifest.json among them. The manifest has the schema
-# infraweaver/evidence-manifest/v1, the kind (import), the repository
+# arkwarden/evidence-manifest/v1, the kind (import), the repository
 # (GITHUB_REPOSITORY), the run_id of the run document, the workflow_run_id
 # (GITHUB_RUN_ID), the commit (GITHUB_SHA, which is the commit the signing
 # certificate names), created_at (the import's finish, else now) and, for every
@@ -50,7 +50,7 @@ fail() {
   exit 1
 }
 
-bin="${BINARY:-infraharvest}"
+bin="${BINARY:-arkwarden-import}"
 cosign="${COSIGN:-cosign}"
 out="${OUT:-infrastructure}"
 reports="$out/_reports"
@@ -104,7 +104,7 @@ for doc in inventory run gate graph; do
       continue
     fi
     rm -rf "$dir"
-    fail "infraharvest export ($doc) failed: $err"
+    fail "arkwarden-import export ($doc) failed: $err"
   fi
   files+=("$doc.json")
   docs+=("$doc.json")
@@ -131,7 +131,7 @@ listed=$(
 jq -n --arg kind import --arg repository "$repository" --arg run_id "$run_id" \
   --arg workflow_run_id "$workflow_run" --arg commit "$commit" --arg created_at "$created_at" \
   --argjson files "$listed" \
-  '{schema: "infraweaver/evidence-manifest/v1", kind: $kind, repository: $repository, run_id: $run_id,
+  '{schema: "arkwarden/evidence-manifest/v1", kind: $kind, repository: $repository, run_id: $run_id,
     workflow_run_id: $workflow_run_id, commit: $commit, created_at: $created_at, files: $files}' > "$dir/manifest.json"
 
 # Bare names, so that the check runs in the evidence directory and the

@@ -11,7 +11,7 @@ resource "azurerm_role_assignment" "reader" {
   scope                = coalesce(var.scope, "/subscriptions/${var.subscription_id}")
   role_definition_name = "Reader"
   principal_id         = var.principal_id
-  description          = "infraharvest: read-only access to resource configuration."
+  description          = "arkwarden-import: read-only access to resource configuration."
 }
 
 # Applying drift's saved refresh plan to its private copy configures the
@@ -26,5 +26,5 @@ resource "azurerm_role_assignment" "state" {
   scope                = "${var.state_storage_account_id}/blobServices/default/containers/${var.state_container_name}"
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = var.principal_id
-  description          = "infraharvest drift: read access to the roots' state."
+  description          = "arkwarden-import drift: read access to the roots' state."
 }

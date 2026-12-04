@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // planBudget bounds the Terraform plans generating one directory may run:
@@ -40,7 +40,7 @@ var rootPlanBudget = planBudget{
 		// until it is valid.
 		"repair": 4,
 		// The one import into a state snapshot (import-once, on by default;
-		// INFRAHARVEST_IMPORT_ONCE=0 switches it off).
+		// ARKWARDEN_IMPORT_IMPORT_ONCE=0 switches it off).
 		"snapshot": 1,
 		// The plans that make secret attributes read from variables.
 		"secrets": 2,

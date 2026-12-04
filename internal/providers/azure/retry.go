@@ -8,7 +8,7 @@ import (
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 )
 
 // retryOptions are the retry settings of the Azure clients: as many

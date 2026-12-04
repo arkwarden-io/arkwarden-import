@@ -86,7 +86,7 @@ func (c *Catalogue) checkType(typ string, e *Entry) []error {
 		fail("not a %s resource type", c.provider)
 	}
 	if e.Service != "" && !identifier.MatchString(e.Service) {
-		fail("service %q: want an infraharvest service name", e.Service)
+		fail("service %q: want an arkwarden-import service name", e.Service)
 	}
 	if e.NotImportable != "" && len(e.ImportID) > 0 {
 		fail("not_importable and import_id are exclusive")

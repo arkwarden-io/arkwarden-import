@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
-// discoverAzureErr runs infraharvest discover azure with args alone and
+// discoverAzureErr runs arkwarden-import discover azure with args alone and
 // returns its error, which the test expects.
 func discoverAzureErr(ctx context.Context, t *testing.T, args ...string) error {
 	t.Helper()
@@ -66,7 +66,7 @@ func TestAzureManagementGroup(t *testing.T) {
 		// The tags, which only Resource Graph reads, fail on the emulator
 		// (see azureEmulatorFailure): --allow-partial.
 		if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-			t.Errorf("infraharvest discover azure --management-group: %v", err)
+			t.Errorf("arkwarden-import discover azure --management-group: %v", err)
 		}
 	})
 	if !strings.Contains(logged, "1 subscriptions under management group e2e-group") {

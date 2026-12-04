@@ -40,7 +40,7 @@ variable "permissions_boundary_arn" {
 
 locals {
   # The tags every resource carries, so a sweep finds what a run left.
-  sandbox_tags = { for k, v in { infraharvest-sandbox = var.suffix, infraharvest-sandbox-run = var.run_id } : k => v if v != "" }
+  sandbox_tags = { for k, v in { arkwarden-import-sandbox = var.suffix, arkwarden-import-sandbox-run = var.run_id } : k => v if v != "" }
 
   permissions_boundary = var.permissions_boundary_arn == "" ? null : var.permissions_boundary_arn
 }
@@ -104,7 +104,7 @@ resource "aws_cloudformation_stack" "app" {
         Properties = { QueueName = "${local.name}-jobs" }
       }
       # Its physical ID isn't the queue's URL, which Terraform imports it by:
-      # infraharvest finds it from the queue it names.
+      # arkwarden-import finds it from the queue it names.
       JobsPolicy = {
         Type = "AWS::SQS::QueuePolicy"
         Properties = {

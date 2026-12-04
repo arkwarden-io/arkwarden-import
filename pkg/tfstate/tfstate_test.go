@@ -152,7 +152,7 @@ func TestParseRemoteStates(t *testing.T) {
 	}
 }
 
-// A value of the wrong type in a field infraharvest never read leaves the
+// A value of the wrong type in a field arkwarden-import never read leaves the
 // field empty; it doesn't fail a state that always read.
 func TestParseIsLenientAboutNewFields(t *testing.T) {
 	t.Parallel()

@@ -2,7 +2,7 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Times infraharvest on estates of the given sizes in the AWS emulator Floci,
+# Times arkwarden-import on estates of the given sizes in the AWS emulator Floci,
 # for docs/performance.md. For each size it starts a fresh Floci in Docker,
 # seeds the estate (e2e/scale_aws_test.go), runs discover and import, and
 # appends a JSON line a run to $SCALE_OUT/results.jsonl. It never runs in CI
@@ -16,8 +16,8 @@
 #                  scoped (--services=sqs,sns), resume (default: discover,import)
 #   SCALE_ARGS     extra flags for the import runs, such as --engine-parallelism=30
 #   SCALE_LABEL    a label for the results, such as a commit or a tuning
-#   SCALE_BIN      an infraharvest binary built with the aws tag (default: built here)
-#   SCALE_NAME     name of the Floci container (default infraharvest-scale-floci-$$, so that
+#   SCALE_BIN      an arkwarden-import binary built with the aws tag (default: built here)
+#   SCALE_NAME     name of the Floci container (default arkwarden-import-scale-floci-$$, so that
 #                  two runs on one machine don't stop each other's emulator)
 #   SCALE_PORT     host port for Floci (default: one Docker picks free for each start)
 #   SCALE_WARM     0 skips the warm-up import that downloads the provider into
@@ -34,7 +34,7 @@ cd "$root"
 out=${SCALE_OUT:-$PWD/scale-results}
 want_port=${SCALE_PORT:-}
 port=
-name=${SCALE_NAME:-infraharvest-scale-floci-$$}
+name=${SCALE_NAME:-arkwarden-import-scale-floci-$$}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
@@ -44,7 +44,7 @@ image=$(sed -n 's/^    image: \(floci\/floci:[^ ]*\)$/\1/p' e2e/compose.yaml | h
 
 bin=${SCALE_BIN:-}
 if [ -z "$bin" ]; then
-  bin=$out/infraharvest
+  bin=$out/arkwarden-import
   go build -tags minimal,aws -o "$bin" .
 fi
 
@@ -70,9 +70,9 @@ start_floci() {
 run_size() { # run_size SIZE RUNS RESULTS
   start_floci
   AWS_ENDPOINT_URL="http://127.0.0.1:$port" \
-    INFRAHARVEST_SCALE_SIZE=$1 INFRAHARVEST_SCALE_RUNS=$2 \
-    INFRAHARVEST_SCALE_BIN=$bin INFRAHARVEST_SCALE_RESULTS=$3 \
-    INFRAHARVEST_SCALE_LABEL=${SCALE_LABEL:-} INFRAHARVEST_SCALE_ARGS=${SCALE_ARGS:-} \
+    ARKWARDEN_IMPORT_SCALE_SIZE=$1 ARKWARDEN_IMPORT_SCALE_RUNS=$2 \
+    ARKWARDEN_IMPORT_SCALE_BIN=$bin ARKWARDEN_IMPORT_SCALE_RESULTS=$3 \
+    ARKWARDEN_IMPORT_SCALE_LABEL=${SCALE_LABEL:-} ARKWARDEN_IMPORT_SCALE_ARGS=${SCALE_ARGS:-} \
     go test -count=1 -tags e2e,scale,minimal,aws -run '^TestAWSScale$' -timeout 8h -v ./e2e/ \
     | tee "$out/size-$1.log" | grep -E '^(---|===|ok|FAIL|PASS)|scale_aws_test' || true
   docker stats --no-stream --format "Floci memory after $1 resources: {{.MemUsage}}" "$name"

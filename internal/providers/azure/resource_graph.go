@@ -20,9 +20,9 @@ import (
 	"github.com/magodo/azlist/azlist"
 	"github.com/magodo/aztft/aztft"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // resourceGraphService lists through Resource Graph. It is what * lists,

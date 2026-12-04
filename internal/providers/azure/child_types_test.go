@@ -11,8 +11,8 @@ import (
 
 	"github.com/magodo/azlist/azlist"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
 )
 
 // A child type stays where the import keeps its resources, or those of a

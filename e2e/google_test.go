@@ -26,15 +26,15 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // googleProject is the project testdata/google creates its resources in.
-const googleProject = "infraharvest-e2e"
+const googleProject = "arkwarden-import-e2e"
 
 // TestGoogleRoundTrip creates resources in floci-gcp, a Google Cloud emulator, imports
 // them with --engine=terraform (or E2E_ENGINE=tofu) and checks the engine
@@ -153,7 +153,7 @@ func googleScope() []string {
 	return []string{"--projects=" + googleProject, "--services=*", "--regions=global,us-central1"}
 }
 
-// importGoogle runs infraharvest import google with e's engine on what
+// importGoogle runs arkwarden-import import google with e's engine on what
 // googleScope says, and args, into out, or a new directory if out is "",
 // and returns the directory.
 func importGoogle(t *testing.T, e googleEstate, out string, args ...string) string {
@@ -172,12 +172,12 @@ func importGoogle(t *testing.T, e googleEstate, out string, args ...string) stri
 		"--allow-partial",
 	}, googleScope()...), args...))
 	if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import google %v: %v", args, err)
+		t.Fatalf("arkwarden-import import google %v: %v", args, err)
 	}
 	return out
 }
 
-// discoverGoogle runs infraharvest discover google on what googleScope
+// discoverGoogle runs arkwarden-import discover google on what googleScope
 // says into out, where it saves its inventories, and returns the
 // selection file it writes.
 func discoverGoogle(t *testing.T, e googleEstate, out string) string {
@@ -186,7 +186,7 @@ func discoverGoogle(t *testing.T, e googleEstate, out string) string {
 	root := cli.NewCmdRoot()
 	root.SetArgs(append([]string{"discover", "google", "--pick=false", "--out=" + out, "--selection=" + path}, googleScope()...))
 	if err := root.ExecuteContext(e.ctx); err != nil {
-		t.Fatalf("infraharvest discover google: %v", err)
+		t.Fatalf("arkwarden-import discover google: %v", err)
 	}
 	return path
 }
@@ -208,7 +208,7 @@ func checkGoogleImport(ctx context.Context, t *testing.T, engineName, execPath, 
 		"--allow-partial",
 	}, flags...))
 	if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import google %v: %v", flags, err)
+		t.Fatalf("arkwarden-import import google %v: %v", flags, err)
 	}
 
 	var coverage report.Report

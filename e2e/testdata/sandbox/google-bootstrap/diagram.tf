@@ -1,30 +1,30 @@
-# What Terragram's own Google Cloud sandbox workflow (sandbox-google.yml in
-# the Terragram repository) needs in the project, off unless
-# terragram_enabled is set: Terragram applies and destroys the Google
+# What Arkwarden Diagram's own Google Cloud sandbox workflow (sandbox-google.yml in
+# the Arkwarden Diagram repository) needs in the project, off unless
+# diagram_enabled is set: Arkwarden Diagram applies and destroys the Google
 # Cloud plans its emit gate generates, in this project, as a service
 # account of its own, which only that repository's sandbox environment
-# can sign in as. Nothing here changes infraharvest's own pool, provider or
-# service accounts, which keep their conditions, and none of infraharvest's
+# can sign in as. Nothing here changes arkwarden-import's own pool, provider or
+# service accounts, which keep their conditions, and none of arkwarden-import's
 # service accounts trusts it.
 #
-# - terragram-github, a workload identity pool of its own, with a provider
-#   that accepts the GitHub OIDC tokens of one subject: the Terragram
+# - arkwarden-diagram-github, a workload identity pool of its own, with a provider
+#   that accepts the GitHub OIDC tokens of one subject: the Arkwarden Diagram
 #   repository's sandbox environment, by the repository's and its owner's
 #   immutable IDs, in a job of that workflow file on main that a person
 #   started (workflow_dispatch). No other repository, fork, branch,
 #   environment, workflow or trigger gets in, whatever its name;
-# - terragram-ci-sandbox, a service account that creates and destroys the
+# - arkwarden-diagram-ci-sandbox, a service account that creates and destroys the
 #   plans' resources, with the predefined roles that manage their kinds of
 #   resources in the project, and nothing else. No role of it can change a
 #   workload identity pool, a service account's IAM policy or disable an
 #   API, and it can change the project's IAM policy only for the six roles
 #   its plans grant their own service accounts (see
-#   terragram_grantable_roles).
+#   diagram_grantable_roles).
 #
 # What the service account can still do, because Google Cloud can't limit
-# it (README, "Terragram's sandbox in the second Google Cloud project"):
+# it (README, "Arkwarden Diagram's sandbox in the second Google Cloud project"):
 # - Service Account User, Creator and Deleter hold for every service
-#   account in the project, infraharvest's too: no IAM condition can name
+#   account in the project, arkwarden-import's too: no IAM condition can name
 #   them (a service account has no resource name in a condition), and a
 #   tag condition (resource.matchTag) is not used because Google's
 #   documentation does not say that iam.serviceAccounts.actAs and
@@ -43,21 +43,21 @@
 #   condition. Google Cloud has no supported attribute to close either.
 
 locals {
-  terragram = var.terragram_enabled ? 1 : 0
+  diagram = var.diagram_enabled ? 1 : 0
 
   # The one subject the provider and the service account's binding accept:
   # the sandbox environment's, in the repository's immutable form, which
   # carries the owner's and the repository's IDs (the repository uses
   # immutable subjects: gh api repos/<repository>/actions/oidc/customization/sub).
-  terragram_subject = "repo:${split("/", var.terragram_repository)[0]}@${var.terragram_repository_owner_id}/${split("/", var.terragram_repository)[1]}@${var.terragram_repository_id}:environment:${var.terragram_environment}"
+  diagram_subject = "repo:${split("/", var.diagram_repository)[0]}@${var.diagram_repository_owner_id}/${split("/", var.diagram_repository)[1]}@${var.diagram_repository_id}:environment:${var.diagram_environment}"
 
-  # The Terragram service account's roles: the narrowest predefined roles
+  # The Arkwarden Diagram service account's roles: the narrowest predefined roles
   # that create and delete the kinds of resources the four plans hold
-  # (scripts/emit-plans.ts in the Terragram repository). Google Cloud
+  # (scripts/emit-plans.ts in the Arkwarden Diagram repository). Google Cloud
   # can't limit a role to names under a prefix, so they apply to the
   # whole project, which is why the sandbox should have a project of its
   # own, as the fixture's do.
-  terragram_roles = toset([
+  diagram_roles = toset([
     # Reading and using services (a plan reads a service's state, and a
     # service agent is generated through it). Enabling is the custom role
     # below, which can't disable: Service Usage Admin could turn off the
@@ -114,7 +114,7 @@ locals {
     # Attaching the plans' service accounts to the virtual machine, the
     # nodes, Cloud Run, the function and the build. Google Cloud can't
     # limit it to service accounts by name, so it holds for every service
-    # account in the project, infraharvest's too (see the README).
+    # account in the project, arkwarden-import's too (see the README).
     "roles/iam.serviceAccountUser",
     # Reading what planning reads: the project, and its IAM policy.
     "roles/iam.securityReviewer",
@@ -123,11 +123,11 @@ locals {
 
   # The roles the plans grant their own service accounts in the project's
   # IAM policy (log, metric and Artifact Registry reading, and Cloud SQL
-  # client and instance user). The Terragram account may change the
+  # client and instance user). The Arkwarden Diagram account may change the
   # project's IAM policy for these alone: a request that grants or
   # revokes any other role is refused, so it can't grant itself or
   # anyone else more, or take anyone's roles away.
-  terragram_grantable_roles = [
+  diagram_grantable_roles = [
     "roles/artifactregistry.reader",
     "roles/cloudsql.client",
     "roles/cloudsql.instanceUser",
@@ -138,42 +138,42 @@ locals {
 
   # What the token's job_workflow_ref is: the workflow file at the
   # branch the provider accepts, nothing before or after it.
-  terragram_workflow_ref = "${var.terragram_repository}/${var.terragram_workflow}@${var.terragram_workflow_branch}"
+  diagram_workflow_ref = "${var.diagram_repository}/${var.diagram_workflow}@${var.diagram_workflow_branch}"
 }
 
 # Enabling the APIs the plans ask for (google_project_service, which the
 # plans set to stay enabled on destroy), but not disabling one.
-resource "google_project_iam_custom_role" "terragram_service_enabler" {
-  count = local.terragram
+resource "google_project_iam_custom_role" "diagram_service_enabler" {
+  count = local.diagram
 
-  role_id     = "terragramServiceEnabler"
-  title       = "Terragram service enabler"
+  role_id     = "arkwardenDiagramServiceEnabler"
+  title       = "Arkwarden Diagram service enabler"
   description = "Enable APIs, and nothing else: no disabling, so the APIs the sign-in uses stay on."
   project     = var.project_id
   permissions = ["serviceusage.services.enable"]
 }
 
-resource "google_iam_workload_identity_pool" "terragram" {
-  count = local.terragram
+resource "google_iam_workload_identity_pool" "diagram" {
+  count = local.diagram
 
-  workload_identity_pool_id = var.terragram_pool_id
-  display_name              = "Terragram GitHub"
-  description               = "GitHub Actions jobs of the Terragram sandbox environment."
+  workload_identity_pool_id = var.diagram_pool_id
+  display_name              = "Arkwarden Diagram GitHub"
+  description               = "GitHub Actions jobs of the Arkwarden Diagram sandbox environment."
 
   depends_on = [google_project_service.enabled]
 }
 
-# Accepts the tokens of one job: the Terragram repository's sandbox
+# Accepts the tokens of one job: the Arkwarden Diagram repository's sandbox
 # environment, by the repository's and its owner's immutable IDs, running
 # the sandbox workflow file as it is on the main branch, started by hand
 # (workflow_dispatch), and no others.
-resource "google_iam_workload_identity_pool_provider" "terragram" {
-  count = local.terragram
+resource "google_iam_workload_identity_pool_provider" "diagram" {
+  count = local.diagram
 
-  workload_identity_pool_id          = google_iam_workload_identity_pool.terragram[0].workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.diagram[0].workload_identity_pool_id
   workload_identity_pool_provider_id = "github-actions"
   display_name                       = "GitHub Actions"
-  description                        = "GitHub's OIDC tokens for the ${var.terragram_environment} environment of ${var.terragram_repository}."
+  description                        = "GitHub's OIDC tokens for the ${var.diagram_environment} environment of ${var.diagram_repository}."
 
   attribute_mapping = {
     "google.subject"                = "assertion.sub"
@@ -183,11 +183,11 @@ resource "google_iam_workload_identity_pool_provider" "terragram" {
     "attribute.event_name"          = "assertion.event_name"
   }
   attribute_condition = join(" && ", [
-    "assertion.repository_id == '${var.terragram_repository_id}'",
-    "assertion.repository_owner_id == '${var.terragram_repository_owner_id}'",
-    "assertion.environment == '${var.terragram_environment}'",
-    "assertion.sub == '${local.terragram_subject}'",
-    "assertion.job_workflow_ref == '${local.terragram_workflow_ref}'",
+    "assertion.repository_id == '${var.diagram_repository_id}'",
+    "assertion.repository_owner_id == '${var.diagram_repository_owner_id}'",
+    "assertion.environment == '${var.diagram_environment}'",
+    "assertion.sub == '${local.diagram_subject}'",
+    "assertion.job_workflow_ref == '${local.diagram_workflow_ref}'",
     "assertion.event_name == 'workflow_dispatch'",
   ])
 
@@ -196,48 +196,48 @@ resource "google_iam_workload_identity_pool_provider" "terragram" {
   }
 }
 
-# Creates and destroys what the Terragram plans hold.
-resource "google_service_account" "terragram" {
-  count = local.terragram
+# Creates and destroys what the Arkwarden Diagram plans hold.
+resource "google_service_account" "diagram" {
+  count = local.diagram
 
-  account_id   = "terragram-ci-sandbox"
-  display_name = "Terragram CI sandbox"
-  description  = "Terragram sandbox: creates and destroys what its Google Cloud plans hold."
+  account_id   = "arkwarden-diagram-ci-sandbox"
+  display_name = "Arkwarden Diagram CI sandbox"
+  description  = "Arkwarden Diagram sandbox: creates and destroys what its Google Cloud plans hold."
 
   depends_on = [google_project_service.enabled]
 }
 
-resource "google_project_iam_member" "terragram_service_enabler" {
-  count = local.terragram
+resource "google_project_iam_member" "diagram_service_enabler" {
+  count = local.diagram
 
   project = var.project_id
-  role    = google_project_iam_custom_role.terragram_service_enabler[0].id
-  member  = google_service_account.terragram[0].member
+  role    = google_project_iam_custom_role.diagram_service_enabler[0].id
+  member  = google_service_account.diagram[0].member
 }
 
-resource "google_project_iam_member" "terragram" {
+resource "google_project_iam_member" "diagram" {
   # checkov:skip=CKV_GCP_117:roles/viewer is the read-only access planning needs, granted on purpose
   # checkov:skip=CKV_GCP_49:serviceAccountUser, Creator and Deleter can't be limited to the plans' service accounts by name, and the sandbox project holds nothing else
   # checkov:skip=CKV_GCP_41:serviceAccountUser at the project is what attaching the plans' service accounts takes, in a project of its own
-  for_each = var.terragram_enabled ? local.terragram_roles : toset([])
+  for_each = var.diagram_enabled ? local.diagram_roles : toset([])
 
   project = var.project_id
   role    = each.value
-  member  = google_service_account.terragram[0].member
+  member  = google_service_account.diagram[0].member
 }
 
 # Changing the project's IAM policy, for the roles above alone.
-resource "google_project_iam_member" "terragram_iam" {
-  count = local.terragram
+resource "google_project_iam_member" "diagram_iam" {
+  count = local.diagram
 
   project = var.project_id
   role    = "roles/resourcemanager.projectIamAdmin"
-  member  = google_service_account.terragram[0].member
+  member  = google_service_account.diagram[0].member
 
   condition {
-    title       = "terragram-sandbox-grantable-roles"
-    description = "Only the roles the Terragram plans grant their own service accounts."
-    expression  = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([${join(", ", formatlist("'%s'", local.terragram_grantable_roles))}])"
+    title       = "arkwarden-diagram-sandbox-grantable-roles"
+    description = "Only the roles the Arkwarden Diagram plans grant their own service accounts."
+    expression  = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([${join(", ", formatlist("'%s'", local.diagram_grantable_roles))}])"
   }
 }
 
@@ -245,10 +245,10 @@ resource "google_project_iam_member" "terragram_iam" {
 # service account: the binding names the environment's one subject, as
 # the fixture's does, and the provider has already refused every other
 # token.
-resource "google_service_account_iam_member" "terragram_github" {
-  count = local.terragram
+resource "google_service_account_iam_member" "diagram_github" {
+  count = local.diagram
 
-  service_account_id = google_service_account.terragram[0].name
+  service_account_id = google_service_account.diagram[0].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.terragram[0].name}/subject/${local.terragram_subject}"
+  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.diagram[0].name}/subject/${local.diagram_subject}"
 }

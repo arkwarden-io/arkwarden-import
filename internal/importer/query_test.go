@@ -14,14 +14,14 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/tfquery"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
 )
 
 // queryProvider is a provider with the query service, whose vpc service
@@ -51,7 +51,7 @@ func (p *queryProvider) Lister(name string) (harvest.Lister, error) {
 
 // The query service needs --query-types, and --query-types the query
 // service; OpenTofu, which has no terraform query, is refused, as are
-// types of another provider and those a service of infraharvest's lists,
+// types of another provider and those a service of arkwarden-import's lists,
 // which the error names.
 func TestCheckQuery(t *testing.T) {
 	t.Parallel()

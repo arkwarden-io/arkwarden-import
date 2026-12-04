@@ -12,7 +12,7 @@ import (
 	cfn "github.com/IgnatG/cfn2tf"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/stackintent"
+	"github.com/arkwarden-io/arkwarden-import/internal/stackintent"
 )
 
 func testSchemas() *tfjson.ProviderSchemas {

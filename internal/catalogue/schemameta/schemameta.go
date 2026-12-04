@@ -19,7 +19,7 @@
 // validators the provider doesn't expose.
 //
 // The generated files are the providers' facts, and MPL-2.0 as the
-// providers are (see REUSE.toml). overrides.json is infraharvest's own:
+// providers are (see REUSE.toml). overrides.json is arkwarden-import's own:
 // corrections and additions merged over them (see Overrides).
 package schemameta
 

@@ -33,7 +33,7 @@ const adoOIDCAPIVersion = "7.1"
 // and emulators such as floci-az answer.
 const msiAPIVersion = "2018-02-01"
 
-// signInHTTPTimeout bounds each request infraharvest itself sends to sign in
+// signInHTTPTimeout bounds each request arkwarden-import itself sends to sign in
 // (an ID token, a managed identity token), so a dead endpoint fails the
 // sign-in instead of hanging it.
 const signInHTTPTimeout = time.Minute

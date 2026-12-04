@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/IgnatG/infraharvest/internal/filelock"
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 )
 
 // inUseFile is the file in a held directory whose lock its creator holds
 // for as long as it uses the directory.
-const inUseFile = ".infraharvest-in-use"
+const inUseFile = ".arkwarden-import-in-use"
 
 // held are the locks this process holds, by directory.
 var (
@@ -25,7 +25,7 @@ var (
 // MkdirTempHeld creates a private directory in the system's temporary
 // directory as os.MkdirTemp does, and holds a lock on a file in it until
 // RemoveHeld: RemoveStaleSnapshots skips a directory whose lock is held,
-// however old it is, so that another infraharvest process never sweeps one
+// however old it is, so that another arkwarden-import process never sweeps one
 // a long-lived process (the MCP server) or a long run still uses. The
 // system releases the lock when the process ends, however it ends, which
 // leaves the directory to be swept once it is old enough.

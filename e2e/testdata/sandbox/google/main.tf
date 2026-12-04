@@ -56,13 +56,13 @@ variable "region" {
 }
 
 variable "drift_label" {
-  description = "Another value of the topic's project label, which a second apply sets out of band of the applied root for infraharvest drift to find. A label the code doesn't set is the provider's to ignore, so the change is to one it sets."
+  description = "Another value of the topic's project label, which a second apply sets out of band of the applied root for arkwarden-import drift to find. A label the code doesn't set is the provider's to ignore, so the change is to one it sets."
   type        = string
   default     = ""
 }
 
 variable "drift_shared" {
-  description = "Another value of the sweep's infraharvest-sandbox label on every labelled resource of the global root (the topic, its subscription, the zone, the secret, the address and the forwarding rule), which a second apply sets out of band of the applied root for infraharvest drift to find as one change of the labels they share."
+  description = "Another value of the sweep's arkwarden-import-sandbox label on every labelled resource of the global root (the topic, its subscription, the zone, the secret, the address and the forwarding rule), which a second apply sets out of band of the applied root for arkwarden-import drift to find as one change of the labels they share."
   type        = string
   default     = ""
 }
@@ -71,7 +71,7 @@ provider "google" {
   project = var.project
   region  = var.region
 
-  # Without the goog-terraform-provisioned label, which tells infraharvest
+  # Without the goog-terraform-provisioned label, which tells arkwarden-import
   # another state owns a resource: the import is what is tested.
   add_terraform_attribution_label = false
 }
@@ -90,12 +90,12 @@ locals {
   # Networks, subnetworks, firewall rules, routers and service accounts
   # take no labels: the sweep finds them by name.
   name   = "ih-sbx-${var.suffix}-${random_string.id.result}"
-  labels = { project = "infraharvest-sandbox", infraharvest-sandbox = var.suffix }
+  labels = { project = "arkwarden-import-sandbox", arkwarden-import-sandbox = var.suffix }
   # The labels of the resources the global root holds, which a second apply
   # can give another value of the sweep's label, out of band of the
-  # applied root, for infraharvest drift to find as one change of the
+  # applied root, for arkwarden-import drift to find as one change of the
   # labels they share. The regional resources keep local.labels.
-  global_labels = var.drift_shared == "" ? local.labels : merge(local.labels, { infraharvest-sandbox = var.drift_shared })
+  global_labels = var.drift_shared == "" ? local.labels : merge(local.labels, { arkwarden-import-sandbox = var.drift_shared })
 }
 
 output "name" {
@@ -105,7 +105,7 @@ output "name" {
 
 resource "google_compute_network" "main" {
   name                    = local.name
-  description             = "infraharvest sandbox"
+  description             = "arkwarden-import sandbox"
   auto_create_subnetworks = false
   routing_mode            = "REGIONAL"
 }
@@ -143,7 +143,7 @@ resource "google_compute_firewall" "https" {
 # rules and no network costs nothing.
 resource "google_compute_network_firewall_policy" "query" {
   name        = "${local.name}-policy"
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
 }
 
 # A Cloud Router without NAT or BGP peers, which costs nothing.
@@ -227,7 +227,7 @@ resource "google_pubsub_subscription" "events" {
 resource "google_dns_managed_zone" "internal" {
   name        = local.name
   dns_name    = "${local.name}.internal."
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   visibility  = "private"
   labels      = local.global_labels
 
@@ -249,14 +249,14 @@ resource "google_dns_record_set" "app" {
 resource "google_service_account" "app" {
   account_id   = local.name
   display_name = local.name
-  description  = "infraharvest sandbox: the import must find this service account."
+  description  = "arkwarden-import sandbox: the import must find this service account."
 }
 
 # A 2nd gen function from a zip of inline code, in the bucket above: the
 # default selection must leave out the Cloud Run service it runs on and
 # the gcf-v2-sources-<project number>-<region> bucket Cloud Functions
 # copies its source to. Cloud Build builds it, as the bootstrap's
-# infraharvest-ci-function, into the gcf-artifacts repository Cloud
+# arkwarden-import-ci-function, into the gcf-artifacts repository Cloud
 # Functions creates in the region, and it runs as that account too, with
 # no instances while it isn't called, which it never is: it costs nothing
 # idle. Destroying it deletes the Cloud Run service; the sources bucket
@@ -283,13 +283,13 @@ resource "google_storage_bucket_object" "function" {
 }
 
 locals {
-  function_account = "infraharvest-ci-function@${var.project}.iam.gserviceaccount.com"
+  function_account = "arkwarden-import-ci-function@${var.project}.iam.gserviceaccount.com"
 }
 
 resource "google_cloudfunctions2_function" "app" {
   name        = "ih-sbx-function"
   location    = var.region
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   labels      = local.labels
 
   build_config {
@@ -317,13 +317,13 @@ resource "google_cloudfunctions2_function" "app" {
 # A Cloud Run service of Google's public sample image, reached through
 # the load balancer below alone, with no instances while it isn't called,
 # which it never is: it costs nothing idle. It runs as
-# infraharvest-ci-function, which the fixture may act as. Unlike the
+# arkwarden-import-ci-function, which the fixture may act as. Unlike the
 # function's, it carries no goog-managed-by label, so the default
 # selection must import it.
 resource "google_cloud_run_v2_service" "app" {
   name                = "${local.name}-run"
   location            = var.region
-  description         = "infraharvest sandbox"
+  description         = "arkwarden-import sandbox"
   ingress             = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
   deletion_protection = false
   labels              = local.labels
@@ -368,7 +368,7 @@ resource "google_compute_region_network_endpoint_group" "run" {
 
 resource "google_compute_backend_service" "run" {
   name                  = "${local.name}-run"
-  description           = "infraharvest sandbox"
+  description           = "arkwarden-import sandbox"
   load_balancing_scheme = "EXTERNAL_MANAGED"
   protocol              = "HTTP"
 
@@ -379,13 +379,13 @@ resource "google_compute_backend_service" "run" {
 
 resource "google_compute_backend_bucket" "static" {
   name        = "${local.name}-static"
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   bucket_name = google_storage_bucket.data.name
 }
 
 resource "google_compute_url_map" "web" {
   name            = local.name
-  description     = "infraharvest sandbox"
+  description     = "arkwarden-import sandbox"
   default_service = google_compute_backend_service.run.id
 
   host_rule {
@@ -411,7 +411,7 @@ resource "google_compute_target_http_proxy" "web" {
 
 resource "google_compute_global_address" "web" {
   name        = local.name
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   labels      = local.global_labels
 }
 
@@ -488,7 +488,7 @@ resource "google_sql_user" "app" {
 resource "google_bigquery_dataset" "data" {
   dataset_id                 = "ih_sbx_${var.suffix}_${random_string.id.result}"
   location                   = var.region
-  description                = "infraharvest sandbox"
+  description                = "arkwarden-import sandbox"
   delete_contents_on_destroy = true
   labels                     = local.labels
 }
@@ -496,7 +496,7 @@ resource "google_bigquery_dataset" "data" {
 resource "google_bigquery_table" "events" {
   dataset_id          = google_bigquery_dataset.data.dataset_id
   table_id            = "events"
-  description         = "infraharvest sandbox"
+  description         = "arkwarden-import sandbox"
   deletion_protection = false
   labels              = local.labels
 
@@ -541,7 +541,7 @@ resource "google_artifact_registry_repository" "images" {
   repository_id = local.name
   location      = var.region
   format        = "DOCKER"
-  description   = "infraharvest sandbox"
+  description   = "arkwarden-import sandbox"
   labels        = local.labels
 }
 
@@ -552,7 +552,7 @@ resource "google_artifact_registry_repository" "images" {
 resource "google_cloud_scheduler_job" "tick" {
   name        = local.name
   region      = var.region
-  description = "infraharvest sandbox"
+  description = "arkwarden-import sandbox"
   schedule    = "0 0 1 1 *"
   time_zone   = "Etc/UTC"
   paused      = true
@@ -577,7 +577,7 @@ resource "google_storage_bucket_iam_member" "app" {
 
 # A Cloud Run job of Google's public sample job image, which nothing
 # executes: a job bills only while an execution runs. It runs as
-# infraharvest-ci-function, which the fixture may act as, like the service
+# arkwarden-import-ci-function, which the fixture may act as, like the service
 # above.
 resource "google_cloud_run_v2_job" "app" {
   name                = "${local.name}-job"

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // recordDirectConnectAPI answers Direct Connect with two pages of gateways

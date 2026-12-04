@@ -152,7 +152,7 @@ func TestScannerEnv(t *testing.T) {
 
 // trivy runs in the directory it scans, so it would read that directory's
 // trivy.yaml and .trivyignore: it gets an empty configuration and ignore
-// file of infraharvest's own instead.
+// file of arkwarden-import's own instead.
 func TestTrivyIgnoresTheDirectorysConfiguration(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the stand-in trivy is a shell script")

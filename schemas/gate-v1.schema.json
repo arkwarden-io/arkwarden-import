@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/gate-v1.schema.json",
-  "title": "infraharvest gate, version 1",
-  "description": "What infraharvest export writes of the verification gate: whether each of its checks G1 to G8 passed or was skipped, with reason codes from a closed list. No messages, addresses or values.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/gate-v1.schema.json",
+  "title": "arkwarden-import gate, version 1",
+  "description": "What arkwarden-import export writes of the verification gate: whether each of its checks G1 to G8 passed or was skipped, with reason codes from a closed list. No messages, addresses or values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "passed", "checks"],
   "properties": {
-    "schema": {"const": "infraharvest/gate/v1"},
+    "schema": {"const": "arkwarden-import/gate/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "passed": {"type": "boolean"},
     "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}}

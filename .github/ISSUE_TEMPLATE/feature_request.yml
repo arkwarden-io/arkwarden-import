@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 name: Feature request
-description: A new capability or a change to how infraharvest works.
+description: A new capability or a change to how Arkwarden Import works.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: >-
-        For a resource type infraharvest doesn't import yet, use the
+        For a resource type Arkwarden Import doesn't import yet, use the
         "Missing resource type or permission" form instead.
   - type: textarea
     id: problem
@@ -22,7 +22,7 @@ body:
     attributes:
       label: Proposal
       description: >-
-        What infraharvest could do about it: a command, a flag, a setting in
+        What Arkwarden Import could do about it: a command, a flag, a setting in
         the configuration file, or a change to the generated configuration.
     validations:
       required: true

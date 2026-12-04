@@ -19,10 +19,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
 )
 
-// TestAWSBootstrap checks infraharvest bootstrap for an S3 backend: it
+// TestAWSBootstrap checks arkwarden-import bootstrap for an S3 backend: it
 // writes the root that creates the state bucket, with Terraform (or
 // OpenTofu with E2E_ENGINE=tofu) applies that root in the emulator, as
 // people apply it once, and finds the bucket as the root makes it:
@@ -56,7 +56,7 @@ func TestAWSBootstrap(t *testing.T) {
 	plugins := pluginCacheDir(cache)
 
 	const bucket = "e2e-bootstrap-state"
-	configFile := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	configFile := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(configFile, []byte("version: 1\nbackend:\n  s3:\n    bucket: "+bucket+"\n    region: us-east-1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestAWSBootstrap(t *testing.T) {
 	root := cli.NewCmdRoot()
 	root.SetArgs([]string{"bootstrap", "--config=" + configFile, "--out=" + out})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest bootstrap: %v", err)
+		t.Fatalf("arkwarden-import bootstrap: %v", err)
 	}
 	dir := filepath.Join(out, "bootstrap")
 	for _, name := range []string{"main.tf", "versions.tf", "README.md"} {

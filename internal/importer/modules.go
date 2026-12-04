@@ -6,8 +6,8 @@ package importer
 import (
 	"path/filepath"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 )
 
 // Values of --modules: which modules hold clusters of resources.

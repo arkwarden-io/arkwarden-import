@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // NewRunner returns a Terraform runner for a directory, such as the
@@ -18,8 +18,8 @@ import (
 type NewRunner func(dir string) (tfrun.Terraform, error)
 
 // verifyCopyInfix is in the name of the copy VerifyCopy makes, after the
-// root's, such as .us-east-1-infraharvest-verify-123456.
-const verifyCopyInfix = "-infraharvest-verify-"
+// root's, such as .us-east-1-arkwarden-import-verify-123456.
+const verifyCopyInfix = "-arkwarden-import-verify-"
 
 // IsVerifyCopy reports whether name, a directory's, is that of a copy of
 // a root engine.Verify or envmerge.VerifyMerged checks, removed once
@@ -60,7 +60,7 @@ func VerifyCopy(dir string) (string, func(), error) {
 		}
 		name := d.Name()
 		if d.IsDir() {
-			if name == ".terraform" || name == tfrun.WorkspaceStateDir || name == ".infraharvest" {
+			if name == ".terraform" || name == tfrun.WorkspaceStateDir || name == ".arkwarden-import" {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(copied, rel), 0o700)

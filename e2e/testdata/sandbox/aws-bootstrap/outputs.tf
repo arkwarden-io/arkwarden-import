@@ -1,10 +1,10 @@
 output "fixture_role_arn" {
-  description = "The ARN of infraharvest-ci-fixture: AWS_FIXTURE_ROLE_ARN."
+  description = "The ARN of arkwarden-import-ci-fixture: AWS_FIXTURE_ROLE_ARN."
   value       = aws_iam_role.fixture.arn
 }
 
 output "readonly_role_arn" {
-  description = "The ARN of infraharvest-ci-readonly: AWS_READONLY_ROLE_ARN."
+  description = "The ARN of arkwarden-import-ci-readonly: AWS_READONLY_ROLE_ARN."
   value       = module.readonly.role_arn
 }
 

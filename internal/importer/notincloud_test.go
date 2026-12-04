@@ -14,13 +14,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	azureprovider "github.com/IgnatG/infraharvest/internal/providers/azure"
-	googleprovider "github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	azureprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
+	googleprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // partialProvider is a provider that lists types in part (see

@@ -15,8 +15,8 @@ import (
 
 	"google.golang.org/api/googleapi"
 
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // retryAttempts is how many times a request is sent at most: the first

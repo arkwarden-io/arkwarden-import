@@ -20,9 +20,9 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // googleSlot is one sandbox project, as its bootstrap
@@ -54,7 +54,7 @@ type googleSlot struct {
 //     of the second project adds it into the merged root as prod's,
 //     merging dev again from its kept root, unplanned; each environment's
 //     workspace plan changes nothing, prod importing the topic alone.
-//  3. infraharvest verify --environment passes for each environment.
+//  3. arkwarden-import verify --environment passes for each environment.
 //  4. prd's owner label changes out of band: drift --environment=prod
 //     reports it, kept, and drift --environment=dev finds nothing.
 //
@@ -156,7 +156,7 @@ resources: []
 			"--out=" + s.out,
 		}, more...))
 		if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK {
-			t.Fatalf("%s: infraharvest import google: %v", what, err)
+			t.Fatalf("%s: arkwarden-import import google: %v", what, err)
 		}
 		coverage := readCoverage(t, s.out)
 		checkNoAuthorizationErrors(t, logged.String(), coverage, googleAuthorizationErrors)

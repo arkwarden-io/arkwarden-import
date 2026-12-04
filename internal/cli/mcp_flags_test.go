@@ -19,12 +19,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // parsingRunner stands for the binary the MCP tools run: it parses their
@@ -87,7 +87,7 @@ func TestMCPToolFlagsExist(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "catalogue"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "infraharvest.yaml"), []byte("version: 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "arkwarden-import.yaml"), []byte("version: 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	runner := &parsingRunner{}
@@ -107,7 +107,7 @@ func TestMCPToolFlagsExist(t *testing.T) {
 		"engine":         importer.EngineTofu,
 		"engine_timeout": "30m",
 		"catalogue":      "catalogue",
-		"config":         "infraharvest.yaml",
+		"config":         "arkwarden-import.yaml",
 		"decisions":      decisions,
 		"rules":          []string{"accept all", "keep type=x"},
 	}

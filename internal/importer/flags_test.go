@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 )
 
 // --policy is an explicit request: without conftest it fails up front,

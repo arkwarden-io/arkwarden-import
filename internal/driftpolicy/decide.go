@@ -3,7 +3,7 @@
 
 package driftpolicy
 
-import "github.com/IgnatG/infraharvest/internal/report"
+import "github.com/arkwarden-io/arkwarden-import/internal/report"
 
 // Decider decides the changes of a run: by the decisions file, if one is
 // applied, then by the rules of --accept and --keep.

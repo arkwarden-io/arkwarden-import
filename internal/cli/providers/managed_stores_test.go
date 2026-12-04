@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/internal/managed"
 )
 
 // A backend whose provider isn't compiled in fails, naming the backend and

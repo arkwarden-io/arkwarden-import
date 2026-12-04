@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // regionsAccount is the account testdata/aws-regions creates its
@@ -79,7 +79,7 @@ func TestAWSParallelRegions(t *testing.T) {
 			"--all",
 		})
 		if err := root.ExecuteContext(ctx); err != nil {
-			t.Fatalf("infraharvest import --parallel=%d: %v", parallel, err)
+			t.Fatalf("arkwarden-import import --parallel=%d: %v", parallel, err)
 		}
 		return out, logged
 	}
@@ -134,7 +134,7 @@ func TestAWSParallelRegions(t *testing.T) {
 	}
 	for _, region := range parallelRegions {
 		dir := filepath.Join(parallel, "aws", regionsAccount, region)
-		if logGroup := "/infraharvest-e2e-regions/" + region; !strings.Contains(configuration(t, dir), logGroup) {
+		if logGroup := "/arkwarden-import-e2e-regions/" + region; !strings.Contains(configuration(t, dir), logGroup) {
 			t.Errorf("%s: the log group %s is missing", dir, logGroup)
 		}
 	}

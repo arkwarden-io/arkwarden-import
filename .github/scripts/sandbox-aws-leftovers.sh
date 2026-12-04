@@ -8,7 +8,7 @@
 # anything is.
 #
 #   - Every ARN the Resource Groups Tagging API lists with either sandbox
-#     tag key, infraharvest-sandbox or infraharvest-sandbox-run, in each
+#     tag key, arkwarden-import-sandbox or arkwarden-import-sandbox-run, in each
 #     region given (the sandbox's two, and us-east-1, where it lists
 #     CloudFront and Route 53).
 #   - What the Tagging API doesn't list: IAM roles named ih-sbx- that carry
@@ -45,7 +45,7 @@ if [ "$#" -eq 0 ]; then
   exit 2
 fi
 mapfile -t regions < <(printf '%s\n' "$@" | sed '/^$/d' | sort -u)
-keys=(infraharvest-sandbox infraharvest-sandbox-run)
+keys=(arkwarden-import-sandbox arkwarden-import-sandbox-run)
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT
 
@@ -335,7 +335,7 @@ for round in 1 2 3 4 5; do
   roles=$(aws iam list-roles --query "Roles[?starts_with(RoleName, 'ih-sbx-')].RoleName" --output text) || failed=true
   for role in $(tr '\t' '\n' <<< "$roles" | sed '/^$/d;/^None$/d'); do
     tags=$(aws iam list-role-tags --role-name "$role" \
-      --query "Tags[?Key=='infraharvest-sandbox' || Key=='infraharvest-sandbox-run'].Key" --output text) || failed=true
+      --query "Tags[?Key=='arkwarden-import-sandbox' || Key=='arkwarden-import-sandbox-run'].Key" --output text) || failed=true
     if [ -n "$tags" ] && [ "$tags" != None ]; then
       left+=("global AWS::IAM::Role $role")
     fi

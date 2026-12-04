@@ -51,7 +51,7 @@ type evidenceRun struct {
 	err     error
 }
 
-// signEvidence runs evidence.sh with a fake infraharvest and a fake cosign
+// signEvidence runs evidence.sh with a fake arkwarden-import and a fake cosign
 // in a directory with a report, with env added to the job's variables.
 func signEvidence(t *testing.T, bundle string, env map[string]string) evidenceRun {
 	t.Helper()
@@ -76,7 +76,7 @@ func signEvidence(t *testing.T, bundle string, env map[string]string) evidenceRu
 	}
 	write(filepath.Join(reports, "report.json"), `{"report":1}`+"\n")
 	write(filepath.Join(reports, "report.md"), "# Report\n")
-	write(filepath.Join(work, "bin", "infraharvest"), fakeBinary)
+	write(filepath.Join(work, "bin", "arkwarden-import"), fakeBinary)
 	write(filepath.Join(work, "bin", "cosign"), fakeCosign)
 	script, err := filepath.Abs("evidence.sh")
 	if err != nil {
@@ -90,7 +90,7 @@ func signEvidence(t *testing.T, bundle string, env map[string]string) evidenceRu
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + work,
 		"GITHUB_OUTPUT=" + githubOutput,
-		"BINARY=" + filepath.Join(work, "bin", "infraharvest"),
+		"BINARY=" + filepath.Join(work, "bin", "arkwarden-import"),
 		"COSIGN=" + filepath.Join(work, "bin", "cosign"),
 		"OUT=out",
 		"ACTIONS_ID_TOKEN_REQUEST_URL=https://token.example",
@@ -216,7 +216,7 @@ func TestEvidenceManifestNamesTheRunAndEveryOtherFile(t *testing.T) {
 	if err := dec.Decode(&m); err != nil {
 		t.Fatalf("manifest.json: %v\n%s", err, raw)
 	}
-	if m.Schema != "infraweaver/evidence-manifest/v1" || m.Kind != "import" {
+	if m.Schema != "arkwarden/evidence-manifest/v1" || m.Kind != "import" {
 		t.Errorf("schema %q, kind %q", m.Schema, m.Kind)
 	}
 	if m.Repository != "acme/platform" || m.WorkflowRunID != evidenceWorkflowRun || m.Commit != evidenceCommit {
@@ -336,7 +336,7 @@ func writeEvidence(t *testing.T, dir string) {
 		listed = append(listed, manifestFile{Name: f.name, Role: f.role, Bytes: int64(len(f.content))})
 	}
 	manifest, err := json.Marshal(manifestDoc{
-		Schema: "infraweaver/evidence-manifest/v1", Kind: "import", Repository: "acme/platform", RunID: runID,
+		Schema: "arkwarden/evidence-manifest/v1", Kind: "import", Repository: "acme/platform", RunID: runID,
 		WorkflowRunID: evidenceWorkflowRun, Commit: evidenceCommit, CreatedAt: "2026-11-28T10:05:00Z", Files: listed,
 	})
 	if err != nil {
@@ -582,7 +582,7 @@ func TestEvidenceUploadRefusalNeverFailsAnOptionalOrRequiredStep(t *testing.T) {
 			cp := newControlPlane(t)
 			cp.queue(evidencePath, status)
 			cp.reasons[evidencePath] = "signature_invalid"
-			res := uploadEvidence(t, cp, map[string]string{"INFRAHARVEST_UPLOAD_MAX_WAIT": "0"})
+			res := uploadEvidence(t, cp, map[string]string{"ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT": "0"})
 			if res.err != nil {
 				t.Fatalf("status %d failed the step: %v\n%s", status, res.err, res.output)
 			}

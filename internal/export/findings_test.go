@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 const findingsDir = "aws/123456789012/eu-west-2"
@@ -67,7 +67,7 @@ func TestFindingsOfAnImport(t *testing.T) {
 		if e.Time != fixedNow().UnixMilli() {
 			t.Errorf("%s: time %d", e.FindingInfo.Title, e.Time)
 		}
-		if e.Metadata.Version != "1.9.0" || e.Metadata.CorrelationUID != doc.RunID || e.Metadata.Product.Name != "infraharvest" || e.Metadata.Product.Version != "v0.1.0" {
+		if e.Metadata.Version != "1.9.0" || e.Metadata.CorrelationUID != doc.RunID || e.Metadata.Product.Name != "arkwarden-import" || e.Metadata.Product.Version != "v0.1.0" {
 			t.Errorf("%s: metadata: %+v", e.FindingInfo.Title, e.Metadata)
 		}
 		if e.Cloud == nil || e.Cloud.Provider != "AWS" || e.Cloud.Account == nil || e.Cloud.Account.UID != "123456789012" || e.Cloud.Region != "eu-west-2" {

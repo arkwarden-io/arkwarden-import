@@ -16,7 +16,7 @@ import (
 
 // inventoryDir is where discover saves what it listed, in the output
 // directory (see importer.CheckpointDir and importer.inventoryPath).
-var inventoryDir = filepath.Join(".infraharvest", "inventory")
+var inventoryDir = filepath.Join(".arkwarden-import", "inventory")
 
 // inventoryListFile is the file of the inventory directory that names the
 // inventories the last discover run saved (importer.InventoryListFile, which

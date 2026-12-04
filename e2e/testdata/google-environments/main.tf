@@ -19,7 +19,7 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 
   add_terraform_attribution_label = false
@@ -51,7 +51,7 @@ locals {
 resource "google_storage_bucket" "orders" {
   for_each = local.environments
 
-  name                        = "infraharvest-e2e-${each.value.token}-orders"
+  name                        = "arkwarden-import-e2e-${each.value.token}-orders"
   location                    = "US"
   storage_class               = each.value.class
   uniform_bucket_level_access = true
@@ -71,7 +71,7 @@ resource "google_storage_bucket" "orders" {
 resource "google_pubsub_topic" "events" {
   count = var.events ? 1 : 0
 
-  name   = "infraharvest-e2e-dev-events"
+  name   = "arkwarden-import-e2e-dev-events"
   labels = var.events_env == "" ? {} : { env = var.events_env }
 }
 
@@ -84,7 +84,7 @@ variable "reports" {
 resource "google_storage_bucket" "reports" {
   count = var.reports ? 1 : 0
 
-  name                        = "infraharvest-e2e-prd-reports"
+  name                        = "arkwarden-import-e2e-prd-reports"
   location                    = "US"
   storage_class               = "NEARLINE"
   uniform_bucket_level_access = true

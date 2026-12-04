@@ -39,7 +39,7 @@ func (p *Provider) Scope(ctx context.Context) (account, region string, err error
 // PartialTypes names the types a region's listing can leave out while
 // they exist: an Aurora global cluster is listed in the region of its
 // primary cluster only (see RDSLister.listGlobalClusters), which a
-// failover moves; and with INFRAHARVEST_SQS_PREFIX set, the queues are
+// failover moves; and with ARKWARDEN_IMPORT_SQS_PREFIX set, the queues are
 // listed by that prefix only (see SqsLister.List).
 func (Provider) PartialTypes() []string {
 	types := []string{"aws_rds_global_cluster"}
@@ -49,7 +49,7 @@ func (Provider) PartialTypes() []string {
 	return types
 }
 
-// TerraformEnv gives Terraform the credentials infraharvest lists with, as
+// TerraformEnv gives Terraform the credentials arkwarden-import lists with, as
 // resolved from --profile or the environment: an SSO session's, or a
 // role's assumed with an MFA code, which Terraform couldn't resolve
 // without asking. They are the base credentials: with --assume-role, the

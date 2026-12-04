@@ -2,12 +2,12 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Installs infraharvest from a GitHub release, for example in a cloud shell:
+# Installs arkwarden-import from a GitHub release, for example in a cloud shell:
 #
-#   curl -fsSL https://raw.githubusercontent.com/IgnatG/infraharvest/main/install.sh | INFRAHARVEST_CLOUD=aws sh
+#   curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws sh
 #
 # A release has one build per cloud, each with only that cloud's SDK, so the
-# script needs to be told which one to install. The command is infraharvest
+# script needs to be told which one to install. The command is arkwarden-import
 # in all of them.
 #
 # It checks that this repository's release workflow signed the release's
@@ -15,23 +15,23 @@
 # cosign (https://docs.sigstore.dev/cosign/system_config/installation/)
 # unless told to skip the signature. Settings, from the environment:
 #
-#   INFRAHARVEST_CLOUD        the cloud to install: aws, azure or google (required)
-#   INFRAHARVEST_VERSION      release to install, such as v0.1.0 (default: latest)
-#   INFRAHARVEST_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
-#   INFRAHARVEST_SKIP_SIGNATURE=1  don't verify the signature: check only the
+#   ARKWARDEN_IMPORT_CLOUD        the cloud to install: aws, azure or google (required)
+#   ARKWARDEN_IMPORT_VERSION      release to install, such as v0.1.0 (default: latest)
+#   ARKWARDEN_IMPORT_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
+#   ARKWARDEN_IMPORT_SKIP_SIGNATURE=1  don't verify the signature: check only the
 #                             checksum, which comes from the same place as the
 #                             archive, so it proves nothing about who built it
-#   INFRAHARVEST_REQUIRE_SIGNATURE=1  the default; wins over SKIP_SIGNATURE
+#   ARKWARDEN_IMPORT_REQUIRE_SIGNATURE=1  the default; wins over SKIP_SIGNATURE
 #   GITHUB_TOKEN              token for the GitHub API and downloads, if needed
-#   INFRAHARVEST_BASE_URL     where the release files are (for testing)
+#   ARKWARDEN_IMPORT_BASE_URL     where the release files are (for testing)
 #
 # Everything runs from main, called on the last line: a download that
 # `curl | sh` cuts short runs nothing, rather than part of the script.
 
 set -eu
 
-repo="IgnatG/infraharvest"
-install_dir="${INFRAHARVEST_INSTALL_DIR:-$HOME/.local/bin}"
+repo="arkwarden-io/arkwarden-import"
+install_dir="${ARKWARDEN_IMPORT_INSTALL_DIR:-$HOME/.local/bin}"
 
 fail() {
   echo "install.sh: $*" >&2
@@ -66,11 +66,11 @@ fetch() {
 }
 
 main() {
-  cloud="${INFRAHARVEST_CLOUD:-}"
+  cloud="${ARKWARDEN_IMPORT_CLOUD:-}"
   case "$cloud" in
     aws | azure | google) ;;
-    "") fail "set INFRAHARVEST_CLOUD to the cloud to install: aws, azure or google (a release has one build per cloud), for example: curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | INFRAHARVEST_CLOUD=aws sh" ;;
-    *) fail "INFRAHARVEST_CLOUD is '$cloud'; it must be aws, azure or google" ;;
+    "") fail "set ARKWARDEN_IMPORT_CLOUD to the cloud to install: aws, azure or google (a release has one build per cloud), for example: curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws sh" ;;
+    *) fail "ARKWARDEN_IMPORT_CLOUD is '$cloud'; it must be aws, azure or google" ;;
   esac
 
   case "$(uname -s)" in
@@ -87,12 +87,12 @@ main() {
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
 
-  version="${INFRAHARVEST_VERSION:-}"
+  version="${ARKWARDEN_IMPORT_VERSION:-}"
   if [ -z "$version" ]; then
     # GitHub's latest release is the newest that isn't a prerelease: a
     # repository with only prereleases, or none yet, has no latest release
     # and the API answers 404, which fetch reports as a failure.
-    no_latest="no release found: GitHub's latest release leaves out prereleases, and there may be none yet (or the API refused the request: see any error above, and set GITHUB_TOKEN if it is a rate limit). Set INFRAHARVEST_VERSION=vX.Y.Z to install a given release, prereleases included"
+    no_latest="no release found: GitHub's latest release leaves out prereleases, and there may be none yet (or the API refused the request: see any error above, and set GITHUB_TOKEN if it is a rate limit). Set ARKWARDEN_IMPORT_VERSION=vX.Y.Z to install a given release, prereleases included"
     fetch "https://api.github.com/repos/$repo/releases/latest" "$tmp/latest.json" || fail "$no_latest"
     version=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$tmp/latest.json" | head -n 1)
     [ -n "$version" ] || fail "$no_latest"
@@ -102,16 +102,16 @@ main() {
     *) version="v$version" ;;
   esac
   number="${version#v}"
-  base="${INFRAHARVEST_BASE_URL:-https://github.com/$repo/releases/download/$version}"
-  archive="infraharvest_${number}_${cloud}_${os}_${arch}.tar.gz"
-  sums="infraharvest_${number}_SHA256SUMS"
+  base="${ARKWARDEN_IMPORT_BASE_URL:-https://github.com/$repo/releases/download/$version}"
+  archive="arkwarden-import_${number}_${cloud}_${os}_${arch}.tar.gz"
+  sums="arkwarden-import_${number}_SHA256SUMS"
 
-  echo "Installing infraharvest $version for $cloud ($os/$arch) into $install_dir"
+  echo "Installing arkwarden-import $version for $cloud ($os/$arch) into $install_dir"
   fetch "$base/$archive" "$tmp/$archive"
   fetch "$base/$sums" "$tmp/$sums"
 
-  if [ "${INFRAHARVEST_SKIP_SIGNATURE:-}" = 1 ] && [ "${INFRAHARVEST_REQUIRE_SIGNATURE:-}" != 1 ]; then
-    echo "INFRAHARVEST_SKIP_SIGNATURE=1: not verifying the release's signature, checking the checksum only." >&2
+  if [ "${ARKWARDEN_IMPORT_SKIP_SIGNATURE:-}" = 1 ] && [ "${ARKWARDEN_IMPORT_REQUIRE_SIGNATURE:-}" != 1 ]; then
+    echo "ARKWARDEN_IMPORT_SKIP_SIGNATURE=1: not verifying the release's signature, checking the checksum only." >&2
   elif command -v cosign > /dev/null 2>&1; then
     fetch "$base/$sums.sigstore.json" "$tmp/$sums.sigstore.json"
     # The commit the release's tag names. The release workflow runs from
@@ -136,7 +136,7 @@ main() {
     fi
     echo "Verified the release's signature."
   else
-    fail "cosign isn't installed, so the release's signature can't be verified: not installing. Install cosign (https://docs.sigstore.dev/cosign/system_config/installation/), or set INFRAHARVEST_SKIP_SIGNATURE=1 to check only the checksum"
+    fail "cosign isn't installed, so the release's signature can't be verified: not installing. Install cosign (https://docs.sigstore.dev/cosign/system_config/installation/), or set ARKWARDEN_IMPORT_SKIP_SIGNATURE=1 to check only the checksum"
   fi
 
   expected=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/$sums")
@@ -148,14 +148,14 @@ main() {
   fi
   [ "$actual" = "$expected" ] || fail "$archive doesn't match its checksum: not installing"
 
-  tar -xzf "$tmp/$archive" -C "$tmp" infraharvest
+  tar -xzf "$tmp/$archive" -C "$tmp" arkwarden-import
   mkdir -p "$install_dir"
-  mv "$tmp/infraharvest" "$install_dir/infraharvest"
-  chmod 755 "$install_dir/infraharvest"
-  echo "Installed $("$install_dir/infraharvest" version)."
+  mv "$tmp/arkwarden-import" "$install_dir/arkwarden-import"
+  chmod 755 "$install_dir/arkwarden-import"
+  echo "Installed $("$install_dir/arkwarden-import" version)."
   case ":$PATH:" in
     *":$install_dir:"*) ;;
-    *) echo "Add $install_dir to your PATH to run infraharvest." ;;
+    *) echo "Add $install_dir to your PATH to run arkwarden-import." ;;
   esac
 }
 

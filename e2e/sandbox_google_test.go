@@ -26,13 +26,13 @@ import (
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/option"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/providers/google"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // sandboxGoogleRegion is where testdata/sandbox/google creates its
@@ -123,7 +123,7 @@ var sandboxGoogleNewTypes = []string{
 // selection leaves out what Google created for the estate's function, and
 // that no file of the import holds the Cloud SQL user's password.
 // Applied, the global root must take a label added out of band, and the
-// label its resources share changed, through infraharvest drift (see
+// label its resources share changed, through arkwarden-import drift (see
 // checkGoogleDrift). It destroys the estate when
 // it is done. The sandbox-google workflow runs it, after approval; see
 // e2e/README.md.
@@ -576,7 +576,7 @@ func (s *googleSandbox) importGoogle(ctx context.Context, t *testing.T) string {
 		"--allow-partial",
 	})
 	if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import google: %v", err)
+		t.Fatalf("arkwarden-import import google: %v", err)
 	}
 	return logged.String()
 }
@@ -972,8 +972,8 @@ func checkGoogleSecrets(t *testing.T, out string, created []*tfjson.StateResourc
 // account, as checkApplied does; gives the topic another value of its
 // project label, which the code sets through the provider's
 // default_labels, and every labelled resource of the root another value
-// of the sweep's infraharvest-sandbox label, as the fixture service
-// account; and runs infraharvest drift on the root, as the read-only one
+// of the sweep's arkwarden-import-sandbox label, as the fixture service
+// account; and runs arkwarden-import drift on the root, as the read-only one
 // (see checkSharedDrift). A label the code doesn't set at all would be
 // absorbed: the google provider manages only the labels the code sets.
 // Drift must report the project label as kept and the sweep's label,
@@ -1002,14 +1002,14 @@ func (s *googleSandbox) checkGoogleDrift(ctx context.Context, t *testing.T, esta
 	checkSharedDrift(t, drift, sharedDrift{
 		args:            []string{"--root", filepath.ToSlash(rel)},
 		dir:             rel,
-		sharedAttribute: "labels.infraharvest-sandbox", sharedBefore: s.engineName, sharedAfter: googleDriftShared,
-		sharedNew: `infraharvest-sandbox"?\s*=\s*"` + googleDriftShared + `"`, sharedOld: `infraharvest-sandbox"?\s*=\s*"` + regexp.QuoteMeta(s.engineName) + `"`,
-		ownType: "google_pubsub_topic", ownAttribute: "labels.project", ownBefore: "infraharvest-sandbox", ownAfter: "reported",
+		sharedAttribute: "labels.arkwarden-import-sandbox", sharedBefore: s.engineName, sharedAfter: googleDriftShared,
+		sharedNew: `arkwarden-import-sandbox"?\s*=\s*"` + googleDriftShared + `"`, sharedOld: `arkwarden-import-sandbox"?\s*=\s*"` + regexp.QuoteMeta(s.engineName) + `"`,
+		ownType: "google_pubsub_topic", ownAttribute: "labels.project", ownBefore: "arkwarden-import-sandbox", ownAfter: "reported",
 		ownNew: `project\s*=\s*"reported"`,
 	})
 	checkPlanClean(t, rel+": drift accepted", planRoot(ctx, t, applied, s.execPath, s.plugins))
 }
 
 // googleDriftShared is the value checkGoogleDrift gives the sweep's
-// infraharvest-sandbox label.
+// arkwarden-import-sandbox label.
 const googleDriftShared = "drifted"

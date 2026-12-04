@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
 
 // Document is what one state holds that tools which read infrastructure
@@ -167,7 +167,7 @@ func ParseFrom(in io.Reader, where string) (Document, error) {
 }
 
 // lenientString, lenientStrings, lenientInt and lenientBool read a value of
-// a state that infraharvest has always left alone, such as a resource's
+// a state that arkwarden-import has always left alone, such as a resource's
 // provider: one of the wrong type is left empty rather than failing the
 // whole state, as it would never have.
 type lenientString string
@@ -605,7 +605,7 @@ type limitedState struct {
 type stateTooLarge struct{}
 
 func (*stateTooLarge) Error() string {
-	return fmt.Sprintf("state is larger than %d MiB, the most infraharvest reads", stateSizeLimit>>20)
+	return fmt.Sprintf("state is larger than %d MiB, the most arkwarden-import reads", stateSizeLimit>>20)
 }
 
 func (l *limitedState) Read(p []byte) (int, error) {

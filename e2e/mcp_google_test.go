@@ -14,9 +14,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // TestGoogleMCP drives the MCP server's discover and import tools on the
@@ -53,7 +53,7 @@ func TestGoogleMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscription := selectionEntry(t, f, "google_pubsub_subscription", "infraharvest-e2e-worker")
+	subscription := selectionEntry(t, f, "google_pubsub_subscription", "arkwarden-import-e2e-worker")
 	f.Resources[subscription].Include = false
 	if err := f.Save(selectionFile); err != nil {
 		t.Fatal(err)

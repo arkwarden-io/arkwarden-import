@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"runtime/pprof"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // Service is one service of a provider as a Discoverer: it makes the

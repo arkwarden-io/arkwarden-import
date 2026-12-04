@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/secretdetect/parity"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect/parity"
 )
 
 func TestKeyWords(t *testing.T) {

@@ -21,7 +21,7 @@ provider "aws" {
 }
 
 resource "aws_iam_role" "app" {
-  name = "infraharvest-e2e-module-moves-app"
+  name = "arkwarden-import-e2e-module-moves-app"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -46,7 +46,7 @@ resource "aws_iam_role_policy" "app" {
 }
 
 resource "aws_iam_role" "worker" {
-  name = "infraharvest-e2e-module-moves-worker"
+  name = "arkwarden-import-e2e-module-moves-worker"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

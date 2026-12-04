@@ -1,5 +1,5 @@
 # The role's deny on data reads: it covers the data-plane reads that
-# ReadOnlyAccess grants, and none of the configuration reads infraharvest
+# ReadOnlyAccess grants, and none of the configuration reads arkwarden-import
 # and the generated roots' plans need. Planned against a mock provider, so
 # it needs no AWS account.
 

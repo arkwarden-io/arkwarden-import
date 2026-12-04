@@ -17,7 +17,7 @@ variable "region" {
 variable "github_repository" {
   description = "The repository whose sandbox environment signs in as the service accounts, as owner/name, for the gh commands the outputs print."
   type        = string
-  default     = "IgnatG/infraharvest"
+  default     = "arkwarden-io/arkwarden-import"
 }
 
 variable "github_repository_id" {
@@ -35,19 +35,19 @@ variable "github_repository_owner_id" {
 variable "github_subject" {
   description = "The subject of the GitHub OIDC tokens the service accounts trust: the sandbox environment's jobs. The repository uses immutable subjects, with the owner's and the repository's IDs."
   type        = string
-  default     = "repo:IgnatG@6107088/infraharvest@1420684118:environment:sandbox"
+  default     = "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox"
 }
 
 variable "github_cleanup_subject" {
   description = "The subject of the GitHub OIDC tokens the fixture service account also trusts: the sandbox-cleanup environment's jobs, the scheduled clean-up (sandbox-leftovers.yml), which deploys from main alone and needs no approval. The read-only service account doesn't trust it."
   type        = string
-  default     = "repo:IgnatG@6107088/infraharvest@1420684118:environment:sandbox-cleanup"
+  default     = "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup"
 }
 
 variable "pool_id" {
   description = "The workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
   type        = string
-  default     = "infraharvest-github"
+  default     = "arkwarden-import-github"
 }
 
 variable "slot" {
@@ -62,7 +62,7 @@ variable "slot" {
 }
 
 variable "first_readonly_service_account" {
-  description = "With slot = \"second\": the email of the first project's infraharvest-ci-readonly, its bootstrap's readonly_service_account output. It gets what permissions/google grants on this project too, for the environments estate's first import, which reads both projects with one sign-in."
+  description = "With slot = \"second\": the email of the first project's arkwarden-import-ci-readonly, its bootstrap's readonly_service_account output. It gets what permissions/google grants on this project too, for the environments estate's first import, which reads both projects with one sign-in."
   type        = string
   default     = ""
 
@@ -78,60 +78,60 @@ variable "deny_data_reads" {
   default     = true
 }
 
-variable "terragram_enabled" {
-  description = "Whether Terragram's own sandbox workflow may sign in to this project: its workload identity pool and provider, and the terragram-ci-sandbox service account that applies and destroys its Google Cloud plans (terragram.tf). Off unless set."
+variable "diagram_enabled" {
+  description = "Whether Arkwarden Diagram's own sandbox workflow may sign in to this project: its workload identity pool and provider, and the arkwarden-diagram-ci-sandbox service account that applies and destroys its Google Cloud plans (diagram.tf). Off unless set."
   type        = bool
   default     = false
 }
 
-variable "terragram_repository" {
-  description = "The Terragram repository, as owner/name, for the provider's description and the gh commands the terragram_gh_commands output prints."
+variable "diagram_repository" {
+  description = "The Arkwarden Diagram repository, as owner/name, for the provider's description and the gh commands the diagram_gh_commands output prints."
   type        = string
   default     = "arkwarden-io/arkwarden-diagram"
 }
 
-variable "terragram_repository_id" {
-  description = "The Terragram repository's immutable numeric ID, which its workload identity provider requires: unlike its name, no other repository can take it."
+variable "diagram_repository_id" {
+  description = "The Arkwarden Diagram repository's immutable numeric ID, which its workload identity provider requires: unlike its name, no other repository can take it."
   type        = string
-  default     = "1467399821"
+  default     = "1483229977"
 
   validation {
-    condition     = can(regex("^[0-9]+$", var.terragram_repository_id))
+    condition     = can(regex("^[0-9]+$", var.diagram_repository_id))
     error_message = "Use the repository's numeric ID."
   }
 }
 
-variable "terragram_repository_owner_id" {
-  description = "The immutable numeric ID of the Terragram repository's owner, which its workload identity provider requires."
+variable "diagram_repository_owner_id" {
+  description = "The immutable numeric ID of the Arkwarden Diagram repository's owner, which its workload identity provider requires."
   type        = string
-  default     = "308051725"
+  default     = "364751523"
 
   validation {
-    condition     = can(regex("^[0-9]+$", var.terragram_repository_owner_id))
+    condition     = can(regex("^[0-9]+$", var.diagram_repository_owner_id))
     error_message = "Use the owner's numeric ID."
   }
 }
 
-variable "terragram_environment" {
-  description = "The environment of the Terragram repository whose jobs may sign in: the one that requires its reviewers' approval."
+variable "diagram_environment" {
+  description = "The environment of the Arkwarden Diagram repository whose jobs may sign in: the one that requires its reviewers' approval."
   type        = string
   default     = "sandbox"
 }
 
-variable "terragram_workflow" {
-  description = "The path of the Terragram workflow file whose jobs may sign in, which its provider also requires."
+variable "diagram_workflow" {
+  description = "The path of the Arkwarden Diagram workflow file whose jobs may sign in, which its provider also requires."
   type        = string
   default     = ".github/workflows/sandbox-google.yml"
 }
 
-variable "terragram_workflow_branch" {
-  description = "The ref the Terragram workflow file must be run from, as its tokens' job_workflow_ref names it: only the file on this branch gets in, so a branch's own copy of the workflow can't sign in."
+variable "diagram_workflow_branch" {
+  description = "The ref the Arkwarden Diagram workflow file must be run from, as its tokens' job_workflow_ref names it: only the file on this branch gets in, so a branch's own copy of the workflow can't sign in."
   type        = string
   default     = "refs/heads/main"
 }
 
-variable "terragram_pool_id" {
-  description = "The Terragram workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
+variable "diagram_pool_id" {
+  description = "The Arkwarden Diagram workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
   type        = string
-  default     = "terragram-github"
+  default     = "arkwarden-diagram-github"
 }

@@ -18,11 +18,11 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // azureMetadataHostEnv names the metadata host of floci-az, an Azure
@@ -31,7 +31,7 @@ const azureMetadataHostEnv = "E2E_AZURE_METADATA_HOST"
 
 // azureResourceGroup is the resource group testdata/azure creates its
 // resources in.
-const azureResourceGroup = "infraharvest-e2e"
+const azureResourceGroup = "arkwarden-import-e2e"
 
 // azureServices are the services testdata/azure covers.
 var azureServices = []string{"managed_identity", "network_interface", "network_security_group", "public_ip", "resource_group", "subnet", "virtual_network"}
@@ -169,7 +169,7 @@ func azureScope() []string {
 	return []string{"--resource-group=" + azureResourceGroup, "--services=" + strings.Join(azureServices, ",")}
 }
 
-// importAzure runs infraharvest import azure with e's engine on what
+// importAzure runs arkwarden-import import azure with e's engine on what
 // azureScope says, and args, into out, or a new directory if out is "",
 // and returns the directory.
 func importAzure(t *testing.T, e azureEstate, out string, args ...string) string {
@@ -188,12 +188,12 @@ func importAzure(t *testing.T, e azureEstate, out string, args ...string) string
 		"--allow-partial",
 	}, azureScope()...), args...))
 	if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest import azure %v: %v", args, err)
+		t.Fatalf("arkwarden-import import azure %v: %v", args, err)
 	}
 	return out
 }
 
-// discoverAzure runs infraharvest discover azure on what azureScope says
+// discoverAzure runs arkwarden-import discover azure on what azureScope says
 // into out, where it saves its inventory, and returns the selection file
 // it writes.
 func discoverAzure(t *testing.T, e azureEstate, out string) string {
@@ -204,7 +204,7 @@ func discoverAzure(t *testing.T, e azureEstate, out string) string {
 	// The tags, which only Resource Graph reads, fail (see
 	// azureEmulatorFailure).
 	if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-		t.Fatalf("infraharvest discover azure: %v", err)
+		t.Fatalf("arkwarden-import discover azure: %v", err)
 	}
 	return path
 }
@@ -220,7 +220,7 @@ func azureEmulatorFailure(failure string) bool {
 // module call, merged with the identity's own tag.
 func checkAzureTags(t *testing.T, dir string) {
 	t.Helper()
-	if locals := strings.Join(strings.Fields(readFile(t, filepath.Join(dir, rootfile.LocalsFileName))), " "); !strings.Contains(locals, `env = "test"`) || !strings.Contains(locals, `project = "infraharvest-e2e"`) {
+	if locals := strings.Join(strings.Fields(readFile(t, filepath.Join(dir, rootfile.LocalsFileName))), " "); !strings.Contains(locals, `env = "test"`) || !strings.Contains(locals, `project = "arkwarden-import-e2e"`) {
 		t.Errorf("%s doesn't have the shared tags:\n%s", rootfile.LocalsFileName, locals)
 	}
 	generated := configuration(t, dir)

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // optionsPolicy is a policy, as a user would write one, that every SQS
@@ -94,7 +94,7 @@ func TestAWSOptionsPolicy(t *testing.T) {
 
 	printed, _, err := optionsRun(e.ctx, t, "verify", "--engine="+e.engineName, "--terraform-path="+e.execPath, "--policy="+policies, "--format=json", out)
 	if err != nil {
-		t.Fatalf("infraharvest verify --policy: %v\n%s", err, printed)
+		t.Fatalf("arkwarden-import verify --policy: %v\n%s", err, printed)
 	}
 	// One object per root.
 	var verified []struct {

@@ -17,10 +17,10 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // azureEnvironmentSubscriptions are the subscriptions
@@ -43,7 +43,7 @@ environments:
 
 // azureEnvironmentsRoot is the merged root of testdata/azure-environments,
 // relative to the output directory.
-const azureEnvironmentsRoot = "azure/infraharvest-e2e-envs"
+const azureEnvironmentsRoot = "azure/arkwarden-import-e2e-envs"
 
 // TestAzureEnvironments imports testdata/azure-environments, a resource
 // group of dev's subscription and one of prod's, each with a network
@@ -56,7 +56,7 @@ const azureEnvironmentsRoot = "azure/infraharvest-e2e-envs"
 //
 // The merged root then goes through the chain TestAWSEnvironments takes.
 // Each environment applies it into its workspace. From a fresh checkout
-// of the output, without .infraharvest and with the import blocks
+// of the output, without .arkwarden-import and with the import blocks
 // deleted, --incremental with --managed-state on the workspaces adds the
 // api group prod gets since into the merged root, as prod's, and nothing
 // else; each environment plans in its workspace with no changes, prod
@@ -106,7 +106,7 @@ func TestAzureEnvironments(t *testing.T) {
 			"--engine=" + engineName,
 			"--terraform-path=" + execPath,
 			"--subscriptions=" + azureEnvironmentSubscriptions["dev"] + "," + azureEnvironmentSubscriptions["prod"],
-			"--resource-group=infraharvest-e2e-envs",
+			"--resource-group=arkwarden-import-e2e-envs",
 			"--services=network_security_group,resource_group",
 			"--out=" + out,
 			"--all",
@@ -115,7 +115,7 @@ func TestAzureEnvironments(t *testing.T) {
 			"--allow-partial",
 		}, more...))
 		if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
-			t.Fatalf("infraharvest import azure %v: %v", more, err)
+			t.Fatalf("arkwarden-import import azure %v: %v", more, err)
 		}
 	}
 	// Each environment plans, applies and checks drift with its own
@@ -146,7 +146,7 @@ func TestAzureEnvironments(t *testing.T) {
 		}
 	}
 
-	// A fresh checkout of the output has no .infraharvest, which its
+	// A fresh checkout of the output has no .arkwarden-import, which its
 	// .gitignore leaves out, and, applied, a team deletes imports.tf and
 	// each environment's imports.tfvars. prod gets an api group:
 	// --incremental, with --managed-state reading each environment's
@@ -154,7 +154,7 @@ func TestAzureEnvironments(t *testing.T) {
 	// group into it as prod's, and nothing else.
 	had := resourceAddresses(t, dir)
 	for _, path := range []string{
-		filepath.Join(out, ".infraharvest"),
+		filepath.Join(out, ".arkwarden-import"),
 		filepath.Join(dir, "imports.tf"),
 		filepath.Join(dir, "vars", "dev", "imports.tfvars"),
 		filepath.Join(dir, "vars", "prod", "imports.tfvars"),

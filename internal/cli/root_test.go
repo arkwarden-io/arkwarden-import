@@ -12,8 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // The MCP server checks tool calls at the same time, each through a tree
@@ -50,7 +50,7 @@ func TestRootsBuiltConcurrently(t *testing.T) {
 			if err := cmd.Execute(); err != nil {
 				t.Errorf("version: %v", err)
 			}
-			if want := "infraharvest " + version.Version + "\n"; stdout.String() != want {
+			if want := "arkwarden-import " + version.Version + "\n"; stdout.String() != want {
 				t.Errorf("version printed %q, want %q", stdout.String(), want)
 			}
 		})

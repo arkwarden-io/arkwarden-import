@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/IgnatG/infraharvest/main/internal/catalogue/schema.json",
-  "title": "infraharvest catalogue file",
-  "description": "What infraharvest knows about some of a Terraform provider's resource types. See docs/catalogue.md.",
+  "$id": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/internal/catalogue/schema.json",
+  "title": "arkwarden-import catalogue file",
+  "description": "What arkwarden-import knows about some of a Terraform provider's resource types. See docs/catalogue.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["provider", "types"],
@@ -13,7 +13,7 @@
       "pattern": "^[a-z][a-z0-9_]*$"
     },
     "service": {
-      "description": "The infraharvest service that lists the file's types, unless an entry names another.",
+      "description": "The arkwarden-import service that lists the file's types, unless an entry names another.",
       "$ref": "#/$defs/name"
     },
     "types": {
@@ -51,7 +51,7 @@
       "additionalProperties": false,
       "properties": {
         "service": {
-          "description": "The infraharvest service that lists the type.",
+          "description": "The arkwarden-import service that lists the type.",
           "$ref": "#/$defs/name"
         },
         "import_id": {

@@ -15,8 +15,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/engine/fold"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/fold"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // foldReport is what fold --json prints, one JSON document: the groups

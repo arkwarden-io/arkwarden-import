@@ -15,16 +15,16 @@ import (
 	"google.golang.org/api/option"
 	htransport "google.golang.org/api/transport/http"
 
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // EndpointEnv names the base URL of a Google Cloud emulator, such as
 // http://localhost:4588 for floci-gcp. When it is set, every Google API
 // call the listers make goes there, without credentials. The end-to-end
 // tests use it; the Terraform provider takes its own custom endpoints.
-const EndpointEnv = "INFRAHARVEST_GOOGLE_ENDPOINT"
+const EndpointEnv = "ARKWARDEN_IMPORT_GOOGLE_ENDPOINT"
 
 // clientOptions are the options of every Google REST API client: a client
 // whose requests to each API go through the limiter of ctx's run (see

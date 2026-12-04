@@ -15,10 +15,10 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
-// Redacted is what a secret value is replaced with in text infraharvest
+// Redacted is what a secret value is replaced with in text arkwarden-import
 // shows or writes.
 const Redacted = "(sensitive value)"
 

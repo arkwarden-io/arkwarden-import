@@ -6,11 +6,11 @@ package importer
 import (
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	awsprovider "github.com/IgnatG/infraharvest/internal/providers/aws"
-	azureprovider "github.com/IgnatG/infraharvest/internal/providers/azure"
-	googleprovider "github.com/IgnatG/infraharvest/internal/providers/google"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	awsprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
+	azureprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
+	googleprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/google"
 )
 
 // TestConfigFile lays out the resources of each provider by its own

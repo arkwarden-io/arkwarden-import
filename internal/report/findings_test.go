@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
 // findingsReport is a report of a root whose scanners found something
@@ -109,7 +109,7 @@ func TestFindingsMarkdownIsBounded(t *testing.T) {
 }
 
 // report.json has the findings, and the report read back from it, as
-// infraharvest report prints it, too.
+// arkwarden-import report prints it, too.
 func TestFindingsInCoverage(t *testing.T) {
 	t.Parallel()
 	r := findingsReport()

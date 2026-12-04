@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // Values that must never reach an export of drift.
@@ -484,7 +484,7 @@ func TestDriftSummaryNeedsDriftJSON(t *testing.T) {
 	}
 	// An older drift.json has no schema field; another one is refused.
 	out := t.TempDir()
-	for schema, ok := range map[string]bool{"": true, report.DriftSchema: true, "infraharvest/drift/v2": false} {
+	for schema, ok := range map[string]bool{"": true, report.DriftSchema: true, "arkwarden-import/drift/v2": false} {
 		content := `{"schema_version": 1, "drift_found": false, "roots": [], "changes": []}`
 		if schema != "" {
 			content = `{"schema": "` + schema + `", "schema_version": 1, "drift_found": false, "roots": [], "changes": []}`
@@ -592,7 +592,7 @@ func TestDriftSummarySchemaIsClosed(t *testing.T) {
 		"other redaction":     func(doc map[string]any) { doc["redaction"].(map[string]any)["addresses"] = "some" },
 		"no redaction":        func(doc map[string]any) { delete(doc, "redaction") },
 		"extra total":         func(doc map[string]any) { doc["totals"].(map[string]any)["x"] = 1 },
-		"other schema":        func(doc map[string]any) { doc["schema"] = "infraharvest/drift-summary/v2" },
+		"other schema":        func(doc map[string]any) { doc["schema"] = "arkwarden-import/drift-summary/v2" },
 		"roots null":          func(doc map[string]any) { doc["roots"] = nil },
 		"no generated_at":     func(doc map[string]any) { delete(doc, "generated_at") },
 		"run ID not a UUID":   func(doc map[string]any) { doc["run_id"] = "x" },

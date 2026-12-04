@@ -10,7 +10,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // interruptContext returns ctx, cancelled on the first interrupt or

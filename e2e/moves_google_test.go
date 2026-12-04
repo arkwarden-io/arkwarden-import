@@ -20,7 +20,7 @@ import (
 // its ID, so no bucket gets another address: moved blocks are the AWS
 // test's.
 func TestGoogleRegenerateMoves(t *testing.T) {
-	googleHandover(t, "infraharvest-e2e-moves").check(t)
+	googleHandover(t, "arkwarden-import-e2e-moves").check(t)
 }
 
 // TestGoogleRegenerateHalfDone imports testdata/google-moves, with
@@ -30,7 +30,7 @@ func TestGoogleRegenerateMoves(t *testing.T) {
 // warns the handover isn't finished (see handover.checkHalfDone). Generated
 // again, the roots then apply in order with no change left.
 func TestGoogleRegenerateHalfDone(t *testing.T) {
-	googleHandover(t, "infraharvest-e2e-half").checkHalfDone(t)
+	googleHandover(t, "arkwarden-import-e2e-half").checkHalfDone(t)
 }
 
 // googleHandover applies testdata/google-moves, its buckets' names

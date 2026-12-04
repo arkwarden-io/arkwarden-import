@@ -24,12 +24,12 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/sentence"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 )
 
 // What changed in the cloud (Change.Kind).
@@ -141,7 +141,7 @@ type Options struct {
 	OutDir string
 	// Backends are the types of the backends Check reads state from,
 	// besides local state: those the clouds keep state in whose
-	// providers infraharvest is built with (see harvest.Profile.Backend).
+	// providers arkwarden-import is built with (see harvest.Profile.Backend).
 	// A root with another backend, such as one whose plans run remotely,
 	// or HCP Terraform, fails with an UnsupportedBackendError.
 	Backends []string

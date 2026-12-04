@@ -12,12 +12,12 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 
   add_terraform_attribution_label = false
 }
 
 resource "google_pubsub_topic" "added" {
-  name = "infraharvest-e2e-added"
+  name = "arkwarden-import-e2e-added"
 }

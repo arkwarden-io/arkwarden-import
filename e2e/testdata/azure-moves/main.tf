@@ -23,7 +23,7 @@ variable "handed_env" {
 }
 
 locals {
-  name     = "infraharvest-e2e-moves"
+  name     = "arkwarden-import-e2e-moves"
   location = "westeurope"
 }
 

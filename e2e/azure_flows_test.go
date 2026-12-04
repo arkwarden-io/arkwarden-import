@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // azureRoot is the root the Azure tests' imports generate, for the
@@ -36,11 +36,11 @@ func TestAzureSelection(t *testing.T) {
 
 	listed := t.TempDir()
 	f := checkDiscovered(t, discoverAzure(t, e, listed), listed, "azurerm", e.state)
-	pulumi := selectionEntry(t, f, "azurerm_network_security_group", "/infraharvest-e2e-pulumi")
+	pulumi := selectionEntry(t, f, "azurerm_network_security_group", "/arkwarden-import-e2e-pulumi")
 	if r := f.Resources[pulumi]; r.Include || !strings.Contains(r.Reason, "Pulumi") {
 		t.Errorf("the group Pulumi manages: include=%v %q, want it left out for its tag", r.Include, r.Reason)
 	}
-	ip := selectionEntry(t, f, "azurerm_public_ip", "/infraharvest-e2e-app")
+	ip := selectionEntry(t, f, "azurerm_public_ip", "/arkwarden-import-e2e-app")
 	f.Resources[pulumi].Include = true
 	f.Resources[ip].Include = false
 	edited := filepath.Join(t.TempDir(), "selection.yaml")
@@ -120,7 +120,7 @@ func TestAzureIncremental(t *testing.T) {
 
 	importAzure(t, e, out, "--all", "--incremental")
 	after := outputFiles(t, out)
-	checkAddedTo(t, out, azureRoot(out), "azurerm_network_security_group", "infraharvest-e2e-added", before, after)
+	checkAddedTo(t, out, azureRoot(out), "azurerm_network_security_group", "arkwarden-import-e2e-added", before, after)
 	coverage := coverageOf(t, out)
 	checkCoverage(t, "--incremental", coverage, azureEmulatorFailure)
 	if !slices.ContainsFunc(coverage.Excluded, func(x report.Excluded) bool { return x.Owner == report.OwnerTerraformRoot }) {

@@ -18,10 +18,10 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // mcpAccounts are the accounts TestAWSMCP creates testdata/aws-mcp in,
@@ -29,7 +29,7 @@ import (
 var mcpAccounts = map[string]string{"dev": "797979797979", "prod": "898989898989"}
 
 // mcpProfile is the profile TestAWSMCP lists dev's account as.
-const mcpProfile = "infraharvest-e2e-mcp"
+const mcpProfile = "arkwarden-import-e2e-mcp"
 
 // TestAWSMCP drives the MCP server's discover, import and report tools,
 // and its drift tool with environments, as an agent does, over a session
@@ -98,7 +98,7 @@ func TestAWSMCP(t *testing.T) {
 		t.Errorf("discover asked the user: %q", asked)
 	}
 	// What it listed is saved under the root, not where the server runs.
-	if _, err := os.Stat(filepath.Join(root, report.DefaultOut, ".infraharvest")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, report.DefaultOut, ".arkwarden-import")); err != nil {
 		t.Errorf("discover saved nothing under the root's %s: %v", report.DefaultOut, err)
 	}
 

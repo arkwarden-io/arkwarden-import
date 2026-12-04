@@ -3,16 +3,16 @@
 
 name: Missing resource type or permission
 description: >-
-  A resource type infraharvest doesn't import, or an access-denied error with
+  A resource type Arkwarden Import doesn't import, or an access-denied error with
   the read-only permissions under permissions/.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: >-
-        `infraharvest services <provider>` lists the services each provider
+        `arkwarden-import services <provider>` lists the services each provider
         has, and the services reference
-        (https://ignatg.github.io/infraharvest/reference/services/) the
+        (https://arkwarden-io.github.io/arkwarden-import/reference/services/) the
         Terraform resource types each one lists. Remove account,
         subscription and project IDs and resource names you don't want
         public.
@@ -21,7 +21,7 @@ body:
     attributes:
       label: What is missing
       options:
-        - A resource type infraharvest doesn't list or import
+        - A resource type Arkwarden Import doesn't list or import
         - Access denied with the read-only permissions
         - A resource type imports with the wrong ID
     validations:
@@ -47,14 +47,14 @@ body:
   - type: input
     id: service
     attributes:
-      label: infraharvest service
+      label: Arkwarden Import service
       description: The service you listed it with (`--services`), if any.
       placeholder: ses
   - type: input
     id: version
     attributes:
-      label: infraharvest version
-      description: What `infraharvest version` prints.
+      label: Arkwarden Import version
+      description: What `arkwarden-import version` prints.
       placeholder: v0.1.0
     validations:
       required: true

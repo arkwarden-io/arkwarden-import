@@ -9,7 +9,7 @@ locals {
 }
 
 resource "google_project_iam_member" "readonly" {
-  # checkov:skip=CKV_GCP_117:roles/viewer is the read-only access infraharvest needs to read resource configuration, granted on purpose
+  # checkov:skip=CKV_GCP_117:roles/viewer is the read-only access arkwarden-import needs to read resource configuration, granted on purpose
   for_each = local.roles
 
   project = var.project_id
@@ -46,8 +46,8 @@ resource "google_storage_bucket_iam_member" "state" {
     for_each = local.state_prefix == "" ? [] : [local.state_prefix]
 
     content {
-      title       = "infraharvest-drift-state"
-      description = "infraharvest drift: the roots' state under ${condition.value}/ alone."
+      title       = "arkwarden-import-drift-state"
+      description = "arkwarden-import drift: the roots' state under ${condition.value}/ alone."
       expression  = "resource.type == \"storage.googleapis.com/Bucket\" || resource.name.startsWith(\"projects/_/buckets/${var.state_bucket}/objects/${condition.value}/\")"
     }
   }
@@ -77,11 +77,11 @@ resource "google_iam_deny_policy" "data_reads" {
   count = var.deny_data_reads ? 1 : 0
 
   parent       = urlencode("cloudresourcemanager.googleapis.com/projects/${var.project_id}")
-  name         = "infraharvest-drift-deny-data-reads"
-  display_name = "infraharvest drift: no data reads"
+  name         = "arkwarden-import-drift-deny-data-reads"
+  display_name = "arkwarden-import drift: no data reads"
 
   rules {
-    description = "Deny infraharvest drift's member the data reads roles/viewer allows, but for the state's objects."
+    description = "Deny arkwarden-import drift's member the data reads roles/viewer allows, but for the state's objects."
 
     deny_rule {
       denied_principals  = [local.denied_principal]

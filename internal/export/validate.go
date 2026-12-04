@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"github.com/IgnatG/infraharvest/schemas"
+	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
 // schemaFile is the file of a document's schema, in the schemas package.

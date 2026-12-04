@@ -15,19 +15,19 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/managed"
-	awsprovider "github.com/IgnatG/infraharvest/internal/providers/aws"
-	s3store "github.com/IgnatG/infraharvest/pkg/tfstate/stores/s3"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	awsprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
+	s3store "github.com/arkwarden-io/arkwarden-import/pkg/tfstate/stores/s3"
 )
 
 // DefaultAssumeRole is the role --accounts and --organization assume in
 // each account, where {account} stands for the account's ID.
-const DefaultAssumeRole = "arn:aws:iam::{account}:role/infraharvest-readonly"
+const DefaultAssumeRole = "arn:aws:iam::{account}:role/arkwarden-import-readonly"
 
 func init() {
 	define(definition{
@@ -142,7 +142,7 @@ func awsFlags(flags *pflag.FlagSet, options *importer.Options) (checker, planner
 	flags.BoolVar(&s.organization, "organization", false, "import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names")
 	flags.StringVar(&s.assumeRole, "assume-role", DefaultAssumeRole, "role to assume in each account of --accounts or --organization; {account} stands for the account ID. Without them, a role ARN assumes that role")
 	flags.StringVar(&s.externalID, "external-id", "", "external ID to assume each role with, as a role's trust policy may require (sts:ExternalId); the generated roots' provider blocks assume the role with it too")
-	flags.StringVar(&s.sessionName, "role-session-name", "", "session name to assume each role with, as CloudTrail shows it (default \"infraharvest\" for the listing, and Terraform's own for the generated roots' plans)")
+	flags.StringVar(&s.sessionName, "role-session-name", "", "session name to assume each role with, as CloudTrail shows it (default \"arkwarden-import\" for the listing, and Terraform's own for the generated roots' plans)")
 	flags.BoolVar(&s.resourceExplorer, "resource-explorer", false, "don't list the services that AWS Resource Explorer's index shows have nothing in a region (needs an index and a default view; the index can miss resources created in the last hours, see "+DocsURL+"aws/#resource-explorer)")
 	flags.StringArrayVar(&s.stacks, "cfn-stack", nil, "import the resources of this CloudFormation stack, and of the stacks nested in it, and nothing else, by name or stack ID (ARN; a deleted stack's for 90 days); repeat for other stacks. The report says whether each stack can be deleted once its resources are in Terraform, and writes a copy of its template with Retain added (see "+DocsURL+"aws/#migrating-a-cloudformation-stack)")
 	flags.StringArrayVar(&s.ignore, "cfn-ignore", nil, "with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see "+DocsURL+"aws/#custom-resources)")

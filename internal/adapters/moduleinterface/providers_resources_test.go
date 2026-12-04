@@ -14,7 +14,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 )
 
 // readFixture reads the interface of the module in testdata/<name>, packed

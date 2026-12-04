@@ -6,7 +6,7 @@ package google
 import (
 	"net/http"
 
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // What only the tests use.

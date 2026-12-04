@@ -5,7 +5,7 @@
 # The sandbox-aws workflow's last resort, the round trip's last step after
 # the estate's destroy, whatever happened, and the first step of the
 # scheduled clean-up (sandbox-leftovers.yml): finds what is still tagged
-# infraharvest-sandbox-run=$RUN_ID and deletes it, in the order its
+# arkwarden-import-sandbox-run=$RUN_ID and deletes it, in the order its
 # dependencies allow, without final snapshots:
 #
 #   1. Route 53 hosted zones, with their records, and CloudFront
@@ -52,7 +52,7 @@
 # finds its resource gone is done, and says nothing. It prints names and
 # ARNs only.
 #
-# With SWEEP_TAG_KEY=infraharvest-sandbox and RUN_ID=<engine>, it sweeps by
+# With SWEEP_TAG_KEY=arkwarden-import-sandbox and RUN_ID=<engine>, it sweeps by
 # the estate tag instead, every engine's: what an estate applied with no
 # run_id carries no run tag, and only that finds it (the scheduled
 # clean-up, sandbox-leftovers.yml). What a tagged ARN of a kind this
@@ -94,11 +94,11 @@
 # Not -e: one failed call mustn't stop the sweep of the rest.
 set -uo pipefail
 
-key=${SWEEP_TAG_KEY:-infraharvest-sandbox-run}
+key=${SWEEP_TAG_KEY:-arkwarden-import-sandbox-run}
 case "$key" in
-  infraharvest-sandbox-run | infraharvest-sandbox) ;;
+  arkwarden-import-sandbox-run | arkwarden-import-sandbox) ;;
   *)
-    echo "SWEEP_TAG_KEY must be infraharvest-sandbox-run or infraharvest-sandbox" >&2
+    echo "SWEEP_TAG_KEY must be arkwarden-import-sandbox-run or arkwarden-import-sandbox" >&2
     exit 2
     ;;
 esac

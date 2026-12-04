@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package schemas holds the JSON Schemas of the documents infraharvest
+// Package schemas holds the JSON Schemas of the documents arkwarden-import
 // export writes, so that a hosted control plane can validate what it
 // receives, and those of the files drift writes and reads.
 package schemas

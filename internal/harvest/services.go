@@ -168,7 +168,7 @@ type SettingsTaker[S any] interface {
 func ListerFor[S any](command, name string, newLister func(name string) Lister, settings S) (Lister, error) {
 	lister := newLister(name)
 	if lister == nil {
-		return nil, fmt.Errorf("not a service of %s; \"infraharvest services %s\" lists them", command, command)
+		return nil, fmt.Errorf("not a service of %s; \"arkwarden-import services %s\" lists them", command, command)
 	}
 	if l, ok := lister.(SettingsTaker[S]); ok {
 		l.SetSettings(settings)

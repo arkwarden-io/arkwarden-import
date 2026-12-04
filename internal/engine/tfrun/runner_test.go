@@ -104,11 +104,11 @@ func TestFreshEnvTerraformAsksBeforeEachPlan(t *testing.T) {
 // Terraform's environment has the process's, with what the provider adds
 // on top, and the plugin cache.
 func TestTerraformEnviron(t *testing.T) {
-	t.Setenv("INFRAHARVEST_TEST_INHERITED", "kept")
+	t.Setenv("ARKWARDEN_IMPORT_TEST_INHERITED", "kept")
 	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDOLD")
 	env := terraformEnviron("plugins", map[string]string{"AWS_ACCESS_KEY_ID": "AKIDNEW"})
-	if env["INFRAHARVEST_TEST_INHERITED"] != "kept" || env["AWS_ACCESS_KEY_ID"] != "AKIDNEW" || env["TF_PLUGIN_CACHE_DIR"] != "plugins" {
-		t.Errorf("environment: inherited %q, key %q, cache %q", env["INFRAHARVEST_TEST_INHERITED"], env["AWS_ACCESS_KEY_ID"], env["TF_PLUGIN_CACHE_DIR"])
+	if env["ARKWARDEN_IMPORT_TEST_INHERITED"] != "kept" || env["AWS_ACCESS_KEY_ID"] != "AKIDNEW" || env["TF_PLUGIN_CACHE_DIR"] != "plugins" {
+		t.Errorf("environment: inherited %q, key %q, cache %q", env["ARKWARDEN_IMPORT_TEST_INHERITED"], env["AWS_ACCESS_KEY_ID"], env["TF_PLUGIN_CACHE_DIR"])
 	}
 }
 

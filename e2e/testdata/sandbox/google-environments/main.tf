@@ -61,7 +61,7 @@ variable "prod_owner" {
   default     = "team-b"
 }
 
-# Without the goog-terraform-provisioned label, which tells infraharvest
+# Without the goog-terraform-provisioned label, which tells arkwarden-import
 # another state owns a resource: the import is what is tested.
 provider "google" {
   alias       = "dev"
@@ -83,7 +83,7 @@ locals {
   # Everything a run creates is named after the prefix and carries the
   # labels, so a sweep finds what a run left.
   name   = "ih-sbx-${var.suffix}"
-  labels = { project = "infraharvest-sandbox", infraharvest-sandbox = var.suffix }
+  labels = { project = "arkwarden-import-sandbox", arkwarden-import-sandbox = var.suffix }
 }
 
 resource "google_pubsub_topic" "dev" {

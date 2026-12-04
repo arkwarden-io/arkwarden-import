@@ -20,13 +20,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // TestAWSManagedStateS3 checks --managed-state with an s3:// URL, which
-// infraharvest reads (as the S3 backend keeps it) but never writes: the
+// arkwarden-import reads (as the S3 backend keeps it) but never writes: the
 // test creates a bucket in the emulator and puts the state of one of two
 // queues in it, as the s3 backend would. Discover must find the object in
 // the bucket and leave that queue out as already managed, and the other in.
@@ -126,7 +126,7 @@ func discoverQueues(ctx context.Context, t *testing.T, source string) *selection
 	root := cli.NewCmdRoot()
 	root.SetArgs([]string{"discover", "aws", "--regions=us-east-1", "--services=sqs", "--selection=" + path, "--managed-state=" + source})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest discover --managed-state=%s: %v", source, err)
+		t.Fatalf("arkwarden-import discover --managed-state=%s: %v", source, err)
 	}
 	f, err := selection.Load(path)
 	if err != nil {

@@ -61,6 +61,6 @@ locals {
 }
 
 resource "aws_iam_role" "readonly" {
-  name               = "infraharvest-readonly"
+  name               = "arkwarden-import-readonly"
   assume_role_policy = local.trust_caller
 }

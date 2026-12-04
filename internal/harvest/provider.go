@@ -5,7 +5,7 @@ package harvest
 
 import "context"
 
-// Provider is a cloud provider that infraharvest can list resources from:
+// Provider is a cloud provider that arkwarden-import can list resources from:
 // AWS, Azure or Google Cloud. The importer drives it through these methods
 // and reads what sets it apart from the others in its Profile; optional
 // extras are the ProviderWith* interfaces, which callers detect with a

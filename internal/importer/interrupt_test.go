@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // interruptedBy returns a context a signal cancelled, as the command

@@ -13,7 +13,7 @@ import (
 
 // azureMovesResourceGroup is the resource group testdata/azure-moves
 // creates its resources in, which no other test lists.
-const azureMovesResourceGroup = "infraharvest-e2e-moves"
+const azureMovesResourceGroup = "arkwarden-import-e2e-moves"
 
 // TestAzureRegenerateMoves imports testdata/azure-moves, three network
 // security groups, one root per environment (--env-tags=env), and applies

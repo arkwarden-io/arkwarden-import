@@ -1,8 +1,8 @@
 # Stability
 
-What a program that drives infraharvest, such as a script, a CI job or a wrapper library, may rely on, and what keeps each promise true. Everything else, such as the wording of logs and of the text output, the order of lines in it and the files under `.infraharvest/`, may change in any release.
+What a program that drives Arkwarden Import, such as a script, a CI job or a wrapper library, may rely on, and what keeps each promise true. Everything else, such as the wording of logs and of the text output, the order of lines in it and the files under `.arkwarden-import/`, may change in any release.
 
-infraharvest is at version 0.x: the promises below hold within a minor release, and a change that breaks one raises the minor version and is called out in the release notes. From 0.1.0 the exit codes below are fixed.
+Arkwarden Import is at version 0.x: the promises below hold within a minor release, and a change that breaks one raises the minor version and is called out in the release notes. From 0.1.0 the exit codes below are fixed.
 
 | Surface | Promise | Enforced by |
 |---|---|---|
@@ -10,7 +10,7 @@ infraharvest is at version 0.x: the promises below hold within a minor release, 
 | [Exit codes](#exit-codes) | 0, 1, 2, 3, 4, 5, 130 and 143 mean what the table says | this page, [Output](../output.md#exit-codes) and the code's tests |
 | [stdout and stderr](#stdout-and-stderr) | stdout carries a command's output and nothing else; logs go to stderr | a test of the source |
 | [JSON documents](#json-documents) | Versioned, with a JSON Schema for each, which only gains keys within a version | the schemas and their tests |
-| [The version contract](#the-version-contract) | `infraharvest version --format json` says which contract the binary speaks | tested |
+| [The version contract](#the-version-contract) | `arkwarden-import version --format json` says which contract the binary speaks | tested |
 
 ## Commands and flags
 
@@ -42,13 +42,13 @@ Code 1 has these meanings, by command, and drift never exits with it:
 
 ## stdout and stderr
 
-stdout holds what a command outputs: its text output, or its JSON with `--format json`, and nothing else. The logs, at any level (`--verbose` makes them more detailed), and the progress lines go to stderr. A program can read stdout as data, and show or keep stderr. `infraharvest mcp` is the same: its protocol runs over stdout, and its logs go to stderr.
+stdout holds what a command outputs: its text output, or its JSON with `--format json`, and nothing else. The logs, at any level (`--verbose` makes them more detailed), and the progress lines go to stderr. A program can read stdout as data, and show or keep stderr. `arkwarden-import mcp` is the same: its protocol runs over stdout, and its logs go to stderr.
 
 A test reads the source for anything that prints to stdout other than through a command's own writer.
 
 ## JSON documents
 
-Each JSON document infraharvest writes or prints has a version, in `schema_version` or in `schema` (for example `infraharvest/drift/v1`), and a JSON Schema (2020-12), published in the repository under [`schemas/`](https://github.com/IgnatG/infraharvest/tree/main/schemas) and as assets of each release.
+Each JSON document Arkwarden Import writes or prints has a version, in `schema_version` or in `schema` (for example `arkwarden-import/drift/v1`), and a JSON Schema (2020-12), published in the repository under [`schemas/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/schemas) and as assets of each release.
 
 | Document | Where | Schema |
 |---|---|---|
@@ -57,7 +57,7 @@ Each JSON document infraharvest writes or prints has a version, in `schema_versi
 | The verify results | `_reports/verify.json`, `verify --format json` | `verify-v1.schema.json` |
 | The drift report | `_reports/drift.json`, `drift --format json` | `drift-v1.schema.json` |
 | The drift decisions file | the decisions file (`drift.yaml` by default), YAML read as JSON | `drift-decisions-v1.schema.json` |
-| The exports | `infraharvest export --schema <name>` | `inventory`, `run`, `gate`, `graph`, `drift-summary`, `ocsf-inventory` and `ocsf-findings`, each `<name>-v1.schema.json` (see [Export](../export.md)) |
+| The exports | `arkwarden-import export --schema <name>` | `inventory`, `run`, `gate`, `graph`, `drift-summary`, `ocsf-inventory` and `ocsf-findings`, each `<name>-v1.schema.json` (see [Export](../export.md)) |
 | The version | `version --format json` | the contract below |
 
 The discover summary (`discover --format json`) has a `schema_version` and keys a golden test keeps, but no schema file yet. The verify results are an array, one entry for each root checked, so they have no `schema_version`: their version is the name of the schema file.
@@ -69,7 +69,7 @@ A version only gains: within it, keys are added and never removed, renamed or gi
 ## The version contract
 
 ```
-$ infraharvest version --format json
+$ arkwarden-import version --format json
 {
   "version": "v0.1.0",
   "cloud": ["aws"],
@@ -84,10 +84,10 @@ $ infraharvest version --format json
 
 | Key | Meaning |
 |---|---|
-| `version` | The release, as `infraharvest version` prints it |
+| `version` | The release, as `arkwarden-import version` prints it |
 | `cloud` | The clouds this binary has, by the name of their command (`aws`, `azure`, `google`): one for a release build |
-| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest release of each infraharvest is tested with |
+| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest release of each Arkwarden Import is tested with |
 | `contract` | The version of the contract on this page: the commands and flags, the exit codes, the JSON documents. It is 1 until a change breaks a program that relies on them, which raises it by one. A change that only adds, such as a new flag or key, keeps it |
 | `commit` | The commit the binary was built from, or `unknown` for a build that records none |
 
-A program that drives infraharvest checks `contract` first, and refuses a binary whose contract it doesn't know. `infraharvest version` without `--format` prints one line, `infraharvest <version>`, as before.
+A program that drives Arkwarden Import checks `contract` first, and refuses a binary whose contract it doesn't know. `arkwarden-import version` without `--format` prints one line, `arkwarden-import <version>`, as before.

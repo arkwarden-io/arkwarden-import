@@ -18,7 +18,7 @@ import (
 // A registry is a value of its own: a run has the one it uses, so that two
 // runs in a process, or a library that adds or replaces modules, never see
 // each other's. Builtin returns
-// one with the curated modules infraharvest ships. For and Providers
+// one with the curated modules arkwarden-import ships. For and Providers
 // return copies, so that changing them leaves the registry as it is.
 // A registry is not safe for concurrent changes: a run reads it alone.
 type Registry struct {
@@ -40,7 +40,7 @@ func NewRegistry() *Registry {
 	return &Registry{byFamily: map[string][]Adapter{}}
 }
 
-// Builtin returns a registry with the curated modules infraharvest ships,
+// Builtin returns a registry with the curated modules arkwarden-import ships,
 // each call its own: changing one registry leaves the others, and the
 // built-in definitions, as they are.
 func Builtin() *Registry {

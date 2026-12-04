@@ -9,18 +9,18 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // versionInfo is what version --format json prints. Its keys are part of
 // the command-line contract (see version.Contract): a program that drives
-// infraharvest reads Contract to tell whether it speaks this binary's
+// arkwarden-import reads Contract to tell whether it speaks this binary's
 // commands and outputs.
 type versionInfo struct {
-	// Version is infraharvest's version, such as v0.1.0.
+	// Version is arkwarden-import's version, such as v0.1.0.
 	Version string `json:"version"`
 	// Cloud lists the clouds this build has, by the name of their
 	// command: one for a release build, which has a cloud each.
@@ -34,7 +34,7 @@ type versionInfo struct {
 	Commit string `json:"commit"`
 }
 
-// engineSupport is the releases of an engine infraharvest works with.
+// engineSupport is the releases of an engine arkwarden-import works with.
 type engineSupport struct {
 	// Minimum is the oldest release it runs.
 	Minimum string `json:"minimum"`
@@ -64,15 +64,15 @@ func newVersionCmd() *cobra.Command {
 	var format string
 	cmd := &cobra.Command{
 		Use:   "version",
-		Short: "Print which version of infraharvest this is",
-		Long: "Print which version of infraharvest this is. --format json prints it as JSON\n" +
+		Short: "Print which version of arkwarden-import this is",
+		Long: "Print which version of arkwarden-import this is. --format json prints it as JSON\n" +
 			"with the clouds this build has, the Terraform and OpenTofu releases it works\n" +
 			"with, the commit it was built from and the version of its command-line\n" +
-			"contract, which programs that drive infraharvest check.",
+			"contract, which programs that drive arkwarden-import check.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			switch format {
 			case importer.FormatText:
-				fmt.Fprintln(cmd.OutOrStdout(), "infraharvest "+version.Version)
+				fmt.Fprintln(cmd.OutOrStdout(), "arkwarden-import "+version.Version)
 			case importer.FormatJSON:
 				content, err := json.MarshalIndent(currentVersionInfo(), "", "  ")
 				if err != nil {

@@ -3,7 +3,7 @@
 
 package run
 
-import "github.com/IgnatG/infraharvest/internal/logging"
+import "github.com/arkwarden-io/arkwarden-import/internal/logging"
 
 // LargeRootResources is how many resources a root may have before the
 // engine warns that its plans will be slow: Terraform plans and refreshes

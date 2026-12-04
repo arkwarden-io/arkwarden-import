@@ -22,8 +22,8 @@ func TestGitignoreChangedRules(t *testing.T) {
 		ignored bool
 	}{
 		{"infrastructure/aws/main.tf", true},
-		{"internal/infraharvest/fixture.go", false},
-		{"infraharvest.go", false},
+		{"internal/arkwarden-import/fixture.go", false},
+		{"arkwarden-import.go", false},
 		{"site/index.html", true},
 		{"docs/site/example.md", false},
 		{"site.md", false},

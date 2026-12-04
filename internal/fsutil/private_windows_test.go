@@ -118,7 +118,7 @@ func accessList(t *testing.T, path string) (protected bool, sids []string) {
 // MkdirPrivate gives a directory it creates the private access list.
 func TestMkdirPrivateSetsAProtectedAccessList(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "out", ".infraharvest")
+	dir := filepath.Join(t.TempDir(), "out", ".arkwarden-import")
 	if err := MkdirPrivate(dir); err != nil {
 		t.Fatal(err)
 	}

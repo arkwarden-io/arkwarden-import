@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 func runVersion(t *testing.T, args ...string) (string, error) {
@@ -31,7 +31,7 @@ func TestVersionTextIsUnchanged(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := "infraharvest " + version.Version + "\n"; out != want {
+		if want := "arkwarden-import " + version.Version + "\n"; out != want {
 			t.Errorf("version %v printed %q, want %q", args, out, want)
 		}
 	}

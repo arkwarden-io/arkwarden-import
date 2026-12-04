@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 )
 
 func TestInstalledModule(t *testing.T) {
@@ -101,7 +101,7 @@ func TestForOtherProvider(t *testing.T) {
 		{"example.com/platform/network/google", "aws", true},
 		{"platform/network/azurerm", "aws", true},
 		{"example.com/platform/network/google//modules/subnets", "google-beta", false},
-		{"example.com/platform/network/azure", "aws", false}, // not a provider infraharvest imports
+		{"example.com/platform/network/azure", "aws", false}, // not a provider arkwarden-import imports
 		{"git::https://example.com/modules.git//google?ref=v1.0.0", "aws", false},
 		{"./modules/google", "aws", false},
 	} {

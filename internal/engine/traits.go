@@ -3,7 +3,7 @@
 
 package engine
 
-import "github.com/IgnatG/infraharvest/internal/engine/run"
+import "github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 
 // What the provider's resources and the values that identify them are like,
 // and which tool a tag says manages a resource (see run.Traits).

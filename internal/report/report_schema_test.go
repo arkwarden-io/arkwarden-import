@@ -16,9 +16,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
-	"github.com/IgnatG/infraharvest/schemas"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
 // schemaOf returns the schema in the file of the schemas package.
@@ -60,7 +60,7 @@ func fullReport() *Report {
 	}
 	r := &Report{
 		Manifest: Manifest{
-			Tool:     Component{Name: "infraharvest", Version: "v0.1.0"},
+			Tool:     Component{Name: "arkwarden-import", Version: "v0.1.0"},
 			Engine:   Component{Name: "terraform", Version: "1.17.0"},
 			Provider: Provider{Source: "registry.terraform.io/hashicorp/aws", Constraint: "~> 6.67", Version: "6.67.0", HeldBack: "terraform-aws-modules/vpc 6.0.0"},
 			Modules:  []ModuleVersion{{Source: "terraform-aws-modules/vpc/aws", Version: "6.0.0", Latest: "6.1.0"}},

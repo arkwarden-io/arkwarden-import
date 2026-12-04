@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue/schemameta"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue/schemameta"
 )
 
 type enum string

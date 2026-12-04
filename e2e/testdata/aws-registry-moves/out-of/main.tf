@@ -20,11 +20,11 @@ module "assets" {
   version = "5.18.0"
 
   create_bucket = false
-  bucket        = "infraharvest-e2e-registry-moves"
+  bucket        = "arkwarden-import-e2e-registry-moves"
 }
 
 resource "aws_s3_bucket" "assets" {
-  bucket = "infraharvest-e2e-registry-moves-assets"
+  bucket = "arkwarden-import-e2e-registry-moves-assets"
 }
 
 moved {

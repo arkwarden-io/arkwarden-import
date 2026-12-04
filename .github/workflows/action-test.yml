@@ -97,7 +97,7 @@ jobs:
       - name: Wait for free disk space
         run: .github/scripts/free-disk-space.sh wait
       - name: Build
-        run: go build -tags minimal,aws -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,aws -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -105,12 +105,12 @@ jobs:
       - name: Start Floci and create a queue
         run: |
           docker compose -f e2e/compose.yaml up -d --wait
-          aws sqs create-queue --queue-name infraharvest-action
+          aws sqs create-queue --queue-name arkwarden-import-action
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
           provider: aws
           services: sqs
@@ -118,8 +118,8 @@ jobs:
           out: ${{ runner.temp }}/out
       - name: Check the output
         env:
-          EXIT_CODE: ${{ steps.infraharvest.outputs.exit-code }}
-          REPORT: ${{ steps.infraharvest.outputs.report }}
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
+          REPORT: ${{ steps.arkwarden-import.outputs.report }}
         run: |
           test "$EXIT_CODE" = 0
           test -f "$REPORT"
@@ -139,9 +139,9 @@ jobs:
             "$GITHUB_WORKSPACE"/.github/scripts/retry.sh "$ENGINE" -chdir="$root" init -input=false
             "$ENGINE" -chdir="$root" apply -input=false -auto-approve
           done
-          url=$(aws sqs get-queue-url --queue-name infraharvest-action --query QueueUrl --output text)
+          url=$(aws sqs get-queue-url --queue-name arkwarden-import-action --query QueueUrl --output text)
           aws sqs tag-queue --queue-url "$url" --tags Drift=console
-      # A scheduled run on a fresh checkout: the roots are there, infraharvest's
+      # A scheduled run on a fresh checkout: the roots are there, arkwarden-import's
       # checkpoints (gitignored) are not, and a queue is new. Drift is checked
       # first, and only reported: the code stays as it is, and the decisions
       # file is written outside out, where the repository keeps it.
@@ -155,14 +155,14 @@ jobs:
             -not -name imports.tf -not -name data.tf -not -name variables.tf -not -name locals.tf \
             -exec cp --parents {} "$RUNNER_TEMP/before" \;
           test -n "$(find "$RUNNER_TEMP/before" -name '*.tf')"
-          rm -rf "$RUNNER_TEMP/out/.infraharvest"
+          rm -rf "$RUNNER_TEMP/out/.arkwarden-import"
           mkdir -p "$RUNNER_TEMP/decisions"
-          aws sqs create-queue --queue-name infraharvest-action-new
+          aws sqs create-queue --queue-name arkwarden-import-action-new
       - name: Run the action again
         id: again
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
           provider: aws
           services: sqs
@@ -201,8 +201,8 @@ jobs:
             fi
           done < <(find . -name '*.tf' -not -path '*/.terraform/*' \
             -not -name imports.tf -not -name data.tf -not -name variables.tf -not -name locals.tf)
-          grep -q "infraharvest-action-new" <<< "$added"
-          ! grep -q '"infraharvest-action"' <<< "$added"
+          grep -q "arkwarden-import-action-new" <<< "$added"
+          ! grep -q '"arkwarden-import-action"' <<< "$added"
       # Review the decisions file as a person would: accept the change.
       - name: Decide to accept the drift
         run: |
@@ -211,7 +211,7 @@ jobs:
         id: accept
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
           import: "false"
           out: ${{ runner.temp }}/out
@@ -233,7 +233,7 @@ jobs:
           jq -e '[.changes[] | select(.attribute == "tags.Drift" and .outcome == "written")] | length == 1' "$RUNNER_TEMP/out/_reports/drift.json"
           grep -rq --include='*.tf' -E 'Drift += +"console"' "$RUNNER_TEMP/out"
       # The steady state: the roots applied with what the runs added, their
-      # import blocks deleted, and infraharvest's checkpoints not checked
+      # import blocks deleted, and arkwarden-import's checkpoints not checked
       # out. Only their state, kept outside them, says what they have: a
       # scheduled run finds it through managed-state, and adds only what is
       # new.
@@ -244,19 +244,19 @@ jobs:
             "$ENGINE" -chdir="$(dirname "$file")" apply -input=false -auto-approve
             rm "$file"
           done
-          rm -rf "$RUNNER_TEMP/out/.infraharvest" "$RUNNER_TEMP/before"
+          rm -rf "$RUNNER_TEMP/out/.arkwarden-import" "$RUNNER_TEMP/before"
           mkdir "$RUNNER_TEMP/before"
           cd "$RUNNER_TEMP/out"
           find . -name '*.tf' -not -path '*/.terraform/*' \
             -not -name imports.tf -not -name data.tf -not -name variables.tf -not -name locals.tf \
             -exec cp --parents {} "$RUNNER_TEMP/before" \;
           echo "states=$(find "$RUNNER_TEMP/state" -name '*.tfstate' | sort | paste -sd, -)" >> "$GITHUB_OUTPUT"
-          aws sqs create-queue --queue-name infraharvest-action-managed
+          aws sqs create-queue --queue-name arkwarden-import-action-managed
       - name: Run the action on the applied roots
         id: managed
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
           provider: aws
           services: sqs
@@ -280,13 +280,13 @@ jobs:
             fi
           done < <(find . -name '*.tf' -not -path '*/.terraform/*' \
             -not -name imports.tf -not -name data.tf -not -name variables.tf -not -name locals.tf)
-          grep -q "infraharvest-action-managed" <<< "$added"
+          grep -q "arkwarden-import-action-managed" <<< "$added"
           # The state has the others: none is added again.
-          if grep -q -E '"infraharvest-action(-new)?"' <<< "$added"; then exit 1; fi
+          if grep -q -E '"arkwarden-import-action(-new)?"' <<< "$added"; then exit 1; fi
           # The new import blocks import the new queue alone.
           imports=$(find . -name imports.tf -not -path '*/.terraform/*' -exec cat {} +)
           test "$(grep -c '^import {' <<< "$imports")" = 1
-          grep -q "infraharvest-action-managed" <<< "$imports"
+          grep -q "arkwarden-import-action-managed" <<< "$imports"
       - name: Floci logs
         if: failure()
         run: docker compose -f e2e/compose.yaml logs
@@ -318,7 +318,7 @@ jobs:
       - name: Wait for free disk space
         run: .github/scripts/free-disk-space.sh wait
       - name: Build
-        run: go build -tags minimal,aws -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,aws -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -342,10 +342,10 @@ jobs:
           resources: []
           EOF
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -357,11 +357,11 @@ jobs:
               --report-tags=team
       - name: Check what the rules chose
         env:
-          EXIT_CODE: ${{ steps.infraharvest.outputs.exit-code }}
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
         run: |
           test "$EXIT_CODE" = 0
           args=()
-          while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/infraharvest-import-args"
+          while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/arkwarden-import-import-args"
           want=(import aws "--out=$RUNNER_TEMP/out" --format=json --services=sqs --regions=us-east-1 --incremental "--selection=$RUNNER_TEMP/my selection.yaml" --list-parallel=2 --report-tags=team)
           if [[ "${args[*]@Q}" != "${want[*]@Q}" ]]; then
             echo "::error::import arguments: got ${args[*]@Q}, want ${want[*]@Q}"
@@ -380,7 +380,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -403,7 +403,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -425,7 +425,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           import: "false"
           verify: "true"
@@ -444,7 +444,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -493,7 +493,7 @@ jobs:
       - name: Wait for free disk space
         run: .github/scripts/free-disk-space.sh wait
       - name: Build
-        run: go build -tags minimal,aws -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,aws -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -507,9 +507,9 @@ jobs:
           # the emulator lets the job's own account assume.
           trust='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::000000000000:root"},"Action":"sts:AssumeRole"}]}'
           for account in "$DEV" "$PROD"; do
-            AWS_ACCESS_KEY_ID=$account aws iam create-role --role-name infraharvest-readonly --assume-role-policy-document "$trust"
+            AWS_ACCESS_KEY_ID=$account aws iam create-role --role-name arkwarden-import-readonly --assume-role-policy-document "$trust"
           done
-          cat > "$RUNNER_TEMP/infraharvest.yaml" << EOF
+          cat > "$RUNNER_TEMP/arkwarden-import.yaml" << EOF
           version: 1
           providers:
             aws:
@@ -522,18 +522,18 @@ jobs:
               tokens: [prd]
           EOF
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
-          config: ${{ runner.temp }}/infraharvest.yaml
+          config: ${{ runner.temp }}/arkwarden-import.yaml
           out: ${{ runner.temp }}/out
       - name: Check the roots merged, and apply each environment
         env:
-          EXIT_CODE: ${{ steps.infraharvest.outputs.exit-code }}
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
         run: |
           test "$EXIT_CODE" = 0
           root="$RUNNER_TEMP/out/aws/us-east-1"
@@ -558,7 +558,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
           out: ${{ runner.temp }}/out
           drift: report
@@ -568,7 +568,7 @@ jobs:
           DRIFT_EXIT_CODE: ${{ steps.refused.outputs.drift-exit-code }}
         run: |
           test "$OUTCOME" = failure
-          # infraharvest refused it before checking anything.
+          # arkwarden-import refused it before checking anything.
           test "$DRIFT_EXIT_CODE" = 2
           test ! -e "$RUNNER_TEMP/out/_reports/drift.json"
       # An environment name the configuration file couldn't have, such as
@@ -579,7 +579,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
           out: ${{ runner.temp }}/out
           drift: report
@@ -598,7 +598,7 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ env.DEV }}
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
           out: ${{ runner.temp }}/out
           drift: report
@@ -621,7 +621,7 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ env.PROD }}
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
           out: ${{ runner.temp }}/out
           drift: report
@@ -667,7 +667,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build
-        run: go build -tags minimal,azure -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,azure -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -692,21 +692,21 @@ jobs:
           cp e2e/testdata/azure/main.tf "$RUNNER_TEMP/seed/"
           "$GITHUB_WORKSPACE"/.github/scripts/retry.sh terraform -chdir="$RUNNER_TEMP/seed" init -input=false
           terraform -chdir="$RUNNER_TEMP/seed" apply -input=false -auto-approve
-          printf 'version: 1\nproviders:\n  azure:\n    resource-group: infraharvest-e2e\n' > "$RUNNER_TEMP/infraharvest.yaml"
+          printf 'version: 1\nproviders:\n  azure:\n    resource-group: arkwarden-import-e2e\n' > "$RUNNER_TEMP/arkwarden-import.yaml"
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: azure
           services: managed_identity,network_interface,network_security_group,public_ip,resource_group,subnet,virtual_network
-          config: ${{ runner.temp }}/infraharvest.yaml
+          config: ${{ runner.temp }}/arkwarden-import.yaml
           allow-partial: "true"
           out: ${{ runner.temp }}/out
       - name: Check the output
         env:
-          EXIT_CODE: ${{ steps.infraharvest.outputs.exit-code }}
-          REPORT: ${{ steps.infraharvest.outputs.report }}
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
+          REPORT: ${{ steps.arkwarden-import.outputs.report }}
         run: |
           [[ "$EXIT_CODE" == 0 || "$EXIT_CODE" == 3 ]]
           test -f "$REPORT"
@@ -725,15 +725,15 @@ jobs:
   # Asset Inventory, which floci-gcp lacks: as the e2e tests do (see
   # assetSearch in e2e/google_test.go), a stand-in answers its search with
   # the two resources and passes every other request on to floci-gcp. The
-  # listers reach it through INFRAHARVEST_GOOGLE_ENDPOINT, the Terraform
+  # listers reach it through ARKWARDEN_IMPORT_GOOGLE_ENDPOINT, the Terraform
   # provider floci-gcp through its custom endpoints.
   google:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      INFRAHARVEST_GOOGLE_ENDPOINT: http://localhost:4589
-      GOOGLE_CLOUD_PROJECT: infraharvest-e2e
+      ARKWARDEN_IMPORT_GOOGLE_ENDPOINT: http://localhost:4589
+      GOOGLE_CLOUD_PROJECT: arkwarden-import-e2e
       GOOGLE_OAUTH_ACCESS_TOKEN: e2e-placeholder
       GOOGLE_COMPUTE_CUSTOM_ENDPOINT: http://localhost:4588/compute/v1/
       GOOGLE_STORAGE_CUSTOM_ENDPOINT: http://localhost:4588/storage/v1/
@@ -752,7 +752,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build
-        run: go build -tags minimal,google -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,google -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -775,11 +775,11 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/assets.json" << 'EOF'
           [
-            {"assetType": "storage.googleapis.com/Bucket", "name": "//storage.googleapis.com/infraharvest-e2e-assets",
-             "displayName": "infraharvest-e2e-assets", "location": "us", "labels": {"team": "web", "env": "prod"},
+            {"assetType": "storage.googleapis.com/Bucket", "name": "//storage.googleapis.com/arkwarden-import-e2e-assets",
+             "displayName": "arkwarden-import-e2e-assets", "location": "us", "labels": {"team": "web", "env": "prod"},
              "project": "projects/123456789012"},
-            {"assetType": "pubsub.googleapis.com/Topic", "name": "//pubsub.googleapis.com/projects/infraharvest-e2e/topics/infraharvest-e2e-events",
-             "displayName": "infraharvest-e2e-events", "location": "global", "project": "projects/123456789012"}
+            {"assetType": "pubsub.googleapis.com/Topic", "name": "//pubsub.googleapis.com/projects/arkwarden-import-e2e/topics/arkwarden-import-e2e-events",
+             "displayName": "arkwarden-import-e2e-events", "location": "global", "project": "projects/123456789012"}
           ]
           EOF
           cat > "$RUNNER_TEMP/asset-search.py" << 'EOF'
@@ -791,7 +791,7 @@ jobs:
           from urllib.parse import parse_qs, unquote, urlsplit
 
           EMULATOR = "http://localhost:4588"
-          SCOPE = "/v1/projects/infraharvest-e2e:searchAllResources"
+          SCOPE = "/v1/projects/arkwarden-import-e2e:searchAllResources"
           with open(sys.argv[1], encoding="utf-8") as f:
               RESULTS = json.load(f)
 
@@ -841,23 +841,23 @@ jobs:
           for _ in $(seq 30); do curl -s -o /dev/null http://localhost:4589/ && exit 0; sleep 1; done
           echo "the stand-in didn't start"; exit 1
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: google
           services: cloud_asset
           regions: global
-          args: --projects=infraharvest-e2e
+          args: --projects=arkwarden-import-e2e
           out: ${{ runner.temp }}/out
       - name: Check the output
         env:
-          EXIT_CODE: ${{ steps.infraharvest.outputs.exit-code }}
-          REPORT: ${{ steps.infraharvest.outputs.report }}
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
+          REPORT: ${{ steps.arkwarden-import.outputs.report }}
         run: |
           test "$EXIT_CODE" = 0
           test -f "$REPORT"
-          root="$RUNNER_TEMP/out/google/infraharvest-e2e/global"
+          root="$RUNNER_TEMP/out/google/arkwarden-import-e2e/global"
           test -f "$root/imports.tf"
           grep -q "google_storage_bucket" "$root/imports.tf"
           grep -q "google_pubsub_topic" "$root/imports.tf"
@@ -867,7 +867,7 @@ jobs:
           # its plan with no changes among them, passed.
           coverage="$RUNNER_TEMP/out/_reports/report.json"
           jq -e '.totals.failed == 0 and .totals.left_out == 0 and (.failures // []) == []' "$coverage"
-          jq -e '[.directories[].path] == ["google/infraharvest-e2e/global"] and all(.directories[].checks[]?; .passed)' "$coverage"
+          jq -e '[.directories[].path] == ["google/arkwarden-import-e2e/global"] and all(.directories[].checks[]?; .passed)' "$coverage"
           # Planned again, the root imports the two and changes nothing but,
           # with Google, the labels the provider keeps only in the state
           # (labels, terraform_labels, effective_labels; see docs/drift.md).
@@ -906,7 +906,7 @@ jobs:
   # setting on: the repository variable ACTION_TEST_PULL_REQUEST, set to
   # true, says it is.
   pull-request:
-    if: github.event_name != 'pull_request' && github.repository == 'IgnatG/infraharvest' && vars.ACTION_TEST_PULL_REQUEST == 'true'
+    if: github.event_name != 'pull_request' && github.repository == 'arkwarden-io/arkwarden-import' && vars.ACTION_TEST_PULL_REQUEST == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -934,7 +934,7 @@ jobs:
       - name: Wait for free disk space
         run: .github/scripts/free-disk-space.sh wait
       - name: Build
-        run: go build -tags minimal,aws -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,aws -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -942,7 +942,7 @@ jobs:
       - name: Start Floci and create a queue
         run: |
           docker compose -f e2e/compose.yaml up -d --wait
-          aws sqs create-queue --queue-name infraharvest-action
+          aws sqs create-queue --queue-name arkwarden-import-action
       # The pull request goes into the branch checked out.
       - name: Create the base branch
         run: |
@@ -953,10 +953,10 @@ jobs:
           git update-ref "refs/remotes/origin/$BASE_BRANCH" "$GITHUB_SHA"
           printf '/action-test-out/*\n!/action-test-out/_reports/\n' >> .git/info/exclude
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -965,14 +965,14 @@ jobs:
           pull-request-branch: ${{ env.PR_BRANCH }}
       - name: Check the pull request
         env:
-          URL: ${{ steps.infraharvest.outputs.pull-request-url }}
-          REPORT: ${{ steps.infraharvest.outputs.report }}
+          URL: ${{ steps.arkwarden-import.outputs.pull-request-url }}
+          REPORT: ${{ steps.arkwarden-import.outputs.report }}
         run: |
           test -n "$URL"
           pr="$RUNNER_TEMP/pull-request.json"
           gh pr view "$URL" -R "$GITHUB_REPOSITORY" --json title,body,baseRefName,headRefName,state,files > "$pr"
           jq -e --arg base "$BASE_BRANCH" --arg head "$PR_BRANCH" \
-            '.title == "Import existing resources with infraharvest" and .baseRefName == $base and .headRefName == $head and .state == "OPEN"' "$pr"
+            '.title == "Import existing resources with arkwarden-import" and .baseRefName == $base and .headRefName == $head and .state == "OPEN"' "$pr"
           # The report alone, and nothing generated.
           jq -e '(.files | length) > 0 and all(.files[]; .path | startswith("action-test-out/_reports/"))' "$pr"
           # The body is the import report, as GitHub keeps it, and as the
@@ -1002,7 +1002,7 @@ jobs:
   # with commit and pull-request together, and with commit from a detached
   # checkout without commit-branch, before pushing anything.
   commit:
-    if: github.event_name != 'pull_request' && github.repository == 'IgnatG/infraharvest' && vars.ACTION_TEST_PULL_REQUEST == 'true'
+    if: github.event_name != 'pull_request' && github.repository == 'arkwarden-io/arkwarden-import' && vars.ACTION_TEST_PULL_REQUEST == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -1028,7 +1028,7 @@ jobs:
       - name: Wait for free disk space
         run: .github/scripts/free-disk-space.sh wait
       - name: Build
-        run: go build -tags minimal,aws -o "$RUNNER_TEMP/infraharvest" .
+        run: go build -tags minimal,aws -o "$RUNNER_TEMP/arkwarden-import" .
       - name: Install the engine and scanners
         uses: ./.github/actions/setup-engines
         with:
@@ -1036,7 +1036,7 @@ jobs:
       - name: Start Floci and create a queue
         run: |
           docker compose -f e2e/compose.yaml up -d --wait
-          aws sqs create-queue --queue-name infraharvest-action
+          aws sqs create-queue --queue-name arkwarden-import-action
       - name: Create the branch
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/heads/$COMMIT_BRANCH" -f "sha=$GITHUB_SHA" > /dev/null
@@ -1046,17 +1046,17 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           out: action-test-out
           commit: "true"
           pull-request: "true"
       - name: Run the action
-        id: infraharvest
+        id: arkwarden-import
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -1066,7 +1066,7 @@ jobs:
       - name: Check the commit
         env:
           BOTH: ${{ steps.both.outcome }}
-          SHA: ${{ steps.infraharvest.outputs.commit-sha }}
+          SHA: ${{ steps.arkwarden-import.outputs.commit-sha }}
         run: |
           test "$BOTH" = failure
           test -n "$SHA"
@@ -1074,7 +1074,7 @@ jobs:
           commit="$RUNNER_TEMP/commit.json"
           gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" > "$commit"
           jq -e --arg parent "$GITHUB_SHA" \
-            '.commit.message == "feat: import existing resources with infraharvest" and [.parents[].sha] == [$parent]' "$commit"
+            '.commit.message == "feat: import existing resources with arkwarden-import" and [.parents[].sha] == [$parent]' "$commit"
           # The report alone, and nothing generated.
           jq -e '(.files | length) > 0 and all(.files[]; .filename | startswith("action-test-out/_reports/"))' "$commit"
           jq -e 'any(.files[]; .filename == "action-test-out/_reports/report.md")' "$commit"
@@ -1085,7 +1085,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          binary: ${{ runner.temp }}/infraharvest
+          binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
           services: sqs
           regions: us-east-1
@@ -1094,7 +1094,7 @@ jobs:
       - name: Check the detached run failed without pushing
         env:
           DETACHED: ${{ steps.detached.outcome }}
-          SHA: ${{ steps.infraharvest.outputs.commit-sha }}
+          SHA: ${{ steps.arkwarden-import.outputs.commit-sha }}
         run: |
           test "$DETACHED" = failure
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/$COMMIT_BRANCH" --jq .commit.sha)" = "$SHA"
@@ -1155,17 +1155,17 @@ jobs:
           # A scheduled import.
           details import IMPORT=true DRIFT=off OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
             IMPORT_REPORT="$RUNNER_TEMP/report.md" DRIFT_REPORT=
-          expect import title "Import existing resources with infraharvest"
-          expect import commit-message "feat: import existing resources with infraharvest"
-          expect import branch infraharvest/import
-          expect import body-path "$RUNNER_TEMP/import/infraharvest-pull-request.md"
+          expect import title "Import existing resources with arkwarden-import"
+          expect import commit-message "feat: import existing resources with arkwarden-import"
+          expect import branch arkwarden-import/import
+          expect import body-path "$RUNNER_TEMP/import/arkwarden-import-pull-request.md"
           expect import add-paths infrastructure
           cmp "$RUNNER_TEMP/report.md" "$(output import body-path)"
           # add-paths ends at a delimiter of random bytes, which no path can
           # hold to end it early.
-          grep -Eq '^add-paths<<INFRAHARVEST_[0-9a-f]{32}$' "$RUNNER_TEMP/import.out"
+          grep -Eq '^add-paths<<ARKWARDEN_IMPORT_[0-9a-f]{32}$' "$RUNNER_TEMP/import.out"
           # A branch with a line break would set another output: refused.
-          if details newline IMPORT=true DRIFT=off OUT=infrastructure BRANCH=$'infraharvest/x\nbody-path=/etc/passwd' \
+          if details newline IMPORT=true DRIFT=off OUT=infrastructure BRANCH=$'arkwarden-import/x\nbody-path=/etc/passwd' \
             DRIFT_DECISIONS= IMPORT_REPORT= DRIFT_REPORT=; then
             echo "::error::a branch with a line break was written to the outputs"
             exit 1
@@ -1180,8 +1180,8 @@ jobs:
           details both IMPORT=true DRIFT=accept OUT=infrastructure BRANCH= DRIFT_DECISIONS=decisions/drift.yaml \
             IMPORT_REPORT="$RUNNER_TEMP/report.md" DRIFT_REPORT="$RUNNER_TEMP/drift.md"
           expect both title "Accept cloud changes (drift) and import new resources"
-          expect both commit-message "fix: accept drift found by infraharvest"
-          expect both branch infraharvest/import
+          expect both commit-message "fix: accept drift found by arkwarden-import"
+          expect both branch arkwarden-import/import
           expect both add-paths "$(printf 'infrastructure\ndecisions/drift.yaml')"
           printf '# Import report\n\n# Drift report\n' > "$RUNNER_TEMP/both.md"
           cmp "$RUNNER_TEMP/both.md" "$(output both body-path)"
@@ -1191,8 +1191,8 @@ jobs:
           details recorded IMPORT=true DRIFT=report OUT=infrastructure BRANCH= DRIFT_DECISIONS=decisions/drift.yaml \
             IMPORT_REPORT="$RUNNER_TEMP/report.md" DRIFT_REPORT="$RUNNER_TEMP/drift.md"
           expect recorded title "Import new resources, and record cloud changes (drift) for review"
-          expect recorded commit-message "feat: import new resources and record drift found by infraharvest"
-          expect recorded branch infraharvest/import
+          expect recorded commit-message "feat: import new resources and record drift found by arkwarden-import"
+          expect recorded branch arkwarden-import/import
           expect recorded add-paths "$(printf 'infrastructure\ndecisions/drift.yaml')"
           cmp "$RUNNER_TEMP/both.md" "$(output recorded body-path)"
 
@@ -1200,17 +1200,17 @@ jobs:
           details accepted IMPORT=false DRIFT=accept OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
             IMPORT_REPORT= DRIFT_REPORT="$RUNNER_TEMP/drift.md"
           expect accepted title "Accept cloud changes (drift)"
-          expect accepted commit-message "fix: accept drift found by infraharvest"
-          expect accepted branch infraharvest/drift
+          expect accepted commit-message "fix: accept drift found by arkwarden-import"
+          expect accepted branch arkwarden-import/drift
           cmp "$RUNNER_TEMP/drift.md" "$(output accepted body-path)"
 
           # Drift reported alone, on a branch of its own, with no drift
           # report: on a first run, out doesn't exist yet.
-          details drift IMPORT=false DRIFT=report OUT=infrastructure BRANCH=infraharvest/weekly DRIFT_DECISIONS= \
+          details drift IMPORT=false DRIFT=report OUT=infrastructure BRANCH=arkwarden-import/weekly DRIFT_DECISIONS= \
             IMPORT_REPORT= DRIFT_REPORT="$RUNNER_TEMP/missing/drift.md"
           expect drift title "Record cloud changes (drift) for review"
-          expect drift commit-message "chore: record drift found by infraharvest for review"
-          expect drift branch infraharvest/weekly
+          expect drift commit-message "chore: record drift found by arkwarden-import for review"
+          expect drift branch arkwarden-import/weekly
           expect drift add-paths infrastructure
           test ! -s "$(output drift body-path)"
 
@@ -1218,9 +1218,9 @@ jobs:
           printf 'version: 1\n' > "$RUNNER_TEMP/selection.yaml"
           details discover IMPORT=false DRIFT=off DISCOVER=true OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
             SELECTION="$RUNNER_TEMP/selection.yaml" IMPORT_REPORT= DRIFT_REPORT=
-          expect discover title "Review the resources infraharvest discovered"
-          expect discover commit-message "chore: record the resources infraharvest discovered for review"
-          expect discover branch infraharvest/discover
+          expect discover title "Review the resources arkwarden-import discovered"
+          expect discover commit-message "chore: record the resources arkwarden-import discovered for review"
+          expect discover branch arkwarden-import/discover
           expect discover add-paths "$RUNNER_TEMP/selection.yaml"
 
           # A report the repository commits as a link, which a run that
@@ -1240,8 +1240,8 @@ jobs:
           details prod IMPORT=false DRIFT=accept OUT=infrastructure BRANCH= DRIFT_DECISIONS=decisions/drift-prod.yaml \
             ENVIRONMENT=prod IMPORT_REPORT= DRIFT_REPORT="$RUNNER_TEMP/drift.md"
           expect prod title "Accept cloud changes (drift) in prod"
-          expect prod commit-message "fix: accept drift found by infraharvest in prod"
-          expect prod branch infraharvest/drift-prod
+          expect prod commit-message "fix: accept drift found by arkwarden-import in prod"
+          expect prod branch arkwarden-import/drift-prod
           expect prod add-paths "$(printf 'infrastructure\ndecisions/drift-prod.yaml')"
 
           # Every environment at once, with one set of credentials:
@@ -1249,7 +1249,7 @@ jobs:
           details all IMPORT=true DRIFT=report OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
             ENVIRONMENT=all IMPORT_REPORT="$RUNNER_TEMP/report.md" DRIFT_REPORT="$RUNNER_TEMP/drift.md"
           expect all title "Import new resources, and record cloud changes (drift) for review"
-          expect all branch infraharvest/import
+          expect all branch arkwarden-import/import
 
           # A report the repository links elsewhere, here through a report
           # directory linked to another, is left out of the body.
@@ -1278,7 +1278,7 @@ jobs:
       - name: Commit and push each kind of change
         run: |
           script="$GITHUB_WORKSPACE/action/commit.sh"
-          remote="$RUNNER_TEMP/remote/infraharvest.git"
+          remote="$RUNNER_TEMP/remote/arkwarden-import.git"
           work="$RUNNER_TEMP/work"
           other="$RUNNER_TEMP/other"
           git init --quiet --bare -b main "$remote"
@@ -1300,8 +1300,8 @@ jobs:
             shift
             : > "$RUNNER_TEMP/$name.out"
             env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_OUTPUT="$RUNNER_TEMP/$name.out" \
-              GITHUB_SERVER_URL="file://$RUNNER_TEMP/remote" GITHUB_REPOSITORY=infraharvest TOKEN=token \
-              ADD_PATHS="$(printf 'out\ndecisions/drift.yaml')" COMMIT_MESSAGE="feat: import existing resources with infraharvest" \
+              GITHUB_SERVER_URL="file://$RUNNER_TEMP/remote" GITHUB_REPOSITORY=arkwarden-import TOKEN=token \
+              ADD_PATHS="$(printf 'out\ndecisions/drift.yaml')" COMMIT_MESSAGE="feat: import existing resources with arkwarden-import" \
               "$@" bash "$script"
           }
           sha() { sed -n 's/^commit-sha=//p' "$RUNNER_TEMP/$1.out"; }
@@ -1323,7 +1323,7 @@ jobs:
           git add README.md
           commit changed
           test "$(remote_head main)" = "$(sha changed)"
-          test "$(git log -1 --format=%s "$(sha changed)")" = "feat: import existing resources with infraharvest"
+          test "$(git log -1 --format=%s "$(sha changed)")" = "feat: import existing resources with arkwarden-import"
           test "$(git diff-tree --no-commit-id --name-only -r "$(sha changed)" | paste -sd, -)" = "out/main.tf,out/new.tf"
           test "$(git diff --cached --name-only)" = README.md
           git reset --quiet README.md
@@ -1331,8 +1331,8 @@ jobs:
           # To a branch that isn't the one checked out, which the push
           # creates.
           printf 'three\n' > out/main.tf
-          commit branch BRANCH=infraharvest/imported
-          test "$(remote_head infraharvest/imported)" = "$(sha branch)"
+          commit branch BRANCH=arkwarden-import/imported
+          test "$(remote_head arkwarden-import/imported)" = "$(sha branch)"
           test "$(remote_head main)" = "$(sha changed)"
 
           # The branch has moved on: the push is rejected, not forced.
@@ -1359,7 +1359,7 @@ jobs:
           grep -q 'detached HEAD' "$RUNNER_TEMP/detached.log"
           test "$(remote_head main)" = "$moved"
 
-  # What action/evidence.sh writes and signs, with a stub infraharvest and a
+  # What action/evidence.sh writes and signs, with a stub arkwarden-import and a
   # stub cosign, so that it signs nothing for real: the documents, a
   # SHA256SUMS of them and of the report that checks, the bundle, the graph
   # left out by a release without it, and the failures without the OIDC
@@ -1382,7 +1382,7 @@ jobs:
           # export <out> --schema=<doc> --out-file=<file> [flags]: writes
           # the document, or, with OLD=1, fails on graph as a release
           # without it does.
-          cat > "$stubs/infraharvest" <<'EOF'
+          cat > "$stubs/arkwarden-import" <<'EOF'
           #!/usr/bin/env bash
           for a in "$@"; do case "$a" in --schema=*) doc=${a#*=} ;; --out-file=*) file=${a#*=} ;; esac; done
           printf '%s\n' "$*" >> "$LOG"
@@ -1395,7 +1395,7 @@ jobs:
           #!/usr/bin/env bash
           printf '{"messageSignature":{"signed":"%s"}}\n' "$6" > "$5"
           EOF
-          chmod +x "$stubs/infraharvest" "$stubs/cosign"
+          chmod +x "$stubs/arkwarden-import" "$stubs/cosign"
           cd "$work" || exit 1
           printf '{"report":1}\n' > infrastructure/_reports/report.json
           printf '# Report\n' > infrastructure/_reports/report.md
@@ -1405,7 +1405,7 @@ jobs:
             : > "$RUNNER_TEMP/$name.out"
             env -i PATH="$PATH" HOME="$HOME" GITHUB_OUTPUT="$RUNNER_TEMP/$name.out" LOG="$RUNNER_TEMP/$name.log" \
               GITHUB_REPOSITORY=acme/platform GITHUB_SHA=0123456789abcdef0123456789abcdef01234567 GITHUB_RUN_ID=1234567890 \
-              BINARY="$stubs/infraharvest" COSIGN="$stubs/cosign" OUT=infrastructure "$@" bash "$script"
+              BINARY="$stubs/arkwarden-import" COSIGN="$stubs/cosign" OUT=infrastructure "$@" bash "$script"
           }
           dir=infrastructure/_reports/evidence
           # The files in the evidence directory, sorted, comma-separated.
@@ -1417,7 +1417,7 @@ jobs:
           test "$(files)" = "SHA256SUMS,SHA256SUMS.sigstore.json,gate.json,graph.json,inventory.json,manifest.json,report.json,report.md,run.json"
           (cd "$dir" && sha256sum --check --quiet SHA256SUMS)
           test "$(awk '{print $2}' "$dir/SHA256SUMS" | paste -sd, -)" = "report.json,report.md,inventory.json,run.json,gate.json,graph.json,manifest.json"
-          test "$(jq -r '.schema, .repository, .workflow_run_id, .run_id, (.files | length)' "$dir/manifest.json" | paste -sd, -)" = "infraweaver/evidence-manifest/v1,acme/platform,1234567890,run-1,6"
+          test "$(jq -r '.schema, .repository, .workflow_run_id, .run_id, (.files | length)' "$dir/manifest.json" | paste -sd, -)" = "arkwarden/evidence-manifest/v1,acme/platform,1234567890,run-1,6"
           grep -q -- '--schema=inventory .*--drop-tags --started-at=2026-11-09T10:00:00Z' "$RUNNER_TEMP/signed.log"
           test "$(cat "$RUNNER_TEMP/signed.out")" = "evidence-dir=$dir"
 

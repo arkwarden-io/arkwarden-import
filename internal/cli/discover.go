@@ -6,7 +6,7 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 )
 
 // newDiscoverCmd lists resources into a selection file, which people review
@@ -22,7 +22,7 @@ func newDiscoverCmd() *cobra.Command {
 		SilenceUsage: true,
 	}
 	cmd.PersistentFlags().String("config", "", "configuration file, which sets flags not given on the command line")
-	cmd.PersistentFlags().Bool("pick", true, "open the picker on the selection file once it is written, when run in a terminal (see infraharvest pick)")
+	cmd.PersistentFlags().Bool("pick", true, "open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick)")
 	for _, providerCommand := range providerCommands(options) {
 		providerCommand.Short = "List " + providerCommand.Name() + " resources into a selection file"
 		providerCommand.Long = providerCommand.Short

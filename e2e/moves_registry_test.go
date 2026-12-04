@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // TestAWSRegistryModuleMoves plans the roots of testdata/aws-registry-moves

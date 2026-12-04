@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 )
 
 // selectionRules is a selection file of rules alone, as a person writes
@@ -25,9 +25,9 @@ const selectionRules = `version: 1
 defaults:
   include: false
 rules:
-  - include: { type: aws_sqs_queue, tags: { Project: infraharvest-e2e } }
+  - include: { type: aws_sqs_queue, tags: { Project: arkwarden-import-e2e } }
   - exclude: { type: aws_sqs_queue, tags: { Project: "" } }
-  - include: { type: "aws_s3_bucket*", name: "infraharvest-e2e-*" }
+  - include: { type: "aws_s3_bucket*", name: "arkwarden-import-e2e-*" }
   - exclude: { type: "aws_s3_bucket*", name: "*-logs" }
   - include: { type: aws_sns_topic, tags: { owner: "" } }
 resources: []
@@ -59,11 +59,11 @@ func TestAWSSelectionRules(t *testing.T) {
 		return slices.ContainsFunc(imported[typ], func(id string) bool { return strings.HasSuffix(id, suffix) })
 	}
 	for _, want := range []struct{ typ, suffix string }{
-		{"aws_sqs_queue", "/infraharvest-e2e-jobs"},
-		{"aws_sns_topic", ":infraharvest-e2e-events"},
-		{"aws_s3_bucket", "infraharvest-e2e-state"},
-		{"aws_s3_bucket", "infraharvest-e2e-artifacts"},
-		{"aws_s3_bucket_versioning", "infraharvest-e2e-artifacts"},
+		{"aws_sqs_queue", "/arkwarden-import-e2e-jobs"},
+		{"aws_sns_topic", ":arkwarden-import-e2e-events"},
+		{"aws_s3_bucket", "arkwarden-import-e2e-state"},
+		{"aws_s3_bucket", "arkwarden-import-e2e-artifacts"},
+		{"aws_s3_bucket_versioning", "arkwarden-import-e2e-artifacts"},
 	} {
 		if !importedID(want.typ, want.suffix) {
 			t.Errorf("the rules include %s %s, which isn't imported: %v", want.typ, want.suffix, imported[want.typ])
@@ -87,15 +87,15 @@ func TestAWSSelectionRules(t *testing.T) {
 		}
 		t.Errorf("%s %s isn't reported left out, as %q", typ, id, reason)
 	}
-	excluded("aws_s3_bucket", "infraharvest-e2e-logs", "excluded by a rule in the selection file")
-	excluded("aws_s3_bucket", "infraharvest-e2e-cfn-assets", "CloudFormation stack infraharvest-e2e-app")
-	for _, id := range []string{"infraharvest-e2e-logs", "infraharvest-e2e-cfn-assets"} {
+	excluded("aws_s3_bucket", "arkwarden-import-e2e-logs", "excluded by a rule in the selection file")
+	excluded("aws_s3_bucket", "arkwarden-import-e2e-cfn-assets", "CloudFormation stack arkwarden-import-e2e-app")
+	for _, id := range []string{"arkwarden-import-e2e-logs", "arkwarden-import-e2e-cfn-assets"} {
 		if importedID("aws_s3_bucket", id) {
 			t.Errorf("the bucket %s is imported", id)
 		}
 	}
 	// A bucket's configuration follows it, by its name too.
-	if importedID("aws_s3_bucket_versioning", "infraharvest-e2e-logs") {
+	if importedID("aws_s3_bucket_versioning", "arkwarden-import-e2e-logs") {
 		t.Error("the logs bucket's versioning is imported")
 	}
 	vpcs := 0

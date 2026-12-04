@@ -1,4 +1,4 @@
-module github.com/IgnatG/infraharvest
+module github.com/arkwarden-io/arkwarden-import
 
 go 1.27.0
 
@@ -7,7 +7,7 @@ toolchain go1.27.4
 // Azure SDK pins, left as they are on purpose:
 //
 // - armnetwork v6 and v11, and armresources v2 and v4, are both required.
-//   The v11 and v4 modules are infraharvest's own; the v6 and v2 ones come
+//   The v11 and v4 modules are arkwarden-import's own; the v6 and v2 ones come
 //   with github.com/magodo/aztft (which maps an Azure resource ID to its
 //   Terraform type) and github.com/magodo/azlist (which lists a scope's
 //   resources). Each major is a module of its own, so they sit side by side

@@ -16,7 +16,7 @@ import (
 
 // KeyEnv is the environment variable that holds the key --hash-ids hashes
 // with, if --hash-key-file doesn't name a file.
-const KeyEnv = "INFRAHARVEST_EXPORT_KEY"
+const KeyEnv = "ARKWARDEN_IMPORT_EXPORT_KEY"
 
 // MinKeyLength is the shortest key --hash-ids accepts, in bytes: a short
 // one would let whoever holds the export try every key. Hash, HashID and
@@ -73,7 +73,7 @@ func ReadKey(file string, getenv func(string) string) ([]byte, error) {
 // when key is nil or s is empty. The same key gives the same hash for the
 // same value, so a control plane can tell resources apart across exports;
 // only whoever has the key can check a guess. It is the hash of
-// infraharvest export --hash-ids. It panics for a key shorter than
+// arkwarden-import export --hash-ids. It panics for a key shorter than
 // MinKeyLength bytes, which would give the hash away to a guess; check the
 // key with CheckKey first.
 func Hash(key []byte, s string) string {

@@ -1,7 +1,7 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package catalogue holds what infraharvest knows about each Terraform
+// Package catalogue holds what arkwarden-import knows about each Terraform
 // resource type, as data: the ID Terraform imports a resource with, the
 // arguments to leave out of generated configuration, the resources the
 // default selection skips, the child resources a resource brings with it,

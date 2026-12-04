@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // The documents of the runs of discover and verify, which leave no report
@@ -52,7 +52,7 @@ func buildFromDiscover(opts Options) (any, error) {
 	}
 	// What the OCSF inventory takes of a report: the tool's version, and the
 	// cloud, which the scopes of the resources say, or else the provider.
-	r := &report.Report{Tool: report.Component{Name: "infraharvest", Version: version.Version}}
+	r := &report.Report{Tool: report.Component{Name: "arkwarden-import", Version: version.Version}}
 	switch d.provider {
 	case "aws":
 		r.Provider.Source = "hashicorp/aws"
@@ -90,7 +90,7 @@ type verifyRead []struct {
 	Checks      []report.Check `json:"checks"`
 }
 
-// readVerify reads the verify.json that infraharvest verify wrote into the
+// readVerify reads the verify.json that arkwarden-import verify wrote into the
 // output directory out, and returns it with its bytes, which name the run.
 func readVerify(out string) (verifyRead, []byte, error) {
 	content, err := os.ReadFile(filepath.Join(out, report.Dir, report.VerifyJSONFile))

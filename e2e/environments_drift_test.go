@@ -18,10 +18,10 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/driftpolicy"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // environmentsBackendConfig is environmentsConfig with an S3 backend in
@@ -68,7 +68,7 @@ func checkEnvironmentsDrift(ctx context.Context, t *testing.T, fixture *appliedF
 		"--all",
 	})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest import with a backend: %v", err)
+		t.Fatalf("arkwarden-import import with a backend: %v", err)
 	}
 	coverage := coverageOf(t, out)
 	checkCoverage(t, "the import with a backend", coverage, nil)

@@ -25,12 +25,12 @@ provider "aws" {
 
 resource "aws_sqs_queue" "first" {
   provider = aws.first
-  name     = "infraharvest-e2e-first-account"
+  name     = "arkwarden-import-e2e-first-account"
 }
 
 resource "aws_sqs_queue" "second" {
   provider = aws.second
-  name     = "infraharvest-e2e-second-account"
+  name     = "arkwarden-import-e2e-second-account"
 }
 
 # The role the test imports each account through. Floci checks that its
@@ -48,12 +48,12 @@ locals {
 
 resource "aws_iam_role" "first" {
   provider           = aws.first
-  name               = "infraharvest-readonly"
+  name               = "arkwarden-import-readonly"
   assume_role_policy = local.trust_caller
 }
 
 resource "aws_iam_role" "second" {
   provider           = aws.second
-  name               = "infraharvest-readonly"
+  name               = "arkwarden-import-readonly"
   assume_role_policy = local.trust_caller
 }

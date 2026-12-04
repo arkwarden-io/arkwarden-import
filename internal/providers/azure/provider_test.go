@@ -19,10 +19,10 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/cloud"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/ratelimit"
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // The capabilities the importer looks for.
@@ -108,7 +108,7 @@ func TestInitTakesTheScope(t *testing.T) {
 	}
 }
 
-// The clients go to the configured cloud, as infraharvest, for the
+// The clients go to the configured cloud, as arkwarden-import, for the
 // auxiliary tenants too, through the subscription's limiter.
 func TestSignInClientOptions(t *testing.T) {
 	t.Parallel()
@@ -129,7 +129,7 @@ func TestSignInClientOptions(t *testing.T) {
 	if !reflect.DeepEqual(options.Retry, retryOptions()) {
 		t.Errorf("retry %+v, want %+v", options.Retry, retryOptions())
 	}
-	if options.Telemetry.ApplicationID != "infraharvest" {
+	if options.Telemetry.ApplicationID != "arkwarden-import" {
 		t.Errorf("telemetry application ID %q", options.Telemetry.ApplicationID)
 	}
 	if !slices.Equal(options.AuxiliaryTenants, []string{"t1", "t2"}) {
@@ -138,7 +138,7 @@ func TestSignInClientOptions(t *testing.T) {
 	if options.Transport == nil {
 		t.Error("no transport")
 	}
-	// infraharvest only reads: the SDK mustn't register resource providers.
+	// arkwarden-import only reads: the SDK mustn't register resource providers.
 	if !options.DisableRPRegistration {
 		t.Error("resource provider registration left on")
 	}
@@ -383,7 +383,7 @@ func TestLister(t *testing.T) {
 	}
 
 	_, err = p.Lister("virtual_machine")
-	if err == nil || err.Error() != `not a service of azure; "infraharvest services azure" lists them` {
+	if err == nil || err.Error() != `not a service of azure; "arkwarden-import services azure" lists them` {
 		t.Errorf("unknown service: %v", err)
 	}
 }

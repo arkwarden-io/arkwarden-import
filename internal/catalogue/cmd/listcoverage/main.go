@@ -4,14 +4,14 @@
 // Command listcoverage counts, for the newest release of each provider in
 // providers, the resource types its schema has and the list resources:
 // the types `terraform query` can discover. It names the list resources no
-// infraharvest lister lists, so the gap between what Terraform can find on
-// its own and what infraharvest finds shows over time. Run from the
+// arkwarden-import lister lists, so the gap between what Terraform can find on
+// its own and what arkwarden-import finds shows over time. Run from the
 // repository root, with terraform on the PATH:
 //
 //	go run ./internal/catalogue/cmd/listcoverage                          # the report, in Markdown
 //	go run ./internal/catalogue/cmd/listcoverage -json list-coverage.json # and the counts as JSON
 //
-// The types infraharvest lists are those docs/reference/services.md names:
+// The types arkwarden-import lists are those docs/reference/services.md names:
 // the page is generated from the listers and the catalogue, and a golden
 // test keeps it current, so it is the one list of them.
 package main
@@ -43,7 +43,7 @@ var providers = []string{"hashicorp/aws", "hashicorp/awscc", "hashicorp/azurerm"
 const registry = "registry.terraform.io/"
 
 func main() {
-	services := flag.String("services", filepath.Join("docs", "reference", "services.md"), "the services reference, which names the types infraharvest lists")
+	services := flag.String("services", filepath.Join("docs", "reference", "services.md"), "the services reference, which names the types arkwarden-import lists")
 	jsonFile := flag.String("json", "", "also write the counts to this file, as JSON")
 	flag.Parse()
 	if err := run(*services, *jsonFile); err != nil {
@@ -201,7 +201,7 @@ type Coverage struct {
 	Version       string `json:"version"`
 	Resources     int    `json:"resources"`
 	ListResources int    `json:"list_resources"`
-	// Unlisted are the list resources no infraharvest lister lists,
+	// Unlisted are the list resources no arkwarden-import lister lists,
 	// sorted.
 	Unlisted []string `json:"unlisted"`
 }
@@ -228,13 +228,13 @@ func compare(provider, version string, s Schema, listed map[string]bool) Coverag
 }
 
 // writeMarkdown writes the report: a table of the counts, then, for each
-// provider with list resources infraharvest doesn't list, those types,
+// provider with list resources arkwarden-import doesn't list, those types,
 // collapsed.
 func writeMarkdown(w io.Writer, report []Coverage) error {
 	var b strings.Builder
 	b.WriteString("## Terraform list resources\n\n")
-	b.WriteString("The resource types `terraform query` can discover in the newest release of each provider, and those of them no infraharvest lister lists.\n\n")
-	b.WriteString("| Provider | Version | Resources | List resources | % | Not listed by infraharvest |\n|---|---|---:|---:|---:|---:|\n")
+	b.WriteString("The resource types `terraform query` can discover in the newest release of each provider, and those of them no arkwarden-import lister lists.\n\n")
+	b.WriteString("| Provider | Version | Resources | List resources | % | Not listed by arkwarden-import |\n|---|---|---:|---:|---:|---:|\n")
 	for _, c := range report {
 		fmt.Fprintf(&b, "| `%s` | %s | %d | %d | %.1f | %d |\n", c.Provider, c.Version, c.Resources, c.ListResources, c.Percent(), len(c.Unlisted))
 	}
@@ -242,7 +242,7 @@ func writeMarkdown(w io.Writer, report []Coverage) error {
 		if len(c.Unlisted) == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "\n<details><summary><code>%s</code> %s: %d list resources not listed by infraharvest</summary>\n\n", c.Provider, c.Version, len(c.Unlisted))
+		fmt.Fprintf(&b, "\n<details><summary><code>%s</code> %s: %d list resources not listed by arkwarden-import</summary>\n\n", c.Provider, c.Version, len(c.Unlisted))
 		for _, typ := range c.Unlisted {
 			fmt.Fprintf(&b, "- `%s`\n", typ)
 		}

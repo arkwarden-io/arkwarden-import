@@ -23,7 +23,7 @@ REF ?= $(shell git rev-parse --abbrev-ref HEAD)
 # (Not OS, which Windows sets in the environment.)
 RUNNER ?= ubuntu-latest
 # The repository the workflows run in, whatever the remotes are called.
-GH_REPO ?= IgnatG/infraharvest
+GH_REPO ?= arkwarden-io/arkwarden-import
 # A workflow run's ID, for ci-watch and ci-download; empty means the latest
 # run of WORKFLOW on REF.
 RUN ?=
@@ -92,7 +92,7 @@ fmt: ## gofmt -s and goimports the Go files changed since the last commit (rewri
 	@files=$$(git diff --name-only --diff-filter=ACMR HEAD -- '*.go'); \
 	if [ -z "$$files" ]; then echo "no Go file changed"; exit 0; fi; \
 	gofmt -s -w $$files; \
-	goimports -format-only -local github.com/IgnatG/infraharvest -w $$files; \
+	goimports -format-only -local github.com/arkwarden-io/arkwarden-import -w $$files; \
 	printf 'formatted:\n%s\n' "$$files"
 
 ##@ Full checks (compile the module; CI runs them on every pull request)
@@ -116,14 +116,14 @@ golden: ## Rewrite the golden files of PKG (default ./internal/catalogue); revie
 
 ##@ Build (compiles the module: several GB of RAM)
 
-build: ## Build ./infraharvest with one cloud, as a release does: make build CLOUD=aws (or azure, google)
+build: ## Build ./arkwarden-import with one cloud, as a release does: make build CLOUD=aws (or azure, google)
 	@case "$(CLOUD)" in aws|azure|google) ;; \
 	  *) echo "set CLOUD=aws, azure or google: a release has one build per cloud (make build-all builds every cloud, for development)" >&2; exit 2 ;; \
 	esac
-	go build -tags minimal,$(CLOUD) -o infraharvest .
+	go build -tags minimal,$(CLOUD) -o arkwarden-import .
 
-build-all: ## Build ./infraharvest with every cloud, for development and the e2e tests; never released
-	go build -o infraharvest .
+build-all: ## Build ./arkwarden-import with every cloud, for development and the e2e tests; never released
+	go build -o arkwarden-import .
 
 ##@ On GitHub (push REF first; needs gh)
 

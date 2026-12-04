@@ -4,8 +4,8 @@
 package aws
 
 import (
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // awsCatalogue is what the built-in catalogue knows about AWS types.

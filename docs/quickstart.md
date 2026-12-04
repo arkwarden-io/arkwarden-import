@@ -1,8 +1,8 @@
 # Quickstart
 
-Bring a few resources under Terraform in four steps: list them, choose, import, and plan. infraharvest only reads the cloud; nothing changes until you apply, and then only the state.
+Bring a few resources under Terraform in four steps: list them, choose, import, and plan. Arkwarden Import only reads the cloud; nothing changes until you apply, and then only the state.
 
-You need infraharvest ([Install](install.md)), credentials that can read the resources ([Permissions](permissions.md)), and Terraform 1.5 or later or OpenTofu 1.6 or later. Without Terraform on `PATH`, infraharvest downloads the latest release and verifies it.
+You need Arkwarden Import ([Install](install.md)), credentials that can read the resources ([Permissions](permissions.md)), and Terraform 1.5 or later or OpenTofu 1.6 or later. Without Terraform on `PATH`, Arkwarden Import downloads the latest release and verifies it.
 
 ## 1. List what is there
 
@@ -12,7 +12,7 @@ You need infraharvest ([Install](install.md)), credentials that can read the res
 
     ```sh
     export AWS_PROFILE=prod
-    infraharvest discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2
+    arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2
     ```
 
 === "Azure"
@@ -20,17 +20,17 @@ You need infraharvest ([Install](install.md)), credentials that can read the res
     ```sh
     az login
     export ARM_SUBSCRIPTION_ID=<subscription ID>
-    infraharvest discover azure --services=resource_graph --resource-group=<resource group>
+    arkwarden-import discover azure --services=resource_graph --resource-group=<resource group>
     ```
 
 === "Google Cloud"
 
     ```sh
     gcloud auth application-default login
-    infraharvest discover google --services='*' --projects=<project ID> --regions=global,europe-west2
+    arkwarden-import discover google --services='*' --projects=<project ID> --regions=global,europe-west2
     ```
 
-`infraharvest services <provider>` lists the services `--services=*` imports; each cloud's page also describes the services that are imported only when named.
+`arkwarden-import services <provider>` lists the services `--services=*` imports; each cloud's page also describes the services that are imported only when named.
 
 To stop here, as an audit of what in the account isn't under Terraform yet, add `--managed-state` with your existing state and read the selection file: see [Audit](audit.md).
 
@@ -39,7 +39,7 @@ To stop here, as an audit of what in the account isn't under Terraform yet, add 
 The selection file, `selection.yaml`, lists each resource with `include: true` or `false`. The default selection leaves out what the cloud creates on its own, such as default VPCs and security groups, and what another tool manages, such as CloudFormation stacks, with the reason. In a terminal, `discover` opens the picker on it (`--pick=false` doesn't); review it there or in a text editor, and open the picker again with:
 
 ```sh
-infraharvest pick --selection selection.yaml
+arkwarden-import pick --selection selection.yaml
 ```
 
 ## 3. Import
@@ -47,10 +47,10 @@ infraharvest pick --selection selection.yaml
 `import`, with the same flags and the selection, writes one root per account and region:
 
 ```sh
-infraharvest import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
+arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 ```
 
-For each root, infraharvest writes an `import` block per resource and has Terraform generate their configuration. It then tidies the configuration: references instead of IDs, shared tags as a local, clusters of resources as calls of curated modules. It keeps a change only if a new plan shows no extra changes. Last, it runs the verification gate: format, validate, a plan with no changes, the output standard, scanners, secrets and determinism. `infrastructure/_reports/report.md` summarises the run, and each root's `README.md` says what is left to do.
+For each root, Arkwarden Import writes an `import` block per resource and has Terraform generate their configuration. It then tidies the configuration: references instead of IDs, shared tags as a local, clusters of resources as calls of curated modules. It keeps a change only if a new plan shows no extra changes. Last, it runs the verification gate: format, validate, a plan with no changes, the output standard, scanners, secrets and determinism. `infrastructure/_reports/report.md` summarises the run, and each root's `README.md` says what is left to do.
 
 ## 4. Plan and apply
 
@@ -70,8 +70,8 @@ Then delete `imports.tf`: the resources are in the state. [Applying the roots](o
 When new resources appear, run `discover` again, which marks them `new`, review them, and add them to the roots with `--incremental`. After deleting `imports.tf`, pass `--managed-state` too, so that the import knows what the roots have:
 
 ```sh
-infraharvest discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2
-infraharvest import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
+arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2
+arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
   --incremental --managed-state=infrastructure
 ```
 

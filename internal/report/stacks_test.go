@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
 const stackScope = "aws/123456789012/eu-west-2"
@@ -147,7 +147,7 @@ func TestStacksMergeAndWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := r.CloudFormationStacks[0]
-	if s.Template != ".infraharvest/cloudformation/eu-west-2/app.template.yaml" || s.RetainTemplate != ".infraharvest/cloudformation/eu-west-2/app.retain.template.yaml" {
+	if s.Template != ".arkwarden-import/cloudformation/eu-west-2/app.template.yaml" || s.RetainTemplate != ".arkwarden-import/cloudformation/eu-west-2/app.retain.template.yaml" {
 		t.Errorf("paths %q, %q", s.Template, s.RetainTemplate)
 	}
 	content, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(s.RetainTemplate)))
@@ -178,8 +178,8 @@ func TestStacksOfOneName(t *testing.T) {
 		paths[s.ID] = s.Template
 	}
 	want := map[string]string{
-		"arn:aws:cloudformation:eu-west-2:123456789012:stack/app/1": ".infraharvest/cloudformation/eu-west-2/app-1.template.yaml",
-		"arn:aws:cloudformation:eu-west-2:123456789012:stack/app/0": ".infraharvest/cloudformation/eu-west-2/app-0.template.yaml",
+		"arn:aws:cloudformation:eu-west-2:123456789012:stack/app/1": ".arkwarden-import/cloudformation/eu-west-2/app-1.template.yaml",
+		"arn:aws:cloudformation:eu-west-2:123456789012:stack/app/0": ".arkwarden-import/cloudformation/eu-west-2/app-0.template.yaml",
 	}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("templates %v, want %v", paths, want)
@@ -281,7 +281,7 @@ func TestStackNestedUpdate(t *testing.T) {
 	nested := cfn.Stack{Name: "app-Network-1ABC", ID: "arn:aws:cloudformation:eu-west-2:123456789012:stack/app-Network-1ABC/2", Region: "eu-west-2", Parent: root.ID,
 		Root: root.ID, NestedAs: "Network", TemplateURL: "https://cdk-assets.s3.eu-west-2.amazonaws.com/network.json"}
 	nested.SetTemplates("Resources: {}\n", "Resources: {Alerts: {DeletionPolicy: Retain}}\n", "yaml")
-	copied := "aws s3 cp .infraharvest/cloudformation/eu-west-2/app-Network-1ABC.retain.template.yaml s3://cdk-assets/network.json"
+	copied := "aws s3 cp .arkwarden-import/cloudformation/eu-west-2/app-Network-1ABC.retain.template.yaml s3://cdk-assets/network.json"
 	previous := "`aws cloudformation update-stack --stack-name app --use-previous-template"
 
 	r := &Report{}
@@ -319,7 +319,7 @@ func TestStackNestedUpdate(t *testing.T) {
 	r.CloudFormationStacks.Add([]cfn.Stack{scopedStack([]string{"DeletionPolicy is Delete, the default"}), nested})
 	r.Finish(nil, nil, false)
 	md = r.Markdown()
-	for _, want := range []string{"update the root stack `app` with its own copy", "--template-body file://.infraharvest/cloudformation/eu-west-2/app.retain.template.yaml", "once the copies of the stacks nested in it are uploaded"} {
+	for _, want := range []string{"update the root stack `app` with its own copy", "--template-body file://.arkwarden-import/cloudformation/eu-west-2/app.retain.template.yaml", "once the copies of the stacks nested in it are uploaded"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("root with a copy: the report lacks %q:\n%s", want, md)
 		}
@@ -361,7 +361,7 @@ func TestStackNestedUpdateHostile(t *testing.T) {
 		if strings.Contains(md, "touch x") {
 			t.Errorf("%q reaches the report:\n%s", hostile, md)
 		}
-		if !strings.Contains(md, "aws s3 cp .infraharvest/cloudformation/eu-west-2/app-Network-1ABC.retain.template.yaml s3://<bucket>/<key>") {
+		if !strings.Contains(md, "aws s3 cp .arkwarden-import/cloudformation/eu-west-2/app-Network-1ABC.retain.template.yaml s3://<bucket>/<key>") {
 			t.Errorf("%q: the upload lacks the placeholder:\n%s", hostile, md)
 		}
 	}

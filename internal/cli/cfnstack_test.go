@@ -21,9 +21,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/mcpserver"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // cfnSeedsStack is the stack the fake AWS of cfnAWS has: a custom resource
@@ -107,7 +107,7 @@ func cfnHandle(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "AssumeRole":
 		answer(stsNS, `<Credentials><AccessKeyId>ASIAFAKE</AccessKeyId><SecretAccessKey>secret</SecretAccessKey><SessionToken>token</SessionToken><Expiration>2099-01-01T00:00:00Z</Expiration></Credentials>`+
-			`<AssumedRoleUser><Arn>arn:aws:sts::123456789012:assumed-role/importer/infraharvest</Arn><AssumedRoleId>AROAFAKE:infraharvest</AssumedRoleId></AssumedRoleUser>`)
+			`<AssumedRoleUser><Arn>arn:aws:sts::123456789012:assumed-role/importer/arkwarden-import</Arn><AssumedRoleId>AROAFAKE:arkwarden-import</AssumedRoleId></AssumedRoleUser>`)
 	case "GetCallerIdentity":
 		answer(stsNS, `<Account>123456789012</Account><Arn>arn:aws:iam::123456789012:user/importer</Arn><UserId>AIDAFAKE</UserId>`)
 	case "DescribeStacks":
@@ -136,7 +136,7 @@ func signedBy(r cfnRequest, key, region, service string) bool {
 	return strings.Contains(r.authorization, "Credential="+key+"/") && strings.Contains(r.authorization, "/"+region+"/"+service+"/aws4_request")
 }
 
-// runRoot runs infraharvest with args in this process, as the binary
+// runRoot runs arkwarden-import with args in this process, as the binary
 // would, and returns its exit code.
 func runRoot(ctx context.Context, args ...string) int {
 	root := NewCmdRoot()

@@ -18,12 +18,12 @@ provider "azurerm" {
 }
 
 resource "azurerm_resource_group" "main" {
-  name     = "infraharvest-e2e-query"
+  name     = "arkwarden-import-e2e-query"
   location = "westeurope"
 }
 
 resource "azurerm_application_security_group" "web" {
-  name                = "infraharvest-e2e-query-web"
+  name                = "arkwarden-import-e2e-query-web"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
 }

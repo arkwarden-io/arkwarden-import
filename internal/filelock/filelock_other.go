@@ -7,7 +7,7 @@ package filelock
 
 import "os"
 
-// lock doesn't lock: infraharvest isn't released for this system, and
+// lock doesn't lock: arkwarden-import isn't released for this system, and
 // files aren't locked on it.
 func lock(*os.File) error {
 	return nil

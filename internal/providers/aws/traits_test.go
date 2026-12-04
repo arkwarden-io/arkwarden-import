@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 )
 
 // AWS's traits: ARNs identify resources, the policies AWS manages in any

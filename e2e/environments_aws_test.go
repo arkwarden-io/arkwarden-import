@@ -17,9 +17,9 @@ import (
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
-	"github.com/IgnatG/infraharvest/internal/cli"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // environmentAccounts are the accounts testdata/aws-environments creates
@@ -103,7 +103,7 @@ func (e *awsEnvironments) importInto(t *testing.T) func(out string, more ...stri
 			"--all",
 		}, more...))
 		if err := root.ExecuteContext(e.ctx); err != nil {
-			t.Fatalf("infraharvest import %v: %v", more, err)
+			t.Fatalf("arkwarden-import import %v: %v", more, err)
 		}
 	}
 }
@@ -156,7 +156,7 @@ func applyWorkspaces(ctx context.Context, t *testing.T, dir, execPath, plugins s
 // its root was kept, unplanned. Applied into each environment's
 // workspace, the merged root is checked for drift as each environment,
 // and a change dev accepts is written into dev's var file. From a fresh
-// checkout of the output, without .infraharvest and with the import
+// checkout of the output, without .arkwarden-import and with the import
 // blocks deleted, --incremental with --managed-state on the environments'
 // workspaces adds a queue prod gets since into the merged root, and
 // nothing else. TestAWSEnvironmentsDrift and
@@ -335,7 +335,7 @@ func TestAWSEnvironments(t *testing.T) {
 		t.Errorf("drift as prod:\n%s", driftChanges(d))
 	}
 
-	// A fresh checkout of the output has no .infraharvest, which its
+	// A fresh checkout of the output has no .arkwarden-import, which its
 	// .gitignore leaves out, and, applied, a team deletes imports.tf and
 	// each environment's imports.tfvars. prod gets a queue: --incremental,
 	// with --managed-state reading each environment's workspace state,
@@ -344,7 +344,7 @@ func TestAWSEnvironments(t *testing.T) {
 	// changes nothing, prod importing its new queue alone.
 	had := resourceAddresses(t, dir)
 	for _, path := range []string{
-		filepath.Join(out, ".infraharvest"),
+		filepath.Join(out, ".arkwarden-import"),
 		filepath.Join(dir, "imports.tf"),
 		filepath.Join(dir, "vars", "dev", "imports.tfvars"),
 		filepath.Join(dir, "vars", "prod", "imports.tfvars"),
@@ -521,7 +521,7 @@ environments:
 		"--all",
 	})
 	if err := root.ExecuteContext(ctx); err != nil {
-		t.Fatalf("infraharvest import: %v", err)
+		t.Fatalf("arkwarden-import import: %v", err)
 	}
 	coverage := coverageOf(t, out)
 	checkCoverage(t, "the import", coverage, nil)

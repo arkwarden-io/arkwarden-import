@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // A state snapshot is the import-once cache of a root: the state of
@@ -37,7 +37,7 @@ import (
 // the engine expects, and docs/development.md for the security model.
 
 // SnapshotPattern names the private temporary directories of snapshots.
-const SnapshotPattern = "infraharvest-snapshot-"
+const SnapshotPattern = "arkwarden-import-snapshot-"
 
 // The patterns below name the private temporary directories other packages
 // create with MkdirTempHeld, which RemoveStaleSnapshots sweeps too: they
@@ -45,15 +45,15 @@ const SnapshotPattern = "infraharvest-snapshot-"
 const (
 	// DriftRootsPattern names the copies of the confirmed roots a drift run
 	// reads. DriftPattern is a prefix of it, so one prefix match covers both.
-	DriftRootsPattern = "infraharvest-drift-roots-"
+	DriftRootsPattern = "arkwarden-import-drift-roots-"
 	// DriftPattern names the private environments of drift runs over
 	// untrusted roots.
-	DriftPattern = "infraharvest-drift-"
+	DriftPattern = "arkwarden-import-drift-"
 	// MCPPattern names the private copies of files the MCP server reads.
-	MCPPattern = "infraharvest-mcp-"
+	MCPPattern = "arkwarden-import-mcp-"
 	// EnvVarsPattern names the private directories holding the var file of
 	// the TF_VAR values a plan reads.
-	EnvVarsPattern = "infraharvest-envvars-"
+	EnvVarsPattern = "arkwarden-import-envvars-"
 )
 
 // staleSnapshotAge is how old a snapshot directory must be to count as left
@@ -62,7 +62,7 @@ const staleSnapshotAge = 12 * time.Hour
 
 // SnapshotOverrideFile is the override file of the private copy a snapshot
 // is built in.
-const SnapshotOverrideFile = "infraharvest_snapshot_override.tf"
+const SnapshotOverrideFile = "arkwarden_import_snapshot_override.tf"
 
 // ImportBlock is an import block of a root: the address it imports into and
 // the ID it imports with, "" where that isn't a literal.

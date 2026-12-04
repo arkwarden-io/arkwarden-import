@@ -12,19 +12,19 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/logging"
-	"github.com/IgnatG/infraharvest/internal/report"
-	"github.com/IgnatG/infraharvest/internal/runstate"
-	"github.com/IgnatG/infraharvest/internal/selection"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // listedCall is an Import call whose resources are listed, selected and
@@ -331,7 +331,7 @@ func (r *Run) toolchain(ctx context.Context, provider harvest.Provider, c *callC
 	options := c.options
 	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism}
 	var err error
-	if t.cacheDir, err = infraharvestCacheDir(); err != nil {
+	if t.cacheDir, err = arkwardenImportCacheDir(); err != nil {
 		return nil, err
 	}
 	if t.execPath, err = r.tools.find(ctx, t.binary, options.TerraformPath, filepath.Join(t.cacheDir, t.binary.Name)); err != nil {
@@ -558,7 +558,7 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 	// Each call adds what it selected: another region's may hold the
 	// provider back, or find other modules.
 	r.report.Add(report.Manifest{
-		Tool:     report.Component{Name: "infraharvest", Version: version.Version},
+		Tool:     report.Component{Name: "arkwarden-import", Version: version.Version},
 		Engine:   report.Component{Name: t.binary.Name, Version: t.root.engineVersion},
 		Provider: report.Provider{Source: qualifiedSource(t.binary.Registry, t.root.provider.Source), Constraint: t.root.provider.Version, HeldBack: t.root.heldBack},
 		Modules:  t.newer,

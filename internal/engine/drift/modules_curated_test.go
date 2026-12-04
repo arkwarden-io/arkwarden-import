@@ -9,7 +9,7 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 )
 
 // The iam-role module gives its role and its instance profile the same

@@ -22,10 +22,10 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // writeRootDir writes the files of a finished AWS root of environment
@@ -272,7 +272,7 @@ func TestReadEnvRootModuleSources(t *testing.T) {
 	t.Parallel()
 	out := t.TempDir()
 	origin := filepath.Join(out, "envs", "dev", "aws", "111111111111", "eu-west-2")
-	premerge := filepath.Join(out, ".infraharvest", "premerge", "envs", "dev", "aws", "111111111111", "eu-west-2")
+	premerge := filepath.Join(out, ".arkwarden-import", "premerge", "envs", "dev", "aws", "111111111111", "eu-west-2")
 	if err := os.MkdirAll(premerge, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -657,7 +657,7 @@ func TestMergeStackLiftedLabels(t *testing.T) {
 		return `resource "google_storage_bucket" "main" {
   labels   = ` + labels + `
   location = "US"
-  name     = "infraharvest-e2e-` + env + `-orders"
+  name     = "arkwarden-import-e2e-` + env + `-orders"
 }
 `
 	}
@@ -675,17 +675,17 @@ func TestMergeStackLiftedLabels(t *testing.T) {
 		"generated.tf": bucket("dev", `merge(local.labels, { owner = "alice", team = "shop" })`) + `
 resource "google_pubsub_topic" "main" {
   labels = local.labels
-  name   = "infraharvest-e2e-dev-events"
+  name   = "arkwarden-import-e2e-dev-events"
 }
 `,
 		"imports.tf": `import {
   to = google_storage_bucket.main
-  id = "infraharvest-e2e/infraharvest-e2e-dev-orders"
+  id = "arkwarden-import-e2e/arkwarden-import-e2e-dev-orders"
 }
 
 import {
   to = google_pubsub_topic.main
-  id = "projects/infraharvest-e2e/topics/infraharvest-e2e-dev-events"
+  id = "projects/arkwarden-import-e2e/topics/arkwarden-import-e2e-dev-events"
 }
 `,
 	})
@@ -693,15 +693,15 @@ import {
 		"generated.tf": bucket("prd", `{ env = "prd", owner = "bob", team = "shop" }`),
 		"imports.tf": `import {
   to = google_storage_bucket.main
-  id = "infraharvest-e2e/infraharvest-e2e-prd-orders"
+  id = "arkwarden-import-e2e/arkwarden-import-e2e-prd-orders"
 }
 `,
 	})
 	target := t.TempDir()
 	var roots []envRoot
 	for _, r := range []MergeRoot{
-		{Env: "dev", Scope: "infraharvest-e2e", Dir: dev, Provider: rootfile.Provider{Name: "google"}},
-		{Env: "prod", Tokens: []string{"prd"}, Scope: "infraharvest-e2e", Dir: prod, Provider: rootfile.Provider{Name: "google"}},
+		{Env: "dev", Scope: "arkwarden-import-e2e", Dir: dev, Provider: rootfile.Provider{Name: "google"}},
+		{Env: "prod", Tokens: []string{"prd"}, Scope: "arkwarden-import-e2e", Dir: prod, Provider: rootfile.Provider{Name: "google"}},
 	} {
 		root, reason, err := readEnvRoot(r, target)
 		if err != nil || reason != "" {
@@ -722,7 +722,7 @@ import {
 	if topic := resourceAt(t, m, "google_pubsub_topic.main"); topic.residue == "" || topic.members[1] != nil {
 		t.Errorf("the topic isn't dev's alone: %q", topic.residue)
 	}
-	if got := m.imports(0)["google_storage_bucket.main"]; got != "infraharvest-e2e/infraharvest-e2e-dev-orders" {
+	if got := m.imports(0)["google_storage_bucket.main"]; got != "arkwarden-import-e2e/arkwarden-import-e2e-dev-orders" {
 		t.Errorf("dev imports its bucket at google_storage_bucket.main: %v", m.imports(0))
 	}
 }

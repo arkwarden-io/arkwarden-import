@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ignatg.github.io/infraharvest/schemas/ocsf-findings-v1.schema.json",
-  "title": "infraharvest OCSF findings, version 1",
-  "description": "The checks of the verification gate that failed or were skipped, as OCSF 1.9.0 Detection Finding events (class_uid 2004), one event for each check of each root, with the infraharvest iac extension's iac_source profile (schemas/ocsf/iac) for the root an import generated. It describes the subset of the OCSF class that infraharvest writes, not all of it. Only the check's name and its reason codes, never what a check says about an address or a value.",
+  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/ocsf-findings-v1.schema.json",
+  "title": "arkwarden-import OCSF findings, version 1",
+  "description": "The checks of the verification gate that failed or were skipped, as OCSF 1.9.0 Detection Finding events (class_uid 2004), one event for each check of each root, with the arkwarden-import iac extension's iac_source profile (schemas/ocsf/iac) for the root an import generated. It describes the subset of the OCSF class that arkwarden-import writes, not all of it. Only the check's name and its reason codes, never what a check says about an address or a value.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "run_id", "ocsf_version", "redaction", "events"],
   "properties": {
-    "schema": {"const": "infraharvest/ocsf-findings/v1"},
+    "schema": {"const": "arkwarden-import/ocsf-findings/v1"},
     "run_id": {"$ref": "#/$defs/uuid"},
     "ocsf_version": {"const": "1.9.0"},
     "redaction": {"$ref": "#/$defs/redaction"},
@@ -79,7 +79,7 @@
           "additionalProperties": false,
           "required": ["name", "version"],
           "properties": {
-            "name": {"const": "infraharvest"},
+            "name": {"const": "arkwarden-import"},
             "version": {"$ref": "#/$defs/text"}
           }
         },

@@ -16,16 +16,16 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/gate"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/tftypes"
-	"github.com/IgnatG/infraharvest/internal/version"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
+	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
-// fingerprint identifies what a root is generated from: infraharvest's
+// fingerprint identifies what a root is generated from: arkwarden-import's
 // version, the engine, the imports, the files written besides them, the
 // options that change the output, and policies, the digest of the --policy
 // directories the gate checks the root against (see policyDigest), which
@@ -189,7 +189,7 @@ func (c *claim) previousRoot() *engine.Previous {
 // checkpoint, then removes what the import generated (see
 // clearGenerated). The checkpoint then has no result: it records that
 // the root's generation started, so that a later run knows the files are
-// infraharvest's even if this one fails, and that the root isn't
+// arkwarden-import's even if this one fails, and that the root isn't
 // complete (see unfinishedRoot).
 func claimRoot(x *outputIndex, dir, fp string, d rootDecision, s *shared) (*claim, error) {
 	out := x.out

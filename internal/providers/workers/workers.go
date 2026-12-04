@@ -13,7 +13,7 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/IgnatG/infraharvest/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // Panic is the value Group.Wait panics with once a worker has panicked.

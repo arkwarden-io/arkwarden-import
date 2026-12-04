@@ -7,9 +7,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report/cfn"
-	"github.com/IgnatG/infraharvest/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // stackScoped is a provider whose import scope is CloudFormation stacks

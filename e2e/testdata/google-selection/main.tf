@@ -13,7 +13,7 @@ terraform {
 }
 
 provider "google" {
-  project = "infraharvest-e2e"
+  project = "arkwarden-import-e2e"
   region  = "us-central1"
 
   add_terraform_attribution_label = false
@@ -21,7 +21,7 @@ provider "google" {
 
 resource "google_compute_firewall" "default_allow" {
   name          = "default-allow-e2e"
-  network       = "infraharvest-e2e-main"
+  network       = "arkwarden-import-e2e-main"
   source_ranges = ["10.0.0.0/8"]
 
   allow {

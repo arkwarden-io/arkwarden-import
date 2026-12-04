@@ -17,7 +17,7 @@ import (
 // name in the job of the dispatch workflow.
 func dispatchStep(t *testing.T, job, name string) (script string, env map[string]string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "ci", "github", "infraharvest-dispatch.yml"))
+	data, err := os.ReadFile(filepath.Join("..", "ci", "github", "arkwarden-import-dispatch.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,11 +61,11 @@ func outputsOf(t *testing.T, path string) map[string]string {
 // to no other: an import with drift off and drift-decisions set fails the
 // action's input check. It refuses a file the branch linked elsewhere.
 func TestDispatchFindsTheControlPlanesFiles(t *testing.T) {
-	script, stepEnv := dispatchStep(t, "infraharvest", "Find the control plane's files")
+	script, stepEnv := dispatchStep(t, "arkwarden-import", "Find the control plane's files")
 	if _, ok := stepEnv["COMMAND"]; !ok {
 		t.Fatal("the step has no COMMAND variable")
 	}
-	const inputs = ".infraharvest-inputs"
+	const inputs = ".arkwarden-import-inputs"
 	for _, tc := range []struct {
 		name, command string
 		files         []string          // regular files the branch has

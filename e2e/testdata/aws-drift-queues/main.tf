@@ -1,4 +1,4 @@
-# Resources the end-to-end tests of infraharvest drift on roots with an S3
+# Resources the end-to-end tests of arkwarden-import drift on roots with an S3
 # backend (drift_backend_test.go) and of the MCP server's tools
 # (drift_mcp_test.go, mcp_import_test.go) create, each in an account of the
 # emulator of its own, which takes a 12-digit access key ID as the account.
@@ -35,7 +35,7 @@ variable "owner" {
 }
 
 locals {
-  name = "infraharvest-e2e-drift-${var.account}"
+  name = "arkwarden-import-e2e-drift-${var.account}"
 }
 
 # The bucket the roots keep their state in, which the import leaves out:
@@ -48,10 +48,10 @@ resource "aws_s3_bucket" "state" {
 # and the team and owner tags each queue's own.
 resource "aws_sqs_queue" "orders" {
   name = "${local.name}-orders"
-  tags = { Project = "infraharvest-e2e-drift", team = var.team }
+  tags = { Project = "arkwarden-import-e2e-drift", team = var.team }
 }
 
 resource "aws_sqs_queue" "jobs" {
   name = "${local.name}-jobs"
-  tags = { Project = "infraharvest-e2e-drift", owner = var.owner }
+  tags = { Project = "arkwarden-import-e2e-drift", owner = var.owner }
 }

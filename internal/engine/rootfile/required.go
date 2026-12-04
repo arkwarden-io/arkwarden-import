@@ -13,8 +13,8 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/IgnatG/infraharvest/internal/engine/hclfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // minimumVersion is the oldest Terraform release generated configuration
@@ -137,7 +137,7 @@ func setsWriteOnly(body *hclsyntax.Body) bool {
 }
 
 // RequireMinimumVersion sets the required_version of the root in dir, one
-// infraharvest generated, to the oldest release its configuration works
+// arkwarden-import generated, to the oldest release its configuration works
 // with, lower or higher than it was: at least what its blocks need (see
 // FeaturesNeed), and the lowest version each module it calls, as
 // Terraform installed them, requires. It stays within that release's
@@ -223,7 +223,7 @@ func requireVersion(files []*hclfile.File, need *version.Version, lower bool) er
 func requiredByModule(dir string) *version.Version {
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
-		// A module infraharvest can't read is Terraform's to judge.
+		// A module arkwarden-import can't read is Terraform's to judge.
 		return nil
 	}
 	var need *version.Version

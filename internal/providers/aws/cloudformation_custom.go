@@ -11,7 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// customResourceRule is what infraharvest knows of a custom resource type
+// customResourceRule is what arkwarden-import knows of a custom resource type
 // the AWS CDK creates for its constructs: what it does, and what to do
 // about it before the stack is deleted.
 type customResourceRule struct {
@@ -41,7 +41,7 @@ var cdkCustomResources = map[string]customResourceRule{
 	"Custom::SyntheticsAutoDeleteUnderlyingResources": {mustRemove: true, advice: "the CDK's cleanup of a Synthetics canary: when CloudFormation deletes it, its handler deletes the Lambda function and layers of the canary it cleans up (%s). " +
 		"Before deleting the stack, update it with the copy of its template that retains it; then take it out of the stack, with cleanup: Cleanup.NOTHING in the CDK app or by removing %s from the template, and update the stack again"},
 	"Custom::DynamoDBReplica": {target: "TableName", advice: "the CDK's replicationRegions of a dynamodb.Table: it adds a replica of table %s in another region, and, when CloudFormation deletes it, removes that replica, deleting the replica table and its items. " +
-		"infraharvest imports a global table with a replica block for each of its replicas, which manages them from now on; acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
+		"arkwarden-import imports a global table with a replica block for each of its replicas, which manages them from now on; acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
 	"Custom::LogRetention": {target: "LogGroupName", advice: "the CDK's logRetention: it sets the retention of log group %s, which Lambda or the CDK creates, and, with a removal policy of destroy, deletes the log group when CloudFormation deletes it. " +
 		"Import the log group itself, with its retention_in_days, then acknowledge %s with --cfn-ignore"},
 	"Custom::CDKBucketDeployment": {advice: "the CDK's BucketDeployment: it copies files into a bucket, and, with retainOnDelete: false, deletes them when CloudFormation deletes it (%s). " +
@@ -51,7 +51,7 @@ var cdkCustomResources = map[string]customResourceRule{
 	"Custom::VpcRestrictDefaultSG": {advice: "the CDK's restrictDefaultSecurityGroup: it removes the rules of the default security group of a VPC, and adds them back when CloudFormation deletes it (%s). " +
 		"Manage the default group's rules with aws_default_security_group, and acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
 	"Custom::AWSCDKOpenIdConnectProvider": {advice: "the CDK's iam.OpenIdConnectProvider: it creates the IAM OIDC provider %s, and deletes it when CloudFormation deletes it. " +
-		"Import it as aws_iam_openid_connect_provider by that ARN, which infraharvest doesn't list, and acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
+		"Import it as aws_iam_openid_connect_provider by that ARN, which arkwarden-import doesn't list, and acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
 	"Custom::S3BucketNotifications": {advice: "the CDK's bucket notifications: it sets a bucket's notification configuration, and clears it when CloudFormation deletes it (%s). " +
 		"Import the bucket's aws_s3_bucket_notification, and acknowledge %s with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its handler"},
 	"Custom::CrossRegionExportWriter": {advice: "the CDK's crossRegionReferences: it writes SSM parameters another region's stacks read (%s), and deletes them when CloudFormation deletes it. " +
@@ -77,7 +77,7 @@ var cdkCustomResources = map[string]customResourceRule{
 }
 
 // genericCustomResource is why Terraform can't import a custom resource
-// infraharvest knows nothing more about.
+// arkwarden-import knows nothing more about.
 const genericCustomResource = "a custom resource, which CloudFormation creates, updates and deletes through its provider, a Lambda function or an SNS topic: Terraform has no resource for it, so decide what takes its place, and acknowledge it with --cfn-ignore; the copy of the template with Retain added keeps CloudFormation from calling its provider when the stack is deleted"
 
 // isCustomResource reports whether cfnType is a custom resource's.

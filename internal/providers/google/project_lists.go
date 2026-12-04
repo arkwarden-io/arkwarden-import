@@ -11,7 +11,7 @@ import (
 	"google.golang.org/api/cloudasset/v1"
 	"google.golang.org/api/sqladmin/v1"
 
-	"github.com/IgnatG/infraharvest/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
 // runCaches are what the imports of one run share, kept with the run's

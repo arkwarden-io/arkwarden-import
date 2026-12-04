@@ -11,12 +11,12 @@ import (
 
 	goversion "github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/engine"
-	"github.com/IgnatG/infraharvest/internal/engine/rootfile"
-	"github.com/IgnatG/infraharvest/internal/engine/tfrun"
-	"github.com/IgnatG/infraharvest/internal/engine/versions"
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 // terraformRun is how a root's Terraform runs: the binary, the plugin cache
@@ -118,10 +118,10 @@ func lockMeets(lock []byte, source, constraint string) bool {
 	return c.Check(v)
 }
 
-func infraharvestCacheDir() (string, error) {
+func arkwardenImportCacheDir() (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", fmt.Errorf("find a cache directory for Terraform downloads: %w", err)
 	}
-	return filepath.Join(dir, "infraharvest"), nil
+	return filepath.Join(dir, "arkwarden-import"), nil
 }

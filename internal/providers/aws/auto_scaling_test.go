@@ -7,7 +7,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const recordAutoScalingNS = "http://autoscaling.amazonaws.com/doc/2011-01-01/"

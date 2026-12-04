@@ -15,8 +15,8 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/sentence"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 )
 
 // Scope is what to list: a provider command, its services, and where to
@@ -39,7 +39,7 @@ type Scope struct {
 	Regions []string `json:"regions,omitempty" flag:"regions" scope:"provider" jsonschema:"{providers} only: regions to list, such as eu-west-2 for aws or global and europe-west1 for google (default: the profile's region for aws, global for google)"`
 	// Profile and Accounts are for aws.
 	Profile  string   `json:"profile,omitempty" flag:"profile" scope:"provider" jsonschema:"{providers} only: the AWS profile whose credentials to use"`
-	Accounts []string `json:"accounts,omitempty" flag:"accounts" scope:"provider" jsonschema:"{providers} only: accounts to list, each through the role infraharvest-readonly in it"`
+	Accounts []string `json:"accounts,omitempty" flag:"accounts" scope:"provider" jsonschema:"{providers} only: accounts to list, each through the role arkwarden-import-readonly in it"`
 	// CloudFormationStacks and CloudFormationIgnore are for aws: the
 	// stacks whose resources alone to import, and those of their resources
 	// Terraform can't import that they may be deleted without.
@@ -165,7 +165,7 @@ func (p Providers) checkScopeProviders(s Scope) error {
 			continue
 		}
 		if len(takers) == 0 {
-			errs = append(errs, fmt.Errorf("%s doesn't take %s, which no provider of this infraharvest takes", s.Provider, jsonName(field)))
+			errs = append(errs, fmt.Errorf("%s doesn't take %s, which no provider of this arkwarden-import takes", s.Provider, jsonName(field)))
 			continue
 		}
 		errs = append(errs, fmt.Errorf("%s doesn't take %s, which is for %s only", s.Provider, jsonName(field), strings.Join(takers, " and ")))

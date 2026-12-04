@@ -5,7 +5,7 @@
 // the places the backends keep it (Amazon S3, Google Cloud Storage, Azure
 // Blob Storage and HCP Terraform or Terraform Enterprise), without running
 // Terraform: no init, no plan, no binary, only the credentials of the
-// store. It is the reader infraharvest finds the resources a root already
+// store. It is the reader arkwarden-import finds the resources a root already
 // manages with, offered so that other tools read state the same way.
 //
 // Read returns a Document for each state a location names: its serial,
@@ -41,13 +41,13 @@
 // State format version 4, as Terraform 0.12 and later and OpenTofu write
 // it, is read; version 3 is refused with a hint to upgrade it. The fields
 // of Document, Instance, Output and RemoteState, and the forms of
-// location Read takes, only grow. Until infraharvest's first tagged
+// location Read takes, only grow. Until arkwarden-import's first tagged
 // release, everything in pkg/ is unstable.
 //
 // # Licence
 //
-// Like the rest of infraharvest it is AGPL-3.0-only. A product that is not
-// licensed under the AGPL needs infraharvest's commercial licence to
+// Like the rest of arkwarden-import it is AGPL-3.0-only. A product that is not
+// licensed under the AGPL needs arkwarden-import's commercial licence to
 // import it (see the licensing section of the README).
 package tfstate
 
@@ -119,7 +119,7 @@ func ReadState(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(content)) > stateSizeLimit {
-		return nil, fmt.Errorf("state is larger than %d MiB, the most infraharvest reads", stateSizeLimit>>20)
+		return nil, fmt.Errorf("state is larger than %d MiB, the most arkwarden-import reads", stateSizeLimit>>20)
 	}
 	return content, nil
 }

@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/IgnatG/infraharvest/internal/cli/providers"
-	"github.com/IgnatG/infraharvest/internal/config"
-	"github.com/IgnatG/infraharvest/internal/importer"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // verifySettings are the settings of the import's configuration file
@@ -36,7 +36,7 @@ func newVerifyCmd() *cobra.Command {
 			"engine, terraform-path, engine-timeout, engine-parallelism, catalogue and policy, apply where the\n" +
 			"command line doesn't give them.\n" +
 			"Each root's checks are also written to _reports/verify.json in the output\n" +
-			"directory, as --format json prints them, which infraharvest export reads for\n" +
+			"directory, as --format json prints them, which arkwarden-import export reads for\n" +
 			"--command verify.\n" +
 			"Exit code 0 means every check passed, 1 that one failed, 2 that a root\n" +
 			"couldn't be checked.",

@@ -23,7 +23,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/hashicorp/go-version"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
 // Where OpenTofu's releases are. They are variables for the tests.
@@ -130,7 +130,7 @@ func latestTofu(ctx context.Context, client *http.Client, allowed version.Constr
 	var archive string
 	for _, r := range api.Versions {
 		v, err := version.NewVersion(r.ID)
-		// A release candidate isn't one infraharvest is tested with.
+		// A release candidate isn't one arkwarden-import is tested with.
 		if err != nil || v.Prerelease() != "" || !allowed.Check(v) || (best != nil && !v.GreaterThan(best)) {
 			continue
 		}

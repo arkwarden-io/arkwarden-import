@@ -11,7 +11,7 @@ import (
 
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/IgnatG/infraharvest/internal/engine/fold"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/fold"
 )
 
 // foldWarnings are what Options.FoldForEach did and left, as the warnings

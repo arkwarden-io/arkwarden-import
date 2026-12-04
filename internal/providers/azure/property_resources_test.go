@@ -12,8 +12,8 @@ import (
 	"github.com/magodo/azlist/azlist"
 	"github.com/magodo/aztft/aztft"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/providers/providertest"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/providers/providertest"
 )
 
 const matrixGroup = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1"

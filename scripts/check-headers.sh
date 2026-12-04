@@ -7,7 +7,7 @@
 # REUSE-IgnoreStart
 
 # Fails when a tracked Go file, shell script or workflow lacks
-# infraharvest's licence line at the start of a line:
+# arkwarden-import's licence line at the start of a line:
 #   // SPDX-License-Identifier: AGPL-3.0-only   in a Go file
 #   # SPDX-License-Identifier: AGPL-3.0-only    in a *.sh file or a
 #                                              .github/workflows/*.yml file

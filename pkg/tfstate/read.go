@@ -239,7 +239,7 @@ func readObjects(ctx context.Context, source string, stores Stores) ([]Document,
 }
 
 // defaultWorkspaceKeyPrefix is the S3 backend's workspace_key_prefix when
-// the configuration sets none, as the roots infraharvest writes don't.
+// the configuration sets none, as the roots arkwarden-import writes don't.
 const defaultWorkspaceKeyPrefix = "env:"
 
 // s3WorkspaceStates returns the keys of the states the S3 backend keeps

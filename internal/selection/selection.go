@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package selection decides which listed resources an import brings under
-// Terraform. infraharvest discover writes a selection file with every
+// Terraform. arkwarden-import discover writes a selection file with every
 // resource it finds, each marked included or not by the default rules;
 // people review and edit it, and import --selection imports what it
 // includes. Sources hold why the default selection leaves a listed
@@ -23,9 +23,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/IgnatG/infraharvest/internal/fsutil"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // Version is the selection file format's version.
@@ -44,7 +44,7 @@ type File struct {
 	// IncludeOwned lets rules include what another Terraform state or tool
 	// manages (see owned), as --include-owned does. It isn't saved.
 	IncludeOwned bool `yaml:"-"`
-	// Refresh says which of the reasons infraharvest gave its entries the
+	// Refresh says which of the reasons arkwarden-import gave its entries the
 	// discover that Merge takes the listing of found again in full, so that
 	// Merge may change them (see Merge). It isn't saved.
 	Refresh Refresh `yaml:"-"`
@@ -143,7 +143,7 @@ type Resource struct {
 	Include bool              `yaml:"include"`
 	// Reason says why the default rules exclude the resource.
 	Reason string `yaml:"reason,omitempty"`
-	// Note is for people; infraharvest keeps it.
+	// Note is for people; arkwarden-import keeps it.
 	Note string `yaml:"note,omitempty"`
 	// New marks a resource discover found after the file was first written.
 	// Remove the mark once the entry is reviewed.
@@ -370,7 +370,7 @@ func Load(path string) (*File, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if f.Version != Version {
-		return nil, fmt.Errorf("%s: version %d isn't supported; this infraharvest reads version %d", path, f.Version, Version)
+		return nil, fmt.Errorf("%s: version %d isn't supported; this arkwarden-import reads version %d", path, f.Version, Version)
 	}
 	for i, rule := range f.Rules {
 		if (rule.Include == nil) == (rule.Exclude == nil) {
@@ -381,14 +381,14 @@ func Load(path string) (*File, error) {
 }
 
 // header explains a selection file to the people who edit it.
-const header = `# infraharvest selection file: which listed resources to import.
-# yaml-language-server: $schema=https://raw.githubusercontent.com/IgnatG/infraharvest/main/schemas/selection-v1.schema.json
+const header = `# arkwarden-import selection file: which listed resources to import.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/selection-v1.schema.json
 #
-# infraharvest discover wrote one entry per resource it found. Set include
+# arkwarden-import discover wrote one entry per resource it found. Set include
 # to false to leave a resource out, or true to bring in one the default
 # rules excluded (the reason says why they did). Then run:
 #
-#   infraharvest import <provider> --selection <this file> ...
+#   arkwarden-import import <provider> --selection <this file> ...
 #
 # Resources without an entry, such as new ones, follow the rules (the last
 # matching one decides) and then the defaults. Rules match type, id, name
@@ -442,7 +442,7 @@ func (f *File) Save(path string) error {
 }
 
 // ErrNoSelection explains that an import must say what to import.
-var ErrNoSelection = errors.New("say what to import: --selection with a file from infraharvest discover, or --all for everything the default rules select")
+var ErrNoSelection = errors.New("say what to import: --selection with a file from arkwarden-import discover, or --all for everything the default rules select")
 
 // Has reports whether the file lists the resource of resourceType with id
 // in any scope.
@@ -515,7 +515,7 @@ func NewFile(listed []Resource) *File {
 }
 
 // Merge updates f with the resources discover listed now. Entries f has
-// keep their decisions and notes, but for the decisions infraharvest made,
+// keep their decisions and notes, but for the decisions arkwarden-import made,
 // which follow what manages the resource now (see refresh), marked New for
 // review where that changes. Listed resources it lacks are added with New
 // set: decided by f's rules if one matches (see byRuleFor), else excluded
@@ -575,7 +575,7 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 }
 
 // refresh brings the decision of entry m up to date with l, the same
-// resource as discover lists it now, where the decision is infraharvest's
+// resource as discover lists it now, where the decision is arkwarden-import's
 // rather than people's. People decide an entry with a note, one they
 // include although the default selection excluded it (it keeps the
 // reason), one they exclude (without a reason), and, by the file's rules
@@ -584,7 +584,7 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 //
 //   - an entry included without a reason is excluded once Terraform,
 //     CloudFormation or another tool manages the resource (see owned);
-//   - an entry excluded with infraharvest's reason takes the reason l has
+//   - an entry excluded with arkwarden-import's reason takes the reason l has
 //     now, where Refresh says the run worked that kind out again, or, if l
 //     has none, is decided again by the rules and defaults, as a new entry
 //     would be.

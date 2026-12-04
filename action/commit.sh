@@ -68,7 +68,7 @@ sha=$(git rev-parse HEAD)
 server="${GITHUB_SERVER_URL:-https://github.com}"
 auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
 echo "::add-mask::$auth"
-log="$RUNNER_TEMP/infraharvest-push.log"
+log="$RUNNER_TEMP/arkwarden-import-push.log"
 if ! (
   n=${GIT_CONFIG_COUNT:-0}
   export "GIT_CONFIG_KEY_$n=http.$server/.extraheader" "GIT_CONFIG_VALUE_$n="

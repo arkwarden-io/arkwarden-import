@@ -10,7 +10,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/IgnatG/infraharvest/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 // Interrupt is the cause of a command's context cancelled by a signal,

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IgnatG/infraharvest/internal/catalogue"
-	"github.com/IgnatG/infraharvest/internal/harvest"
-	azureprovider "github.com/IgnatG/infraharvest/internal/providers/azure"
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	azureprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/azure"
 )
 
 // A listing is complete only where nothing narrowed it, and says which kinds

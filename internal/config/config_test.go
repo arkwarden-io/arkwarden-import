@@ -14,7 +14,7 @@ import (
 
 func write(t *testing.T, content string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "infraharvest.yaml")
+	path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
