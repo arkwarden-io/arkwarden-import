@@ -743,7 +743,7 @@ runs:
       id: diagram-cli
       if: inputs.diagram == 'true'
       continue-on-error: true
-      uses: arkwarden-io/arkwarden-diagram/action/install-cli@bcb2ce95d98ba1896e9e4f1a9d466ba62a259cdf # cli-v0.2.0
+      uses: arkwarden-io/arkwarden-diagram/action/install-cli@7f726c4ab8549146c1dbf5e503b570f6b5ee6b10e4789d0182b17074409206e3 # main
       with:
         version: 0.2.0
         sha256: 00dea8cc8db6d254f82db6f6748b73cb8e02bcd95793dc27d2bad9d0f5803a00
