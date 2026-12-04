@@ -30,7 +30,7 @@ func awsScope(region string) *ScopeLocals {
 }
 
 const scopeGenerated = `resource "aws_lambda_permission" "proxy" {
-  function_name = "arn:aws:lambda:eu-west-2:680077350850:function:terramend-proxy-fn"
+  function_name = "arn:aws:lambda:eu-west-2:680077350850:function:example-proxy-fn"
   principal     = "sns.amazonaws.com"
 }
 
@@ -44,7 +44,7 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
 resource "aws_iam_policy" "deploy" {
   policy = jsonencode({
     Statement = [{
-      Resource  = "arn:aws:iam::680077350850:role/terramend-proxy-*"
+      Resource  = "arn:aws:iam::680077350850:role/example-proxy-*"
       Condition = { StringEquals = { "aws:SourceAccount" = "680077350850", "680077350850" = "key" } }
     }]
   })
@@ -81,9 +81,9 @@ func TestLiftScopeReadsTheRootsAccountAndRegion(t *testing.T) {
 
 	got := generatedText(t, ws)
 	for _, want := range []string{
-		`function_name = "arn:aws:lambda:${local.aws_region}:${local.aws_account_id}:function:terramend-proxy-fn"`,
+		`function_name = "arn:aws:lambda:${local.aws_region}:${local.aws_account_id}:function:example-proxy-fn"`,
 		`alarm_actions = ["arn:aws:sns:${local.aws_region}:${local.aws_account_id}:ih-sbx-terraform-events"]`,
-		`Resource  = "arn:aws:iam::${local.aws_account_id}:role/terramend-proxy-*"`,
+		`Resource  = "arn:aws:iam::${local.aws_account_id}:role/example-proxy-*"`,
 		`"aws:SourceAccount" = local.aws_account_id`,
 		`"680077350850" = "key"`,
 		`Account = "680077350850"`,
@@ -158,7 +158,7 @@ func TestLiftScopeLeavesTheRegionOfAGlobalRoot(t *testing.T) {
 	ws := lifted(t, map[string]string{rootfile.GeneratedFileName: scopeGenerated}, awsScope(""), nil)
 
 	got := generatedText(t, ws)
-	if want := `"arn:aws:lambda:eu-west-2:${local.aws_account_id}:function:terramend-proxy-fn"`; !strings.Contains(got, want) {
+	if want := `"arn:aws:lambda:eu-west-2:${local.aws_account_id}:function:example-proxy-fn"`; !strings.Contains(got, want) {
 		t.Errorf("generated.tf doesn't have %s:\n%s", want, got)
 	}
 	if strings.Contains(got, "local.aws_region") || strings.Contains(wsFile(t, ws, rootfile.DataFileName), "aws_region") || strings.Contains(wsFile(t, ws, rootfile.LocalsFileName), "aws_region") {
