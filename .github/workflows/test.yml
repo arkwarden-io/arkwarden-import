@@ -633,7 +633,7 @@ jobs:
   # TestGoogleDrift and TestGoogleEnvironments change it, so each runs on a
   # runner of its own, with its own floci-gcp, as does the round trip; the
   # other tests share a fifth. A sixth repeats the round trip with
-  # ARKWARDEN_IMPORT_IMPORT_ONCE=0, which switches import-once state off (it is on
+  # ARKWARDEN_IMPORT_ONCE=0, which switches import-once state off (it is on
   # by default): the generated files and the plans must be the same, so this cloud's
   # emulator, the cheapest, covers it.
   e2e-google:
@@ -708,7 +708,7 @@ jobs:
         ARKWARDEN_IMPORT_E2E_REQUIRED: "1"
         ARKWARDEN_IMPORT_E2E_PLUGIN_CACHE: ${{ runner.temp }}/terraform-plugins
         ARKWARDEN_IMPORT_GOOGLE_ENDPOINT: http://localhost:4588
-        ARKWARDEN_IMPORT_IMPORT_ONCE: ${{ matrix.once }}
+        ARKWARDEN_IMPORT_ONCE: ${{ matrix.once }}
         E2E_ENGINE: ${{ matrix.engine }}
         RUN: ${{ matrix.run }}
         SKIP: ${{ matrix.skip }}

@@ -42,7 +42,7 @@ on:
         options: [terraform, tofu]
         default: terraform
       import-once:
-        description: Import each root once into a state snapshot its later plans read (ARKWARDEN_IMPORT_IMPORT_ONCE)
+        description: Import each root once into a state snapshot its later plans read (ARKWARDEN_IMPORT_ONCE)
         type: boolean
         default: true
 
@@ -68,7 +68,7 @@ jobs:
     env:
       SANDBOX_ESTATE: ${{ inputs.estate }}
       E2E_ENGINE: ${{ inputs.engine }}
-      ARKWARDEN_IMPORT_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
+      ARKWARDEN_IMPORT_ONCE: ${{ inputs.import-once && '1' || '0' }}
       SANDBOX_GOOGLE_PROJECT: ${{ vars.GOOGLE_PROJECT_ID }}
       SANDBOX_GOOGLE_REGION: ${{ vars.GOOGLE_REGION || 'europe-west2' }}
       SANDBOX_GOOGLE_READONLY_SERVICE_ACCOUNT: ${{ vars.GOOGLE_READONLY_SERVICE_ACCOUNT }}

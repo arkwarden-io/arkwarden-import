@@ -176,7 +176,7 @@ type Options struct {
 	Refine func(ctx context.Context, dir string, addresses []Managed, schemas *tfjson.ProviderSchemas) ([]string, error) `json:"-"`
 	// ImportOnce, if set, has Generate import the root's resources once
 	// into a private state snapshot, which its later plans read (see
-	// ImportOnce). The importer sets it unless ARKWARDEN_IMPORT_IMPORT_ONCE
+	// ImportOnce). The importer sets it unless ARKWARDEN_IMPORT_ONCE
 	// switches it off: the output is the same with and without it.
 	ImportOnce *ImportOnce `json:"-"`
 	// RefineKey identifies what Refine carries into the root, such as the

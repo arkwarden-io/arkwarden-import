@@ -16,7 +16,7 @@ import (
 // which saves most of the plans that read the cloud; the generated files
 // are the same either way. It is on by default: set the variable to 0 (or
 // false, no, off) to plan every step with import blocks and no state.
-const importOnceEnv = "ARKWARDEN_IMPORT_IMPORT_ONCE"
+const importOnceEnv = "ARKWARDEN_IMPORT_ONCE"
 
 // importOnceFor returns the import-once settings for a root run with tr,
 // nil when importOnceEnv switches them off. The private copy the snapshot
