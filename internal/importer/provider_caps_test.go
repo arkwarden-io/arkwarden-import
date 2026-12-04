@@ -27,7 +27,7 @@ func TestProviderCaps(t *testing.T) {
 			}
 		}
 	}
-	for _, source := range []string{"hashicorp/azurerm", "hashicorp/google", "acme/aws-tools", "aws"} {
+	for _, source := range []string{"hashicorp/google", "acme/aws-tools", "aws"} {
 		if _, ok := capOf(source); ok {
 			t.Errorf("%s: has a cap", source)
 		}
@@ -54,6 +54,9 @@ func TestProviderCapsFile(t *testing.T) {
 	}
 	if got := caps["hashicorp/aws"].below.String(); got != "6.74.0" {
 		t.Errorf("hashicorp/aws below %s, want 6.74.0", got)
+	}
+	if got := caps["hashicorp/azurerm"].below.String(); got != "5.16.0" {
+		t.Errorf("hashicorp/azurerm below %s, want 5.16.0", got)
 	}
 }
 

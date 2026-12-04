@@ -2,5 +2,9 @@
   "hashicorp/aws": {
     "below": "6.74.0",
     "reason": "6.74.0 and later generate configuration with every attribute of the state, which Terraform rejects"
+  },
+  "hashicorp/azurerm": {
+    "below": "5.16.0",
+    "reason": "5.16.0 and later generate configuration with the resource's id, which Terraform rejects"
   }
 }

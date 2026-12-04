@@ -80,6 +80,21 @@ Error: Conflicting configuration arguments
 
 **What to do.** Nothing, unless you loosen `versions.tf`: then the next `--regenerate` or `--incremental` may hit the bug. Keep the pin until the issue is closed.
 
+### AzureRM provider 5.16 and later generate the resource's id
+
+**Symptom.** With `hashicorp/azurerm` 5.16.0 or later, `plan -generate-config-out` writes the resource's `id` as an argument, and Terraform rejects the configuration of every resource:
+
+```text
+Error: Invalid or unknown key
+  with azurerm_resource_group.main,
+```
+
+**Cause.** Release 5.16.0 moved to terraform-plugin-sdk 2.41, as AWS 6.74 did; release 5.15.0, on 2.40, is not affected.
+
+**What infraharvest does.** It holds `hashicorp/azurerm` below 5.16 for now: each root pins the newest 5.15 release, with `~> 5.15.0` in `versions.tf`. The cap is a line of [`provider_caps.json`](https://github.com/IgnatG/infraharvest/blob/main/internal/importer/provider_caps.json), and goes when a release that imports again is out and tested.
+
+**What to do.** Nothing, unless you loosen `versions.tf`: then the next `--regenerate` or `--incremental` may hit the bug.
+
 ### Other bugs
 
 When a resource type fails on every import with the same message, it is likely a provider bug:
