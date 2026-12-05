@@ -205,22 +205,58 @@ func entryKey(m map[string]any, k string) string {
 }
 
 // DisplayPath returns attribute, the path of a Change, as a report may
-// show it: each segment that is a map key in a credential format, such as
-// a tag keyed by a token, becomes "(sensitive value) #" and a short
-// digest of the key, so that two such keys stay apart and a report is the
-// same each time. The raw path is for matching a change to the code.
+// show it: each map key in a credential format, such as a tag keyed by a
+// token, becomes "(sensitive value) #" and a short digest of the key, so
+// that two such keys stay apart and a report is the same each time. A key
+// may hold dots, as a JWT does, so the longest run of segments that is
+// one is replaced whole. The raw path is for matching a change to the
+// code.
 func DisplayPath(attribute string) string {
 	segments := strings.Split(attribute, ".")
-	for i, s := range segments {
-		// A key may carry an index after it, such as ghp_x[0].
-		name, rest := s, ""
-		if j := strings.IndexByte(s, '['); j > 0 {
-			name, rest = s[:j], s[j:]
-		}
-		if secret.CredentialFormat(name) != "" {
+	var shown []string
+	hidden := false
+	for i := 0; i < len(segments); {
+		replaced := false
+		for j := len(segments); j > i; j-- {
+			// A span that is a credential in whole: each end is needed,
+			// so that a path around a key is shown.
+			if !credentialSpan(segments, i, j) || (j-i > 1 && (credentialSpan(segments, i+1, j) || credentialSpan(segments, i, j-1))) {
+				continue
+			}
+			key := strings.Join(segments[i:j], ".")
+			// A key may carry indexes after it, such as ghp_x[0].
+			name, rest := key, ""
+			if k := strings.IndexByte(key, '['); k > 0 {
+				name, rest = key[:k], key[k:]
+			}
 			sum := sha256.Sum256([]byte(name))
-			segments[i] = fmt.Sprintf("%s #%x%s", secret.Redacted, sum[:3], rest)
+			shown = append(shown, fmt.Sprintf("%s #%x%s", secret.Redacted, sum[:3], rest))
+			i, replaced, hidden = j, true, true
+			break
+		}
+		if !replaced {
+			shown = append(shown, segments[i])
+			i++
 		}
 	}
-	return strings.Join(segments, ".")
+	// A format that spans the dots in some other way: nothing of the
+	// path past its first segment is shown.
+	if !hidden && secret.CredentialFormat(attribute) != "" {
+		sum := sha256.Sum256([]byte(attribute))
+		return fmt.Sprintf("%s.%s #%x", strings.SplitN(segments[0], "[", 2)[0], secret.Redacted, sum[:3])
+	}
+	return strings.Join(shown, ".")
+}
+
+// credentialSpan reports whether segments[i:j], joined, is or holds a
+// credential, with or without the indexes after a key.
+func credentialSpan(segments []string, i, j int) bool {
+	if i >= j {
+		return false
+	}
+	key := strings.Join(segments[i:j], ".")
+	if k := strings.IndexByte(key, '['); k > 0 && secret.CredentialFormat(key[:k]) != "" {
+		return true
+	}
+	return secret.CredentialFormat(key) != ""
 }

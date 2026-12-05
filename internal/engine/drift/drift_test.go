@@ -920,6 +920,18 @@ func TestDisplayPathHidesCredentialKeys(t *testing.T) {
 			t.Errorf("DisplayPath(%q) = %q", p, got)
 		}
 	}
+	// A key that holds dots, as a JWT or a SendGrid key does.
+	jwt := "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "dBjftJeZ4CVPmB92K27uhbUJU1p1r"
+	sendgrid := "SG." + strings.Repeat("a", 22) + "." + strings.Repeat("b", 43)
+	for _, p := range []string{"tags." + jwt, "tags." + sendgrid, "labels." + jwt + "[0]", jwt, "a." + sendgrid + ".x"} {
+		got := DisplayPath(p)
+		if strings.Contains(got, "eyJ") || strings.Contains(got, "SG.") || strings.Contains(got, "dBjft") || !strings.Contains(got, secret.Redacted) {
+			t.Errorf("DisplayPath(%q) = %q", p, got)
+		}
+	}
+	if got := DisplayPath("tags." + jwt); !strings.HasPrefix(got, "tags."+secret.Redacted) {
+		t.Errorf("DisplayPath of a JWT key = %q", got)
+	}
 	if x, y := DisplayPath("tags."+a), DisplayPath("tags."+b); x == y || x != DisplayPath("tags."+a) {
 		t.Errorf("keys not kept apart and stable: %q, %q", x, y)
 	}
