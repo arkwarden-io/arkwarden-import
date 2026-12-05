@@ -278,6 +278,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	flags.BoolVar(&options.Resume, "resume", false, "skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way")
 	flags.BoolVar(&modes.regenerate, "regenerate", false, "generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed")
 	flags.BoolVar(&modes.incremental, "incremental", false, "add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have")
+	flags.BoolVar(&options.RemoveGone, "remove-gone", false, "with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported")
 	flags.BoolVar(&options.ReuseInventory, "reuse-inventory", false, "import from the resources arkwarden-import discover listed into the same --out, instead of listing them again")
 	return modes
 }
@@ -299,6 +300,9 @@ func (m *ModeFlags) Apply(options *importer.Options) error {
 		options.Roots = importer.RootsRegenerate
 	case m.incremental:
 		options.Roots = importer.RootsIncremental
+	}
+	if options.RemoveGone && !m.incremental {
+		return errors.New("--remove-gone is for --incremental")
 	}
 	if options.UntrustedRoots {
 		// Terraform installs the providers compiled in and no others,

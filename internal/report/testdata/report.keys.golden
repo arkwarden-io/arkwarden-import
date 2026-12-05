@@ -171,6 +171,7 @@ not_in_cloud[].address string
 not_in_cloud[].environment string omitempty
 not_in_cloud[].id string
 not_in_cloud[].path string
+not_in_cloud[].removed boolean omitempty
 not_in_cloud[].scope string omitempty
 provider object
 provider.constraint string
