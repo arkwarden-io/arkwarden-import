@@ -130,6 +130,23 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 
 The exit code is 0 when everything was imported, 1 when something wasn't (3 with `--allow-partial`), 2 when the import couldn't run, and 130 or 143 when it was interrupted or terminated (see [Troubleshooting](docs/troubleshooting.md#exit-codes)). [Day to day](docs/usage.md#day-to-day) has more.
 
+## Governed adoption without HCP Terraform
+
+Reviewed pull requests, a selection file, drift checks and signed evidence, from a GitHub workflow and your repository's own review rules (see [Adopting](docs/adopting.md#governed-adoption-without-hcp-terraform)):
+
+```yaml
+      - uses: arkwarden-io/arkwarden-import/action@<sha>
+        with:
+          version: v0.1.0
+          provider: aws
+          services: vpc,subnet,sg,s3,iam
+          regions: eu-west-2
+          selection: selection.yaml     # reviewed and committed: only what it includes is imported
+          pull-request: "true"          # the result arrives as a pull request to review
+          drift: report                 # decisions file to review, then drift: accept
+          sign-evidence: "true"         # signed report and export documents in the pull request
+```
+
 ## Options that go together
 
 - `import` needs `--selection` or `--all`, not both; `discover` refuses `--all`.
