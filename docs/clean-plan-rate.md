@@ -62,7 +62,7 @@ gh run download <run-id> --name sandbox-aws-main-terraform-clean-plan-rate --dir
 
 On your own account, with a read-only identity:
 
-1. Import into a scratch directory: `arkwarden-import import --out ./out`, as in the [quickstart](quickstart.md).
+1. Import into a scratch directory: `arkwarden-import <provider> --out ./out`, as in the [quickstart](quickstart.md).
 2. Read the report: `.github/scripts/clean-plan-rate.sh record aws production ./out`, from a checkout of this repository, with `jq` installed. The arguments are the cloud, a name for what you imported, and the output directory. It prints the record above for your import.
 3. Or read it by hand: in `./out/_reports/report.json`, add up `imported` over the `directories`, and over the ones whose `checks` have a `G3 plan` that `passed` and wasn't `skipped`.
 

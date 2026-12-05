@@ -8,7 +8,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## AWS
 
-`arkwarden-import import aws` has 106 services, and 4 opt-in.
+`arkwarden-import aws` has 106 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -125,7 +125,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Azure
 
-`arkwarden-import import azure` has 5 services, and 9 opt-in.
+`arkwarden-import azure` has 5 services, and 9 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -146,7 +146,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Google Cloud
 
-`arkwarden-import import google` has 5 services, and 1 opt-in.
+`arkwarden-import google` has 5 services, and 1 opt-in.
 
 | Service | Terraform types |
 |---|---|

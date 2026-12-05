@@ -2,7 +2,7 @@
 
 Runs [ArkWarden Import](../README.md) in a workflow. It generates Terraform configuration for existing cloud resources, verifies that the configuration plans with no changes, and adds the import report to the job summary. It can also check the roots the repository has for what changed in the cloud since they were applied ([drift](#drift)), and open a pull request with the configuration, with the reports as its body, or [commit it straight to a branch](#committing-straight-to-a-branch), and can [draw the imported estate as a diagram](#diagram-of-the-imported-estate). Two more modes each do only one thing: `discover` lists the cloud into a selection file, and `verify` checks the roots the repository has again (see [Discover and verify](#discover-and-verify)).
 
-The action installs the release's build for the `provider`'s cloud and verifies it before running anything. First it checks that this repository's release workflow signed the checksum file, using cosign keyless signing; then it checks the archive's checksum. Then, when importing, it checks the import as `arkwarden-import import <provider> --check` does, with the flags its inputs make and those the configuration file sets, so that an unknown provider or service, or a flag the import would refuse, fails the step before drift or the import reads anything. Cloud credentials come from the environment, so use OIDC rather than stored secrets. The action reads the cloud (and, for drift, the state) and writes files; it never changes your cloud or your state.
+The action installs the release's build for the `provider`'s cloud and verifies it before running anything. First it checks that this repository's release workflow signed the checksum file, using cosign keyless signing; then it checks the archive's checksum. Then, when importing, it checks the import as `arkwarden-import <provider> --check` does, with the flags its inputs make and those the configuration file sets, so that an unknown provider or service, or a flag the import would refuse, fails the step before drift or the import reads anything. Cloud credentials come from the environment, so use OIDC rather than stored secrets. The action reads the cloud (and, for drift, the state) and writes files; it never changes your cloud or your state.
 
 ## Example: a scheduled import that opens a pull request
 
@@ -538,7 +538,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 
 | Output | Description |
 |---|---|
-| `exit-code` | The exit code of arkwarden-import import, discover or verify, whichever ran: 0 complete, 1 incomplete (for verify, a check failed), 2 couldn't run (for verify, a root couldn't be checked), 3 partial; empty when none ran |
+| `exit-code` | The exit code of the import, discover or verify, whichever ran: 0 complete, 1 incomplete (for verify, a check failed), 2 couldn't run (for verify, a root couldn't be checked), 3 partial; empty when none ran |
 | `selection-file` | Path of the selection file `discover` wrote; empty without `discover` |
 | `report` | Path of the import report |
 | `drift-found` | `true` when drift is left: a change the next apply would revert, or that can't be assessed. `false` when none is, or without `drift` |
