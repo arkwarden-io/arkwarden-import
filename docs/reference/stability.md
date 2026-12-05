@@ -1,8 +1,8 @@
 # Stability
 
-What a program that drives Arkwarden Import, such as a script, a CI job or a wrapper library, may rely on, and what keeps each promise true. Everything else, such as the wording of logs and of the text output, the order of lines in it and the files under `.arkwarden-import/`, may change in any release.
+What a program that drives ArkWarden Import, such as a script, a CI job or a wrapper library, may rely on, and what keeps each promise true. Everything else, such as the wording of logs and of the text output, the order of lines in it and the files under `.arkwarden-import/`, may change in any release.
 
-Arkwarden Import is at version 0.x: the promises below hold within a minor release, and a change that breaks one raises the minor version and is called out in the release notes. From 0.1.0 the exit codes below are fixed.
+ArkWarden Import is at version 0.x: the promises below hold within a minor release, and a change that breaks one raises the minor version and is called out in the release notes. From 0.1.0 the exit codes below are fixed.
 
 | Surface | Promise | Enforced by |
 |---|---|---|
@@ -48,7 +48,7 @@ A test reads the source for anything that prints to stdout other than through a 
 
 ## JSON documents
 
-Each JSON document Arkwarden Import writes or prints has a version, in `schema_version` or in `schema` (for example `arkwarden-import/drift/v1`), and a JSON Schema (2020-12), published in the repository under [`schemas/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/schemas) and as assets of each release.
+Each JSON document ArkWarden Import writes or prints has a version, in `schema_version` or in `schema` (for example `arkwarden-import/drift/v1`), and a JSON Schema (2020-12), published in the repository under [`schemas/`](https://github.com/arkwarden-io/arkwarden-import/tree/main/schemas) and as assets of each release.
 
 | Document | Where | Schema |
 |---|---|---|
@@ -86,8 +86,8 @@ $ arkwarden-import version --format json
 |---|---|
 | `version` | The release, as `arkwarden-import version` prints it |
 | `cloud` | The clouds this binary has, by the name of their command (`aws`, `azure`, `google`): one for a release build |
-| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest release of each Arkwarden Import is tested with |
+| `engine_support` | The oldest release of Terraform and OpenTofu the generated configuration works with, and the newest release of each ArkWarden Import is tested with |
 | `contract` | The version of the contract on this page: the commands and flags, the exit codes, the JSON documents. It is 1 until a change breaks a program that relies on them, which raises it by one. A change that only adds, such as a new flag or key, keeps it |
 | `commit` | The commit the binary was built from, or `unknown` for a build that records none |
 
-A program that drives Arkwarden Import checks `contract` first, and refuses a binary whose contract it doesn't know. `arkwarden-import version` without `--format` prints one line, `arkwarden-import <version>`, as before.
+A program that drives ArkWarden Import checks `contract` first, and refuses a binary whose contract it doesn't know. `arkwarden-import version` without `--format` prints one line, `arkwarden-import <version>`, as before.

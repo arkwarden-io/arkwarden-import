@@ -3,7 +3,7 @@
 
 name: Missing resource type or permission
 description: >-
-  A resource type Arkwarden Import doesn't import, or an access-denied error with
+  A resource type ArkWarden Import doesn't import, or an access-denied error with
   the read-only permissions under permissions/.
 labels: [enhancement]
 body:
@@ -21,7 +21,7 @@ body:
     attributes:
       label: What is missing
       options:
-        - A resource type Arkwarden Import doesn't list or import
+        - A resource type ArkWarden Import doesn't list or import
         - Access denied with the read-only permissions
         - A resource type imports with the wrong ID
     validations:
@@ -47,13 +47,13 @@ body:
   - type: input
     id: service
     attributes:
-      label: Arkwarden Import service
+      label: ArkWarden Import service
       description: The service you listed it with (`--services`), if any.
       placeholder: ses
   - type: input
     id: version
     attributes:
-      label: Arkwarden Import version
+      label: ArkWarden Import version
       description: What `arkwarden-import version` prints.
       placeholder: v0.1.0
     validations:

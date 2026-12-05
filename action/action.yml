@@ -17,7 +17,7 @@ branding:
 # aws-actions/configure-aws-credentials with OIDC: the action never needs
 # cloud secrets. It reads the cloud (and, for drift, the state) and writes
 # files; it never changes your cloud or your state. With diagram, it also downloads the
-# Arkwarden Diagram CLI, to draw the import's graph in the job summary and the pull
+# ArkWarden Diagram CLI, to draw the import's graph in the job summary and the pull
 # request.
 inputs:
   version:
@@ -143,7 +143,7 @@ inputs:
     default: "false"
 
   diagram:
-    description: After the import, draw the imported estate as a Mermaid diagram (with the Arkwarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
+    description: After the import, draw the imported estate as a Mermaid diagram (with the ArkWarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
     default: "false"
 
 outputs:
@@ -744,7 +744,7 @@ runs:
       with:
         node-version: "24"
         package-manager-cache: false
-    - name: Install the Arkwarden Diagram CLI
+    - name: Install the ArkWarden Diagram CLI
       id: diagram-cli
       if: inputs.diagram == 'true'
       continue-on-error: true

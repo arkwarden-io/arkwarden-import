@@ -1,6 +1,6 @@
 # Clean-plan rate
 
-The clean-plan rate is the share of the resources Arkwarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
+The clean-plan rate is the share of the resources ArkWarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
 
 There are no recorded runs yet, so this page publishes no figure. When there are, they are published per cloud and provider version, with the versions of Terraform or OpenTofu and the commit each run used. A figure with no run behind it would be worth nothing, so none is written here by hand.
 

@@ -1,6 +1,6 @@
 # Catalogue
 
-The catalogue is what Arkwarden Import knows about each Terraform resource type, kept as data rather than code:
+The catalogue is what ArkWarden Import knows about each Terraform resource type, kept as data rather than code:
 
 - the ID Terraform imports a resource with, when it isn't the ID the lister found;
 - types Terraform can't import;
@@ -39,7 +39,7 @@ The comment on the first line lets editors with the YAML language server check f
 
 | Field | Meaning |
 |---|---|
-| `service` | The Arkwarden Import service that lists the type, if not the file's. |
+| `service` | The ArkWarden Import service that lists the type, if not the file's. |
 | `import_id` | A template, or a list of them: the first whose fields all have values builds the import ID. `{id}` is the ID the lister found and `{<name>}` one of the attributes it recorded. Filters change a field: `{id\|after_last:/}` keeps what follows the last `/`; `before_last`, `trim_prefix` and `trim_suffix` work the same way. When no template has all its fields, the resource is reported as not importable. |
 | `not_importable` | Why Terraform can't import the type. Its resources are reported, not imported. |
 | `omit` | Arguments to leave out of generated configuration. Each must be optional, and computed or never read back (such as a password AWS doesn't return), so that leaving it out changes no plan. `name=value` leaves an attribute out only where it is set to that value, such as a default the cloud reports that the provider rejects as an argument (`default_encryption_scope=$account-encryption-key`). `a.b` reaches into nested blocks, `*.b` into nested blocks of any type (such as the `tags_all` AWS computes in an instance's `root_block_device`), and conditions after ` when ` narrow where an entry applies (see [Leaving out arguments](#leaving-out-arguments)). Under the type `"*"`, they apply to every type. |
@@ -112,7 +112,7 @@ types:
 
 An import applies the entries whose constraint accepts the provider version it pins (`~> 4.81` pins 4.81 and later 4.x releases, so `< 5.0` applies), after the entry's own; `arkwarden-import verify` applies those that accept the version in the root's lock file. Constraints take the operators Terraform's do (`=`, `!=`, `>`, `>=`, `<`, `<=`, `~>`, joined with commas). An entry under a constraint must add something, and not repeat what the entry has for every version.
 
-Defaults of optional arguments that the provider doesn't compute need no entry: Arkwarden Import finds them by plan (see [Tidying](output.md#tidying)). What needs a `defaults` entry is a default the cloud sets for an argument the provider computes, which a plan can't tell from a setting. The entry for every type, `"*"`, takes no `defaults`. A `defaults` entry for an argument the provider gives a default of its own must be that default (see [Schema metadata](#schema-metadata)): the provider sends it when the configuration leaves the argument out, whatever the cloud would give, and `go test ./internal/catalogue` fails on one that isn't, for the release the metadata was read from.
+Defaults of optional arguments that the provider doesn't compute need no entry: ArkWarden Import finds them by plan (see [Tidying](output.md#tidying)). What needs a `defaults` entry is a default the cloud sets for an argument the provider computes, which a plan can't tell from a setting. The entry for every type, `"*"`, takes no `defaults`. A `defaults` entry for an argument the provider gives a default of its own must be that default (see [Schema metadata](#schema-metadata)): the provider sends it when the configuration leaves the argument out, whatever the cloud would give, and `go test ./internal/catalogue` fails on one that isn't, for the release the metadata was read from.
 
 ## Schema metadata
 
@@ -130,7 +130,7 @@ A proven default the plan shows changing a resource, as a wrong default or one a
 
 ### Overrides
 
-`internal/catalogue/schemameta/overrides.json` holds Arkwarden Import's own corrections and additions, by provider and resource type, merged over the generated files when they load: for what the generator can't read, such as a Plugin Framework resource's constraints, or reads wrong. Each argument replaces the generated one whole, `null` removes an argument, and a type set to `null` is removed, so that the engine falls back to plans for it:
+`internal/catalogue/schemameta/overrides.json` holds ArkWarden Import's own corrections and additions, by provider and resource type, merged over the generated files when they load: for what the generator can't read, such as a Plugin Framework resource's constraints, or reads wrong. Each argument replaces the generated one whole, `null` removes an argument, and a type set to `null` is removed, so that the engine falls back to plans for it:
 
 ```json
 {
@@ -152,15 +152,15 @@ The file starts empty (`{}`). Its fields are those of the generated files: `defa
 
 ### Licences
 
-The generated files are read out of the HashiCorp providers' code (`hashicorp/terraform-provider-aws`, `-azurerm` and `-google`, at the release each file records), which is MPL-2.0, and so are they: `REUSE.toml` marks them so, with the licence in `LICENSES/MPL-2.0.txt`. The generator (`gen/`), the overrides and the code that reads them are Arkwarden Import's own, AGPL-3.0-only.
+The generated files are read out of the HashiCorp providers' code (`hashicorp/terraform-provider-aws`, `-azurerm` and `-google`, at the release each file records), which is MPL-2.0, and so are they: `REUSE.toml` marks them so, with the licence in `LICENSES/MPL-2.0.txt`. The generator (`gen/`), the overrides and the code that reads them are ArkWarden Import's own, AGPL-3.0-only.
 
-The binary embeds both, and MPL-2.0 lets it be distributed as a larger work under AGPL-3.0-only (its section 3.3) on condition that the MPL-2.0 files stay under MPL-2.0 and that recipients are told so, and where their source is (its section 3.2). `NOTICE`, at the repository's root, says that: which files are MPL-2.0, which provider release each was read from, with its address, and that the files are in Arkwarden Import's source at the same release. Every release archive and image carries `NOTICE`, `LICENSE`, `LICENSES/MPL-2.0.txt` and `LICENSES/Apache-2.0.txt` (the image in `/usr/share/doc/arkwarden-import/`, its licence label `AGPL-3.0-only AND MPL-2.0 AND Apache-2.0`). The schema-metadata workflows write `NOTICE` with the files (`.github/scripts/schema-metadata-notice.sh`), and a test of the package fails if it names another release than a file records.
+The binary embeds both, and MPL-2.0 lets it be distributed as a larger work under AGPL-3.0-only (its section 3.3) on condition that the MPL-2.0 files stay under MPL-2.0 and that recipients are told so, and where their source is (its section 3.2). `NOTICE`, at the repository's root, says that: which files are MPL-2.0, which provider release each was read from, with its address, and that the files are in ArkWarden Import's source at the same release. Every release archive and image carries `NOTICE`, `LICENSE`, `LICENSES/MPL-2.0.txt` and `LICENSES/Apache-2.0.txt` (the image in `/usr/share/doc/arkwarden-import/`, its licence label `AGPL-3.0-only AND MPL-2.0 AND Apache-2.0`). The schema-metadata workflows write `NOTICE` with the files (`.github/scripts/schema-metadata-notice.sh`), and a test of the package fails if it names another release than a file records.
 
 The binary also embeds OPA's capabilities file (`internal/engine/gate/conftest_capabilities.json`, see [Your own policies](output.md#your-own-policies)), copied unchanged from OPA 1.21.1, which is Apache-2.0. `REUSE.toml` marks it so, with the licence in `LICENSES/Apache-2.0.txt`, and `NOTICE` names the OPA release and the file's address in OPA's repository, as Apache-2.0 asks (its section 4).
 
 ### Regenerating
 
-The files are generated, never edited by hand: corrections go into the overrides. The `schema-metadata` task of the `remote` workflow checks out each provider at its newest release that its import cap allows (`internal/importer/provider_caps.json`, the one generated roots pin), or at the releases `versions` names, adds the generator (`internal/catalogue/schemameta/gen`, which isn't part of Arkwarden Import's module) to the checkout, runs it there, gzips what it writes, and uploads the files, with the `NOTICE` that names their releases, as the artifact `schema-metadata`. Its job summary says, per provider, the release before and after and the resource types added, removed and changed, as a diff of gzipped files can't:
+The files are generated, never edited by hand: corrections go into the overrides. The `schema-metadata` task of the `remote` workflow checks out each provider at its newest release that its import cap allows (`internal/importer/provider_caps.json`, the one generated roots pin), or at the releases `versions` names, adds the generator (`internal/catalogue/schemameta/gen`, which isn't part of ArkWarden Import's module) to the checkout, runs it there, gzips what it writes, and uploads the files, with the `NOTICE` that names their releases, as the artifact `schema-metadata`. Its job summary says, per provider, the release before and after and the resource types added, removed and changed, as a diff of gzipped files can't:
 
 ```sh
 make ci-schema-metadata                      # or VERSIONS="aws=6.70.0"

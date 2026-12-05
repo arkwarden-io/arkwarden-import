@@ -23,7 +23,7 @@ In scope, for example:
 
 - A secret reaching the generated configuration, the report or the logs (see [Output](docs/output.md)).
 - A permission template under `permissions/` that grants more than read access, or reads data its documentation says it denies.
-- Arkwarden Import writing, or making Terraform apply, a change to a cloud during an import, verification or drift run.
+- ArkWarden Import writing, or making Terraform apply, a change to a cloud during an import, verification or drift run.
 - The release artifacts, container image, install script or GitHub Action: their signatures, checksums or provenance.
 
 Not in scope: vulnerabilities in Terraform, OpenTofu, the providers or the clouds themselves (report those to their maintainers), and what a configuration does once you apply it.

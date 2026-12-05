@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 name: Bug report
-description: Something Arkwarden Import does wrong, such as a crash, a wrong import or a root that doesn't plan cleanly.
+description: Something ArkWarden Import does wrong, such as a crash, a wrong import or a root that doesn't plan cleanly.
 labels: [bug]
 body:
   - type: markdown
@@ -15,7 +15,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Arkwarden Import version
+      label: ArkWarden Import version
       description: What `arkwarden-import version` prints.
       placeholder: v0.1.0
     validations:
@@ -51,7 +51,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How you installed Arkwarden Import
+      label: How you installed ArkWarden Import
       options:
         - Release archive
         - Install script

@@ -13,7 +13,7 @@ Thank you for helping. This page is the process: setting up, checking a change, 
 
 ## Contributor License Agreement
 
-Contributions are accepted under the [Contributor License Agreement](CLA.md). Arkwarden Import is AGPL-3.0-only, with a commercial offering planned alongside it, and that only works if every contribution can be relicensed, which is the right the CLA grants. A DCO sign-off isn't enough: it says you had the right to submit the change, but grants no relicensing right.
+Contributions are accepted under the [Contributor License Agreement](CLA.md). ArkWarden Import is AGPL-3.0-only, with a commercial offering planned alongside it, and that only works if every contribution can be relicensed, which is the right the CLA grants. A DCO sign-off isn't enough: it says you had the right to submit the change, but grants no relicensing right.
 
 The `cla` workflow asks on your first pull request: comment
 

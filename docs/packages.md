@@ -1,6 +1,6 @@
 # Go packages
 
-Arkwarden Import's code is under `internal/`, which no other Go module can import, with one exception: three small packages under `pkg/` that tools reading or reporting infrastructure share with it. They are the public surface of the module `github.com/arkwarden-io/arkwarden-import`, and the only Go API it promises.
+ArkWarden Import's code is under `internal/`, which no other Go module can import, with one exception: three small packages under `pkg/` that tools reading or reporting infrastructure share with it. They are the public surface of the module `github.com/arkwarden-io/arkwarden-import`, and the only Go API it promises.
 
 | Package | What it offers |
 |---|---|
@@ -13,9 +13,9 @@ Arkwarden Import's code is under `internal/`, which no other Go module can impor
 - **Semver-tracked.** These packages follow the module's version. Until the first tagged release everything under `pkg/` is unstable; from it, a change that breaks an importer waits for a new major version. The module's path changes once, with the move to its organisation.
 - **Additive.** The fields of the types, the forms of location `tfstate.Read` takes and the answers of the detectors only grow. A detector may learn a new credential format and never forgets one. A hash never changes for the same key and value.
 - **Small.** Each package has a doc comment that says what it promises, and every exported name is documented. Nothing in a signature is an internal type. What the catalogue knows about generating configuration (the arguments to leave out, the defaults) and the YAML it is written in stay internal.
-- **Light.** `pkg/` never links the engine, Terraform's execution libraries (`terraform-exec`, `hc-install`) or the providers' listers. Two checks enforce it: depguard rules in `.golangci.json` for the imports in the source, and `pkg/boundary_test.go` for what a package links, with a budget of packages of Arkwarden Import's own for each. Adding a package to `pkg/` means adding its budget there.
+- **Light.** `pkg/` never links the engine, Terraform's execution libraries (`terraform-exec`, `hc-install`) or the providers' listers. Two checks enforce it: depguard rules in `.golangci.json` for the imports in the source, and `pkg/boundary_test.go` for what a package links, with a budget of packages of ArkWarden Import's own for each. Adding a package to `pkg/` means adding its budget there.
 - **The commands behave as before.** The commands read state, tag filters and types through these packages, so that what they find is what an importer finds; a change here is a change to them.
-- **Licence.** Like the rest of Arkwarden Import, AGPL-3.0-only. A product that is not licensed under the AGPL needs the commercial licence (see the [README](https://github.com/arkwarden-io/arkwarden-import/blob/main/README.md#licence)) to import them.
+- **Licence.** Like the rest of ArkWarden Import, AGPL-3.0-only. A product that is not licensed under the AGPL needs the commercial licence (see the [README](https://github.com/arkwarden-io/arkwarden-import/blob/main/README.md#licence)) to import them.
 
 ## pkg/tfstate
 
@@ -31,6 +31,6 @@ A program passes the stores it wants in `tfstate.Stores`, each from its own pack
 
 ## pkg/secretscan
 
-`CredentialFormat(value)` and `LooksSecret(key, value)` are the detectors the secrets check and `arkwarden-import export` share. `NewTagFilter` is the filter `export` applies to tags (`--drop-tag`, `--drop-tags`, `--hash-ids`), `Hash(key, s)` the HMAC-SHA256 of `--hash-ids`, and `ReadKey` reads its key from `ARKWARDEN_IMPORT_EXPORT_KEY` or a file. The same key gives the same hash in Arkwarden Import and in a tool that imports the package, so the two can be joined. The plan scanner and everything that runs Terraform stay in the engine.
+`CredentialFormat(value)` and `LooksSecret(key, value)` are the detectors the secrets check and `arkwarden-import export` share. `NewTagFilter` is the filter `export` applies to tags (`--drop-tag`, `--drop-tags`, `--hash-ids`), `Hash(key, s)` the HMAC-SHA256 of `--hash-ids`, and `ReadKey` reads its key from `ARKWARDEN_IMPORT_EXPORT_KEY` or a file. The same key gives the same hash in ArkWarden Import and in a tool that imports the package, so the two can be joined. The plan scanner and everything that runs Terraform stay in the engine.
 
 The answers are tested against what the detectors gave before they were shared (`internal/secretdetect/parity`), byte for byte, from each of the packages that offers them.

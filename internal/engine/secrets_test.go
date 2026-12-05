@@ -123,7 +123,7 @@ func TestGenerateMovesEnvironmentSecretsToVariables(t *testing.T) {
 	if readme := readFile(t, dir, rootfile.ReadmeFileName); !strings.Contains(readme, "`aws_lambda_function_api_webhook_secret`") {
 		t.Errorf("README doesn't list the variable:\n%s", readme)
 	}
-	// Arkwarden Import's own plans had the value, from outside the output, so
+	// ArkWarden Import's own plans had the value, from outside the output, so
 	// the plan stays clean; the file is gone afterwards.
 	if len(tf.varFiles) == 0 {
 		t.Fatal("no plan was given the secret's value")

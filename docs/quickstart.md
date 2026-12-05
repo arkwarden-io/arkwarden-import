@@ -1,8 +1,8 @@
 # Quickstart
 
-Bring a few resources under Terraform in four steps: list them, choose, import, and plan. Arkwarden Import only reads the cloud; nothing changes until you apply, and then only the state.
+Bring a few resources under Terraform in four steps: list them, choose, import, and plan. ArkWarden Import only reads the cloud; nothing changes until you apply, and then only the state.
 
-You need Arkwarden Import ([Install](install.md)), credentials that can read the resources ([Permissions](permissions.md)), and Terraform 1.5 or later or OpenTofu 1.6 or later. Without Terraform on `PATH`, Arkwarden Import downloads the latest release and verifies it.
+You need ArkWarden Import ([Install](install.md)), credentials that can read the resources ([Permissions](permissions.md)), and Terraform 1.5 or later or OpenTofu 1.6 or later. Without Terraform on `PATH`, ArkWarden Import downloads the latest release and verifies it.
 
 ## 1. List what is there
 
@@ -50,7 +50,7 @@ arkwarden-import pick --selection selection.yaml
 arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 ```
 
-For each root, Arkwarden Import writes an `import` block per resource and has Terraform generate their configuration. It then tidies the configuration: references instead of IDs, shared tags as a local, clusters of resources as calls of curated modules. It keeps a change only if a new plan shows no extra changes. Last, it runs the verification gate: format, validate, a plan with no changes, the output standard, scanners, secrets and determinism. `infrastructure/_reports/report.md` summarises the run, and each root's `README.md` says what is left to do.
+For each root, ArkWarden Import writes an `import` block per resource and has Terraform generate their configuration. It then tidies the configuration: references instead of IDs, shared tags as a local, clusters of resources as calls of curated modules. It keeps a change only if a new plan shows no extra changes. Last, it runs the verification gate: format, validate, a plan with no changes, the output standard, scanners, secrets and determinism. `infrastructure/_reports/report.md` summarises the run, and each root's `README.md` says what is left to do.
 
 ## 4. Plan and apply
 

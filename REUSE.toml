@@ -18,7 +18,7 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 # The schema metadata extracted from the Terraform providers' code
 # (internal/catalogue/schemameta/*.json.gz): the defaults and argument
 # constraints of hashicorp/terraform-provider-aws, -azurerm and -google, at
-# the release each file records, which are MPL-2.0. Arkwarden Import's own
+# the release each file records, which are MPL-2.0. ArkWarden Import's own
 # generator (internal/catalogue/schemameta/gen) and corrections
 # (overrides.json) stay AGPL-3.0-only; the binary that embeds both is
 # AGPL-3.0-only as a larger work, which MPL-2.0 section 3.3 allows.
@@ -31,7 +31,7 @@ SPDX-License-Identifier = "MPL-2.0"
 # OPA's capabilities file (internal/engine/gate/conftest_capabilities.json): the
 # built-in functions, keywords and features of OPA 1.21.1, copied unchanged
 # from capabilities/v1.21.1.json in open-policy-agent/opa, which is
-# Apache-2.0. Arkwarden Import passes it, less the functions it leaves out, to
+# Apache-2.0. ArkWarden Import passes it, less the functions it leaves out, to
 # conftest; the code that does so stays AGPL-3.0-only, and the binary that
 # embeds the file is AGPL-3.0-only as a larger work, which Apache-2.0
 # section 4 allows.
