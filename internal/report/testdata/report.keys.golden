@@ -51,10 +51,12 @@ directories[].imported array of object
 directories[].imported[].address string
 directories[].imported[].cloud_id string omitempty
 directories[].imported[].id string
+directories[].imported[].owner string omitempty
 directories[].left_out array of object omitempty
 directories[].left_out[].address string
 directories[].left_out[].errors array of string
 directories[].left_out[].id string
+directories[].left_out[].owner string omitempty
 directories[].merged_into string omitempty
 directories[].modules array of object omitempty
 directories[].modules[].declined string omitempty
@@ -78,6 +80,7 @@ engine.name string
 engine.version string
 excluded array of object omitempty
 excluded[].id string
+excluded[].owned_by string omitempty
 excluded[].owner string omitempty
 excluded[].reason string
 excluded[].scope string omitempty
@@ -172,6 +175,17 @@ not_in_cloud[].environment string omitempty
 not_in_cloud[].id string
 not_in_cloud[].path string
 not_in_cloud[].scope string omitempty
+owners array of object omitempty
+owners[].cloud number omitempty
+owners[].discovered number
+owners[].excluded number
+owners[].failed number
+owners[].imported number
+owners[].left_out number
+owners[].managed number omitempty
+owners[].other_tool number omitempty
+owners[].owner string
+owners[].skipped number
 provider object
 provider.constraint string
 provider.held_back string omitempty

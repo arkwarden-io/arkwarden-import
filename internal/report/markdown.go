@@ -343,3 +343,20 @@ func writeFindings(b *strings.Builder, findings []Finding, limit int) int {
 	}
 	return 0
 }
+
+// ownersMarkdown writes the counts by who owns the resources, as their
+// tags say (see TagOwner).
+func (r *Report) ownersMarkdown(b *strings.Builder) {
+	if len(r.Owners) == 0 {
+		return
+	}
+	b.WriteString("\n## By owner\n\nWhat was discovered by who owns it, as the tags named by --owner-keys say (owner, Owner, team and Team by default), and how much of it is under infrastructure as code.\n")
+	b.WriteString("\n| Owner | Discovered | Imported | Managed by Terraform | Managed by another tool | Managed by the cloud | Not managed |\n|---|---|---|---|---|---|---|\n")
+	for _, c := range r.Owners {
+		owner := "(no owner)"
+		if c.Owner != "" {
+			owner = mdtext.Cell(mdtext.Code(c.Owner))
+		}
+		fmt.Fprintf(b, "| %s | %d | %d | %d | %d | %d | %d |\n", owner, c.Discovered, c.Imported, c.Managed, c.OtherTool, c.Cloud, c.notManaged())
+	}
+}

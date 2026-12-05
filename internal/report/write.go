@@ -122,6 +122,7 @@ func (r *Report) Markdown() string {
 	r.summaryMarkdown(&b)
 	r.typesMarkdown(&b)
 	r.tagsMarkdown(&b)
+	r.ownersMarkdown(&b)
 	d := r.directoryLines()
 	writeSection(&b, "Left out", "Terraform couldn't import these resources or generate valid configuration for them. Each directory's `rejected.hcl` has their blocks and errors.", d.leftOut)
 	writeSection(&b, "Secrets to set", "Set these variables before planning, from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`: arkwarden-import never writes secret values into its output.", d.secrets)

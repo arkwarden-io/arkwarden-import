@@ -832,3 +832,39 @@ func TestSelectionToPick(t *testing.T) {
 		})
 	}
 }
+
+// A rule on owner selects by the tags the listing returned, as --owner-keys
+// names them, and the report names each resource's owner.
+func TestSelectResourcesByOwner(t *testing.T) {
+	listed := map[string][]harvest.Resource{"sqs": {
+		harvest.RecordBare("web-queue", "web-queue", "aws_sqs_queue", "aws"),
+		harvest.RecordBare("data-queue", "data-queue", "aws_sqs_queue", "aws"),
+		harvest.RecordBare("bare-queue", "bare-queue", "aws_sqs_queue", "aws"),
+	}}
+	l := listing{resources: listed, tags: map[string]map[string]string{
+		"aws_sqs_queue web-queue":  {"owner": "web"},
+		"aws_sqs_queue data-queue": {"cost-centre": "data", "team": "x"},
+	}}
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\ndefaults:\n  include: false\nrules:\n  - include: { owner: [web, data] }\nresources: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		keys []string
+		want []string
+	}{
+		// team is a default key, so data-queue is x's, not data's.
+		{nil, []string{"web-queue"}},
+		{[]string{"cost-centre", "owner"}, []string{"data-queue", "web-queue"}},
+	} {
+		run := NewRun()
+		f, err := run.selectionFile(Options{Selection: path, OwnerKeys: tc.keys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+		if got := selectedIDs(selected); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("--owner-keys=%v: selected %v, want %v", tc.keys, got, tc.want)
+		}
+	}
+}

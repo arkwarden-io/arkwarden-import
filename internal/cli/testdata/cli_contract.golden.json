@@ -308,6 +308,12 @@
         "persistent": true
       },
       {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
         "name": "parallel",
         "type": "int",
         "default": "1",
@@ -619,6 +625,12 @@
         "persistent": true
       },
       {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
         "name": "parallel",
         "type": "int",
         "default": "1",
@@ -915,6 +927,12 @@
         "shorthand": "o",
         "type": "string",
         "default": "infrastructure",
+        "persistent": true
+      },
+      {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
         "persistent": true
       },
       {
@@ -1557,6 +1575,12 @@
         "persistent": true
       },
       {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
         "name": "parallel",
         "type": "int",
         "default": "1",
@@ -1868,6 +1892,12 @@
         "persistent": true
       },
       {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
         "name": "parallel",
         "type": "int",
         "default": "1",
@@ -2164,6 +2194,12 @@
         "shorthand": "o",
         "type": "string",
         "default": "infrastructure",
+        "persistent": true
+      },
+      {
+        "name": "owner-keys",
+        "type": "stringSlice",
+        "default": "[]",
         "persistent": true
       },
       {

@@ -48,6 +48,10 @@ type File struct {
 	// discover that Merge takes the listing of found again in full, so that
 	// Merge may change them (see Merge). It isn't saved.
 	Refresh Refresh `yaml:"-"`
+	// OwnerKeys are the tag keys, tried in order, that say who owns a
+	// resource, for the rules' owner patterns; none: report.DefaultOwnerKeys.
+	// It isn't saved.
+	OwnerKeys []string `yaml:"-"`
 
 	// byKey indexes Resources by scope, type and ID (see key); anyScope by
 	// type and ID only, for lookups that don't know the scope; included
@@ -98,15 +102,18 @@ type Rule struct {
 	Exclude *Match `yaml:"exclude,omitempty"`
 }
 
-// Match selects resources by type, ID, name and tags, each a list of
+// Match selects resources by type, ID, name, owner and tags, each a list of
 // patterns in which * matches any text. A resource matches if every field
 // given has a pattern it matches. Tags match by key: { owner: "" } matches
-// resources without the tag, which a pattern with a * doesn't.
+// resources without the tag, which a pattern with a * doesn't. The owner
+// is the value of the first of the file's OwnerKeys the resource has a tag
+// for (see report.TagOwner); owner: "" matches resources with none.
 type Match struct {
-	Type Patterns            `yaml:"type,omitempty"`
-	ID   Patterns            `yaml:"id,omitempty"`
-	Name Patterns            `yaml:"name,omitempty"`
-	Tags map[string]Patterns `yaml:"tags,omitempty"`
+	Type  Patterns            `yaml:"type,omitempty"`
+	ID    Patterns            `yaml:"id,omitempty"`
+	Name  Patterns            `yaml:"name,omitempty"`
+	Owner Patterns            `yaml:"owner,omitempty"`
+	Tags  map[string]Patterns `yaml:"tags,omitempty"`
 }
 
 // Patterns are glob patterns, written as one string or a list.
@@ -234,7 +241,7 @@ func (m *Match) matchesEvery() bool {
 		return false
 	}
 	// A * doesn't match a resource without the tag (see matchesTags).
-	return len(m.Tags) == 0
+	return len(m.Tags) == 0 && len(m.Owner) == 0
 }
 
 // matchesAny reports whether p matches any value: there are no patterns,
@@ -258,9 +265,9 @@ func (f *File) byRule(resourceType, id, name string, tags map[string]string, tag
 				continue
 			}
 			switch {
-			case tagsUnread && len(m.Tags) > 0:
+			case tagsUnread && (len(m.Tags) > 0 || len(m.Owner) > 0):
 				decision = Decision{Reason: report.ReasonSelectionTagsUnread}
-			case !m.matchesTags(tags):
+			case !m.matchesTags(tags) || !m.matchesOwner(tags, f.OwnerKeys):
 				continue
 			case m == rule.Include:
 				decision = Decision{Include: true}
@@ -309,6 +316,20 @@ func (m *Match) matchesTags(tags map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// matchesOwner reports whether m's owner patterns match who owns a
+// resource with tags, by keys (see report.TagOwner). A resource without an
+// owner matches only the empty pattern, not a pattern with a *.
+func (m *Match) matchesOwner(tags map[string]string, keys []string) bool {
+	if len(m.Owner) == 0 {
+		return true
+	}
+	owner := report.TagOwner(tags, keys)
+	if owner == "" {
+		return slices.Contains(m.Owner, "")
+	}
+	return m.Owner.match(owner)
 }
 
 // Matches reports whether value matches a pattern, in which * matches any
