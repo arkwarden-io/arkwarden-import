@@ -86,6 +86,14 @@ func awsEnvRoot(t testing.TB, env string, tokens []string, account, generated st
 // a function traced in prod, and a VPN prod only has, in a VPC it reads.
 func devProdRoots(t *testing.T) []envRoot {
 	t.Helper()
+	return devProdRootsIn(t, "eu-west-2")
+}
+
+// devProdRootsIn are devProdRoots with dev's root in devRegion, as where
+// the configuration file puts the roots of two regions in one stack (see
+// config.StackRegions): prod stays in eu-west-2.
+func devProdRootsIn(t *testing.T, devRegion string) []envRoot {
+	t.Helper()
 	generated := func(env, account, timeout, forceDestroy, class string) string {
 		return `resource "aws_sqs_queue" "orders" {
   delay_seconds              = 0
@@ -206,10 +214,15 @@ resource "aws_vpn_connection" "office" {
 		t.Fatal(err)
 	}
 	prodRoot.data = data
-	return []envRoot{
-		awsEnvRoot(t, "dev", nil, "111111111111", dev, ids("dev", "111111111111"), files, map[string]string{"Environment": "dev", "Owner": "platform"}, "shop-tfstate-111111111111"),
-		prodRoot,
+	devIDs := ids("dev", "111111111111")
+	for address, id := range devIDs {
+		devIDs[address] = strings.ReplaceAll(id, "eu-west-2", devRegion)
 	}
+	devRoot := awsEnvRoot(t, "dev", nil, "111111111111", strings.ReplaceAll(dev, "eu-west-2", devRegion), devIDs, files, map[string]string{"Environment": "dev", "Owner": "platform"}, "shop-tfstate-111111111111")
+	devRoot.region = devRegion
+	devRoot.provider.Config["region"] = devRegion
+	devRoot.backend = []byte(strings.ReplaceAll(string(devRoot.backend), "eu-west-2", devRegion))
+	return []envRoot{devRoot, prodRoot}
 }
 
 // threeEnvRoots are a dev, a stage and a prod root of one stack, with
@@ -362,6 +375,7 @@ func TestGoldenMergedRoots(t *testing.T) {
 		roots    func(*testing.T) []envRoot
 	}{
 		{"aws-two-environments", "aws", devProdRoots},
+		{"aws-two-regions", "aws", func(t *testing.T) []envRoot { return devProdRootsIn(t, "eu-west-1") }},
 		{"aws-three-environments", "aws", threeEnvRoots},
 		{"azurerm-two-environments", "azurerm", azureRoots},
 	} {
@@ -753,5 +767,46 @@ func TestMergedRootDeclaresTheSecretVariablesRootsHave(t *testing.T) {
 	_, err = mergedRootFiles(mergeStack("aws", mergeProfiles["aws"], roots, rootSchemas))
 	if err == nil || !strings.Contains(err.Error(), "shop_prd_api_key") || !strings.Contains(err.Error(), "doesn't declare") {
 		t.Errorf("no root declares the secret's variable: got %v", err)
+	}
+}
+
+// Where the environments of three are in two regions, the region the
+// majority has is the variable's default, and only the other environment's
+// var file sets it; where all are in one, no var file does.
+func TestMergedRootRegionIsPerEnvironment(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stageRegion string
+		wantDefault bool
+		wantSets    map[string]bool
+	}{
+		"one region":  {"eu-west-2", true, map[string]bool{}},
+		"two regions": {"eu-west-1", true, map[string]bool{"stage": true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			roots := threeEnvRoots(t)
+			for i := range roots {
+				if roots[i].env == "stage" {
+					roots[i].region = tc.stageRegion
+					roots[i].provider.Config["region"] = tc.stageRegion
+				}
+			}
+			m := mergeStack("aws", mergeProfiles["aws"], roots, rootSchemas)
+			files, err := mergedRootFiles(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			variables := string(files["variables.tf"])
+			_, block, _ := strings.Cut(variables, `variable "aws_region"`)
+			block, _, _ = strings.Cut(block, "\n}\n")
+			if got := strings.Contains(block, `default     = "eu-west-2"`); got != tc.wantDefault {
+				t.Errorf("default eu-west-2 = %v, want %v:\n%s", got, tc.wantDefault, block)
+			}
+			for _, env := range []string{"dev", "stage", "prod"} {
+				got := strings.Contains(string(files["vars/"+env+"/terraform.tfvars"]), "aws_region")
+				if got != tc.wantSets[env] {
+					t.Errorf("%s's var file sets aws_region = %v, want %v", env, got, tc.wantSets[env])
+				}
+			}
+		})
 	}
 }

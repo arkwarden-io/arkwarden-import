@@ -59,6 +59,9 @@ type Run struct {
 	// environments are the estate's environments, if configured (see
 	// config.Environments).
 	environments config.Environments
+	// stackRegions say which environments' regions are one stack (see
+	// config.StackRegions).
+	stackRegions config.StackRegions
 	// mergeState is what the run hands its merge phase.
 	mergeState
 	// shared is what the run and its children work out once.
@@ -379,14 +382,15 @@ func couldNotRun(err, writeErr error) error {
 // child returns a run for one of several accounts or projects of r's
 // command, or of the Import calls of a scope, imported alongside the
 // others (see Run.importEach and Run.importScope): it shares r's
-// selection file, state backend, lock file, modules, environments and
-// tools, and the command's options, and keeps everything else to itself
-// until r merges it.
+// selection file, state backend, lock file, modules, environments, their
+// stack regions and tools, and the command's options, and keeps everything
+// else to itself until r merges it.
 func (r *Run) child() *Run {
 	c := NewRun()
 	c.options = r.options
 	c.selection, c.backend, c.lock, c.modules, c.shared, c.tools = r.selection, r.backend, r.lock, r.modules, r.shared, r.tools
 	c.environments, c.index = r.environments, r.index
+	c.stackRegions = r.stackRegions
 	return c
 }
 
@@ -435,6 +439,7 @@ func (r *Run) ApplyConfig(path string, flags *pflag.FlagSet, command string, pro
 	r.backend = f.Backend
 	r.modules = f.Modules
 	r.environments = f.Environments
+	r.stackRegions = f.StackRegions
 	return nil
 }
 

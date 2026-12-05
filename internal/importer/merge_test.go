@@ -10,8 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	awsprovider "github.com/arkwarden-io/arkwarden-import/internal/providers/aws"
@@ -347,5 +349,69 @@ func TestMergeProfile(t *testing.T) {
 		if got.ScopeTitle != tc.title || got.ScopeExpr != merge.ScopeExpr || got.RegionExpr != merge.RegionExpr || got.RegionTitle != merge.RegionTitle {
 			t.Errorf("%s: %+v", tc.provider.Name(), got)
 		}
+	}
+}
+
+// The roots of regions the configuration file puts in one stack get the
+// same merged root, the stack region's, from the call of each; without a
+// mapping, or for an environment it doesn't name, the directory is the
+// call's own region's.
+func TestMappedStackDirs(t *testing.T) {
+	t.Parallel()
+	const out = "/out"
+	envOf := func(r harvest.Resource) string { return r.RawName }
+	res := func(env string) harvest.Resource { return harvest.Record("q-1", env, "aws_sqs_queue", "aws", nil) }
+	regions := config.StackRegions{"aws": {"eu-west-2": {"dev": "eu-west-1"}}}
+	for _, tc := range []struct {
+		name, pattern, region, env string
+		regions                    config.StackRegions
+		want                       string
+	}{
+		{"dev's region joins the stack", "{out}/{provider}/{region}/", "eu-west-1", "dev", regions, "/out/aws/eu-west-2"},
+		{"the stack's own region", "{out}/{provider}/{region}/", "eu-west-2", "prod", regions, "/out/aws/eu-west-2"},
+		{"another environment in dev's region", "{out}/{provider}/{region}/", "eu-west-1", "prod", regions, "/out/aws/eu-west-1"},
+		{"with the service", "{out}/{provider}/{region}/{service}/", "eu-west-1", "dev", regions, "/out/aws/eu-west-2/sqs"},
+		{"the global root", "{out}/{provider}/{region}/", "global", "dev", regions, "/out/aws/global"},
+		{"no mapping", "{out}/{provider}/{region}/", "eu-west-1", "dev", nil, "/out/aws/eu-west-1"},
+		{"a mapping of another provider", "{out}/{provider}/{region}/", "eu-west-1", "dev", config.StackRegions{"azure": {"eu-west-2": {"dev": "eu-west-1"}}}, "/out/aws/eu-west-1"},
+		{"a layout without a region", "{out}/{provider}/", "eu-west-1", "dev", regions, "/out/aws"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			own := layoutDirs(strings.ReplaceAll(tc.pattern, "{region}", tc.region), out, "aws", envOf)
+			got := mappedStackDirs(tc.regions, "aws", tc.region, tc.pattern, out, "aws", envOf, own)("sqs", res(tc.env))
+			if want := filepath.FromSlash(tc.want); got != want {
+				t.Errorf("= %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// The roots of dev in eu-west-1 and of prod in eu-west-2, put in one
+// stack by the configuration file, are two members of the stack
+// <out>/aws/eu-west-2, each in the root of its own region and account.
+func TestMergePlacesOfMappedRegions(t *testing.T) {
+	t.Parallel()
+	const out = "/out"
+	regions := config.StackRegions{"aws": {"eu-west-2": {"dev": "eu-west-1"}}}
+	envOf := func(r harvest.Resource) string { return r.RawName }
+	places := map[string]memberPlace{}
+	for _, call := range []struct{ env, account, region string }{{"dev", "111111111111", "eu-west-1"}, {"prod", "222222222222", "eu-west-2"}} {
+		pattern := stackLayout(envLayout)
+		layout := strings.NewReplacer("{account}", call.account, "{region}", call.region).Replace(envLayout)
+		dirOf := layoutDirs(layout, out, "aws", envOf)
+		stackOf := mappedStackDirs(regions, "aws", call.region, pattern, out, "aws", envOf, layoutDirs(strings.ReplaceAll(pattern, "{region}", call.region), out, "aws", envOf))
+		r := harvest.Record("q-1", call.env, "aws_sqs_queue", "aws", nil)
+		dir := dirOf("sqs", r)
+		for dir, place := range mergePlaces(map[string][]harvest.Resource{"sqs": {r}}, envOf, dirOf, stackOf, nil, map[string][]rootfile.Import{dir: nil}) {
+			places[dir] = place
+		}
+	}
+	want := map[string]memberPlace{
+		filepath.FromSlash("/out/envs/dev/aws/111111111111/eu-west-1"):  {env: "dev", stack: filepath.FromSlash("/out/aws/eu-west-2")},
+		filepath.FromSlash("/out/envs/prod/aws/222222222222/eu-west-2"): {env: "prod", stack: filepath.FromSlash("/out/aws/eu-west-2")},
+	}
+	if !reflect.DeepEqual(places, want) {
+		t.Errorf("places = %v, want %v", places, want)
 	}
 }

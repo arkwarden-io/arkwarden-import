@@ -233,10 +233,12 @@ func (w *rootWriter) readme() []byte {
 	return []byte(b.String())
 }
 
-// title is the README's title: the stack's provider and region.
+// title is the README's title: the stack's provider and region, or the
+// provider alone where the environments' regions differ (see
+// config.StackRegions), which the table beside it lists.
 func (w *rootWriter) title() string {
 	parts := []string{w.m.provider}
-	if r := w.m.roots[0].region; r != "" {
+	if r := w.m.roots[0].region; r != "" && !slices.ContainsFunc(w.m.roots, func(o envRoot) bool { return o.region != r }) {
 		parts = append(parts, r)
 	}
 	return path.Join(parts...)

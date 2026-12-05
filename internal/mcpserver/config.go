@@ -137,7 +137,7 @@ func (t *tools) loadConfig(path *string, use configUse) (*toolConfig, error) {
 
 // checkConfig refuses a file that sets anything but what use takes: the
 // settings it takes under settings and each provider's section, and, for
-// discover and import, the state backend and the environments, none of
+// discover and import, the state backend, the environments and their stack regions, none of
 // which names a file or a binary.
 func checkConfig(f *config.File, use configUse) error {
 	if len(f.Modules) > 0 {
@@ -150,6 +150,9 @@ func checkConfig(f *config.File, use configUse) error {
 		}
 		if len(f.Environments) > 0 {
 			errs = append(errs, fmt.Errorf("environments: the %s tool doesn't apply them; pass a file with engine or engine-timeout under settings alone, and the environments parameter", use.tool))
+		}
+		if len(f.StackRegions) > 0 {
+			errs = append(errs, fmt.Errorf("stack_regions: the %s tool doesn't apply it; pass a file with engine or engine-timeout under settings alone", use.tool))
 		}
 	}
 	sections := map[string]string{"settings": ""}
@@ -178,7 +181,7 @@ func checkConfig(f *config.File, use configUse) error {
 
 // configText says all of f that applies to use's run, for the user to
 // confirm: its settings, use's provider's section, and every field of its
-// state backend and of its environments. checkConfig has refused the
+// state backend, of its environments and of its stack regions. checkConfig has refused the
 // rest: its modules, and for drift, all but settings.
 func configText(f *config.File, use configUse) string {
 	var section map[string]map[string]any
@@ -189,7 +192,7 @@ func configText(f *config.File, use configUse) string {
 	for _, part := range []struct {
 		name  string
 		value any
-	}{{"settings", f.Settings}, {"providers", section}, {"backend", f.Backend}, {"environments", f.Environments}} {
+	}{{"settings", f.Settings}, {"providers", section}, {"backend", f.Backend}, {"environments", f.Environments}, {"stack_regions", f.StackRegions}} {
 		if text := valueText(reflect.ValueOf(part.value)); text != "" {
 			parts = append(parts, part.name+" "+text)
 		}

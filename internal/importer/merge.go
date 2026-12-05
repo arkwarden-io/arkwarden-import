@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
@@ -44,6 +45,27 @@ func stackLayout(pattern string) string {
 		}
 	}
 	return strings.Join(kept, "/")
+}
+
+// mappedStackDirs returns stackOf, which gives the merged root's
+// directory of a resource from the layout pattern of the stacks (see
+// stackLayout) with the call's region in, but for the environments whose
+// region the configuration file puts in the stack of another (see
+// config.StackRegions): the merged root's directory is then the one of
+// the stack's region. With no mapping for the provider command it is
+// stackOf itself, so that the directories are as without the setting.
+func mappedStackDirs(regions config.StackRegions, command, region, pattern, out, providerName string, envOf func(harvest.Resource) string, stackOf func(string, harvest.Resource) string) func(string, harvest.Resource) string {
+	if len(regions[command]) == 0 {
+		return stackOf
+	}
+	return func(service string, r harvest.Resource) string {
+		env := envOf(r)
+		stack := regions.StackRegion(command, env, region)
+		if stack == region {
+			return stackOf(service, r)
+		}
+		return rootDir(strings.ReplaceAll(pattern, "{region}", stack), rootValues{out: out, provider: providerName, service: service, env: env})
+	}
 }
 
 // memberPlace is where a root of an environment goes when its stack
