@@ -130,9 +130,15 @@ func TestDriftMarkdown(t *testing.T) {
 	if !strings.Contains(md, "written into the roots' files") {
 		t.Error("drift.md says nothing was changed, with changes written")
 	}
+	if !strings.Contains(md, "showed no change to what was written") {
+		t.Errorf("drift.md doesn't state the zero-change proof of what it wrote:\n%s", md)
+	}
 
 	none := &Drift{Roots: []DriftRoot{{Path: "a", Resources: 1}}}
 	none.Finish()
+	if strings.Contains(none.Markdown(), "showed no change to what was written") {
+		t.Error("a report that wrote nothing claims a zero-change proof")
+	}
 	if !strings.Contains(none.Markdown(), "No drift") {
 		t.Errorf("a report without drift doesn't say so:\n%s", none.Markdown())
 	}
