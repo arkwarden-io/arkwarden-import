@@ -26,7 +26,7 @@ const github = {
   paginate: async (fn, params) => fn(params),
   rest: {
     pulls: {
-      get: async () => ({ data: { head: { sha: 'headsha' }, user: scenario.opener } }),
+      get: async () => ({ data: { head: { sha: 'headsha' }, user: scenario.opener, commits: scenario.reported || scenario.commits.length } }),
       listCommits: async () => scenario.commits,
     },
     repos: {
@@ -89,8 +89,11 @@ type claComment struct {
 type claScenario struct {
 	Opener  claUser     `json:"opener"`
 	Commits []claCommit `json:"commits"`
-	Signed  []claSigned `json:"signed,omitempty"`
-	Comment *claComment `json:"comment,omitempty"`
+	// Reported is the commit count the pull request states, when it is more
+	// than the commits the list returns.
+	Reported int         `json:"reported,omitempty"`
+	Signed   []claSigned `json:"signed,omitempty"`
+	Comment  *claComment `json:"comment,omitempty"`
 }
 
 type claSigned struct {
@@ -238,5 +241,19 @@ func TestCLASigningByTheOpener(t *testing.T) {
 	calls = runCLA(t, claScenario{Opener: claUser{"mallory", 9}, Commits: commits, Comment: comment("eve", 11)})
 	if len(calls.Writes) != 0 || len(calls.Statuses) != 1 || calls.Statuses[0].State != "failure" {
 		t.Errorf("a stranger's signature must not be recorded: writes %d, statuses %+v", len(calls.Writes), calls.Statuses)
+	}
+}
+
+// GitHub lists at most 250 commits, so a pull request stating more than
+// the list returned is judged red, not on the commits that came back.
+func TestCLAStatusFailsWhenCommitsAreNotAllListed(t *testing.T) {
+	calls := runCLA(t, claScenario{
+		Opener:   claUser{"alice", 1},
+		Commits:  []claCommit{authoredBy("alice", 1)},
+		Signed:   []claSigned{{"alice", 1}},
+		Reported: 251,
+	})
+	if len(calls.Statuses) != 1 || calls.Statuses[0].State != "failure" {
+		t.Errorf("statuses = %+v, want one failure", calls.Statuses)
 	}
 }
