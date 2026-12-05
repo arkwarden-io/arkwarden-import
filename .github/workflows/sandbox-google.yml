@@ -260,6 +260,29 @@ jobs:
         path: ${{ runner.temp }}/output.tar.gz.gpg
         if-no-files-found: ignore
         retention-days: 7
+    # The clean-plan rate of this run (docs/clean-plan-rate.md): counts of
+    # resources and versions only, nothing of the estate, so it is kept
+    # unencrypted and for longer than the report. Only runs with the default
+    # options, as the rate is of those.
+    - name: Record the clean-plan rate
+      id: rate
+      if: always() && inputs.import-once
+      run: |
+        mkdir -p "$RUNNER_TEMP/clean-plan-rate"
+        if .github/scripts/clean-plan-rate.sh record google "$SANDBOX_ESTATE" "$SANDBOX_OUTPUT_DIR" > "$RUNNER_TEMP/clean-plan-rate/clean-plan-rate.json"; then
+          jq -r '"Clean-plan rate: \(.resources_clean) of \(.resources_imported) imported resources plan with no changes (\(.provider.source) \(.provider.version), \(.engine.name) \(.engine.version))"' "$RUNNER_TEMP/clean-plan-rate/clean-plan-rate.json" >> "$GITHUB_STEP_SUMMARY"
+        else
+          rm -f "$RUNNER_TEMP/clean-plan-rate/clean-plan-rate.json"
+          echo "::notice::No import report, so no clean-plan rate for this run."
+        fi
+    - name: Upload the clean-plan rate
+      if: always() && steps.rate.outcome == 'success'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sandbox-google-${{ inputs.estate }}-${{ inputs.engine }}-clean-plan-rate
+        path: ${{ runner.temp }}/clean-plan-rate/clean-plan-rate.json
+        if-no-files-found: ignore
+        retention-days: 90
     # The report as it is. The configuration describes the estate and the
     # artifacts of a public repository are public, so it is kept only
     # encrypted (above).

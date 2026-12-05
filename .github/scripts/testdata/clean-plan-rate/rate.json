@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "rates": [
+    {
+      "cloud": "aws",
+      "provider": "hashicorp/example",
+      "provider_version": "1.2.3",
+      "engines": [
+        "terraform 1.0.0"
+      ],
+      "runs": 1,
+      "resources_imported": 8,
+      "resources_clean": 5,
+      "clean_plan_rate": 62.5,
+      "date": "2026-01-02",
+      "commit": "abc123"
+    }
+  ]
+}
