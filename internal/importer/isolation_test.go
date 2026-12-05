@@ -136,3 +136,42 @@ func TestRunIsolatesOnlyUntrustedRoots(t *testing.T) {
 		t.Errorf("%s stays after the run: %v", first.private, err)
 	}
 }
+
+// Roots that may come from someone else get none of the process's TF_VAR_
+// values, as drift's get none: a secret there reaches only roots of the
+// user's own.
+func TestUntrustedRootsGetNoEnvVars(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for Terraform")
+	}
+	t.Setenv("TF_VAR_secret", "hunter2")
+	t.Setenv("tf_var_lower", "hunter3")
+	record := filepath.Join(t.TempDir(), "env")
+	bin := filepath.Join(t.TempDir(), "terraform")
+	script := "#!/bin/sh\nenv > '" + record + "'\necho '{\"terraform_version\":\"1.9.0\"}'\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	isolation, err := newIsolation(t.TempDir(), []string{"hashicorp/aws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := terraformRun{execPath: bin, pluginCacheDir: t.TempDir(), schemas: &tfrun.SchemaCache{}, untrusted: isolation}
+	tf, err := tr.in(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = tf.Validate(context.Background())
+	got, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "TF_DATA_DIR=") {
+		t.Fatalf("the stand-in did not run with the isolation:\n%s", got)
+	}
+	for _, line := range strings.Split(string(got), "\n") {
+		if strings.HasPrefix(strings.ToUpper(line), "TF_VAR_") {
+			t.Errorf("the child's environment has %s", strings.SplitN(line, "=", 2)[0])
+		}
+	}
+}
