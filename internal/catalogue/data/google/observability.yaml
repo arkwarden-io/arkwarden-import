@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=../../schema.json
-# Logging and Monitoring, as Cloud Asset Inventory lists them, by the
-# project's number, which the cloud_asset service swaps for its ID. A
-# log-based metric imports as "<project> <metric>"; the metric's name may
-# have slashes.
+# Logging (metrics and sinks) and Monitoring, as Cloud Asset Inventory lists
+# them, by the project's number, which the cloud_asset service swaps for its
+# ID. A log-based metric imports as "<project> <metric>"; the metric's name
+# may have slashes.
 provider: google
 service: cloud_asset
 types:
@@ -17,3 +17,13 @@ types:
     inventory: { type: monitoring.googleapis.com/NotificationChannel }
   google_monitoring_uptime_check_config:
     inventory: { type: monitoring.googleapis.com/UptimeCheckConfig }
+  google_logging_project_sink:
+    # Cloud Asset Inventory finds the project's own sinks; those of its
+    # folders and organization are theirs to import. The name is a sink's
+    # ID: projects/<project>/sinks/<name>.
+    inventory: { type: logging.googleapis.com/LogSink }
+    skip:
+      - reason: Cloud Logging creates it in every project, to route its required logs, and it can't be changed
+        attributes: { asset.name: _Required }
+      - reason: Cloud Logging creates it in every project, to route logs to the _Default bucket; select it to import it
+        attributes: { asset.name: _Default }
