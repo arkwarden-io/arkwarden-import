@@ -908,6 +908,16 @@ jobs:
       run: |
         jq empty permissions/aws/deny-data-reads.json
         jq -e 'type == "array" and all(.[]; type == "string")' permissions/google/deny-data-reads.json > /dev/null
+    # The AWS list against every data read AWS defines, from the pinned
+    # iam-data-go module: a list edit that drops one fails here, as the unit
+    # job doesn't run for a change to permissions/ alone.
+    - name: Install Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: AWS deny list coverage
+      run: go test ./internal/permissions/
 
   # The built-in catalogue's types, arguments, nested blocks and defaults
   # must be in the schemas of the providers' newest releases, the ones
