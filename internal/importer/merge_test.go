@@ -380,8 +380,8 @@ func TestMappedStackDirs(t *testing.T) {
 			t.Parallel()
 			own := layoutDirs(strings.ReplaceAll(tc.pattern, "{region}", tc.region), out, "aws", envOf)
 			got := mappedStackDirs(tc.regions, "aws", tc.region, tc.pattern, out, "aws", envOf, own)("sqs", res(tc.env))
-			if got != tc.want {
-				t.Errorf("= %s, want %s", got, tc.want)
+			if want := filepath.FromSlash(tc.want); got != want {
+				t.Errorf("= %s, want %s", got, want)
 			}
 		})
 	}
@@ -408,8 +408,8 @@ func TestMergePlacesOfMappedRegions(t *testing.T) {
 		}
 	}
 	want := map[string]memberPlace{
-		"/out/envs/dev/aws/111111111111/eu-west-1":  {env: "dev", stack: "/out/aws/eu-west-2"},
-		"/out/envs/prod/aws/222222222222/eu-west-2": {env: "prod", stack: "/out/aws/eu-west-2"},
+		filepath.FromSlash("/out/envs/dev/aws/111111111111/eu-west-1"):  {env: "dev", stack: filepath.FromSlash("/out/aws/eu-west-2")},
+		filepath.FromSlash("/out/envs/prod/aws/222222222222/eu-west-2"): {env: "prod", stack: filepath.FromSlash("/out/aws/eu-west-2")},
 	}
 	if !reflect.DeepEqual(places, want) {
 		t.Errorf("places = %v, want %v", places, want)
