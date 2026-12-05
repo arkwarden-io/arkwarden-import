@@ -60,9 +60,16 @@ type rootDecision struct {
 
 // refused returns d, refused for reason.
 func (d rootDecision) refused(reason error) rootDecision {
-	d.mode, d.reason = rootRefused, reason
+	d.mode, d.reason = rootRefused, rootRefusal{reason}
 	return d
 }
+
+// rootRefusal is why a root was left as it was. Its message names the
+// flag or the change that lets the root be generated, so checkFailures
+// doesn't point at --allow-partial for it.
+type rootRefusal struct{ error }
+
+func (r rootRefusal) Unwrap() error { return r.error }
 
 // decideRoot decides, once, what the call does with the root in dir, from
 // fingerprint fp, by the run's mode and what earlier imports left on
@@ -80,7 +87,7 @@ func (d rootDecision) refused(reason error) rootDecision {
 func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	out, options := c.options.Out, c.options
 	if err := c.handovers.refusal(dir); err != nil {
-		return rootDecision{mode: rootRefused, reason: err}, nil //nolint:nilerr // the refusal is the decision, not an error of the call
+		return rootDecision{}.refused(err), nil //nolint:nilerr // the refusal is the decision, not an error of the call
 	}
 	if options.Resume {
 		result, err := resumed(out, dir, fp)

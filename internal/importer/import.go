@@ -404,7 +404,29 @@ func checkFailures(failures []error, allowPartial bool) error {
 	if allowPartial {
 		return &ExitError{Code: report.ExitPartial, Err: fmt.Errorf("output is incomplete (--allow-partial is set): %w", err)}
 	}
-	return &ExitError{Code: report.ExitIncomplete, Err: fmt.Errorf("%w\noutput is incomplete; rerun with --allow-partial to accept partial output", err)}
+	return &ExitError{Code: report.ExitIncomplete, Err: fmt.Errorf("%w\n%s", err, incompleteHint(failures))}
+}
+
+// incompleteHint says how to go on from an import whose output is
+// incomplete. A root left as it was says itself what generates it (such
+// as --regenerate or --incremental), so --allow-partial, which only
+// accepts the output as it is, is suggested for the other failures alone.
+func incompleteHint(failures []error) string {
+	refused := 0
+	for _, f := range failures {
+		var r rootRefusal
+		if errors.As(f, &r) {
+			refused++
+		}
+	}
+	switch refused {
+	case 0:
+		return "output is incomplete; rerun with --allow-partial to accept partial output"
+	case len(failures):
+		return "output is incomplete: roots were left as they were; pass what each one above names to generate it"
+	default:
+		return "output is incomplete: pass what each root left as it was names to generate it; rerun with --allow-partial to accept the other failures"
+	}
 }
 
 // ResolveServices returns the services options.Services names, made
