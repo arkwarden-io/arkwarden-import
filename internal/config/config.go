@@ -51,6 +51,9 @@ type File struct {
 	// Environments are the estate's environments: each gets roots of its
 	// own, under {out}/envs/<name>/ (see Environments.For).
 	Environments Environments `yaml:"environments,omitempty"`
+	// StackRegions say which environments' regions merge into one stack
+	// (see StackRegions).
+	StackRegions StackRegions `yaml:"stack_regions,omitempty"`
 	// profiles are those Load read the file with, of the provider
 	// commands the binary is built with, whose settings Apply takes.
 	profiles []harvest.Profile
@@ -120,6 +123,9 @@ func Load(file string, profiles []harvest.Profile) (*File, error) {
 	}
 	if err := f.Environments.check(profiles); err != nil {
 		return nil, fmt.Errorf("%s: environments: %w", file, err)
+	}
+	if err := f.StackRegions.check(f.Environments, profiles); err != nil {
+		return nil, fmt.Errorf("%s: stack_regions: %w", file, err)
 	}
 	for i, m := range f.Modules {
 		resolved, err := m.check(filepath.Dir(file))
