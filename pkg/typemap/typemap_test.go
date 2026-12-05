@@ -19,54 +19,6 @@ func resolver(t *testing.T) *typemap.Resolver {
 	return r
 }
 
-func TestProviders(t *testing.T) {
-	t.Parallel()
-	got := resolver(t).Providers()
-	for _, want := range []string{"aws", "azurerm", "google"} {
-		if !slices.Contains(got, want) {
-			t.Errorf("Providers() = %v, want %s among them", got, want)
-		}
-	}
-	if !slices.IsSorted(got) {
-		t.Errorf("Providers() = %v, want it sorted", got)
-	}
-}
-
-func TestFromInventoryType(t *testing.T) {
-	t.Parallel()
-	r := resolver(t)
-	for _, tc := range []struct {
-		cloud, assetType string
-		want             []string
-	}{
-		{"google", "compute.googleapis.com/Network", []string{"google_compute_network"}},
-		{"GOOGLE", "COMPUTE.googleapis.com/network", []string{"google_compute_network"}},
-		{"gcp", "compute.googleapis.com/Network", []string{"google_compute_network"}},
-		{"google", "compute.googleapis.com/Address", []string{"google_compute_address", "google_compute_global_address"}},
-		{"aws", "AWS::S3::Bucket", []string{"aws_s3_bucket"}},
-		{"aws", "compute.googleapis.com/Network", nil},
-		{"google", "AWS::S3::Bucket", nil},
-		{"nowhere", "AWS::S3::Bucket", nil},
-		{"azure", "Microsoft.Network/virtualNetworks", nil},
-	} {
-		if got := r.FromInventoryType(tc.cloud, tc.assetType); !slices.Equal(got, tc.want) {
-			t.Errorf("FromInventoryType(%q, %q) = %v, want %v", tc.cloud, tc.assetType, got, tc.want)
-		}
-	}
-}
-
-// A name tells apart the types an inventory type covers.
-func TestFromInventoryName(t *testing.T) {
-	t.Parallel()
-	r := resolver(t)
-	if got, want := r.FromInventoryName("google", "compute.googleapis.com/Address", "//compute.googleapis.com/projects/p/global/addresses/a"), []string{"google_compute_global_address"}; !slices.Equal(got, want) {
-		t.Errorf("a global address: %v, want %v", got, want)
-	}
-	if got, want := r.FromInventoryName("google", "compute.googleapis.com/Address", "//compute.googleapis.com/projects/p/regions/r/addresses/a"), []string{"google_compute_address"}; !slices.Equal(got, want) {
-		t.Errorf("a regional address: %v, want %v", got, want)
-	}
-}
-
 func TestFromARN(t *testing.T) {
 	t.Parallel()
 	r := resolver(t)

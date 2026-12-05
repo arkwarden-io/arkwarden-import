@@ -100,17 +100,6 @@ func Check(t *testing.T, d Detectors) {
 	}
 }
 
-// Golden returns the sections of sections as the golden file holds them.
-func Golden(sections ...[]Section) string {
-	var b strings.Builder
-	for _, list := range sections {
-		for _, s := range list {
-			fmt.Fprintf(&b, "## %s\n%s", s.Name, s.Text)
-		}
-	}
-	return b.String()
-}
-
 // Sections returns what d gives for the corpus, as text, a section for
 // each kind of detector d has.
 func Sections(d Detectors) []Section {

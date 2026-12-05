@@ -20,8 +20,8 @@ const KeyEnv = "ARKWARDEN_IMPORT_EXPORT_KEY"
 
 // MinKeyLength is the shortest key --hash-ids accepts, in bytes: a short
 // one would let whoever holds the export try every key. Hash, HashID and
-// NewTagFilter panic on a shorter one; CheckKey and NewTagFilterChecked
-// return an error instead.
+// NewTagFilter panic on a shorter one; CheckKey returns an
+// error instead.
 const MinKeyLength = 16
 
 // CheckKey returns an error for a key shorter than MinKeyLength bytes, the

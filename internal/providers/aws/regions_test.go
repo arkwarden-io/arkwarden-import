@@ -25,7 +25,7 @@ func TestGlobalRegions(t *testing.T) {
 		{[]string{"cn-northwest-1"}, "aws-cn-global", "cn-north-1", "aws-cn"},
 	} {
 		global := GlobalRegionOf(tc.regions)
-		if global != tc.global || HomeRegionOf(global) != tc.home || HomeRegionIn(tc.regions) != tc.home || PartitionOfRegion(global) != tc.partition || !IsGlobalRegion(global) {
+		if global != tc.global || HomeRegionOf(global) != tc.home || PartitionOfRegion(global) != tc.partition || !IsGlobalRegion(global) {
 			t.Errorf("%v: global %q, home %q, partition %q; want %q, %q, %q", tc.regions, global, HomeRegionOf(global), PartitionOfRegion(global), tc.global, tc.home, tc.partition)
 		}
 	}

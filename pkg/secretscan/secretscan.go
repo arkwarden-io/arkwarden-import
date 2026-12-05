@@ -33,15 +33,6 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
-// IsSecretName reports whether key names a secret, such as API_SECRET,
-// DB_PASSWORD or clientSecret. A key that names where a secret is kept
-// rather than the secret itself, such as SECRET_ARN, ACCESS_KEY_ID or
-// TOKEN_URL, doesn't. Words are told apart by case and separators, so
-// dbPassword and DB_PASSWORD are both secrets.
-func IsSecretName(key string) bool {
-	return secretdetect.IsName(key)
-}
-
 // CredentialFormat returns the name of the credential format value has,
 // such as "GitHub token", "private key" or "password in a URL", or "" if
 // it has none of the formats it knows. A credential format is a secret
@@ -51,7 +42,9 @@ func CredentialFormat(value string) string {
 }
 
 // LooksSecret reports whether a tag, or any name and value pair, looks
-// like it holds a secret: the key names one (see IsSecretName), the key or
+// like it holds a secret: the key names one, such as API_SECRET, DB_PASSWORD
+// or clientSecret (but not SECRET_ARN or ACCESS_KEY_ID, which name where a
+// secret is kept), the key or
 // the value has the format of a credential (see CredentialFormat), or the
 // value looks random enough to be a key or a token under a key someone
 // chose. It is what arkwarden-import export uses to drop a tag from an

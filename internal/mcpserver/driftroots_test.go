@@ -318,7 +318,7 @@ func TestCheckDriftRootsDigest(t *testing.T) {
 
 	digest, err := checkDriftRoots(out, newDriftAllowed(compiled))
 
-	if want, werr := driftpolicy.RootsDigest(out); err != nil || werr != nil || digest != want {
+	if want, werr := driftpolicy.ReadRoots(out, nil); err != nil || werr != nil || digest != want {
 		t.Errorf("got %q (%v), want drift's digest %q (%v)", digest, err, want, werr)
 	}
 

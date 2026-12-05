@@ -32,7 +32,6 @@ func (t tagger) Hash(s string) string { return secretscan.Hash(t.key, s) }
 func TestParityWithTheInternalDetectors(t *testing.T) {
 	t.Parallel()
 	parity.Check(t, parity.Detectors{
-		IsName:           secretscan.IsSecretName,
 		CredentialFormat: secretscan.CredentialFormat,
 		LooksSecret:      secretscan.LooksSecret,
 		NewTagger: func(drop []string, all bool, key []byte) parity.Tagger {
@@ -91,11 +90,6 @@ func TestReadKey(t *testing.T) {
 
 func TestDetectors(t *testing.T) {
 	t.Parallel()
-	for key, want := range map[string]bool{"DB_PASSWORD": true, "clientSecret": true, "SECRET_ARN": false, "ACCESS_KEY_ID": false, "Name": false} {
-		if got := secretscan.IsSecretName(key); got != want {
-			t.Errorf("IsSecretName(%q) = %v, want %v", key, got, want)
-		}
-	}
 	if got := secretscan.CredentialFormat("-----BEGIN " + "PRIVATE KEY-----"); got != "private key" {
 		t.Errorf("CredentialFormat: %q", got)
 	}
@@ -164,9 +158,6 @@ func TestShortKeys(t *testing.T) {
 		if err := secretscan.CheckKey(key); err == nil || !strings.Contains(err.Error(), "at least 16 bytes") {
 			t.Errorf("CheckKey(%s): %v", name, err)
 		}
-		if f, err := secretscan.NewTagFilterChecked(nil, false, key); err == nil || f != nil {
-			t.Errorf("NewTagFilterChecked(%s): %v, %v", name, f, err)
-		}
 		for what, call := range map[string]func(){
 			"Hash":         func() { secretscan.Hash(key, "vpc-0abc1234") },
 			"HashID":       func() { secretscan.HashID(key, "vpc-0abc1234") },
@@ -188,11 +179,5 @@ func TestShortKeys(t *testing.T) {
 	}
 	if err := secretscan.CheckKey(nil); err != nil {
 		t.Errorf("CheckKey(nil), which hashes nothing: %v", err)
-	}
-	if f, err := secretscan.NewTagFilterChecked(nil, false, ok); err != nil || f == nil {
-		t.Errorf("NewTagFilterChecked(16 bytes): %v, %v", f, err)
-	}
-	if f, err := secretscan.NewTagFilterChecked(nil, false, nil); err != nil || f == nil {
-		t.Errorf("NewTagFilterChecked(nil): %v, %v", f, err)
 	}
 }
