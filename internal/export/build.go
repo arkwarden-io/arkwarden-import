@@ -445,6 +445,7 @@ func buildInventory(r *report.Report, opts Options, runID string, now time.Time)
 			doc.Coverage.Scopes = append(doc.Coverage.Scopes, completeness.scopeCounts(s.Scope, toCounts(s.CoverageTotal)))
 		}
 	}
+	findings := findingsByResource(r.Findings)
 	for _, e := range entries(r, listed) {
 		if e.scope != "" && !scopes[e.scope] {
 			scopes[e.scope] = true
@@ -466,6 +467,7 @@ func buildInventory(r *report.Report, opts Options, runID string, now time.Time)
 			StatusBasis: basis,
 			Region:      region,
 			Tags:        red.tags(e.tags, e.id, e.cloudID, e.name),
+			Findings:    ofEntry(findings, e),
 		}
 		if e.name != "" && secret.CredentialFormat(e.name) == "" {
 			res.Name = red.hash(e.name)

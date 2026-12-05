@@ -111,6 +111,9 @@ type resource struct {
 	Region      string            `json:"region,omitempty"`
 	Tags        map[string]string `json:"tags,omitempty"`
 	Owner       string            `json:"owner,omitempty"`
+	// Findings counts what the gate's scanners found about the resource;
+	// absent when nothing was.
+	Findings *resourceFindings `json:"findings,omitempty"`
 }
 
 type redaction struct {
