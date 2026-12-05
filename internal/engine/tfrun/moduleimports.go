@@ -10,11 +10,11 @@ import (
 	"github.com/hashicorp/go-version"
 )
 
-// moduleImportsMinimum is the first Terraform release whose import blocks in
+// ModuleImportsMinimum is the first Terraform release whose import blocks in
 // child modules work for every case the engine writes: 1.16.0 added them
 // (hashicorp/terraform#38352), but imported only the first instance of a
 // resource with a for_each or count, which 1.16.1 fixed (#39068).
-var moduleImportsMinimum = version.Must(version.NewVersion("1.16.1"))
+var ModuleImportsMinimum = version.Must(version.NewVersion("1.16.1"))
 
 // ModuleImportsUnsupported says why the binary b, at execPath, can't run
 // import blocks in a child module, or "" if it can: OpenTofu only allows
@@ -34,8 +34,8 @@ func (b Binary) ModuleImportsUnsupported(ctx context.Context, execPath string) (
 // moduleImportsReason is ModuleImportsUnsupported for the Terraform
 // release v.
 func moduleImportsReason(name string, v *version.Version) string {
-	if v.LessThan(moduleImportsMinimum) {
-		return fmt.Sprintf("%s %s is older than %s, the first release with import blocks in modules that import every instance", name, v, moduleImportsMinimum)
+	if v.LessThan(ModuleImportsMinimum) {
+		return fmt.Sprintf("%s %s is older than %s, the first release with import blocks in modules that import every instance", name, v, ModuleImportsMinimum)
 	}
 	return ""
 }

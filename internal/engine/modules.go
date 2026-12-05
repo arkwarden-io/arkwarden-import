@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
@@ -134,13 +135,26 @@ func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Na
 		return nil, false, nil
 	}
 
-	versions, err := moduleVersionsFile(ws)
+	versions, err := moduleVersionsFile(ws, nil)
 	if err != nil {
 		return nil, false, err
+	}
+	var importingVersions []byte
+	for _, g := range groups {
+		if g.importIDs != nil {
+			if importingVersions, err = moduleVersionsFile(ws, tfrun.ModuleImportsMinimum); err != nil {
+				return nil, false, err
+			}
+			break
+		}
 	}
 	var created []string
 	for _, g := range groups {
 		path := filepath.Join(modulesDir, g.name)
+		versions := versions
+		if g.importIDs != nil {
+			versions = importingVersions
+		}
 		wrote, err := refs.Hold(ws.Dir, path, func(at string) error { return writeModule(at, g, versions) })
 		if err != nil {
 			return created, false, err
@@ -309,9 +323,7 @@ func buildModule(g *moduleGroup, schemas *tfjson.ProviderSchemas) (bool, error) 
 	sort.Strings(g.outputs)
 	var err error
 	if g.importIDs != nil {
-		if g.imports, err = addImportInput(g, first); err != nil {
-			return false, err
-		}
+		g.imports = addImportInput(g, first)
 	}
 	if g.variables, err = moduleVariablesFile(g); err != nil {
 		return false, err
@@ -764,7 +776,9 @@ func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, mod
 // moduleVersionsFile renders a generated module's versions.tf from its
 // root's, in ws: the same providers and Terraform versions, as lower bounds
 // only, as modules should (~> 6.14 becomes >= 6.14). The root pins the rest.
-func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
+// A module that imports its own resources requires Terraform atLeast, which
+// the others leave nil.
+func moduleVersionsFile(ws *run.Workspace, atLeast *version.Version) ([]byte, error) {
 	root, err := ws.Load(rootfile.VersionsFileName)
 	if err != nil {
 		return nil, err
@@ -775,13 +789,16 @@ func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
 		if b.Type != "terraform" {
 			continue
 		}
+		if _, ok := b.Body.Attributes["required_version"]; !ok && atLeast != nil {
+			terraform.SetAttributeValue("required_version", cty.StringVal(">= "+atLeast.String()))
+		}
 		if attr, ok := b.Body.Attributes["required_version"]; ok {
 			if v, diags := attr.Expr.Value(nil); !diags.HasErrors() && isKnownString(v) {
 				lower, err := rootfile.LowerBound(v.AsString())
 				if err != nil {
 					return nil, fmt.Errorf("%s: required_version: %w", root.Path, err)
 				}
-				terraform.SetAttributeValue("required_version", cty.StringVal(lower))
+				terraform.SetAttributeValue("required_version", cty.StringVal(raisedTo(lower, atLeast)))
 			}
 		}
 		for _, inner := range b.Body.Blocks {
@@ -815,6 +832,18 @@ func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
 		}
 	}
 	return hclwrite.Format(f.Bytes()), nil
+}
+
+// raisedTo returns the lower bound lower, such as ">= 1.16", raised to
+// atLeast where that is later; nil atLeast leaves it.
+func raisedTo(lower string, atLeast *version.Version) string {
+	if atLeast == nil {
+		return lower
+	}
+	if v, err := version.NewVersion(strings.TrimSpace(strings.TrimPrefix(lower, ">="))); err == nil && !v.LessThan(atLeast) {
+		return lower
+	}
+	return ">= " + atLeast.String()
 }
 
 // aliasedProvider reports whether r uses a configuration of its provider

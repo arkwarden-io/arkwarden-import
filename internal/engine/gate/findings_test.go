@@ -181,3 +181,23 @@ func TestMessageAddress(t *testing.T) {
 		}
 	}
 }
+
+// A finding a scanner places in the imports.tf of a module that imports its
+// own resources, by the call alone, is about the resource it imports, in
+// the call, as one in the root's imports.tf is.
+func TestFindingResourceInAModulesImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	module := filepath.Join(dir, "modules", "bucket")
+	if err := os.MkdirAll(module, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(module, "imports.tf"), []byte("import {\n  to = aws_s3_bucket.this\n  id = var.import_ids[\"this\"]\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	findings := []Finding{{Resource: "module.data", at: position{file: "modules/bucket/imports.tf", line: 2}}}
+	locateFindings(dir, findings)
+	if got := findings[0].Resource; got != "module.data.aws_s3_bucket.this" {
+		t.Errorf("the finding is about %q", got)
+	}
+}

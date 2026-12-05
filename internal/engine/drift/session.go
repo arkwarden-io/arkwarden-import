@@ -149,7 +149,7 @@ func (s *driftSession) notApplied(inState map[string]bool) []string {
 	if s.env != "" {
 		return notImported(s.imports, inState)
 	}
-	return notApplied(s.files, inState)
+	return notApplied(s.dir, s.files, inState)
 }
 
 // placeholders gives the plans a placeholder value for each variable of

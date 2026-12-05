@@ -91,6 +91,12 @@ func Existing(dir string, previous *run.Result) (map[run.External]string, error)
 			add(typ, id, address)
 		}
 	}
+	// What local modules import for the root, in a module of its own: no
+	// address a resource block has.
+	for key, address := range hclfile.ModuleImportTargets(dir, files) {
+		typ, id, _ := strings.Cut(key, "\x00")
+		add(typ, id, address)
+	}
 	return existing, nil
 }
 

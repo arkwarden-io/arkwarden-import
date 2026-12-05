@@ -36,7 +36,8 @@ func byResource(diags []tfjson.Diagnostic, generated, imports *hclfile.File) (ma
 			addr = hclfile.TrimInstanceKey(d.Address)
 		case d.Range != nil && filepath.Base(d.Range.Filename) == rootfile.GeneratedFileName:
 			addr = resourceAt().At(d.Range.Start.Line)
-		case d.Range != nil && filepath.Base(d.Range.Filename) == rootfile.ImportsFileName:
+		// The root's imports.tf: a module's has the same name.
+		case d.Range != nil && filepath.Base(d.Range.Filename) == rootfile.ImportsFileName && filepath.Dir(filepath.Clean(d.Range.Filename)) == ".":
 			addr = importAt().At(d.Range.Start.Line)
 		default:
 			addr = onlyMentioned(d.Summary+" "+d.Detail, addresses)

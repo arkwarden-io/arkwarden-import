@@ -546,8 +546,13 @@ func stateAddresses(state *tfjson.State) map[string]bool {
 // notApplied returns the addresses the import blocks of files import
 // into that inState doesn't have, sorted; those with for_each are left
 // out, as their addresses are known only once planned.
-func notApplied(files []*hclfile.File, inState map[string]bool) []string {
+func notApplied(dir string, files []*hclfile.File, inState map[string]bool) []string {
 	var targets []string
+	for _, imp := range hclfile.ModuleImports(dir, files) {
+		if !inState[imp.Address] {
+			targets = append(targets, imp.Address)
+		}
+	}
 	for _, f := range files {
 		for _, b := range f.Syntax.Blocks {
 			if b.Type != "import" {

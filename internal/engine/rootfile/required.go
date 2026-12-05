@@ -69,6 +69,14 @@ var features = []struct {
 	}},
 	// Write-only arguments, such as an SSM parameter's value_wo.
 	{"1.11.0", "", func(b *hclsyntax.Block) bool { return b.Type == "resource" && setsWriteOnly(b.Body) }},
+	// Calls of a local module that imports its own resources, which a
+	// call tells the IDs of by import_ids: Terraform 1.16.1 (see
+	// tfrun.ModuleImportsMinimum). OpenTofu has none, and the engine
+	// writes none for it.
+	{tfrun.ModuleImportsMinimum.String(), "", func(b *hclsyntax.Block) bool {
+		_, ids := b.Body.Attributes[hclfile.ImportIDsVariable]
+		return b.Type == "module" && ids
+	}},
 	// Import blocks by identity.
 	{"1.12.0", "", func(b *hclsyntax.Block) bool {
 		_, identity := b.Body.Attributes["identity"]

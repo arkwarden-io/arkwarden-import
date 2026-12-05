@@ -454,7 +454,7 @@ func TestModuleVersionsFileSkipsVersionsThatAreNotStrings(t *testing.T) {
   }
 }
 `)
-	got, err := moduleVersionsFile(rootWorkspace(t, dir))
+	got, err := moduleVersionsFile(rootWorkspace(t, dir), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

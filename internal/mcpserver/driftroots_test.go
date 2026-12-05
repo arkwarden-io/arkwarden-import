@@ -375,6 +375,23 @@ func TestCheckDriftRootsModuleDirectories(t *testing.T) {
 	}
 }
 
+// A module that imports its own resources, as --imports-in-modules writes
+// it, passes the check as the modules without import blocks do.
+func TestCheckDriftRootsModuleWithImports(t *testing.T) {
+	needProviders(t, "aws")
+	const root = "aws/1/eu-west-2/"
+	out := t.TempDir()
+	writeTree(t, out, generatedRoot)
+	writeTree(t, out, map[string]string{
+		"mods/x/main.tf":    "variable \"import_ids\" {\n  type = map(string)\n}\n\nresource \"aws_sqs_queue\" \"this\" {\n  name = \"jobs\"\n}\n",
+		"mods/x/imports.tf": "import {\n  to = aws_sqs_queue.this\n  id = var.import_ids[\"this\"]\n}\n",
+		root + "x.tf":       "module \"m\" {\n  source     = \"../../../mods/x\"\n  import_ids = { this = \"jobs\" }\n}\n",
+	})
+	if _, err := checkDriftRoots(out, newDriftAllowed(compiled)); err != nil {
+		t.Errorf("got %v, want the roots to pass", err)
+	}
+}
+
 // walkedDir finds the directory the walk read by the file it is, whatever
 // the path names it, and refuses one with configuration files the walk
 // didn't read.
