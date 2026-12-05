@@ -3,7 +3,7 @@
 ```text
 arkwarden-import discover <provider> [flags]     list resources into a selection file to review
 arkwarden-import pick --selection <file>         review a selection file in the terminal
-arkwarden-import import <provider> [flags]       generate configuration for what a selection includes
+arkwarden-import <provider> [flags]              generate configuration for what a selection includes
 arkwarden-import services <provider>             list the provider's services
 arkwarden-import verify [output-directory]       run the verification gate on generated roots again
 arkwarden-import drift [output-directory]        find what changed in the cloud since the roots were applied
@@ -13,7 +13,7 @@ arkwarden-import mcp                             serve arkwarden-import to AI ag
 arkwarden-import version
 ```
 
-Every flag of every command is in the [command-line reference](reference/cli.md). Providers add flags of their own, such as `--profile` and `--regions` for AWS or `--projects` for Google Cloud: see [AWS](aws.md), [Azure](azure.md) and [Google Cloud](google.md).
+`arkwarden-import import <provider>` still works, as a hidden alias of `arkwarden-import <provider>`. Every flag of every command is in the [command-line reference](reference/cli.md). Providers add flags of their own, such as `--profile` and `--regions` for AWS or `--projects` for Google Cloud: see [AWS](aws.md), [Azure](azure.md) and [Google Cloud](google.md).
 
 ## Choosing what to import
 
@@ -22,7 +22,7 @@ An import must say what it imports, so a whole account never comes under Terrafo
 ```sh
 arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 # review selection.yaml: set include to false to leave a resource out
-arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
+arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 ```
 
 `discover` lists every resource it finds into the selection file, each marked included or not. By default it leaves out resources AWS creates and manages itself, with the reason: the default VPC with its subnets, route tables and internet gateway, default security groups and network ACLs that are as AWS created them, the security groups EKS creates for clusters, service-linked roles, the roles IAM Identity Center creates for its permission sets, the log groups Lambda creates while they have no retention or KMS key, and the SOA and apex NS records Route 53 creates with each hosted zone. It also leaves out what CloudFormation stacks manage, including CDK apps, with the stack named as the reason: importing those would give them two owners. To move a stack's resources to Terraform instead, `--cfn-stack` imports exactly them (see [Migrating a CloudFormation stack](aws.md#migrating-a-cloudformation-stack)). Global services such as IAM are checked against the stacks of every enabled region. Resources whose tags or labels say another Terraform state or tool manages them are left out the same way, with the tag as the reason: a `ManagedBy`, `managed-by` or `managed_by` tag (any case) naming Terraform, OpenTofu, Pulumi, CloudFormation, the CDK or Crossplane, a `Terraform = true` tag, CloudFormation's `aws:cloudformation:stack-name` tag, the `goog-terraform-provisioned` label the Google provider gives what Terraform creates, or a tag AWS or a Kubernetes controller gives what it creates and then manages itself (see [What Auto Scaling and Kubernetes create](aws.md#what-auto-scaling-and-kubernetes-create)). Discover reads tags only for some types (see below), so the import also looks at the tags in the configuration Terraform generates, and leaves out the resources they mark, such as IAM roles, with the reason in the report. `--include-owned` imports them all the same, for example to move them from a state that is lost. You can include any of them by setting `include: true` on its entry. Rules in the file (`exclude: { type: aws_cloudwatch_log_group, id: "/aws/lambda/*" }`) decide resources it doesn't list, such as ones created since, but a rule doesn't include what another Terraform state or tool manages, whether a CloudFormation stack, a tag or `--managed-state` says so: those stay excluded with their reason, and only their entry, or `--include-owned`, includes them. A rule does include what the cloud manages, such as a default VPC. Each entry records the resource's tags (labels on Google Cloud) where discover can read them, and rules can match tags too: `exclude: { tags: { env: dev } }` leaves out what is tagged `env=dev`, and `{ owner: "" }` matches resources without an `owner` tag. On AWS, discover reads tags from the Resource Groups Tagging API of each region it lists (us-east-1 for the global services). It finds tags only for resources whose ID is an ARN it lists, or whose ID or name is in the ARN of a common taggable type, so IAM roles and users have none: the API doesn't list them. A bucket's configuration resources (versioning, encryption, ...) follow the bucket.
@@ -42,7 +42,7 @@ Resources that Terraform already manages can be left out too. `--managed-state` 
 When part of an estate is already under Terraform, whether written by hand or imported earlier with another tool, point `--managed-state` at that state before importing the rest. What it manages is then left out, so nothing is imported twice, and the new roots hold only what no state has yet:
 
 ```sh
-arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
+arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
   --managed-state=./existing-roots
 ```
 
@@ -62,7 +62,7 @@ A resource a root has that has been deleted in the cloud since, so that the root
 
 ```sh
 arkwarden-import discover aws --regions=eu-west-2 --selection=selection.yaml   # marks what is new
-arkwarden-import import aws --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
+arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
 ```
 
 ## Services
@@ -105,7 +105,7 @@ Two flags set how much of an import runs at once:
 `--parallel` stays at 1 by default because each account, subscription, project or region it runs at once has a Terraform of its own, with its provider loaded, so memory use grows with it. Listing is quick next to generating: in an AWS region, listing takes seconds and generating its roots takes minutes. So the time `--parallel` saves is close to the generate time of every region or account beyond the first, which makes it worth raising for an import of many regions or accounts:
 
 ```sh
-arkwarden-import import aws --services='*' --regions=eu-west-1,eu-west-2,us-east-1 --all --parallel 3
+arkwarden-import aws --services='*' --regions=eu-west-1,eu-west-2,us-east-1 --all --parallel 3
 ```
 
 Start at 2 to 4 and watch the machine's memory, more on a large machine. The global services and those only in us-east-1 (AWS) and a project's first region (Google) are still imported first, on their own, as the other regions refer to them. The output is the same whichever `--parallel` is set, and the report keeps the order of `--regions`.
@@ -119,9 +119,9 @@ Lower `--list-parallel` when an API throttles the listing, as the requests of ev
 **IDs.** `--id <type>=<id>[,<id>...]` keeps only the resources of that type with one of those IDs, as the lister recorded them: a VPC's ID on AWS, a bucket's name, a full resource ID on Azure. The type is the Terraform type without the provider's prefix: `vpc` for `aws_vpc`, `virtual_network` for `azurerm_virtual_network`, `storage_bucket` for `google_storage_bucket`.
 
 ```sh
-arkwarden-import import aws --services=vpc,subnet --regions=eu-west-2 --all --id=vpc=vpc-0a1b2c3d,vpc-4e5f6a7b
-arkwarden-import import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
-arkwarden-import import azure --services=virtual_network --all \
+arkwarden-import aws --services=vpc,subnet --regions=eu-west-2 --all --id=vpc=vpc-0a1b2c3d,vpc-4e5f6a7b
+arkwarden-import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
+arkwarden-import azure --services=virtual_network --all \
   --id=virtual_network=/subscriptions/<subscription>/resourceGroups/web/providers/Microsoft.Network/virtualNetworks/web
 ```
 
@@ -212,4 +212,4 @@ Once the roots are applied (see [Applying the roots](output.md#applying-the-root
 | Google Cloud `--projects`, `--organization`, `--folders` | Combine; at least one is required |
 | `--allow-partial` | Turns exit code 1 into 3; an import that can't run still exits 2 |
 
-`--check` checks these rules, and the rest of what a run would check before listing (the flags the configuration file sets, the selection file, the `--managed-state` sources and the `--catalogue` directory), and exits without listing anything: 0 if the run could start, 2 with the error otherwise, such as `arkwarden-import import aws --services=vpc --all --check` in a pipeline before the run itself. A provider command takes flags only: an argument, such as `--check` after a `--`, is an error (`unknown command`), with exit code 2.
+`--check` checks these rules, and the rest of what a run would check before listing (the flags the configuration file sets, the selection file, the `--managed-state` sources and the `--catalogue` directory), and exits without listing anything: 0 if the run could start, 2 with the error otherwise, such as `arkwarden-import aws --services=vpc --all --check` in a pipeline before the run itself. A provider command takes flags only: an argument, such as `--check` after a `--`, is an error (`unknown command`), with exit code 2.

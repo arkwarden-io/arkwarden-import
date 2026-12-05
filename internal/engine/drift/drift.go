@@ -142,9 +142,14 @@ type Options struct {
 	// Backends are the types of the backends Check reads state from,
 	// besides local state: those the clouds keep state in whose
 	// providers arkwarden-import is built with (see harvest.Profile.Backend).
-	// A root with another backend, such as one whose plans run remotely,
-	// or HCP Terraform, fails with an UnsupportedBackendError.
+	// A root with another backend fails with an UnsupportedBackendError;
+	// the remote backend and HCP Terraform's cloud block are always read.
 	Backends []string
+	// Workspace is the workspace of a root whose cloud block or remote
+	// backend names its workspaces by tags or a prefix, as Terraform's
+	// TF_WORKSPACE says: Check selects it after the init. A root that
+	// needs it without one fails before Terraform runs.
+	Workspace string
 
 	// writeFile writes an edited file into the root; nil is
 	// fsutil.WriteFile. For tests.
@@ -267,9 +272,10 @@ type Source struct {
 // UnsupportedBackendError is the error of a root whose backend Check
 // doesn't read state from.
 type UnsupportedBackendError struct {
-	Backend string // the backend's type, or "cloud" for HCP Terraform
+	Backend string // the backend's type
 	// Supported are the backends Check reads state from, besides local
-	// state (see Options.Backends).
+	// state: Options.Backends, the remote backend and HCP Terraform's
+	// cloud block.
 	Supported []string
 }
 
@@ -280,9 +286,6 @@ func (e *UnsupportedBackendError) Error() string {
 		supported = "drift supports the " + e.Supported[0] + " backend and local state"
 	case len(e.Supported) > 1:
 		supported = "drift supports the " + sentence.List(e.Supported, "and") + " backends and local state"
-	}
-	if e.Backend == "cloud" {
-		return "HCP Terraform (the cloud block) isn't supported, as its plans run remotely: " + supported
 	}
 	return fmt.Sprintf("the %q backend isn't supported, as drift plans locally against the state it pulls: %s", e.Backend, supported)
 }
@@ -309,7 +312,10 @@ func (e *UnsupportedBackendError) Error() string {
 // variableResolver.env). Each change's Outcome says what became of it.
 //
 // A root with an unsupported backend fails with an
-// UnsupportedBackendError before Terraform runs.
+// UnsupportedBackendError before Terraform runs. The remote backend and
+// HCP Terraform's cloud block are read like the others: their plans may run
+// remotely, but drift never plans the root, only its copy, locally, on
+// the state it pulls (see remoteWorkspace for the workspaces it can pull).
 func Check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, staged func(dir string) (tfrun.DriftTerraform, error), opts Options) (*Result, error) {
 	s, err := openDriftSession(dir, staging, opts)
 	if err != nil {
@@ -370,9 +376,21 @@ func Check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, st
 	return result, nil
 }
 
+// The remote backends drift reads besides those of the clouds: its state
+// is pulled through the CLI like any other's, with the credentials the
+// user's own Terraform has (TF_TOKEN_<host> or the credentials file).
+const (
+	// backendRemote is the remote backend, of HCP Terraform and Terraform
+	// Enterprise.
+	backendRemote = "remote"
+	// backendCloud is the cloud block of HCP Terraform and Terraform
+	// Enterprise.
+	backendCloud = "cloud"
+)
+
 // rootBackend returns the type of the backend the configuration files
 // configure, local if none, or an UnsupportedBackendError for one other
-// than local and backends.
+// than local, remote, cloud and backends.
 func rootBackend(files []*hclfile.File, backends []string) (string, error) {
 	backend := "local"
 	for _, f := range files {
@@ -382,18 +400,45 @@ func rootBackend(files []*hclfile.File, backends []string) (string, error) {
 			}
 			for _, inner := range b.Body.Blocks {
 				switch {
-				case inner.Type == "cloud":
-					return "", &UnsupportedBackendError{Backend: "cloud", Supported: backends}
+				case inner.Type == backendCloud:
+					return backendCloud, nil
 				case inner.Type == "backend" && len(inner.Labels) == 1:
 					backend = inner.Labels[0]
 				}
 			}
 		}
 	}
-	if backend != "local" && !slices.Contains(backends, backend) {
-		return "", &UnsupportedBackendError{Backend: backend, Supported: backends}
+	if backend != "local" && backend != backendRemote && !slices.Contains(backends, backend) {
+		return "", &UnsupportedBackendError{Backend: backend, Supported: append(slices.Clone(backends), backendRemote, backendCloud)}
 	}
 	return backend, nil
+}
+
+// selectsWorkspace reports whether the root's cloud block or remote
+// backend names its workspaces other than by name, by tags or a prefix:
+// Terraform then needs one selected, which drift takes from
+// Options.Workspace. A block that names one workspace, or none, as
+// when TF_CLOUD_ variables set it, leaves Terraform to find it.
+func selectsWorkspace(files []*hclfile.File) bool {
+	for _, f := range files {
+		for _, b := range f.Syntax.Blocks {
+			if b.Type != "terraform" {
+				continue
+			}
+			for _, inner := range b.Body.Blocks {
+				remote := inner.Type == "backend" && len(inner.Labels) == 1 && inner.Labels[0] == backendRemote
+				if inner.Type != backendCloud && !remote {
+					continue
+				}
+				for _, w := range inner.Body.Blocks {
+					if _, named := w.Body.Attributes["name"]; w.Type == "workspaces" && !named {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // stateHasResources reports whether a pulled state, as JSON, has any

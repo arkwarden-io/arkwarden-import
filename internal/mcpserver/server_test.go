@@ -377,7 +377,7 @@ func TestImportNeedsTheUser(t *testing.T) {
 		want   string
 	}{
 		"declined":                {decline, "didn't confirm"},
-		"a client that can't ask": {nil, "arkwarden-import import aws --services=vpc"},
+		"a client that can't ask": {nil, "arkwarden-import aws --services=vpc"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{}

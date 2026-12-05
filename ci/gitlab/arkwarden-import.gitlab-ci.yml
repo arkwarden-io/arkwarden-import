@@ -87,7 +87,7 @@
       set -f   # ARKWARDEN_IMPORT_ARGS is split into flags, not globbed: --services=*
       code=0
       # shellcheck disable=SC2086
-      arkwarden-import import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" $ARKWARDEN_IMPORT_ARGS || code=$?
+      arkwarden-import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" $ARKWARDEN_IMPORT_ARGS || code=$?
       set +f
       report="$ARKWARDEN_IMPORT_OUT/_reports/report.md"
       [ -f "$report" ] && cat "$report"

@@ -388,7 +388,7 @@ const header = `# arkwarden-import selection file: which listed resources to imp
 # to false to leave a resource out, or true to bring in one the default
 # rules excluded (the reason says why they did). Then run:
 #
-#   arkwarden-import import <provider> --selection <this file> ...
+#   arkwarden-import <provider> --selection <this file> ...
 #
 # Resources without an entry, such as new ones, follow the rules (the last
 # matching one decides) and then the defaults. Rules match type, id, name
