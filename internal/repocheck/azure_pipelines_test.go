@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -71,7 +72,7 @@ func TestAzurePipelinesVerifiesAndRunsTheDigest(t *testing.T) {
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"ARKWARDEN_IMPORT_VERSION=v0.1.0",
 		"ARKWARDEN_IMPORT_PROVIDER=aws",
-		"COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v2.4.1",
+		"COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v2.4.1@sha256:b03690aa52bfe94054187142fba24dc54137650682810633901767d8a3e15b31",
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -115,7 +116,7 @@ func TestAzurePipelinesStopsWithoutADigest(t *testing.T) {
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"ARKWARDEN_IMPORT_VERSION=v0.1.0",
 		"ARKWARDEN_IMPORT_PROVIDER=aws",
-		"COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v2.4.1",
+		"COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v2.4.1@sha256:b03690aa52bfe94054187142fba24dc54137650682810633901767d8a3e15b31",
 	)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
@@ -125,4 +126,23 @@ func TestAzurePipelinesStopsWithoutADigest(t *testing.T) {
 	if strings.Contains(string(logged), " verify ") {
 		t.Errorf("nothing may be verified or run by tag:\n%s", logged)
 	}
+}
+
+// The image that checks the signature is named by digest too: a tag of it
+// could be moved to one that approves anything.
+func TestAzurePipelinesPinsCosignByDigest(t *testing.T) {
+	doc := readYAML(t, azurePipelinesTemplate)
+	params, _ := field(t, doc, "parameters").([]any)
+	for _, p := range params {
+		m, _ := p.(map[string]any)
+		if m["name"] != "cosignImage" {
+			continue
+		}
+		def, _ := m["default"].(string)
+		if !regexp.MustCompile(`@sha256:[0-9a-f]{64}$`).MatchString(def) {
+			t.Errorf("cosignImage must default to an image named by digest, got %q", def)
+		}
+		return
+	}
+	t.Fatal("the template has no cosignImage parameter")
 }

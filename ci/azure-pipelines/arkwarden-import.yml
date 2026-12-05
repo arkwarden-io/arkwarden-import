@@ -77,10 +77,11 @@ parameters:
   - name: env
     type: object
     default: {}
-  # cosign's image, which checks the release image's signature.
+  # cosign's image, which checks the release image's signature, by digest
+  # (the multi-arch index of v2.4.1) so that the tool that checks can't change.
   - name: cosignImage
     type: string
-    default: ghcr.io/sigstore/cosign/cosign:v2.4.1
+    default: ghcr.io/sigstore/cosign/cosign:v2.4.1@sha256:b03690aa52bfe94054187142fba24dc54137650682810633901767d8a3e15b31
 
 steps:
   - bash: |

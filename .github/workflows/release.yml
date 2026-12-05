@@ -6,8 +6,11 @@ name: Release
 # Publishes a release from main with GoReleaser (see .goreleaser.yaml):
 #   gh workflow run release.yml --ref main -f version=v0.1.0
 #
-# The checks job first checks that the commit passed the tests (the e2e jobs of every cloud having run, not skipped), lint and
-# sandbox runs a release depends on (release-gate.sh). The tests run in a
+# The guard job first checks that the workflow runs on main and that the version
+# is a new one, above every existing tag (release-version.sh); the release job
+# checks it again right before the tag. The checks job then checks that the
+# commit passed the tests (the e2e jobs of every cloud having run, not
+# skipped), lint and sandbox runs a release depends on (release-gate.sh). The tests run in a
 # job of their own, with a read-only token: no test or
 # dependency code runs where the token can write the repository or packages
 # or mint the OIDC token cosign signs with. GoReleaser publishes a draft
@@ -20,9 +23,14 @@ name: Release
 # the image, the tag and the draft stay, and the version can't be
 # released again (see the last two steps).
 #
+# The unchecked input skips only the checks job: the guard, the tests and the
+# release job's environment apply to it as to any release, so it too is made
+# from main, with a new version, once the release environment's reviewers
+# approve.
+#
 # What binds a release to main and to an approver is the release
 # environment's settings, not this file: whoever can push a branch can
-# dispatch that branch's copy of it, with the checks above removed. In
+# dispatch that branch's copy of it, with the guards above removed. In
 # Settings > Environments > release, "Required reviewers" must name the
 # people who may release and "Deployment branches and tags" must be
 # "Selected branches and tags" with only main, and a tag ruleset must limit
@@ -51,6 +59,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The workflow runs on main and the version is new: see release-version.sh.
+  # It needs nothing but the tag list, so it runs first and with a read-only
+  # token, before the checks and the tests are spent on a release that can't
+  # be made.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the branch and the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+        run: .github/scripts/release-version.sh
+      - name: Say that the checks were skipped
+        if: ${{ inputs.unchecked }}
+        run: echo "::warning::unchecked, so what the release commit passed is not checked; say why in the release notes"
+
   # The release commit, or the pull request it merged, must have passed
   # Tests (the race and e2e jobs among them) and MegaLinter, and the
   # sandbox round trips must have passed on the commit itself
@@ -58,6 +91,7 @@ jobs:
   # a release that can't wait, such as a security fix while a sandbox
   # account is down.
   checks:
+    needs: guard
     if: ${{ !inputs.unchecked }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -78,24 +112,13 @@ jobs:
         run: .github/scripts/release-gate.sh
 
   test:
-    needs: checks
-    # Runs once the checks passed, or were skipped with unchecked.
-    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    needs: [guard, checks]
+    # Runs once the guard passed and the checks passed, or were skipped with
+    # unchecked.
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      VERSION: ${{ inputs.version }}
     steps:
-      - name: Validate version and branch
-        run: |
-          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::version must look like v1.2.3 or v1.2.3-rc.1, got '$VERSION'"
-            exit 1
-          fi
-          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
-            echo "::error::releases are made from main, not $GITHUB_REF"
-            exit 1
-          fi
       # Ubuntu runners have ~14 GB free, too little for this module's
       # dependencies.
       - name: Free disk space
@@ -113,9 +136,9 @@ jobs:
         run: go test ./...
 
   release:
-    needs: test
+    needs: [guard, test]
     # Said outright: a skipped checks job would otherwise skip this one too.
-    if: ${{ !cancelled() && needs.test.result == 'success' }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     # A reviewer of the release environment approves the release before it
     # runs, as one of the sandbox environment approves a sandbox run; the
@@ -156,6 +179,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false # never restore a cache into a release build
+      # Again, with the tags as they are now: the approval of the environment's
+      # reviewers can come long after the guard job ran.
+      - name: Check the branch and the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+        run: .github/scripts/release-version.sh
       - name: Tag
         id: tag
         env:
