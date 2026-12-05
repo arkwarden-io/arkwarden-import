@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -19,6 +18,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
@@ -296,8 +296,10 @@ func (s *stackMerge) clearPrevious() error {
 	if s.keptRemoved, err = rootfile.ReadRemoved(s.stack); err != nil {
 		return err
 	}
+	// The checkpoint can come from a repository: a name in it that goes
+	// through a link out of the stack removes nothing.
 	for _, name := range s.prev.Files {
-		if err := os.Remove(filepath.Join(s.stack, filepath.FromSlash(name))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := fsutil.RemoveIn(s.stack, name); err != nil {
 			return err
 		}
 	}

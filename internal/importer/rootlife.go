@@ -317,6 +317,23 @@ type storedCheckpoint[T any] struct {
 	err     error
 }
 
+// checkedCheckpoint is a checkpoint that says whether what it names is
+// sound.
+type checkedCheckpoint interface{ validate() error }
+
+// decodeCheckpoint decodes content into c, and checks it if it can be.
+// The output directory can come from a repository, so a checkpoint is not
+// trusted for the paths it names.
+func decodeCheckpoint[T any](content []byte, c *T) error {
+	if err := json.Unmarshal(content, c); err != nil {
+		return err
+	}
+	if v, ok := any(c).(checkedCheckpoint); ok {
+		return v.validate()
+	}
+	return nil
+}
+
 // stored returns the checkpoint file of the root in dir under out; nil if
 // there is none. A file that isn't a checkpoint is no error here: see err.
 func (t checkpointTree[T]) stored(out, dir string) (*storedCheckpoint[T], error) {
@@ -328,7 +345,7 @@ func (t checkpointTree[T]) stored(out, dir string) (*storedCheckpoint[T], error)
 		return nil, err
 	}
 	s := &storedCheckpoint[T]{content: content}
-	if s.err = json.Unmarshal(content, &s.c); s.err != nil {
+	if s.err = decodeCheckpoint(content, &s.c); s.err != nil {
 		var none T
 		s.c = none
 	}

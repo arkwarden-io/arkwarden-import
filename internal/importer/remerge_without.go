@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
@@ -30,6 +31,11 @@ func (p *mergePhase) restoredMembers(stack string, prev *mergeCheckpoint, missin
 			continue
 		}
 		dir := filepath.Join(out, filepath.FromSlash(pm.Path))
+		// The checkpoint can come from a repository: the root and where it
+		// is set aside are the output's, not a link out of it.
+		if err := fsutil.CheckNames(out, pm.Path, filepath.ToSlash(relativePath(out, premergeDir(out, dir)))); err != nil {
+			return nil, fmt.Sprintf("the root of %s can't be merged again: %v", pm.Env, err)
+		}
 		if set, err := premerged(out, dir); err != nil || !set {
 			return nil, fmt.Sprintf("the root of %s isn't set aside as %s", pm.Env, filepath.ToSlash(relativePath(out, premergeDir(out, dir))))
 		}

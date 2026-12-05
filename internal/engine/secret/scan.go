@@ -141,6 +141,10 @@ type Matcher struct {
 	short []string
 }
 
+// NewMatcher returns a Matcher for values and the forms a generated file
+// writes them in (see TextForms): a value with a quote, a backslash, a line
+// break or a template sequence is escaped there, so its raw bytes don't
+// appear.
 func NewMatcher(values []string) Matcher {
 	m := Matcher{byPrefix: map[uint64][]string{}}
 	for _, v := range values {
@@ -148,8 +152,10 @@ func NewMatcher(values []string) Matcher {
 			m.short = append(m.short, v)
 			continue
 		}
-		key := prefixKey(v)
-		m.byPrefix[key] = append(m.byPrefix[key], v)
+		for _, f := range TextForms([]string{v}) {
+			key := prefixKey(f)
+			m.byPrefix[key] = append(m.byPrefix[key], f)
+		}
 	}
 	return m
 }

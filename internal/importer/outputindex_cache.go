@@ -5,7 +5,6 @@ package importer
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -71,7 +70,7 @@ func readCached[T any](k *checkpointCache, cache *map[string]decoded[T], t check
 		// What is decoded is what was read, which may have changed since
 		// it was hashed.
 		d = decoded[T]{sum: sha256.Sum256(content), c: new(T)}
-		if err := json.Unmarshal(content, d.c); err != nil {
+		if err := decodeCheckpoint(content, d.c); err != nil {
 			d.c, d.err = nil, fmt.Errorf("%s: %w", path, err)
 		}
 		k.mu.Lock()

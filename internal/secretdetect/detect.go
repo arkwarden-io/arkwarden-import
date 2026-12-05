@@ -11,6 +11,7 @@ package secretdetect
 
 import (
 	"encoding/base64"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -170,5 +171,34 @@ func CredentialFormat(value string) string {
 			return p.name
 		}
 	}
+	if queryCredential(value) {
+		return "secret in a URL query"
+	}
 	return ""
+}
+
+// queryCredential reports whether value is a URL or a connection string
+// whose query sets a parameter that names a secret (see IsName), such as
+// password, pwd or access_token, to a value that holds one (see noSecret).
+func queryCredential(value string) bool {
+	scheme, query, ok := strings.Cut(value, "?")
+	if !ok || !strings.Contains(scheme, "://") {
+		return false
+	}
+	query, _, _ = strings.Cut(query, "#")
+	for _, pair := range strings.Split(query, "&") {
+		k, v, _ := strings.Cut(pair, "=")
+		key, err := url.QueryUnescape(k)
+		if err != nil {
+			key = k
+		}
+		val, err := url.QueryUnescape(v)
+		if err != nil {
+			val = v
+		}
+		if IsName(key) && !noSecret(val) {
+			return true
+		}
+	}
+	return false
 }
