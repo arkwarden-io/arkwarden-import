@@ -29,7 +29,7 @@ type Registry struct {
 // tries them. It is the definitions only, which nothing changes: Builtin
 // copies them into each registry it returns.
 var builtin = map[string][]Adapter{
-	"aws":    {awsS3Bucket, awsIAMRole, awsVPC},
+	"aws":    {awsS3Bucket, awsIAMRole, awsVPC, awsSecurityGroup},
 	"azure":  {azureUserAssignedIdentity},
 	"google": {googleNetwork, googleStorageBucket, googleServiceAccount, googleProjectIAM, googleKMS},
 }
@@ -111,6 +111,10 @@ func IAMRole() Adapter { return awsIAMRole.clone() }
 
 // VPC returns a copy of the adapter of terraform-aws-modules/vpc/aws.
 func VPC() Adapter { return awsVPC.clone() }
+
+// SecurityGroup returns a copy of the adapter of
+// terraform-aws-modules/security-group/aws.
+func SecurityGroup() Adapter { return awsSecurityGroup.clone() }
 
 // AzureUserAssignedIdentity returns a copy of the adapter of
 // Azure/avm-res-managedidentity-userassignedidentity/azurerm.

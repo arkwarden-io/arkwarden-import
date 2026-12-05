@@ -1,0 +1,92 @@
+{
+  "source": "terraform-aws-modules/security-group/aws",
+  "version": "6.0.0",
+  "variables": {
+    "create": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "description": {
+      "required": false,
+      "type": "string"
+    },
+    "egress_rules": {
+      "required": false,
+      "type": "map(object({ name = optional(string) cidr_ipv4 = optional(string) cidr_ipv6 = optional(string) description = optional(string) from_port = optional(number) ip_protocol = optional(string, \"tcp\") prefix_list_id = optional(string) referenced_security_group_id = optional(string) tags = optional(map(string), {}) to_port = optional(number) }))",
+      "default": {}
+    },
+    "enable_exclusive_rules": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "ingress_rules": {
+      "required": false,
+      "type": "map(object({ name = optional(string) cidr_ipv4 = optional(string) cidr_ipv6 = optional(string) description = optional(string) from_port = optional(number) ip_protocol = optional(string, \"tcp\") prefix_list_id = optional(string) referenced_security_group_id = optional(string) tags = optional(map(string), {}) to_port = optional(number) }))",
+      "default": {}
+    },
+    "name": {
+      "required": false,
+      "type": "string",
+      "default": ""
+    },
+    "putin_khuylo": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "region": {
+      "required": false,
+      "type": "string"
+    },
+    "revoke_rules_on_delete": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "timeouts": {
+      "required": false,
+      "type": "object({ create = optional(string) delete = optional(string) })"
+    },
+    "use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "vpc_associations": {
+      "required": false,
+      "type": "map(object({ vpc_id = string }))",
+      "default": {}
+    },
+    "vpc_id": {
+      "required": false,
+      "type": "string"
+    }
+  },
+  "outputs": [
+    "arn",
+    "id",
+    "name",
+    "owner_id",
+    "vpc_id"
+  ],
+  "providers": {
+    "aws": {
+      "source": "hashicorp/aws",
+      "version": "\u003e= 6.29"
+    }
+  },
+  "resources": [
+    "aws_security_group.this",
+    "aws_vpc_security_group_egress_rule.this",
+    "aws_vpc_security_group_ingress_rule.this",
+    "aws_vpc_security_group_rules_exclusive.this",
+    "aws_vpc_security_group_vpc_association.this"
+  ]
+}
