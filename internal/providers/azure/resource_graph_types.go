@@ -138,7 +138,27 @@ func fromQuery(id string, query queryType) mapping {
 			types, ids = slices.Delete(types, i, i+1), slices.Delete(ids, i, i+1)
 		}
 	}
+	for i := range ids {
+		ids[i] = singleRevision(ids[i])
+	}
 	return mapping{types: types, ids: ids}
+}
+
+// singleRevision returns the import ID of an API Management API with its
+// revision once. Resource Manager lists a revision of an API that isn't
+// the current one by a name that has it (apis/echo;rev=2), and aztft
+// appends the revision it reads from the API to the ID it imports it by
+// (;rev=2), which would have it twice; azurerm takes it once.
+func singleRevision(id string) string {
+	i := strings.LastIndex(id, ";rev=")
+	if i < 0 {
+		return id
+	}
+	revision := id[i:]
+	if rest, doubled := strings.CutSuffix(id[:i], revision); doubled {
+		return rest + revision
+	}
+	return id
 }
 
 // missingTypes are the azurerm types aztft can map a resource to that the
