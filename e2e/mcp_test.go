@@ -94,9 +94,12 @@ func TestAWSMCP(t *testing.T) {
 	if summary.Selection != selectionFile || summary.Included != 2 || summary.Excluded != 0 || len(summary.Types) != 1 || summary.Types[0] != queues {
 		t.Errorf("discover: %+v, want %s with dev's two queues included", summary, selectionFile)
 	}
-	if len(asked) != 0 {
-		t.Errorf("discover asked the user: %q", asked)
+	// Listing with an AWS profile asks first, naming the profile, because the
+	// server uses its credentials.
+	if len(asked) != 1 || !strings.Contains(asked[0], "with the credentials of the profile \""+mcpProfile+"\"") {
+		t.Errorf("discover asked the user %q, want one confirmation of listing with the profile %s", asked, mcpProfile)
 	}
+	asked = nil
 	// What it listed is saved under the root, not where the server runs.
 	if _, err := os.Stat(filepath.Join(root, report.DefaultOut, ".arkwarden-import")); err != nil {
 		t.Errorf("discover saved nothing under the root's %s: %v", report.DefaultOut, err)

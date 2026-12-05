@@ -420,6 +420,13 @@
         "persistent": true
       },
       {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "verbose",
         "shorthand": "v",
         "type": "bool",
@@ -696,6 +703,13 @@
         "name": "terraform-path",
         "type": "string",
         "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -980,6 +994,13 @@
         "name": "terraform-path",
         "type": "string",
         "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -1608,6 +1629,13 @@
         "persistent": true
       },
       {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "verbose",
         "shorthand": "v",
         "type": "bool",
@@ -1884,6 +1912,13 @@
         "name": "terraform-path",
         "type": "string",
         "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -2168,6 +2203,13 @@
         "name": "terraform-path",
         "type": "string",
         "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {

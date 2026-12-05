@@ -579,14 +579,20 @@ func (u *moduleUses) name(local string, where hcl.Range) {
 // constraint alone; and its backend, which checkModuleDir checks. A
 // cloud block, which sends a token to the host it names, is refused:
 // arkwarden-import doesn't generate one, and drift doesn't plan with it.
+// Anything else in the block is refused too, for it is engine behaviour
+// arkwarden-import never writes: OpenTofu's encryption block, whose
+// external key provider runs a command, is one.
 func (u *moduleUses) readTerraform(body hcl.Body) error {
-	content, _, diags := body.PartialContent(&hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
+	content, rest, diags := body.PartialContent(&hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
 		{Type: "required_providers"},
 		{Type: "backend", LabelNames: []string{"type"}},
 		{Type: "cloud"},
 	}})
 	if diags.HasErrors() {
 		return diags
+	}
+	if err := refuseOtherTerraformContent(body, rest); err != nil {
+		return err
 	}
 	for _, b := range content.Blocks {
 		switch b.Type {
@@ -615,6 +621,41 @@ func (u *moduleUses) readTerraform(body hcl.Body) error {
 				source = s.AsString()
 			}
 			u.declared = append(u.declared, declaredProvider{name: name, source: source, at: attr.Range})
+		}
+	}
+	return nil
+}
+
+// refuseOtherTerraformContent refuses what the terraform block body has,
+// other than the required_providers, backend and cloud blocks readTerraform
+// reads and the required_version a generated root has: rest is what is
+// left of body once those are read. A native syntax body is read for its
+// blocks; in JSON, a block is a property like an attribute, so rest's
+// are read.
+func refuseOtherTerraformContent(body, rest hcl.Body) error {
+	const why = "which arkwarden-import doesn't generate roots with and which could have it run a program"
+	if native, ok := body.(*hclsyntax.Body); ok {
+		for _, b := range native.Blocks {
+			switch b.Type {
+			case "required_providers", "backend", "cloud":
+			default:
+				return fmt.Errorf("%s: a terraform block with a %s block, %s", where(b.TypeRange), b.Type, why)
+			}
+		}
+		for _, name := range slices.Sorted(maps.Keys(native.Attributes)) {
+			if name != "required_version" {
+				return fmt.Errorf("%s: a terraform block with %s, %s", where(native.Attributes[name].NameRange), name, why)
+			}
+		}
+		return nil
+	}
+	other, diags := rest.JustAttributes()
+	if diags.HasErrors() {
+		return diags
+	}
+	for _, name := range slices.Sorted(maps.Keys(other)) {
+		if name != "required_version" {
+			return fmt.Errorf("%s: a terraform block with %s, %s", where(other[name].NameRange), name, why)
 		}
 	}
 	return nil

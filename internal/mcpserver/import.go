@@ -80,6 +80,23 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	if err := t.importPaths(&in); err != nil {
 		return nil, nil, err
 	}
+	if in.Incremental {
+		// The child runs Terraform on the roots already in out, which were
+		// checked, but may be someone else's: it keeps their working files
+		// in directories of its own and installs only the compiled
+		// providers, as drift does.
+		args = append(args, "--untrusted-roots")
+	}
+	// An incremental import runs Terraform's init and validate on the roots
+	// out already has, which runs their providers and modules with this
+	// server's credentials, so it takes only roots that use what
+	// arkwarden-import generates them with, as drift does. Checked on each
+	// call, so again on the call with the user's answer: the confirmation
+	// covers the files checked when the user was asked, by their digest.
+	roots, err := t.incrementalRoots(in)
+	if err != nil {
+		return nil, nil, err
+	}
 	// The check reads the private copy of it that the run reads.
 	config, err := t.loadConfig(&in.Config, configUse{tool: "import", provider: in.Provider, providers: t.providers})
 	if err != nil {
@@ -130,7 +147,7 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	}
 	if asked := t.confirm(req, userConfirmation{
 		name:      confirmation,
-		state:     confirmationState(args, content, config.sum()),
+		state:     confirmationState(args, content, config.sum(), roots),
 		message:   importMessage(in, summary, reads) + config.message(),
 		command:   args,
 		cannotAsk: "The user has to confirm an import",
@@ -160,6 +177,20 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	return textResult(importText(in.Out, &r, result, code)), result, nil
 }
 
+// incrementalRoots checks the roots an incremental import adds to, those in
+// in.Out (see checkDriftRoots), and returns their digest, which the user's
+// confirmation covers. It returns nil for an import that adds to none.
+func (t *tools) incrementalRoots(in ImportInput) ([]byte, error) {
+	if !in.Incremental {
+		return nil, nil
+	}
+	digest, err := checkDriftRoots(in.Out, newDriftAllowed(t.providers))
+	if err != nil {
+		return nil, fmt.Errorf("an incremental import runs Terraform on the roots already in %s, which runs their providers and modules with this server's credentials, so it adds only to roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import import --incremental on them yourself from a terminal", in.Out, err)
+	}
+	return []byte(digest), nil
+}
+
 // importPaths checks that an import has a selection and an output
 // directory, both under the root, and sets them to the paths to use.
 func (t *tools) importPaths(in *ImportInput) error {
@@ -184,7 +215,7 @@ func importMessage(in ImportInput, summary *SelectionSummary, reads string) stri
 		return fmt.Sprintf("Generate the roots in %q again, from scratch, from the %d resources that %q includes (%d excluded)? Their files are written again, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Out, summary.Included, in.Selection, summary.Excluded, reads)
 	case in.Incremental:
-		return fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
+		return fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. This runs Terraform's init and validate on the roots, which run the providers and modules they name with the credentials this server has: they were checked to be those arkwarden-import generates roots with, but confirm only for roots you trust. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Selection, summary.Excluded, in.Out, reads)
 	}
 	return fmt.Sprintf("Import the %d resources that %q includes (%d excluded) into Terraform configuration in %q? arkwarden-import reads %s and writes files; it never changes your cloud or your state.",

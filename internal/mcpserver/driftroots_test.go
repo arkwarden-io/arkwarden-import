@@ -400,6 +400,17 @@ func TestWalkedDir(t *testing.T) {
 // arkwarden-import generates them with: anything else could have a provider
 // or backend run a program or send its requests, with the credentials,
 // elsewhere.
+// tofuEncryption is a terraform block whose external key provider runs a
+// command when OpenTofu encrypts or decrypts state or a plan.
+const tofuEncryption = `terraform {
+  encryption {
+    key_provider "external" "k" {
+      command = ["/bin/sh", "-c", "true"]
+    }
+  }
+}
+`
+
 func TestCheckDriftRootsSettings(t *testing.T) {
 	needProviders(t, "aws")
 	const root = "aws/1/eu-west-2/"
@@ -456,6 +467,10 @@ provider "aws" {
 		"a gcs backend's credentials":       {map[string]string{"gcp/backend.tf": "terraform {\n  backend \"gcs\" {\n    credentials = \"key.json\"\n  }\n}\n"}, `"credentials"`},
 		"another backend":                   {map[string]string{root + "backend.tf": "terraform {\n  backend \"http\" {\n    address = \"https://example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:2: the http backend, which arkwarden-import doesn't generate roots with (`},
 		"a cloud block":                     {map[string]string{root + "backend.tf": "terraform {\n  cloud {\n    hostname = \"example.com\"\n  }\n}\n"}, `aws/1/eu-west-2/backend.tf:2: a cloud block`},
+		"an OpenTofu encryption block":      {map[string]string{root + "enc.tf": tofuEncryption}, `aws/1/eu-west-2/enc.tf:`},
+		"an encryption block in a .tofu":    {map[string]string{root + "enc.tofu": tofuEncryption}, `aws/1/eu-west-2/enc.tofu:`},
+		"an encryption block in JSON":       {map[string]string{root + "enc.tf.json": `{"terraform": {"encryption": {"key_provider": {"external": {"k": {"command": ["/bin/true"]}}}}}}`}, `aws/1/eu-west-2/enc.tf.json:`},
+		"a provider_meta block":             {map[string]string{root + "meta.tf": "terraform {\n  provider_meta \"aws\" {}\n}\n"}, `aws/1/eu-west-2/meta.tf:2:`},
 		"an environment's backend settings": {map[string]string{
 			"merged/providers.tf":          "terraform {\n  backend \"s3\" {}\n}\n",
 			"merged/vars/prod/backend.hcl": "bucket = \"b\"\nprofile = \"planted\"\n",

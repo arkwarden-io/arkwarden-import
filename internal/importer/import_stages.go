@@ -309,6 +309,9 @@ type toolchain struct {
 	root               *rootFiles
 	// parallelism is the call's --engine-parallelism.
 	parallelism int
+	// untrusted is how Terraform runs on the roots, if they may come from
+	// someone else (see isolationOf).
+	untrusted *isolation
 	// adapters are those of the modules the roots may call, and modulesDir
 	// where generated local modules go, by the call's --modules mode (see
 	// moduleOptions).
@@ -331,6 +334,9 @@ func (r *Run) toolchain(ctx context.Context, provider harvest.Provider, c *callC
 	options := c.options
 	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism}
 	var err error
+	if t.untrusted, err = r.shared.isolationOf(options); err != nil {
+		return nil, err
+	}
 	if t.cacheDir, err = arkwardenImportCacheDir(); err != nil {
 		return nil, err
 	}

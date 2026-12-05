@@ -268,6 +268,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 
 	// Which resources to import, and how earlier runs count.
 	flags.StringVar(&options.Selection, "selection", "", "selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml)")
+	flags.BoolVar(&options.UntrustedRoots, "untrusted-roots", false, "run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first")
 	modes := &ModeFlags{}
 	flags.BoolVar(&modes.all, "all", false, "import everything the default selection includes, without a selection file")
 	flags.StringSliceVar(&options.ManagedState, "managed-state", nil, "leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state")
@@ -297,6 +298,11 @@ func (m *ModeFlags) Apply(options *importer.Options) error {
 		options.Roots = importer.RootsRegenerate
 	case m.incremental:
 		options.Roots = importer.RootsIncremental
+	}
+	if options.UntrustedRoots {
+		// Terraform installs the providers compiled in and no others,
+		// whatever the roots' files or states name.
+		options.ProviderSources = SourceList(Sources())
 	}
 	switch {
 	case options.Mode == importer.ModeDiscover && m.all:

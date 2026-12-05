@@ -103,6 +103,19 @@ func Sources() map[string][]string {
 	return sources
 }
 
+// SourceList returns the source addresses in sources, as Sources has
+// them by the names of the providers' commands, sorted and without
+// repeats: those Terraform may install on roots that may come from
+// someone else (see importer.Options.ProviderSources).
+func SourceList(sources map[string][]string) []string {
+	var all []string
+	for _, s := range sources {
+		all = append(all, s...)
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
 // compiledSettings are the settings of the providers compiled in, by
 // source address (see definition.settings).
 var compiledSettings = map[string]harvest.BlockSettings{}

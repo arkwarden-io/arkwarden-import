@@ -83,6 +83,11 @@ func newDriftCmd() *cobra.Command {
 			if options.Out, err = outDir(cmd, args, options.Out); err != nil {
 				return err
 			}
+			if options.UntrustedRoots {
+				// Terraform installs the providers compiled in and no
+				// others, whatever the roots' files or states name.
+				options.ProviderSources = providers.SourceList(providers.Sources())
+			}
 			ctx, stop := interruptContext(cmd.Context())
 			defer stop()
 			return importer.Interrupted(ctx, importer.Drift(ctx, options, cmd.OutOrStdout()))

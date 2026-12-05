@@ -119,6 +119,7 @@ arkwarden-import discover aws
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 
@@ -174,6 +175,7 @@ arkwarden-import discover azure
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 
@@ -230,6 +232,7 @@ arkwarden-import discover google
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 
@@ -379,6 +382,7 @@ arkwarden-import import aws
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 
@@ -433,6 +437,7 @@ arkwarden-import import azure
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 
@@ -488,6 +493,7 @@ arkwarden-import import google
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 

@@ -113,9 +113,16 @@ func (r *Runner) Init(ctx context.Context, opts ...tfexec.InitOption) error {
 // terraformEnviron is the environment Terraform runs with: the process's,
 // with env on top, and the plugin cache pluginCacheDir. SetEnv replaces
 // the inherited environment and rejects variables that tfexec manages
-// itself (TF_LOG, TF_CLI_ARGS, ...), so those are dropped.
+// itself (TF_LOG, TF_CLI_ARGS, ...), so those are dropped. TF_VAR_ variables go
+// in any case: a root that may come from someone else must not read the
+// process's secrets (see WithEnvVars for how plans get theirs).
 func terraformEnviron(pluginCacheDir string, env map[string]string) map[string]string {
 	all := tfexec.CleanEnv(mergeEnv(environ(), env, runtime.GOOS == "windows"))
+	for name := range all {
+		if len(name) >= len("TF_VAR_") && strings.EqualFold(name[:len("TF_VAR_")], "TF_VAR_") {
+			delete(all, name) // CleanEnv matches the case exactly; Windows' names fold
+		}
+	}
 	all["TF_PLUGIN_CACHE_DIR"] = pluginCacheDir
 	return all
 }

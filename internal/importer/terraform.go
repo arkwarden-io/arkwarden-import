@@ -32,16 +32,35 @@ type terraformRun struct {
 	// parallelism is the -parallelism of each plan and apply; 0 leaves
 	// Terraform's default (see tfrun.Parallelism).
 	parallelism int
+	// untrusted, when set, is how Terraform runs on roots that may come
+	// from someone else (see newIsolation).
+	untrusted *isolation
 }
 
 // in returns the Terraform runner of dir: one that asks freshEnv for its
 // environment before each plan, when it is set (see
 // tfrun.NewFreshEnv).
 func (t terraformRun) in(dir string) (tfrun.Terraform, error) {
-	if t.freshEnv != nil {
-		return tfrun.NewFreshEnv(dir, t.execPath, t.pluginCacheDir, t.env, t.schemas, t.freshEnv, tfrun.Parallelism(t.parallelism))
+	env, freshEnv := t.env, t.freshEnv
+	if t.untrusted != nil {
+		over := t.untrusted.over(dir)
+		env = mergeInto(t.env, over)
+		if t.freshEnv != nil {
+			// The environment before each plan replaces this one: it keeps
+			// the isolation.
+			freshEnv = func(ctx context.Context) (map[string]string, error) {
+				fresh, err := t.freshEnv(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return mergeInto(fresh, over), nil
+			}
+		}
 	}
-	tf, err := tfrun.New(dir, t.execPath, t.pluginCacheDir, t.env, t.schemas, tfrun.Parallelism(t.parallelism))
+	if freshEnv != nil {
+		return tfrun.NewFreshEnv(dir, t.execPath, t.pluginCacheDir, env, t.schemas, freshEnv, tfrun.Parallelism(t.parallelism))
+	}
+	tf, err := tfrun.New(dir, t.execPath, t.pluginCacheDir, env, t.schemas, tfrun.Parallelism(t.parallelism))
 	if err != nil {
 		return nil, err
 	}

@@ -129,6 +129,9 @@ func (m *mergeState) add(child *mergeState) {
 // account and region read the same input.
 type shared struct {
 	mu sync.Mutex
+	// isolationState is how Terraform runs on roots that may come from
+	// someone else, if the run says they may (see isolationOf).
+	isolationState
 	// managed is the state --managed-state names, by its sources as
 	// resolved (see managedState).
 	managed map[string]managed.Resources
@@ -301,6 +304,7 @@ func (r *Run) recordFailure(options Options, err error) {
 // into another run's output.
 func (r *Run) finish(err error) error {
 	defer r.unlockOut()
+	defer r.shared.removeIsolation()
 	if !r.used && (err == nil || r.options.Out == "" || r.options.discovers()) {
 		return err
 	}

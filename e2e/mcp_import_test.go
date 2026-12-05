@@ -91,6 +91,12 @@ func TestAWSMCPImport(t *testing.T) {
 	if summary.Included != 2 || summary.Excluded != 0 {
 		t.Errorf("discover: %+v, want the two queues included", summary)
 	}
+	// Listing with an AWS profile asks first, naming the profile, because the
+	// server uses its credentials.
+	if len(asked) != 1 || !strings.Contains(asked[0], "with the credentials of the profile \""+mcpImportProfile+"\"") {
+		t.Errorf("discover asked the user %q, want one confirmation of listing with the profile %s", asked, mcpImportProfile)
+	}
+	asked = nil
 	f, err := selection.Load(selectionFile)
 	if err != nil {
 		t.Fatal(err)

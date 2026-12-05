@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -96,6 +97,11 @@ type DriftOptions struct {
 	// directories they have and any filesystem mirror, and installs
 	// providers from their registries alone (see untrustedTerraform).
 	UntrustedRoots bool
+	// ProviderSources are, with UntrustedRoots, the source addresses of
+	// the providers Terraform may install, such as hashicorp/aws: the
+	// compiled providers' (see untrustedTerraform). Without any, none
+	// installs.
+	ProviderSources []string
 	// RootsDigest, if set, is the driftpolicy.RootsDigest of Out the
 	// roots must still have once the output directory is locked, before
 	// Terraform runs: the MCP server's, for the roots the user confirmed.
@@ -441,7 +447,7 @@ func engineDriftCheck(ctx context.Context, options DriftOptions) (driftCheck, er
 				return nil, err
 			}
 			defer tfrun.RemoveHeld(private)
-			if env, err = untrustedTerraform(private); err != nil {
+			if env, err = untrustedTerraform(private, options.ProviderSources); err != nil {
 				return nil, err
 			}
 			opts.DataDir = filepath.Join(private, "data")
@@ -478,16 +484,52 @@ func engineDriftCheck(ctx context.Context, options DriftOptions) (driftCheck, er
 // private, a directory of the run's own: providers are installed from
 // their registries alone, which verify what they download against the
 // lock file and their signatures, never from a filesystem mirror, such as
-// a terraform.d directory the roots could carry. The root's own init
-// keeps its working files in private too (see drift.Options.DataDir),
-// rather than in the root's .terraform, whose providers and modules it
-// would use as they are. The plugin cache is the user's, as ever.
-func untrustedTerraform(private string) (map[string]string, error) {
+// a terraform.d directory the roots could carry; and only those of
+// sources, the providers compiled in. Terraform takes the providers a
+// state names, local or read from a backend whose bucket the roots
+// choose, into what it installs, and the checks of the roots' files
+// can't see a state: this is what stops one from starting a provider
+// of someone else's. The root's own init keeps its working files in
+// private too (see drift.Options.DataDir), rather than in the root's
+// .terraform, whose providers and modules it would use as they are. The
+// plugin cache is the user's, as ever.
+func untrustedTerraform(private string, sources []string) (map[string]string, error) {
 	config := filepath.Join(private, "terraform.rc")
-	if err := os.WriteFile(config, []byte("provider_installation {\n  direct {}\n}\n"), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte(installationConfig(sources)), 0o600); err != nil {
 		return nil, err
 	}
 	return map[string]string{"TF_CLI_CONFIG_FILE": config}, nil
+}
+
+// publicRegistryHosts are the registries a provider address without a
+// host is read from, by Terraform and by OpenTofu.
+var publicRegistryHosts = []string{"registry.terraform.io", "registry.opentofu.org"}
+
+// installationConfig returns a CLI configuration that installs, directly
+// from their registries, the providers at sources and no others: with no
+// source, an include list that matches nothing.
+func installationConfig(sources []string) string {
+	var include []string
+	for _, source := range sources {
+		address := strings.ToLower(strings.TrimSpace(source))
+		if strings.Count(address, "/") == 1 {
+			for _, host := range publicRegistryHosts {
+				include = append(include, host+"/"+address)
+			}
+			continue
+		}
+		include = append(include, address)
+	}
+	var b strings.Builder
+	b.WriteString("provider_installation {\n  direct {\n    include = [")
+	for i, pattern := range include {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(strconv.Quote(pattern))
+	}
+	b.WriteString("]\n  }\n}\n")
+	return b.String()
 }
 
 // driftTarget is a root drift checks, and, for a root environments
