@@ -176,3 +176,17 @@ func TestBackends(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// With --untrusted-roots, Terraform may install the providers compiled in
+// and no others.
+func TestSourceList(t *testing.T) {
+	got := SourceList(map[string][]string{
+		"azure": {"hashicorp/azurerm", "Azure/azapi"},
+		"aws":   {"hashicorp/aws"},
+		"other": {"hashicorp/aws"},
+	})
+
+	if want := []string{"Azure/azapi", "hashicorp/aws", "hashicorp/azurerm"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

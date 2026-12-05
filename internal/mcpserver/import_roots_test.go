@@ -6,6 +6,7 @@ package mcpserver
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,6 +77,39 @@ func TestIncrementalImportRunsTheConfirmedRoots(t *testing.T) {
 			}
 			if len(runner.runs) != 0 {
 				t.Errorf("ran %v, roots the user didn't confirm", runner.runs)
+			}
+		})
+	}
+}
+
+// The import child of an incremental import runs Terraform on roots that
+// may come from someone else, so it is told to isolate it as drift is
+// (--untrusted-roots); an import that generates its roots afresh isn't.
+func TestIncrementalImportRunsTheChildOnUntrustedRoots(t *testing.T) {
+	needProviders(t, "aws")
+	for name, incremental := range map[string]bool{"incremental": true, "afresh": false} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			selection := filepath.Join(dir, "selection.yaml")
+			if err := writeSelection(selection); err != nil {
+				t.Fatal(err)
+			}
+			out := generatedOut(t, dir)
+			writeTree(t, out, generatedRoot)
+			runner := &fakeRunner{}
+			session := connect(t, runner, dir, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+				return &mcp.ElicitResult{Action: "accept"}, nil
+			})
+			args := importArgs(selection, out)
+			args["incremental"] = incremental
+
+			res, text := call(t, session, "import", args)
+
+			if res.IsError || len(runner.runs) != 1 {
+				t.Fatalf("got %s, runs %v, want one run", text, runner.runs)
+			}
+			if got := slices.Contains(runner.runs[0], "--untrusted-roots"); got != incremental {
+				t.Errorf("--untrusted-roots is %v in %v, want %v", got, runner.runs[0], incremental)
 			}
 		})
 	}

@@ -155,6 +155,16 @@ type Options struct {
 	// Roots is what the run does with the roots earlier runs generated:
 	// generate them again (--regenerate), or add to them (--incremental).
 	Roots RootsMode
+	// UntrustedRoots says the roots Terraform runs on, such as those an
+	// incremental import adds to, may come from someone else, as the MCP
+	// server's runs take them: Terraform keeps its working files for each
+	// root in a directory of the run's own, rather than in the root's
+	// .terraform, and installs only the providers at ProviderSources, from
+	// their registries alone (see untrustedTerraform).
+	UntrustedRoots bool
+	// ProviderSources are, with UntrustedRoots, the source addresses of
+	// the providers Terraform may install: the compiled providers'.
+	ProviderSources []string
 	// ReuseInventory imports from what discover listed, instead of listing
 	// again.
 	ReuseInventory bool

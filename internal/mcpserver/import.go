@@ -80,6 +80,13 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	if err := t.importPaths(&in); err != nil {
 		return nil, nil, err
 	}
+	if in.Incremental {
+		// The child runs Terraform on the roots already in out, which were
+		// checked, but may be someone else's: it keeps their working files
+		// in directories of its own and installs only the compiled
+		// providers, as drift does.
+		args = append(args, "--untrusted-roots")
+	}
 	// An incremental import runs Terraform's init and validate on the roots
 	// out already has, which runs their providers and modules with this
 	// server's credentials, so it takes only roots that use what

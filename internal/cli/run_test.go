@@ -212,3 +212,20 @@ func TestDiscoverRejectsAll(t *testing.T) {
 		t.Errorf("mode %v, want discover", options.Mode)
 	}
 }
+
+// --untrusted-roots makes Terraform run on the roots as on those that may
+// come from someone else, installing the providers compiled in and no
+// others.
+func TestUntrustedRootsFlag(t *testing.T) {
+	var got importer.Options
+	cmd := fakeProviderCommand(func(o importer.Options) error { got = o; return nil })
+	cmd.SetArgs([]string{"--all", "--incremental", "--untrusted-roots"})
+
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	if !got.UntrustedRoots || !slices.Equal(got.ProviderSources, providers.SourceList(providers.Sources())) || (len(providers.Names()) > 0 && len(got.ProviderSources) == 0) {
+		t.Errorf("untrusted %v, sources %v", got.UntrustedRoots, got.ProviderSources)
+	}
+}
