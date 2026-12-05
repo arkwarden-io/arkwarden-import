@@ -88,6 +88,13 @@ type moduleGroup struct {
 	// variables and outputsFile are variables.tf and outputs.tf.
 	variables   []byte
 	outputsFile []byte
+	// importIDs, if set, are the import IDs of each cluster's members by
+	// slot: the module imports them itself, from imports.tf, by the
+	// import_ids its calls pass (see Options.ModuleImports). nil: the
+	// root's imports.tf imports into the module's resources.
+	importIDs []map[string]string
+	// imports is the module's imports.tf, set with importIDs.
+	imports []byte
 }
 
 // modularize moves clusters of resources that occur at least twice with the
@@ -97,7 +104,7 @@ type moduleGroup struct {
 // the module directories it wrote, and holds the ones it calls in refs
 // (see ModuleRefs.hold); it changes nothing when no shape repeats, or when moving
 // would break a reference it can't follow.
-func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas) ([]string, bool, error) {
+func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas, moduleImports bool) ([]string, bool, error) {
 	generated, err := ws.Load(rootfile.GeneratedFileName)
 	if err != nil {
 		return nil, false, err
@@ -105,6 +112,11 @@ func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Na
 	groups := groupClusters(findClusters(generated))
 	if len(groups) == 0 {
 		return nil, false, nil
+	}
+	if moduleImports {
+		if err := assignImportIDs(ws, groups); err != nil {
+			return nil, false, err
+		}
 	}
 	moved := map[string]string{} // member address -> "call.slot"
 	for _, g := range groups {
@@ -296,6 +308,11 @@ func buildModule(g *moduleGroup, schemas *tfjson.ProviderSchemas) (bool, error) 
 	}
 	sort.Strings(g.outputs)
 	var err error
+	if g.importIDs != nil {
+		if g.imports, err = addImportInput(g, first); err != nil {
+			return false, err
+		}
+	}
 	if g.variables, err = moduleVariablesFile(g); err != nil {
 		return false, err
 	}
@@ -602,7 +619,11 @@ func writeModule(path string, g *moduleGroup, versions []byte) error {
 		"outputs.tf":              g.outputsFile,
 		"README.md":               []byte(readme.String()),
 		rootfile.VersionsFileName: versions,
+		rootfile.ImportsFileName:  g.imports,
 	} {
+		if content == nil {
+			continue
+		}
 		if err := os.WriteFile(filepath.Join(path, name), content, 0o644); err != nil {
 			return err
 		}
@@ -621,6 +642,8 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 	resources := generated.Resources()
 	movedBlocks := map[*hclwrite.Block]bool{}
 	importTo := map[string][]string{}
+	// importedByModule are the resources the module imports itself.
+	importedByModule := map[string]bool{}
 	var renames []prefixRename
 	var calls []*hclwrite.Block
 	// The module calls the root already has, in any file or taken (a module
@@ -653,6 +676,7 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 			for i, m := range c.members {
 				movedBlocks[m.Write] = true
 				importTo[m.Address] = []string{"module", call, AddressType(m.Address), c.slots[i]}
+				importedByModule[m.Address] = g.importIDs != nil
 				typ, name, _ := strings.Cut(m.Address, ".")
 				for _, attr := range moduleOutputs {
 					renames = append(renames, prefixRename{[]string{typ, name, attr}, []string{"module", call, outputName(c.slots[i], attr)}})
@@ -690,7 +714,12 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 	if err != nil {
 		return err
 	}
+	var imported []*hclwrite.Block
 	for _, imp := range imports.Imports() {
+		if importedByModule[imp.To] {
+			imported = append(imported, imp.Write)
+			continue
+		}
 		if to, ok := importTo[imp.To]; ok {
 			traversal := hcl.Traversal{hcl.TraverseRoot{Name: to[0]}}
 			for _, step := range to[1:] {
@@ -699,6 +728,8 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 			imp.Write.Body().SetAttributeTraversal("to", traversal)
 		}
 	}
+	// The last edit of the blocks there are (see RemoveBlocks).
+	imports.RemoveBlocks(imported)
 	ws.Save(imports)
 	return nil
 }
@@ -709,14 +740,14 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 // the plan is still Exact to the baseline. Undoing it releases the modules
 // it wrote, but for those another root calls (see ModuleRefs). The module calls of taken are not
 // reused for the calls it adds.
-func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names) *tidyEdit {
+func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, moduleImports bool) *tidyEdit {
 	return &tidyEdit{
 		edit: func(*tidyAttempt) (edited, error) {
 			schemas, err := tf.ProvidersSchema(ctx)
 			if err != nil {
 				return edited{}, fmt.Errorf("terraform providers schema: %w", err)
 			}
-			_, changed, err := modularize(ws, modulesDir, refs, taken, schemas)
+			_, changed, err := modularize(ws, modulesDir, refs, taken, schemas, moduleImports)
 			if err != nil || !changed {
 				return edited{}, err
 			}

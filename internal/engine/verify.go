@@ -84,7 +84,8 @@ func countImportBlocks(dir string) (int, error) {
 			}
 		}
 	}
-	return n, nil
+	// The imports of the local modules the root calls (see moduleImports).
+	return n + len(moduleImports(dir, files)), nil
 }
 
 // FullGate returns the policy that runs every check of the gate, to the

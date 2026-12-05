@@ -97,6 +97,12 @@ type Options struct {
 	// Fold is whether the roots fold resources that differ only in literal
 	// values into one with a for_each (see FoldNone and FoldForEach).
 	Fold string
+	// ImportsInModules has the generated local modules hold their resources'
+	// import blocks, in an imports.tf of their own, instead of the root's
+	// imports.tf importing into module.<call>.<address>. Experimental: it
+	// needs Terraform 1.16.1 or later, and with OpenTofu or an older
+	// Terraform the roots keep their import blocks, with a warning.
+	ImportsInModules bool
 	// PolicyStyle is how the roots write policies the provider can write as
 	// blocks (see PolicyStyleJSONEncode and PolicyStyleDocument).
 	PolicyStyle string

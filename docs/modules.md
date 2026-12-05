@@ -55,3 +55,22 @@ Other resources that come in clusters, such as a security group and its rules, m
 ## Merged environments
 
 Where the environments of a stack merge into one root (see [Merging environments](configuration.md#merging-environments)), their module calls merge as their resources do, by name. A call of the same module at the same release in each environment that has it, curated, your own or generated (with the same hash, so the same shape), becomes one call: what its arguments share stays as it is, a name becomes a named local, and what else differs a variable each environment sets, or a condition on `var.env`. A call only some environments make is counted by a `deploy_` variable, `module.<name>[0]`. A call of another module or release in one environment stays that environment's, with a `deploy_` variable of its own, so that each environment keeps calling what its own root called. The sources of generated local modules are written relative to the merged root, and the resources in each call are imported at their addresses in it, each environment only those its own call had, through `var.import_ids`. A call's `providers` argument, such as `{ aws = aws.without_default_tags }`, keeps its provider configuration in the merged root.
+
+## Import blocks in modules
+
+By default every import block is in the root's `imports.tf`, also for the resources a module call holds: `to = module.logs.aws_s3_bucket.this`. Terraform 1.16 allows import blocks inside a child module, and `--imports-in-modules` (experimental, off by default) uses that for generated local modules: the module has an `imports.tf` of its own, whose blocks read their ID from the module's `import_ids` variable, and each call passes its resources' IDs.
+
+```hcl
+module "logs" {
+  source = "../../../modules/s3_bucket_ab12cd34"
+  bucket = "logs"
+  import_ids = {
+    this       = "logs"
+    versioning = "logs"
+  }
+}
+```
+
+It needs Terraform 1.16.1 or later: 1.16.0 imports only the first instance of a resource with a `for_each` or `count`. OpenTofu allows import blocks in the root module only, so with `--engine tofu`, or an older Terraform, the flag is ignored with a warning and the root imports as usual. A module whose resources aren't all imported by a literal ID (for instance by an identity) keeps its imports in the root, and so do curated registry modules, whose files ArkWarden Import doesn't write.
+
+Like the root's `imports.tf`, the module's has done its job once the resources are in state: delete it, and the `import_ids` variable and arguments with it. The checks that count a root's import blocks, and the state reconcile of an incremental import, read the modules' blocks as the root's.
