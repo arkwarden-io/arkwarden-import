@@ -43,7 +43,7 @@ The role only needs read access: [permissions/aws](../permissions/aws) creates i
 terraform apply -var 'github_oidc_subjects=["repo:acme/infra:ref:refs/heads/main"]'
 ```
 
-A scheduled or manually dispatched run on the default branch has the subject `repo:<owner>/<repository>:ref:refs/heads/<branch>`; a job with a GitHub `environment` has `repo:<owner>/<repository>:environment:<name>` instead. A repository with immutable subject claims has `repo:<owner>@<owner ID>/<repository>@<repository ID>:` in place of `repo:<owner>/<repository>:`. `permissions/aws-drift` takes the same variables, but refuses `pull_request` and `repo:<owner>/<repository>:*` subjects, as it reads the state; and Azure and Google Cloud trust the workflow through a federated credential or a workload identity pool instead: see [Permissions](../docs/permissions.md).
+A scheduled or manually dispatched run on the default branch has the subject `repo:<owner>/<repository>:ref:refs/heads/<branch>`; a job with a GitHub `environment` has `repo:<owner>/<repository>:environment:<name>` instead. A repository with immutable subject claims has `repo:<owner>@<owner ID>/<repository>@<repository ID>:` in place of `repo:<owner>/<repository>:`. `permissions/aws` and `permissions/aws-drift` refuse `pull_request` and `repo:<owner>/<repository>:*` subjects, as the roles read configuration that can hold secrets and the state; and Azure and Google Cloud trust the workflow through a federated credential or a workload identity pool instead: see [Permissions](../docs/permissions.md).
 
 ## Run it on code you trust
 
@@ -258,6 +258,8 @@ sha256sum --check SHA256SUMS
 Narrow the identity to the workflow file and branch that import, such as `--certificate-identity https://github.com/<owner>/<repository>/.github/workflows/arkwarden-import.yml@refs/heads/main`. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.
 
 ### Signed evidence upload
+
+The evidence is signed as exported, without `control-plane-hash-ids` or `control-plane-drop-addresses`, so it holds the IDs, names and addresses they keep from the control plane: the action refuses `sign-evidence` with `control-plane-url` and either of them, before it installs anything, and the upload itself is skipped with a warning where they are set.
 
 With `sign-evidence` and `control-plane-url` both set, the Control plane step sends the evidence after the run's documents, with the same session and run token, to a control plane that keeps signed evidence (hosted evidence is a feature of its paid plans):
 

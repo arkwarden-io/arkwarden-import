@@ -267,6 +267,11 @@ runs:
         if [[ "$SIGN_EVIDENCE" == true && "$IMPORT" != true ]]; then
           fail "sign-evidence signs an import's report: set import to true"
         fi
+        # The signed evidence is exported without the redaction, so what the
+        # control plane is kept from seeing would be in the upload.
+        if [[ "$SIGN_EVIDENCE" == true && -n "$URL" && ( "$HASH_IDS" == true || "$DROP_ADDRESSES" == true ) ]]; then
+          fail "sign-evidence isn't redacted, so it can't go to control-plane-url with control-plane-hash-ids or control-plane-drop-addresses: set sign-evidence to false, or drop the redaction"
+        fi
         if [[ "$DIAGRAM" == true && "$IMPORT" != true ]]; then
           fail "diagram draws an import's graph: set import to true"
         fi
