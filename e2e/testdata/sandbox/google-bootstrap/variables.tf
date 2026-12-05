@@ -23,13 +23,13 @@ variable "github_repository" {
 variable "github_repository_id" {
   description = "The repository's immutable numeric ID, which the workload identity provider requires: unlike its name, no other repository can take it."
   type        = string
-  default     = "1420684118"
+  default     = "1483232484"
 }
 
 variable "github_repository_owner_id" {
   description = "The immutable numeric ID of the repository's owner, which the workload identity provider requires."
   type        = string
-  default     = "6107088"
+  default     = "364751523"
 }
 
 variable "github_subject" {

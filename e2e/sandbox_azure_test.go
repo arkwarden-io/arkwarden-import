@@ -285,6 +285,10 @@ func (s *azureSandbox) checkAzureImport(ctx context.Context, t *testing.T, cover
 const (
 	resourceGraphWait = 15 * time.Minute
 	resourceGraphPoll = 30 * time.Second
+	// resourceGraphSettled is how many polls in a row must find the whole
+	// estate: Resource Graph is eventually consistent, so one query that finds
+	// it doesn't mean the import's next one, as another identity, will.
+	resourceGraphSettled = 2
 )
 
 // graphIndexed returns, by lower-case ID, the resources of created that
@@ -358,7 +362,8 @@ func policiesMissing(want map[string][]string, rows []any) []string {
 }
 
 // waitForResourceGraph waits, up to resourceGraphWait, for Resource Graph
-// to return every resource graphIndexed names, and every access policy
+// to return, on resourceGraphSettled polls in a row, every resource
+// graphIndexed names, and every access policy
 // graphPolicies names on its vault, as the Azure CLI's sign-in
 // (the fixture identity's, which the workflow sets up) sees it: the import
 // lists through Resource Graph, so a resource it hasn't indexed yet is not
@@ -384,6 +389,7 @@ func (s *azureSandbox) waitForResourceGraph(ctx context.Context, t *testing.T, c
 	}
 	query := fmt.Sprintf("resources | where subscriptionId =~ '%s' and resourceGroup =~ '%s' | project id, accessPolicies = properties.accessPolicies", s.subscriptionID, s.resourceGroup)
 	start := time.Now()
+	seen := 0
 	for {
 		missing := slices.Clone(want)
 		resp, err := client.Resources(ctx, armresourcegraph.QueryRequest{
@@ -403,8 +409,12 @@ func (s *azureSandbox) waitForResourceGraph(ctx context.Context, t *testing.T, c
 			}
 			missing = append(missing, policiesMissing(policies, rows)...)
 			if len(missing) == 0 {
-				t.Logf("Resource Graph finds the estate after %v", time.Since(start).Round(time.Second))
-				return
+				if seen++; seen >= resourceGraphSettled {
+					t.Logf("Resource Graph finds the estate after %v", time.Since(start).Round(time.Second))
+					return
+				}
+			} else {
+				seen = 0
 			}
 		}
 		if time.Since(start) >= resourceGraphWait {

@@ -5,7 +5,7 @@ ArkWarden Import's code is under `internal/`, which no other Go module can impor
 | Package | What it offers |
 |---|---|
 | [`pkg/tfstate`](#pkgtfstate) | Reads Terraform and OpenTofu state from files, Amazon S3, Google Cloud Storage, Azure Blob Storage and HCP Terraform, without running Terraform. |
-| [`pkg/typemap`](#pkgtypemap) | Maps cloud inventory types and ARNs to Terraform resource types, and a type to its other names and its child types. |
+| [`pkg/typemap`](#pkgtypemap) | Maps ARNs to Terraform resource types, and a type to its other names and its child types. |
 | [`pkg/secretscan`](#pkgsecretscan) | Tells secrets from other text, filters tags and hashes IDs as `arkwarden-import export` does. |
 
 ## What is promised

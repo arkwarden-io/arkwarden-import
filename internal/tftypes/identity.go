@@ -21,8 +21,9 @@ import (
 //
 // Two identities never have the same ID: a backslash, and a comma in a
 // key or a value, and an equals sign in a key, are written with a
-// backslash before them (see ParseIdentityID, which reads it back). An
-// identity with none of them has the ID above, as it always had.
+// backslash before them (FuzzIdentityID checks that no two identities
+// collide). An identity with none of them has the ID above, as it always
+// had.
 func IdentityID(identity map[string]string) string {
 	keys := make([]string, 0, len(identity))
 	for k := range identity {

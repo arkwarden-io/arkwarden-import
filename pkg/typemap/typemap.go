@@ -1,13 +1,10 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package typemap maps between the names a cloud gives a kind of resource
-// and the Terraform resource types that manage it: a Cloud Asset
-// Inventory type such as compute.googleapis.com/Network, a CloudFormation
-// type such as AWS::EC2::Instance, or an ARN, to aws_instance or
-// google_compute_network, and a Terraform type to the types that are other
-// names of it and the separate resources that hold parts of its
-// configuration. It is a facade over arkwarden-import's built-in catalogue,
+// Package typemap maps an AWS ARN to the Terraform resource types that
+// manage the kind of resource it names, such as aws_iam_role, and a
+// Terraform type to the types that are other names of it and the separate
+// resources that hold parts of its configuration. It is a facade over arkwarden-import's built-in catalogue,
 // which is built into the package: nothing is read from disk or the
 // network, and what the catalogue knows about generating configuration
 // (the arguments to leave out, the defaults) is not part of it.
@@ -44,9 +41,6 @@ type Resolver struct {
 	// catalogues are the built-in catalogues, by the Terraform
 	// provider's local name.
 	catalogues map[string]*catalogue.Catalogue
-	// cloudFormation maps a CloudFormation type in lower case to the AWS
-	// types it is managed as, built once.
-	cloudFormation map[string][]string
 }
 
 // New returns a Resolver of the built-in catalogue, which covers the
@@ -58,18 +52,13 @@ func New() (*Resolver, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the built-in catalogue: %w", err)
 	}
-	r := &Resolver{catalogues: map[string]*catalogue.Catalogue{}, cloudFormation: map[string][]string{}}
+	r := &Resolver{catalogues: map[string]*catalogue.Catalogue{}}
 	for _, name := range names {
 		c, err := catalogue.Builtin(name)
 		if err != nil {
 			return nil, fmt.Errorf("the built-in catalogue of %s: %w", name, err)
 		}
 		r.catalogues[name] = c
-	}
-	if aws, ok := r.catalogues["aws"]; ok {
-		for cfn, types := range aws.CloudFormationTypes() {
-			r.cloudFormation[strings.ToLower(cfn)] = types
-		}
 	}
 	return r, nil
 }

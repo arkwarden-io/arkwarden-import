@@ -285,7 +285,7 @@ arkwarden-import export [output-directory] [flags]
 | `--drop-tag` |  | tag key to leave out of the inventory; repeat or comma-separate for several |
 | `--drop-tags` |  | leave all tags out of the inventory |
 | `--entry-point` |  | how the run was started, for the run document's attribution: cli, action, mcp, control_plane (default: mcp if the MCP server started the run, else cli) |
-| `--finished-at` |  | when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: now) |
+| `--finished-at` |  | when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: when the report was written) |
 | `--hash-ids` |  | replace IDs and names in the inventory, and addresses (and, in the OCSF inventory and findings, paths) in the drift summary, the graph, the OCSF inventory and the OCSF findings, with HMAC-SHA256 hashes under a key you hold: from ARKWARDEN_IMPORT_EXPORT_KEY, or --hash-key-file; Azure resource IDs are lower-cased before hashing |
 | `--hash-key-file` |  | file with the key --hash-ids hashes with (at least 16 bytes), instead of ARKWARDEN_IMPORT_EXPORT_KEY |
 | `--mcp-client` |  | with --entry-point mcp, the name the MCP client gave the server, for the run document's attribution |
