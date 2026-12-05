@@ -50,7 +50,8 @@ type Options struct {
 	// document has them when set, and the inventory's generated_at is
 	// FinishedAt, so that exporting the same run again says the same time.
 	StartedAt, FinishedAt time.Time
-	// Now is the time generated_at has without FinishedAt; time.Now if nil.
+	// Now is the time generated_at has without FinishedAt; if nil, the time
+	// the input the document is made from was written (see generatedAt).
 	Now func() time.Time
 	// Command is the command whose run the run document describes: one of
 	// Commands. Without it, the command whose report the output directory
@@ -191,17 +192,17 @@ func buildFromReport(opts Options) (any, error) {
 	runID := runID(content)
 	switch opts.Document {
 	case DocInventory:
-		return buildInventory(r, opts, runID, generatedAt(opts))
+		return buildInventory(r, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, reportFile)))
 	case DocGraph:
-		return buildGraph(r, opts, runID, generatedAt(opts))
+		return buildGraph(r, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, reportFile)))
 	case DocOCSFInventory:
 		listed, err := readInventories(opts.Out)
 		if err != nil {
 			return nil, err
 		}
-		return buildOCSFInventory(r, opts, listed, runID, generatedAt(opts))
+		return buildOCSFInventory(r, opts, listed, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, reportFile)))
 	case DocOCSFFindings:
-		return buildFindingsOfReport(r, opts, runID, generatedAt(opts))
+		return buildFindingsOfReport(r, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, reportFile)))
 	case DocRun:
 		doc := buildRun(r, cmp.Or(opts.Command, CommandImport), runID, opts.StartedAt, opts.FinishedAt)
 		doc.RequestID = opts.RequestID
@@ -218,7 +219,7 @@ func buildFromDrift(opts Options) (any, error) {
 	}
 	runID := runID(content)
 	if opts.Document == DocDriftSummary {
-		return buildDriftSummary(d, opts, runID, generatedAt(opts))
+		return buildDriftSummary(d, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, report.DriftJSONFile)))
 	}
 	doc := buildDriftRun(d, runID, opts.StartedAt, opts.FinishedAt)
 	doc.RequestID = opts.RequestID
@@ -227,13 +228,19 @@ func buildFromDrift(opts Options) (any, error) {
 
 // generatedAt is the time a document's generated_at says: when the import
 // finished, if the caller knows, so that exporting the same run again says
-// the same time, else now.
-func generatedAt(opts Options) time.Time {
+// the same time. Without it, and without a Now, it is when input, the file
+// (or directory) the document is made from, was last written, which the run
+// that wrote it set and a re-export of it doesn't move; the time of the
+// export only if that can't be read.
+func generatedAt(opts Options, input string) time.Time {
 	if !opts.FinishedAt.IsZero() {
 		return opts.FinishedAt
 	}
 	if opts.Now != nil {
 		return opts.Now()
+	}
+	if info, err := os.Stat(input); err == nil {
+		return info.ModTime()
 	}
 	return time.Now()
 }
