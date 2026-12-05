@@ -86,8 +86,19 @@ steps:
   - bash: |
       set -euo pipefail
       # One image per cloud: <release>-<cloud>.
-      image="ghcr.io/arkwarden-io/arkwarden-import:${ARKWARDEN_IMPORT_VERSION}-${ARKWARDEN_IMPORT_PROVIDER}"
-      docker pull -q "$image"
+      repository=ghcr.io/arkwarden-io/arkwarden-import
+      tag="$repository:${ARKWARDEN_IMPORT_VERSION}-${ARKWARDEN_IMPORT_PROVIDER}"
+      docker pull -q "$tag" > /dev/null
+      # The digest of the image just pulled, resolved once. A tag can move
+      # between the pull, the check and the run, so the check and the
+      # import both name the digest, which no one can move: what runs is
+      # what was verified.
+      image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" |
+        grep -m1 -E "^$repository@sha256:[0-9a-f]{64}\$" || true)
+      if [[ -z "$image" ]]; then
+        echo "##vso[task.logissue type=error]$tag has no digest from $repository"
+        exit 1
+      fi
       # Signed by this repository's release workflow, keylessly, as
       # docs/install.md checks it.
       docker run --rm "$COSIGN_IMAGE" verify "$image" \

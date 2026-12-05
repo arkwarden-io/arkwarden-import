@@ -21,6 +21,18 @@ variable "github_subject" {
   }
 }
 
+variable "cleanup_ref" {
+  description = "The only ref the sandbox-cleanup environment's tokens are trusted from: the scheduled clean-up deploys from main alone, and the role checks the token's ref, so that a branch's copy of the workflow can't use the environment even if its deployment branches aren't limited to main."
+  type        = string
+  default     = "refs/heads/main"
+}
+
+variable "cleanup_workflow" {
+  description = "The workflow file, in the repository, that the sandbox-cleanup environment's tokens are trusted in, as it is on cleanup_ref (the token's job_workflow_ref): another workflow that names the environment is refused."
+  type        = string
+  default     = ".github/workflows/sandbox-leftovers.yml"
+}
+
 variable "create_github_oidc_provider" {
   description = "Whether to create the account's GitHub Actions OIDC provider. An account has one: leave false when it already has."
   type        = bool
