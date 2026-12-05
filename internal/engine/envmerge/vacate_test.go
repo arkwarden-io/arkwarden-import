@@ -203,3 +203,29 @@ func TestVacateMergedGoneEnvironments(t *testing.T) {
 		})
 	}
 }
+
+// A file a checkpoint names, which a repository can commit, may go through
+// a link out of the root: vacating it neither removes nor rewrites what
+// the link leads to, and leaves the root as it was.
+func TestVacateMergedRefusesANameThroughALink(t *testing.T) {
+	dir := t.TempDir()
+	files := vacatedFixture(t, dir)
+	outside := t.TempDir()
+	canary := filepath.Join(outside, "canary.tf")
+	if err := os.WriteFile(canary, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	removed := []rootfile.Removal{{From: "aws_sqs_queue.orders"}}
+	if _, _, err := VacateMerged(dir, append(files, "linked/canary.tf"), removed); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Errorf("VacateMerged: %v, want a name through a link refused", err)
+	}
+	if got, err := os.ReadFile(canary); err != nil || string(got) != "keep" {
+		t.Errorf("the file outside the root: %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sqs.tf")); err != nil {
+		t.Errorf("sqs.tf: %v", err)
+	}
+}

@@ -172,7 +172,7 @@ func (p *mergePhase) moveMerged(stack string, result *envmerge.MergeResult, befo
 // Terraform's working directory, and the directories they leave empty.
 func clearMerged(stack string, files []string) error {
 	for _, name := range files {
-		if err := os.Remove(filepath.Join(stack, filepath.FromSlash(name))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := fsutil.RemoveIn(stack, name); err != nil {
 			return err
 		}
 	}

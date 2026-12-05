@@ -58,6 +58,12 @@ func VacateMerged(dir string, files []string, removed []rootfile.Removal) ([]str
 	if err != nil {
 		return nil, gate.Check{}, err
 	}
+	// The files come from a checkpoint a repository can commit: none may
+	// be, or be under, a link out of the root, as the backup reads them
+	// and the vacating removes and rewrites them.
+	if err := fsutil.CheckNames(dir, files...); err != nil {
+		return nil, gate.Check{}, err
+	}
 	// What it may remove or write, so that a failure part way leaves the
 	// root as it was, not half vacated.
 	touched := []string{rootfile.MovesFileName, rootfile.ReadmeFileName}
@@ -127,7 +133,7 @@ func vacateMerged(dir string, files []string, removed []rootfile.Removal, envs [
 			left = append(left, name)
 			continue
 		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := fsutil.RemoveIn(dir, name); err != nil {
 			return nil, gate.Check{}, err
 		}
 	}
