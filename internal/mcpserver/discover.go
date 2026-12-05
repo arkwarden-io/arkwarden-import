@@ -48,6 +48,10 @@ type TypeCount struct {
 	Excluded int    `json:"excluded"`
 }
 
+// discoverConfirmation names the discover tool's request for the user's
+// confirmation, which only a run with a profile asks for.
+const discoverConfirmation = "confirm_discover"
+
 func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in DiscoverInput) (*mcp.CallToolResult, *SelectionSummary, error) {
 	args, err := t.providers.commandArgs("discover", in.Scope, in)
 	if err != nil {
@@ -83,6 +87,30 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	}
 	// Never the picker: the client talks to this process over stdio.
 	args = append(args, "--pick=false", "--out="+out, "--selection="+in.Selection)
+	// discover reads the cloud with the credentials this server has, and
+	// returns what it lists to the agent. A profile, which the agent or the
+	// configuration file names, reads it with another identity of the
+	// user's: the user confirms that, as for an import.
+	if scope.Profile != "" {
+		profile, err := t.providers.profile(in.Provider)
+		if err != nil {
+			return nil, nil, err
+		}
+		reads, err := scopeText(scope, profile)
+		if err != nil {
+			return nil, nil, err
+		}
+		if asked := t.confirm(req, userConfirmation{
+			name:      discoverConfirmation,
+			state:     confirmationState(args, config.sum()),
+			message:   fmt.Sprintf("List %s into %q, with the credentials of the profile %q? What it lists, its names and tags, is shown to the agent. arkwarden-import reads the cloud and writes the selection file; it never changes your cloud or your state.", reads, in.Selection, scope.Profile) + config.message(),
+			command:   args,
+			cannotAsk: "The user has to confirm listing with another profile",
+			declined:  "The user didn't confirm listing with that profile, so nothing was listed.",
+		}); asked != nil {
+			return asked, nil, nil
+		}
+	}
 	_, stderr, code, err := t.runReporting(ctx, req, config.run(args))
 	if err != nil {
 		return nil, nil, err
