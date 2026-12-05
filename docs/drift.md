@@ -243,7 +243,19 @@ Set the root's secret variables with `TF_VAR_` environment variables or an `.aut
 
 ## Backends
 
-S3, GCS and azurerm backends and local state are supported; a build with only some providers (see [Install](install.md)) supports the backends of their clouds alone. HCP Terraform (a `cloud` block) and other remote backends, such as `remote`, are refused with an error: their plans run remotely, so drift can't plan a local copy.
+S3, GCS and azurerm backends, HCP Terraform and Terraform Enterprise (a `cloud` block, or the `remote` backend) and local state are supported; a build with only some providers (see [Install](install.md)) supports the backends of their clouds alone, and reads `cloud` and `remote` in every build. Other backends, such as `http`, are refused with an error, before Terraform runs.
+
+### HCP Terraform and Terraform Enterprise
+
+A workspace's runs may execute remotely, but drift never plans the root: it pulls the state with `terraform state pull`, whatever the workspace's execution mode, and plans a private copy of the code, without the `cloud` or `remote` block, on that state, here. No run is started in the workspace, and its state is never written.
+
+- **Credentials.** Terraform finds them itself, as for your own plan: `TF_TOKEN_<host>` (such as `TF_TOKEN_app_terraform_io`), or the file `terraform login` wrote. Drift never reads or prints the token, and the output has none. The token needs read access to the workspace's state.
+- **Workspace.** A block that names one workspace (`workspaces { name = "..." }`), or whose `TF_CLOUD_` variables do, is read as it is. A block that names workspaces by `tags`, or the `remote` backend by `prefix`, needs one selected: set `TF_WORKSPACE` to its name (for `prefix`, the part after the prefix), or drift fails before Terraform runs. `TF_WORKSPACE` selects only for such a block, so it can stay set for the others.
+- **Variables.** The workspace's own variables, its Terraform variables and variable sets, aren't read, nor are the environment variables it holds: the plans use your credentials and the `TF_VAR_` variables and var files of the machine drift runs on. A variable the workspace sets and the code gives no default gets a placeholder, and the report lists it as `not_assessable`; set it with `TF_VAR_` or an `.auto.tfvars` file to check what it sets.
+- **A workspace that doesn't exist.** The `terraform init` that reads the backend creates a workspace the `cloud` block names if there isn't one, as it does for your own, and fails without the permission to. Run drift on roots that have been applied.
+- **The MCP server** still refuses roots with these blocks: it runs only roots made by the import, whose backends it knows.
+
+Spacelift and other platforms that inject their own backend at run time, so that the code has none, can't be read this way: drift sees local state, with none, and reports the root as not applied.
 
 ## Roots environments share
 
@@ -266,7 +278,7 @@ A decisions file (see [Decisions file](#decisions-file)) has an entry per enviro
 | Code | Meaning |
 |---|---|
 | 0 | Every root was checked. With `--detailed-exitcode`: and no change is left that the next apply reverts or that is not assessable |
-| 2 | A root couldn't be checked, such as one with a remote backend or without access to its state. The others are still checked and reported |
+| 2 | A root couldn't be checked, such as one with a backend drift doesn't read, or without access to its state. The others are still checked and reported |
 | 4 | With `--detailed-exitcode` only: a change is left that the next apply reverts (kept, a hand edit or a secret), or that is not assessable |
 | 5 | With `--detailed-exitcode` only: an accepted change failed verification (`rejected_by_plan` or `rejected_by_check`), so it wasn't written |
 
