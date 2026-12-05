@@ -446,6 +446,13 @@
         "type": "stringArray",
         "default": "[]",
         "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
       }
     ]
   },
@@ -738,6 +745,13 @@
         "name": "where",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       }
     ]
@@ -1036,6 +1050,13 @@
         "name": "where",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       }
     ]
@@ -1695,6 +1716,13 @@
         "type": "stringArray",
         "default": "[]",
         "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
       }
     ]
   },
@@ -1987,6 +2015,13 @@
         "name": "where",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       }
     ]
@@ -2285,6 +2320,13 @@
         "name": "where",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "with-dependencies",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       }
     ]

@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -69,8 +71,31 @@ func (r *Run) selectionFile(options Options) (*selection.File, error) {
 // It also returns the resources it leaves out, named by the provider's
 // nameTag (see resourceName).
 func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool)) (map[string][]harvest.Resource, []engine.External) {
+	return r.selectWithDependencies(listed, defaults, f, scope, nameTag, importID, nil)
+}
+
+// dependencyCase is how the selection of a call adds the resources the
+// selected ones refer to (see Options.WithDependencies): foldCase are the
+// ID prefixes whose letters' case doesn't count.
+type dependencyCase struct{ foldCase []string }
+
+// leftOutResource is a listed resource the selection leaves out, with the
+// decision that did.
+type leftOutResource struct {
+	service string
+	res     harvest.Resource
+	id      string
+	d       selection.Decision
+}
+
+// selectWithDependencies is selectResources which, if deps isn't nil, also
+// keeps the resources it would leave out that the selected ones refer to,
+// directly or through each other, as far as the listing says (see
+// selection.Dependencies and addableDependency): no request goes to the
+// cloud for it, and what isn't listed stays a data source or a variable.
+func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) (map[string][]harvest.Resource, []engine.External) {
 	selected := make(map[string][]harvest.Resource, len(listed.resources))
-	var leftOut []engine.External
+	var left []leftOutResource
 	for service, resources := range listed.resources {
 		for _, res := range resources {
 			id, importable := importID(res)
@@ -87,19 +112,92 @@ func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *se
 				selected[service] = append(selected[service], res)
 				continue
 			}
-			r.discovered[typ]++
-			r.report.Exclude(scope, typ, id, report.Decided(d.Reason))
-			leftOut = append(leftOut, engine.External{Type: typ, ID: id, Name: resourceName(nameTag, res, tags)})
+			left = append(left, leftOutResource{service, res, id, d})
 		}
 	}
 	// In a stable order: listed is a map, and the order names data sources.
-	sort.Slice(leftOut, func(i, j int) bool {
-		if leftOut[i].Type != leftOut[j].Type {
-			return leftOut[i].Type < leftOut[j].Type
+	sort.Slice(left, func(i, j int) bool {
+		if left[i].res.Address.Type != left[j].res.Address.Type {
+			return left[i].res.Address.Type < left[j].res.Address.Type
 		}
-		return leftOut[i].ID < leftOut[j].ID
+		return left[i].id < left[j].id
 	})
+	pulled := map[int]bool{}
+	if deps != nil {
+		pulled = r.dependenciesOf(selected, left, scope, importID, deps)
+	}
+	var leftOut []engine.External
+	for i, l := range left {
+		typ := l.res.Address.Type
+		if pulled[i] {
+			selected[l.service] = append(selected[l.service], l.res)
+			continue
+		}
+		r.discovered[typ]++
+		r.report.Exclude(scope, typ, l.id, report.Decided(l.d.Reason))
+		leftOut = append(leftOut, engine.External{Type: typ, ID: l.id, Name: resourceName(nameTag, l.res, listed.tagsOf(l.res))})
+	}
 	return selected, leftOut
+}
+
+// addableDependency reports whether a resource the selection left out,
+// for the reason of d, may be added because a selected one refers to it:
+// what the selection left out by choice or by default may, but not what an
+// exclude rule names, what another state or tool, or the cloud, manages, or
+// what the import's scope leaves out, which the user excluded or which
+// isn't theirs to import.
+func addableDependency(d selection.Decision) bool {
+	return d.Reason == report.ReasonSelectionEntry || d.Reason == report.ReasonSelectionDefaults || d.Reason == report.ReasonSelectionTagsUnread
+}
+
+// dependenciesOf returns the indexes of the resources of left that the
+// selected resources refer to, which may be added (see addableDependency),
+// and records how many in the report and the log.
+func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []leftOutResource, scope string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) map[int]bool {
+	var chosen []selection.Node
+	for _, service := range slices.Sorted(maps.Keys(selected)) {
+		for _, res := range selected[service] {
+			if id, ok := importID(res); ok {
+				chosen = append(chosen, selection.NodeOf(res, id))
+			}
+		}
+	}
+	var nodes []selection.Node
+	var index []int // the index in left of each node
+	for i, l := range left {
+		if addableDependency(l.d) {
+			nodes = append(nodes, selection.NodeOf(l.res, l.id))
+			index = append(index, i)
+		}
+	}
+	found, more := selection.Dependencies(chosen, nodes, deps.foldCase, selection.MaxDependencies)
+	pulled := map[int]bool{}
+	var names []string
+	for _, j := range found {
+		pulled[index[j]] = true
+		names = append(names, left[index[j]].res.Address.Type+" "+left[index[j]].id)
+	}
+	where := ""
+	if scope != "" {
+		where = " in " + scope
+	}
+	if len(found) > 0 {
+		shown := names
+		if len(shown) > 10 {
+			shown = append(slices.Clone(shown[:10]), fmt.Sprintf("and %d more", len(names)-10))
+		}
+		w := fmt.Sprintf("--with-dependencies added %d resources the selection left out%s that the resources it keeps refer to: %s", len(found), where, strings.Join(shown, ", "))
+		if r.report.AddWarning(w) {
+			logging.Infof("%s", w)
+		}
+	}
+	if more {
+		w := fmt.Sprintf("--with-dependencies stopped at %d resources%s: the others the selection leaves out stay data sources and variables", selection.MaxDependencies, where)
+		if r.report.AddWarning(w) {
+			logging.Warnf("%s", w)
+		}
+	}
+	return pulled
 }
 
 // addDiscovered adds the listed resources Terraform can import to the

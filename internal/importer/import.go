@@ -152,6 +152,11 @@ type Options struct {
 	// Terraform state or tool manages them, which are left out otherwise
 	// (see engine.OwnerTags.OwnedBy).
 	IncludeOwned bool
+	// WithDependencies adds to what the selection keeps the resources it
+	// leaves out that those it keeps refer to, as far as the listing says
+	// (see selection.Dependencies), so that they are imported rather than
+	// read through data sources or variables.
+	WithDependencies bool
 	// AllowPartial accepts output some services or resources are missing
 	// from.
 	AllowPartial bool
