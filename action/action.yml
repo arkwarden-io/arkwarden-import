@@ -148,7 +148,7 @@ inputs:
 
 outputs:
   exit-code:
-    description: The exit code of arkwarden-import import, discover or verify, whichever ran (0 complete, 1 incomplete or, for verify, a check failed, 2 couldn't run or, for verify, a root couldn't be checked, 3 partial with allow-partial); empty when none ran.
+    description: The exit code of the import, discover or verify, whichever ran (0 complete, 1 incomplete or, for verify, a check failed, 2 couldn't run or, for verify, a root couldn't be checked, 3 partial with allow-partial); empty when none ran.
     value: ${{ steps.import.outputs.exit-code || steps.discover.outputs.exit-code || steps.verify.outputs.exit-code }}
   report:
     description: Path of the import report (report.md).

@@ -63,7 +63,7 @@ func renderCLIReference(root *cobra.Command) string {
 	var b strings.Builder
 	b.WriteString("# Command-line reference\n\n")
 	b.WriteString("<!-- Generated from the commands by TestGoldenCLIReference in internal/cli/clireference_test.go: don't edit. -->\n\n")
-	b.WriteString("Every provider has the same `import` and `discover` flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `arkwarden-import import <provider> --help` lists any provider's.\n")
+	b.WriteString("Every provider's command and its `discover` take the same flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `arkwarden-import <provider> --help` lists any provider's.\n")
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		if c.Hidden || c.Name() == "help" || c.Name() == "completion" {
@@ -75,7 +75,7 @@ func renderCLIReference(root *cobra.Command) string {
 		subs := c.Commands()
 		sort.Slice(subs, func(i, j int) bool { return subs[i].Name() < subs[j].Name() })
 		for _, sub := range subs {
-			if (c.Name() == "import" || c.Name() == "discover") && !slices.Contains(referenceProviders, sub.Name()) {
+			if c.Name() == "discover" && !slices.Contains(referenceProviders, sub.Name()) {
 				continue
 			}
 			walk(sub)
