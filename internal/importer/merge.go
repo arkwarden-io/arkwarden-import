@@ -470,6 +470,24 @@ type mergeCheckpoint struct {
 	Imports map[string]map[string]string `json:"imports,omitempty"`
 }
 
+// validate checks that the files of the merged root, which the next merge
+// removes, and the roots it took, which it empties, are inside the stack's
+// directory and the output directory: names that leave them, as a
+// checkpoint from a repository could have, are no checkpoint.
+func (c *mergeCheckpoint) validate() error {
+	for _, name := range c.Files {
+		if !filepath.IsLocal(filepath.FromSlash(name)) {
+			return fmt.Errorf("the file %q is not inside the merged root", name)
+		}
+	}
+	for _, m := range c.Members {
+		if !filepath.IsLocal(filepath.FromSlash(m.Path)) {
+			return fmt.Errorf("the root of %s, %q, is not inside the output", m.Env, m.Path)
+		}
+	}
+	return nil
+}
+
 // mergeCheckpointMember is one root a stack's merge took.
 type mergeCheckpointMember struct {
 	Env         string `json:"env"`
