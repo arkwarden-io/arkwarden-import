@@ -113,6 +113,9 @@ func readEnvRoot(r MergeRoot, target string) (envRoot, string, error) {
 			text := string(b.Range().SliceBytes(f.Src)) + "\n\n"
 			switch b.Type {
 			case "resource", "module":
+				if _, ok := b.Body.Attributes[hclfile.ImportIDsVariable]; ok && b.Type == "module" {
+					return root, fmt.Sprintf("%s: a module call of %s passes import_ids, the IDs its module imports by (--imports-in-modules), which a merged root's imports.tfvars doesn't carry", r.Env, name), nil
+				}
 				address := strings.Join(append([]string{b.Type}, b.Labels...), ".")
 				if b.Type == "resource" && len(b.Labels) == 2 {
 					address = b.Labels[0] + "." + b.Labels[1]

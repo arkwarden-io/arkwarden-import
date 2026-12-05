@@ -18,7 +18,9 @@
 // the location a remote state is read from (never its credentials) and,
 // for an aws_iam_role, who its trust policy names (see TrustStatement:
 // principals, effect, whether a condition is there; never the policy's text
-// or its conditions) are kept.
+// or its conditions) are kept. For Azure role assignments, role
+// definitions and management groups, the references and permission names
+// they carry are kept too (see AzureRBAC), and never a condition's text.
 //
 // The tags are those of the tags and tags_all attributes (AWS and Azure;
 // tags_all, which is tags plus the provider's default_tags, wins on a key

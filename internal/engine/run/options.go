@@ -94,6 +94,15 @@ type Options struct {
 	// ModulesDir, if set, is where Generate puts local modules for clusters
 	// of resources that repeat with the same shape (see modularize).
 	ModulesDir string
+	// ModuleImports has the generated local modules of ModulesDir hold the
+	// import blocks of their resources, in their own imports.tf, where
+	// the roots' calls pass the import IDs (the import_ids variable), instead
+	// of the root's imports.tf importing into module.<call>.<address>. It
+	// needs Terraform 1.16.1 or later, which the caller checks (see
+	// tfrun.Binary.ModuleImportsUnsupported); OpenTofu allows import blocks
+	// in the root module only. A module whose resources are not all
+	// imported by a literal ID keeps its imports in the root.
+	ModuleImports bool
 	// Modules counts the roots that call each module of ModulesDir (see
 	// ModuleRefs): roots that share ModulesDir, such as those of one
 	// import, share it, so that one's undo leaves the modules the others

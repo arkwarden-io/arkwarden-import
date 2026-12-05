@@ -55,7 +55,7 @@ The steps are the same on every cloud:
 
 1. `arkwarden-import discover <provider>` lists the resources into `selection.yaml`, and opens the picker on it in a terminal. By default it leaves out what the cloud creates itself and what another tool manages, with the reason.
 2. Review `selection.yaml`: each resource has `include: true` or `false`. `arkwarden-import pick --selection selection.yaml` opens the picker again.
-3. `arkwarden-import import <provider>`, with the same flags and `--selection=selection.yaml`, writes a root for each account (subscription, project) and region under `infrastructure/`, and a report in `infrastructure/_reports/`.
+3. `arkwarden-import <provider>`, with the same flags and `--selection=selection.yaml`, writes a root for each account (subscription, project) and region under `infrastructure/`, and a report in `infrastructure/_reports/`.
 
 `--all` in place of `--selection` imports everything the default selection includes, without a file. See the [Quickstart](docs/quickstart.md) and [Usage](docs/usage.md).
 
@@ -63,7 +63,7 @@ The steps are the same on every cloud:
 
 ```sh
 arkwarden-import discover aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2,us-east-1
-arkwarden-import import aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2,us-east-1 --selection=selection.yaml
+arkwarden-import aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2,us-east-1 --selection=selection.yaml
 ```
 
 For several accounts, add `--accounts=111111111111,222222222222` or `--organization`: each account is reached through the role `--assume-role` names. See [AWS](docs/aws.md).
@@ -73,7 +73,7 @@ For several accounts, add `--accounts=111111111111,222222222222` or `--organizat
 ```sh
 export ARM_SUBSCRIPTION_ID=<subscription ID>
 arkwarden-import discover azure --services=resource_graph --resource-group=web
-arkwarden-import import azure --services=resource_graph --resource-group=web --selection=selection.yaml
+arkwarden-import azure --services=resource_graph --resource-group=web --selection=selection.yaml
 ```
 
 Without `--resource-group`, the import covers the whole subscription; it takes several groups, repeated or comma-separated (`--resource-group=web,data`). For several subscriptions, use `--subscriptions=<ID>,<ID>` or `--management-group=<group ID>`. See [Azure](docs/azure.md).
@@ -82,7 +82,7 @@ Without `--resource-group`, the import covers the whole subscription; it takes s
 
 ```sh
 arkwarden-import discover google --services='*' --projects=my-project --regions=global,europe-west2
-arkwarden-import import google --services='*' --projects=my-project --regions=global,europe-west2 --selection=selection.yaml
+arkwarden-import google --services='*' --projects=my-project --regions=global,europe-west2 --selection=selection.yaml
 ```
 
 `--regions` is `global` by default; import `global` with your regions. For several projects, use `--projects=<ID>,<ID>`, `--organization=<organization ID>` or `--folders=<folder ID>,<folder ID>`. See [Google Cloud](docs/google.md).
@@ -129,6 +129,23 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Use it from an AI agent | `arkwarden-import mcp` (see [AI agents](docs/mcp.md)) |
 
 The exit code is 0 when everything was imported, 1 when something wasn't (3 with `--allow-partial`), 2 when the import couldn't run, and 130 or 143 when it was interrupted or terminated (see [Troubleshooting](docs/troubleshooting.md#exit-codes)). [Day to day](docs/usage.md#day-to-day) has more.
+
+## Governed adoption without HCP Terraform
+
+Reviewed pull requests, a selection file, drift checks and signed evidence, from a GitHub workflow and your repository's own review rules (see [Adopting](docs/adopting.md#governed-adoption-without-hcp-terraform)):
+
+```yaml
+      - uses: arkwarden-io/arkwarden-import/action@<sha>
+        with:
+          version: v0.1.0
+          provider: aws
+          services: vpc,subnet,sg,s3,iam
+          regions: eu-west-2
+          selection: selection.yaml     # reviewed and committed: only what it includes is imported
+          pull-request: "true"          # the result arrives as a pull request to review
+          drift: report                 # decisions file to review, then drift: accept
+          sign-evidence: "true"         # signed report and export documents in the pull request
+```
 
 ## Options that go together
 

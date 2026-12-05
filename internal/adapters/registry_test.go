@@ -67,7 +67,7 @@ func TestCloneCopiesEverySliceAndMap(t *testing.T) {
 func TestRegistriesAreIndependent(t *testing.T) {
 	t.Parallel()
 	a, b := Builtin(), Builtin()
-	wantAWS := len(b.For("aws"))
+	wantAWS, wantAzure := len(b.For("aws")), len(b.For("azure"))
 	own := Adapter{Source: "example.com/own/module", Anchor: "aws_sqs_queue", Members: []string{"aws_sqs_queue_policy"}}
 
 	a.Add("aws", own)
@@ -88,8 +88,8 @@ func TestRegistriesAreIndependent(t *testing.T) {
 		if got := other.For("aws"); len(got) != wantAWS {
 			t.Errorf("another registry: aws has %d adapters, want %d", len(got), wantAWS)
 		}
-		if got := other.For("azure"); len(got) != 1 || got[0].Source == own.Source {
-			t.Errorf("another registry: azure = %+v, want the built-in one", got)
+		if got := other.For("azure"); len(got) != wantAzure || got[0].Source == own.Source {
+			t.Errorf("another registry: azure = %d adapters, the first %q, want the %d built-in ones", len(got), got[0].Source, wantAzure)
 		}
 		if len(other.For("google")) == 0 {
 			t.Error("another registry lost google's adapters")

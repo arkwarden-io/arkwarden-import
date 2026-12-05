@@ -1,0 +1,187 @@
+{
+  "source": "Azure/avm-res-cache-redis/azurerm",
+  "version": "0.5.0",
+  "variables": {
+    "access_keys_authentication_enabled": {
+      "required": false,
+      "type": "bool"
+    },
+    "cache_access_policies": {
+      "required": false,
+      "type": "map(object({ name = string permissions = string }))",
+      "default": {}
+    },
+    "cache_access_policy_assignments": {
+      "required": false,
+      "type": "map(object({ name = string access_policy_name = string object_id = string object_id_alias = string }))",
+      "default": {}
+    },
+    "cache_firewall_rules": {
+      "required": false,
+      "type": "map(object({ name = string start_ip = string end_ip = string }))",
+      "default": {}
+    },
+    "capacity": {
+      "required": false,
+      "type": "number",
+      "default": 2
+    },
+    "diagnostic_settings": {
+      "required": false,
+      "type": "map(object({ name = optional(string, null) log_categories = optional(set(string), []) log_groups = optional(set(string), [\"allLogs\"]) metric_categories = optional(set(string), [\"AllMetrics\"]) log_analytics_destination_type = optional(string, \"Dedicated\") workspace_resource_id = optional(string, null) storage_account_resource_id = optional(string, null) event_hub_authorization_rule_resource_id = optional(string, null) event_hub_name = optional(string, null) marketplace_partner_resource_id = optional(string, null) }))",
+      "default": {}
+    },
+    "enable_non_ssl_port": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "enable_telemetry": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "linked_redis_caches": {
+      "required": false,
+      "type": "map(object({ linked_redis_cache_resource_id = string linked_redis_cache_location = string server_role = string }))",
+      "default": {}
+    },
+    "location": {
+      "required": true,
+      "type": "string"
+    },
+    "lock": {
+      "required": false,
+      "type": "object({ kind = string name = optional(string, null) })"
+    },
+    "managed_identities": {
+      "required": false,
+      "type": "object({ system_assigned = optional(bool, false) user_assigned_resource_ids = optional(set(string), []) })",
+      "default": {}
+    },
+    "minimum_tls_version": {
+      "required": false,
+      "type": "string",
+      "default": "1.2"
+    },
+    "name": {
+      "required": true,
+      "type": "string"
+    },
+    "patch_schedule": {
+      "required": false,
+      "type": "set(object({ day_of_week = optional(string, \"Saturday\") maintenance_window = optional(string, \"PT5H\") start_hour_utc = optional(number, 0) }))",
+      "default": []
+    },
+    "private_endpoints": {
+      "required": false,
+      "type": "map(object({ name = optional(string, null) role_assignments = optional(map(object({ name = optional(string, null) role_definition_id_or_name = string principal_id = string description = optional(string, null) skip_service_principal_aad_check = optional(bool, false) condition = optional(string, null) condition_version = optional(string, null) delegated_managed_identity_resource_id = optional(string, null) principal_type = optional(string, null) })), {}) lock = optional(object({ kind = string name = optional(string, null) notes = optional(string, null) }), null) tags = optional(map(string), null) subnet_resource_id = string subresource_name = optional(string, null) private_dns_zone_group_name = optional(string, \"default\") private_dns_zone_resource_ids = optional(set(string), []) application_security_group_associations = optional(map(string), {}) private_service_connection_name = optional(string, null) network_interface_name = optional(string, null) location = optional(string, null) resource_group_name = optional(string, null) ip_configurations = optional(map(object({ name = string private_ip_address = string member_name = optional(string) })), {}) }))",
+      "default": {}
+    },
+    "private_endpoints_manage_dns_zone_group": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "private_static_ip_address": {
+      "required": false,
+      "type": "string"
+    },
+    "public_network_access_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "redis_configuration": {
+      "required": false,
+      "type": "object({ aof_backup_enabled = optional(bool) aof_storage_connection_string_0 = optional(string) aof_storage_connection_string_1 = optional(string) enable_authentication = optional(bool) active_directory_authentication_enabled = optional(bool) maxmemory_reserved = optional(number) maxmemory_delta = optional(number) maxfragmentationmemory_reserved = optional(number) maxmemory_policy = optional(string) data_persistence_authentication_method = optional(string) #TODO: research the managed identity vs. SAS key and determine level of effort required to default to ManagedIdentity as the more secure option, and review what happens if data persistence is not enabled. rdb_backup_enabled = optional(bool) #TODO: Research if we want backups to be true. Given this is cache, probably not required. rdb_backup_frequency = optional(number) rdb_backup_max_snapshot_count = optional(number) rdb_storage_connection_string = optional(string) storage_account_subscription_resource_id = optional(string) notify_keyspace_events = optional(string) })",
+      "default": {}
+    },
+    "redis_version": {
+      "required": false,
+      "type": "number"
+    },
+    "replicas_per_master": {
+      "required": false,
+      "type": "number"
+    },
+    "replicas_per_primary": {
+      "required": false,
+      "type": "number"
+    },
+    "resource_group_name": {
+      "required": true,
+      "type": "string"
+    },
+    "role_assignments": {
+      "required": false,
+      "type": "map(object({ role_definition_id_or_name = string principal_id = string description = optional(string, null) skip_service_principal_aad_check = optional(bool, false) condition = optional(string, null) condition_version = optional(string, null) delegated_managed_identity_resource_id = optional(string, null) principal_type = optional(string, null) }))",
+      "default": {}
+    },
+    "shard_count": {
+      "required": false,
+      "type": "number"
+    },
+    "sku_name": {
+      "required": false,
+      "type": "string",
+      "default": "Premium"
+    },
+    "subnet_resource_id": {
+      "required": false,
+      "type": "string"
+    },
+    "tags": {
+      "required": false,
+      "type": "map(string)"
+    },
+    "tenant_settings": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "zones": {
+      "required": false,
+      "type": "list(string)",
+      "default": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "outputs": [
+    "name",
+    "private_endpoints",
+    "resource",
+    "resource_id",
+    "system_assigned_mi_principal_id"
+  ],
+  "providers": {
+    "azapi": {
+      "source": "Azure/azapi",
+      "version": "~\u003e 2.12"
+    },
+    "azurerm": {
+      "source": "hashicorp/azurerm",
+      "version": "~\u003e 4.0"
+    }
+  },
+  "resources": [
+    "azapi_resource.telemetry",
+    "azurerm_management_lock.private_endpoints",
+    "azurerm_management_lock.this",
+    "azurerm_monitor_diagnostic_setting.this",
+    "azurerm_private_endpoint.this_managed_dns_zone_groups",
+    "azurerm_private_endpoint.this_unmanaged_dns_zone_groups",
+    "azurerm_private_endpoint_application_security_group_association.this",
+    "azurerm_redis_cache.this",
+    "azurerm_redis_cache_access_policy.this",
+    "azurerm_redis_cache_access_policy_assignment.this",
+    "azurerm_redis_firewall_rule.this",
+    "azurerm_redis_linked_server.this",
+    "azurerm_role_assignment.private_endpoints",
+    "azurerm_role_assignment.this",
+    "terraform_data.telemetry"
+  ]
+}

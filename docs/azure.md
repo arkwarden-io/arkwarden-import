@@ -1,6 +1,6 @@
 # Azure
 
-`arkwarden-import import azure` and `arkwarden-import discover azure` list the resources of one or more Azure subscriptions, or of one resource group, and generate configuration for the `hashicorp/azurerm` provider. The [services reference](reference/services.md#azure) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import azure` and `arkwarden-import discover azure` list the resources of one or more Azure subscriptions, or of one resource group, and generate configuration for the `hashicorp/azurerm` provider. The [services reference](reference/services.md#azure) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 az login
@@ -51,7 +51,7 @@ Each subscription goes into roots of its own, so with several, a custom `--layou
 `--resource-group` (`-g`) narrows the import to some of the subscription's resource groups: name one, repeat the flag or separate several with commas (`-g web,data`), each group once, whatever the case of its name. Resources of a subscription span locations, so roots are split by resource group rather than by region: `<out>/azure/<subscription>/<resource group>/`, or `.../<subscription>/all/` for the whole subscription. Several groups are each listed and generated into a root of their own, so a `--layout` needs `{region}`, which stands for the group, as the default one has.
 
 ```sh
-arkwarden-import import azure --management-group platform --services=resource_graph --all --parallel 2
+arkwarden-import azure --management-group platform --services=resource_graph --all --parallel 2
 ```
 
 ## Resource Graph
@@ -80,6 +80,8 @@ Not imported, and why:
 | Type | Why |
 |---|---|
 | `azurerm_monitor_data_collection_rule_association` | Resource Graph doesn't list them. They are extension resources of the virtual machine (or other resource) they are on, so finding them takes one request for each resource, or one for each data collection rule, which isn't read from what was listed. aztft maps one by its ID, so an `import` block of your own with it works. |
+| `azurerm_eventgrid_event_subscription` | Event subscriptions of topics, domains and other resources are extension resources, which the import doesn't list under their owner (azlist's schema has none below a topic or a domain); only those of a system topic are imported. aztft maps one by its ID, so an `import` block of your own works. |
+| `azurerm_managed_redis` | aztft maps no Azure Managed Redis cluster (`Microsoft.Cache/redisEnterprise`) from its ID, so it is left out, with the reason, unless `--azapi` imports it as `azapi_resource`. |
 
 The other types aztfexport's users asked for, `azurerm_redis_cache`, `azurerm_api_management` and `azurerm_mssql_elasticpool`, are listed by Resource Graph or as children of the server, and aztft maps them from their IDs, so there is nothing to add: the unit tests keep that matrix, and the Azure sandbox is where an import of each is proved.
 
@@ -103,7 +105,7 @@ A custom role is listed only while every scope it can be assigned at is in the r
 `--azapi` imports what Resource Graph lists that azurerm has no resource type for, such as a type newer than azurerm, as an `azapi_resource` of the [`Azure/azapi`](https://registry.terraform.io/providers/Azure/azapi/latest) provider, which manages any Resource Manager resource by its type, API version and body, rather than leaving it out. Without it, nothing changes. Pass it to `discover` too, so the selection file lists them, as `azapi_resource` with their Azure IDs: a selection rule can pick them by type, and by ID, such as `id: "*/providers/Microsoft.Easm/*"`.
 
 ```sh
-arkwarden-import import azure --services=resource_graph --azapi
+arkwarden-import azure --services=resource_graph --azapi
 ```
 
 In the [configuration file](configuration.md) it is `azapi: true` under `providers: azure:`, and through the [MCP server](mcp.md) the `azapi` parameter of an Azure scope.
@@ -138,7 +140,7 @@ A page of `resource_group`'s list of the subscription that fails after the first
 `diagnostic_setting` imports diagnostic settings, which send a resource's logs and metrics to a Log Analytics workspace, a storage account, an event hub or a partner solution, as `azurerm_monitor_diagnostic_setting`, imported by `<target resource ID>|<name>`. Resource Graph doesn't index them, so each resource takes a request of its own: the service is opt-in, and `--services='*'` leaves it out. Name it with the services whose resources' settings you want:
 
 ```sh
-arkwarden-import import azure --services='*',diagnostic_setting
+arkwarden-import azure --services='*',diagnostic_setting
 ```
 
 It lists once the other services are done, and asks only about what they listed: each resource of a type that Azure Monitor gives platform metrics or resource log categories, as its [logs](https://learn.microsoft.com/azure/azure-monitor/reference/logs-index) and [metrics](https://learn.microsoft.com/azure/azure-monitor/reference/metrics-index) indexes list them, so subnets, rules, tables and the other types that can't have diagnostic settings cost no request; the blob, file, queue and table services of each storage account, which hold its logs; and, for the whole subscription, the subscription's own settings, in one request more. A subscription of 2,000 resources of which 300 can have diagnostic settings takes about 300 requests, which the subscription's rate limit paces. Named alone, it lists the subscription's settings only.
@@ -156,7 +158,7 @@ Tags come with the listing, for the selection file's rules, the picker and the r
 `--id` takes the type without `azurerm_` and the full resource ID:
 
 ```sh
-arkwarden-import import azure --services=virtual_network,subnet --all \
+arkwarden-import azure --services=virtual_network,subnet --all \
   --id=virtual_network=/subscriptions/<subscription>/resourceGroups/network/providers/Microsoft.Network/virtualNetworks/hub
 ```
 
@@ -164,4 +166,4 @@ No Azure lister takes `--tag` or `--where`; to choose by tag, use the selection 
 
 ## Modules
 
-No curated module is called on Azure yet. A curated module is called only when it accepts azurerm's newest major release: the Azure Verified Modules managed identity module, 0.5.3, accepts azurerm below 5 only, so user-assigned identities and their federated credentials stay in the root as plain resources, and the report says why. The Azure Verified Modules for the other resources an import lists either manage them through `azapi_resource`, which can't pass the zero-change check, or accept azurerm below 5 only too. Clusters of Azure resources stay in the root, or move into generated local modules where two or more in a root have the same shape. Azure Verified Modules declare the `azapi` provider: a root that calls one configures azapi for the same subscription and cloud as azurerm, as does one that imports an `azapi_resource` (see [`--azapi`](#resources-azurerm-has-no-type-for)), and one that does neither has no azapi, modtm or random provider. See [Modules](modules.md).
+No curated module is called on Azure yet. A curated module is called only when it accepts azurerm's newest major release: the Azure Verified Modules for a managed identity (0.5.3), a Redis cache (0.5.0) and a Service Bus namespace (0.5.0) accept azurerm below 5 only, so user-assigned identities and their federated credentials, Redis caches with their firewall rules, and Service Bus namespaces with their authorization rules stay in the root as plain resources, and the report says why. The Azure Verified Modules for the other resources an import lists, such as Application Gateway, Front Door and Log Analytics, either manage them through `azapi_resource`, which can't pass the zero-change check, or accept azurerm below 5 only too. Clusters of Azure resources stay in the root, or move into generated local modules where two or more in a root have the same shape. Azure Verified Modules declare the `azapi` provider: a root that calls one configures azapi for the same subscription and cloud as azurerm, as does one that imports an `azapi_resource` (see [`--azapi`](#resources-azurerm-has-no-type-for)), and one that does neither has no azapi, modtm or random provider. See [Modules](modules.md).

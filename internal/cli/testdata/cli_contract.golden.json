@@ -19,6 +19,646 @@
     ]
   },
   {
+    "path": "arkwarden-import aws",
+    "use": "aws",
+    "run_e": true,
+    "run": false,
+    "args": "0",
+    "silence_usage": false,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "accounts",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "all",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "allow-partial",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "assume-role",
+        "type": "string",
+        "default": "arn:aws:iam::{account}:role/arkwarden-import-readonly",
+        "persistent": true
+      },
+      {
+        "name": "catalogue",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "cfn-ignore",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "cfn-stack",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "check",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "config",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "default-env",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "engine",
+        "type": "string",
+        "default": "terraform",
+        "persistent": true
+      },
+      {
+        "name": "engine-parallelism",
+        "type": "int",
+        "default": "0",
+        "persistent": true
+      },
+      {
+        "name": "engine-timeout",
+        "type": "duration",
+        "default": "1h0m0s",
+        "persistent": true
+      },
+      {
+        "name": "env-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "external-id",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
+        "name": "force-unlock",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "text",
+        "persistent": true
+      },
+      {
+        "name": "id",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "include-owned",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "incremental",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "layout",
+        "type": "string",
+        "default": "{out}/{provider}/{account}/{region}/",
+        "persistent": true
+      },
+      {
+        "name": "list-parallel",
+        "type": "int",
+        "default": "4",
+        "persistent": true
+      },
+      {
+        "name": "list-timeout",
+        "type": "duration",
+        "default": "30m0s",
+        "persistent": true
+      },
+      {
+        "name": "managed-state",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "merge-environments",
+        "type": "bool",
+        "default": "true",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "modules",
+        "type": "string",
+        "default": "registry",
+        "persistent": true
+      },
+      {
+        "name": "organization",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "out",
+        "shorthand": "o",
+        "type": "string",
+        "default": "infrastructure",
+        "persistent": true
+      },
+      {
+        "name": "parallel",
+        "type": "int",
+        "default": "1",
+        "persistent": true
+      },
+      {
+        "name": "policy",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "policy-style",
+        "type": "string",
+        "default": "jsonencode",
+        "persistent": true
+      },
+      {
+        "name": "profile",
+        "type": "string",
+        "default": "default",
+        "persistent": true
+      },
+      {
+        "name": "query-types",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "rate-limit",
+        "type": "float64",
+        "default": "20",
+        "persistent": true
+      },
+      {
+        "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "regions",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "report-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "resource-explorer",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "resume",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "reuse-inventory",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "role-session-name",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "services",
+        "shorthand": "s",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "skip",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
+        "persistent": true
+      },
+      {
+        "name": "tag",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "terraform-path",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "verbose",
+        "shorthand": "v",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "where",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      }
+    ]
+  },
+  {
+    "path": "arkwarden-import azure",
+    "use": "azure",
+    "run_e": true,
+    "run": false,
+    "args": "0",
+    "silence_usage": false,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "all",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "allow-partial",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "azapi",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "catalogue",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "check",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "config",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "default-env",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "engine",
+        "type": "string",
+        "default": "terraform",
+        "persistent": true
+      },
+      {
+        "name": "engine-parallelism",
+        "type": "int",
+        "default": "0",
+        "persistent": true
+      },
+      {
+        "name": "engine-timeout",
+        "type": "duration",
+        "default": "1h0m0s",
+        "persistent": true
+      },
+      {
+        "name": "env-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
+        "name": "force-unlock",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "text",
+        "persistent": true
+      },
+      {
+        "name": "id",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "include-owned",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "incremental",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "layout",
+        "type": "string",
+        "default": "{out}/{provider}/{account}/{region}/",
+        "persistent": true
+      },
+      {
+        "name": "list-parallel",
+        "type": "int",
+        "default": "4",
+        "persistent": true
+      },
+      {
+        "name": "list-timeout",
+        "type": "duration",
+        "default": "30m0s",
+        "persistent": true
+      },
+      {
+        "name": "managed-state",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "management-group",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "merge-environments",
+        "type": "bool",
+        "default": "true",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "modules",
+        "type": "string",
+        "default": "registry",
+        "persistent": true
+      },
+      {
+        "name": "out",
+        "shorthand": "o",
+        "type": "string",
+        "default": "infrastructure",
+        "persistent": true
+      },
+      {
+        "name": "parallel",
+        "type": "int",
+        "default": "1",
+        "persistent": true
+      },
+      {
+        "name": "policy",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "query-types",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "rate-limit",
+        "type": "float64",
+        "default": "20",
+        "persistent": true
+      },
+      {
+        "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "report-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "resource-group",
+        "shorthand": "g",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "resume",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "reuse-inventory",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "services",
+        "shorthand": "s",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "skip",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
+        "persistent": true
+      },
+      {
+        "name": "subscriptions",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "tag",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "terraform-path",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "verbose",
+        "shorthand": "v",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "where",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      }
+    ]
+  },
+  {
     "path": "arkwarden-import bootstrap",
     "use": "bootstrap",
     "run_e": true,
@@ -233,6 +873,13 @@
         "name": "id",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -541,6 +1188,13 @@
         "persistent": true
       },
       {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "include-owned",
         "type": "bool",
         "default": "false",
@@ -830,6 +1484,13 @@
         "name": "id",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -1211,6 +1872,12 @@
         "persistent": false
       },
       {
+        "name": "entry-point",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
         "name": "finished-at",
         "type": "string",
         "default": "",
@@ -1227,6 +1894,19 @@
         "name": "hash-key-file",
         "type": "string",
         "default": "",
+        "persistent": false
+      },
+      {
+        "name": "mcp-client",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
+        "name": "mcp-elicited",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": false
       },
       {
@@ -1307,8 +1987,313 @@
     ]
   },
   {
+    "path": "arkwarden-import google",
+    "use": "google",
+    "run_e": true,
+    "run": false,
+    "args": "0",
+    "silence_usage": false,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "all",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "allow-partial",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "beta",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "catalogue",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "check",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "config",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "default-env",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "engine",
+        "type": "string",
+        "default": "terraform",
+        "persistent": true
+      },
+      {
+        "name": "engine-parallelism",
+        "type": "int",
+        "default": "0",
+        "persistent": true
+      },
+      {
+        "name": "engine-timeout",
+        "type": "duration",
+        "default": "1h0m0s",
+        "persistent": true
+      },
+      {
+        "name": "env-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "fold",
+        "type": "string",
+        "default": "none",
+        "persistent": true
+      },
+      {
+        "name": "folders",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "force-unlock",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "default": "text",
+        "persistent": true
+      },
+      {
+        "name": "id",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "include-owned",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "incremental",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "layout",
+        "type": "string",
+        "default": "{out}/{provider}/{account}/{region}/",
+        "persistent": true
+      },
+      {
+        "name": "list-parallel",
+        "type": "int",
+        "default": "4",
+        "persistent": true
+      },
+      {
+        "name": "list-timeout",
+        "type": "duration",
+        "default": "30m0s",
+        "persistent": true
+      },
+      {
+        "name": "managed-state",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "merge-environments",
+        "type": "bool",
+        "default": "true",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "modules",
+        "type": "string",
+        "default": "registry",
+        "persistent": true
+      },
+      {
+        "name": "organization",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "out",
+        "shorthand": "o",
+        "type": "string",
+        "default": "infrastructure",
+        "persistent": true
+      },
+      {
+        "name": "parallel",
+        "type": "int",
+        "default": "1",
+        "persistent": true
+      },
+      {
+        "name": "policy",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "projects",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "query-types",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "rate-limit",
+        "type": "float64",
+        "default": "20",
+        "persistent": true
+      },
+      {
+        "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "regions",
+        "type": "stringSlice",
+        "default": "[global]",
+        "persistent": true
+      },
+      {
+        "name": "report-tags",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "resume",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "reuse-inventory",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "services",
+        "shorthand": "s",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "skip",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "split-threshold",
+        "type": "int",
+        "default": "1500",
+        "persistent": true
+      },
+      {
+        "name": "tag",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "terraform-path",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "verbose",
+        "shorthand": "v",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "where",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": true
+      }
+    ]
+  },
+  {
     "path": "arkwarden-import import",
     "use": "import",
+    "hidden": true,
     "run_e": false,
     "run": false,
     "args": "unset",
@@ -1442,6 +2427,13 @@
         "name": "id",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -1750,6 +2742,13 @@
         "persistent": true
       },
       {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "include-owned",
         "type": "bool",
         "default": "false",
@@ -2039,6 +3038,13 @@
         "name": "id",
         "type": "stringArray",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "imports-in-modules",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {

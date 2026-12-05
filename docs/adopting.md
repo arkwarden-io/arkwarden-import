@@ -36,7 +36,7 @@ Every resource a state holds is left out of the selection file, with the state a
 Review `selection.yaml`, then import with the same flags and the same `--managed-state`:
 
 ```sh
-arkwarden-import import aws --services='*' --regions=eu-west-2 \
+arkwarden-import aws --services='*' --regions=eu-west-2 \
   --selection=selection.yaml --managed-state='s3://my-terraform-state/prod?region=eu-west-2'
 ```
 
@@ -59,3 +59,7 @@ The new roots hold only resources no state has. Plan and apply each root (see [A
 ## Keep it current
 
 Once adopted, `arkwarden-import drift` shows what changed in the cloud since you applied, and can write it into the code, so the next apply doesn't revert it. Schedule it with the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md), or [GitLab CI and Azure Pipelines](ci.md). See [Drift](drift.md).
+
+## Governed adoption without HCP Terraform
+
+You can review, check and keep a record of what is adopted without running the state in HCP Terraform. Each step is a file in your repository or a check in your pipeline. `discover` writes the selection file, which lists every resource and says whether it is included and why, and the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) imports only what the file in your repository includes, so a change to what is imported is a commit that can be reviewed. The import arrives as a pull request, and nothing changes on the default branch until someone reviews and merges it; your branch protection, required reviews and required checks decide who may. Every root in the pull request has passed the [verification gate](output.md#verification-gate), including a plan with no changes, the scanners and a check that no secret is written, and the report says what was imported, left out and failed. `drift` then checks the roots against the cloud on a schedule: it reports the changes, writes a decisions file with an entry for each that you review and commit, and writes the cloud's values into the code only for the changes accepted there, in a pull request again. With `sign-evidence`, the run's report and [export documents](export.md) are signed as the workflow, with [Sigstore](https://docs.sigstore.dev/), and committed with the configuration, so the repository alone shows which workflow, at which commit, produced them. The state stays in the backend you choose (S3, Azure Blob Storage or Google Cloud Storage; see [Configuration](configuration.md)). What this does not do: it doesn't run `terraform apply`, hold the state's lock, approve applies or enforce policy on them, which stay with your own pipeline.

@@ -31,7 +31,7 @@ func newCfnCmd() *cobra.Command {
 		Short: "Translate CloudFormation templates into Terraform",
 		Long: "Translate an AWS CloudFormation template into Terraform configuration, on its\n" +
 			"own, with no cloud account: the template's intent, not live resources. To\n" +
-			"take over a deployed stack's resources, import them with import aws\n" +
+			"take over a deployed stack's resources, import them with aws\n" +
 			"--cfn-stack, which carries the stack's template into the roots too.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,

@@ -1,4 +1,163 @@
 {
+  "azure-rbac.tfstate": {
+    "Source": "testdata/azure-rbac.tfstate",
+    "Serial": 3,
+    "Lineage": "azure-rbac",
+    "TerraformVersion": "1.9.0",
+    "Instances": [
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_role_assignment",
+        "Name": "reader",
+        "Address": "azurerm_role_assignment.reader",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleAssignments/aaaaaaaa-0000-0000-0000-000000000001",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "PrincipalID": "bbbbbbbb-0000-0000-0000-000000000001",
+          "PrincipalType": "ServicePrincipal",
+          "Scope": "/subscriptions/11111111-2222-3333-4444-555555555555",
+          "RoleDefinitionID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7",
+          "RoleDefinitionName": "Reader"
+        }
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_role_assignment",
+        "Name": "abac",
+        "Address": "azurerm_role_assignment.abac",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-app/providers/Microsoft.Authorization/roleAssignments/aaaaaaaa-0000-0000-0000-000000000002",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "PrincipalID": "bbbbbbbb-0000-0000-0000-000000000002",
+          "Scope": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-app",
+          "RoleDefinitionID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/cccccccc-0000-0000-0000-000000000001",
+          "Conditional": true
+        }
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_role_definition",
+        "Name": "custom",
+        "Address": "azurerm_role_definition.custom",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/cccccccc-0000-0000-0000-000000000001|/subscriptions/11111111-2222-3333-4444-555555555555",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "Scope": "/subscriptions/11111111-2222-3333-4444-555555555555",
+          "RoleID": "cccccccc-0000-0000-0000-000000000001",
+          "RoleResourceID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/cccccccc-0000-0000-0000-000000000001",
+          "RoleName": "blob-reader-minus-delete",
+          "Permissions": [
+            {
+              "Actions": [
+                "Microsoft.Storage/storageAccounts/read",
+                "Microsoft.Storage/storageAccounts/listKeys/action"
+              ],
+              "NotActions": [
+                "Microsoft.Storage/storageAccounts/listKeys/action"
+              ],
+              "DataActions": [
+                "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/*"
+              ],
+              "NotDataActions": [
+                "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete"
+              ]
+            }
+          ],
+          "AssignableScopes": [
+            "/subscriptions/11111111-2222-3333-4444-555555555555"
+          ]
+        }
+      },
+      {
+        "Mode": "data",
+        "Module": "",
+        "Type": "azurerm_role_definition",
+        "Name": "builtin",
+        "Address": "data.azurerm_role_definition.builtin",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "RoleID": "acdd72a7-3385-48ef-bd42-f606fba81ae7",
+          "RoleResourceID": "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7",
+          "RoleName": "Reader",
+          "RoleType": "BuiltInRole",
+          "Permissions": [
+            {
+              "Actions": [
+                "*/read"
+              ]
+            }
+          ],
+          "AssignableScopes": [
+            "/"
+          ]
+        }
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_management_group",
+        "Name": "platform",
+        "Address": "azurerm_management_group.platform",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/providers/Microsoft.Management/managementGroups/mg-platform",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "ParentManagementGroupID": "/providers/Microsoft.Management/managementGroups/mg-root",
+          "SubscriptionIDs": [
+            "11111111-2222-3333-4444-555555555555"
+          ]
+        }
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_management_group_subscription_association",
+        "Name": "app",
+        "Address": "azurerm_management_group_subscription_association.app",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/providers/Microsoft.Management/managementGroups/mg-platform/subscriptions/66666666-2222-3333-4444-555555555555",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null,
+        "Azure": {
+          "ManagementGroupID": "/providers/Microsoft.Management/managementGroups/mg-platform",
+          "SubscriptionID": "/subscriptions/66666666-2222-3333-4444-555555555555"
+        }
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "azurerm_storage_account",
+        "Name": "sa",
+        "Address": "azurerm_storage_account.sa",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+        "ID": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-app/providers/Microsoft.Storage/storageAccounts/sa1",
+        "ARN": "",
+        "IdentityID": "",
+        "Dependencies": null
+      }
+    ],
+    "Outputs": null,
+    "RemoteStates": null
+  },
   "lenient.tfstate": {
     "Source": "testdata/lenient.tfstate",
     "Serial": 0,

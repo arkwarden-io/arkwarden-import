@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -173,6 +174,7 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 		}
 		return errorResult(fmt.Sprintf("The import couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
 	}
+	t.recordRun(req, export.CommandImport, in.Out)
 	result := importResult(in.Out, &r, code)
 	return textResult(importText(in.Out, &r, result, code)), result, nil
 }
@@ -186,7 +188,7 @@ func (t *tools) incrementalRoots(in ImportInput) ([]byte, error) {
 	}
 	digest, err := checkDriftRoots(in.Out, newDriftAllowed(t.providers))
 	if err != nil {
-		return nil, fmt.Errorf("an incremental import runs Terraform on the roots already in %s, which runs their providers and modules with this server's credentials, so it adds only to roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import import --incremental on them yourself from a terminal", in.Out, err)
+		return nil, fmt.Errorf("an incremental import runs Terraform on the roots already in %s, which runs their providers and modules with this server's credentials, so it adds only to roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import <provider> --incremental on them yourself from a terminal", in.Out, err)
 	}
 	return []byte(digest), nil
 }
@@ -337,7 +339,13 @@ type userConfirmation struct {
 func (t *tools) confirm(req *mcp.CallToolRequest, c userConfirmation) *mcp.CallToolResult {
 	if len(req.Params.InputResponses) == 0 {
 		if !canAsk(req.Session) {
-			return errorResult(fmt.Sprintf("%s, and this client can't ask them. Ask the user to run it themselves:\n\narkwarden-import %s", c.cannotAsk, shellJoin(c.command)))
+			// The provider is the command: import is only kept, hidden, as
+			// an alias of it.
+			command := c.command
+			if len(command) > 1 && command[0] == "import" {
+				command = command[1:]
+			}
+			return errorResult(fmt.Sprintf("%s, and this client can't ask them. Ask the user to run it themselves:\n\narkwarden-import %s", c.cannotAsk, shellJoin(command)))
 		}
 		t.issue(c.state)
 		return &mcp.CallToolResult{

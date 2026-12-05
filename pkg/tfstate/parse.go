@@ -97,6 +97,10 @@ type Instance struct {
 	// IDs and ARNs the Document already holds, not as free of identifiers.
 	Trust           []TrustStatement `json:",omitempty"`
 	TrustUnreadable bool             `json:",omitempty"`
+	// Azure is what the state holds of Azure role assignments, role
+	// definitions and management groups (see AzureRBAC); nil for any other
+	// resource.
+	Azure *AzureRBAC `json:",omitempty"`
 }
 
 // Output is an output of the root module: its name, and whether
@@ -266,6 +270,9 @@ type stateInstance struct {
 		Backend          json.RawMessage  `json:"backend"`
 		Config           json.RawMessage  `json:"config"`
 		Workspace        json.RawMessage  `json:"workspace"`
+		// The Azure RBAC types read the attributes of azureAttributes (see
+		// AzureRBAC).
+		azureAttributes
 	} `json:"attributes"`
 }
 
@@ -455,6 +462,9 @@ func addResource(doc *Document, res stateResource) {
 		inst.Tags = mergeTags(i.Attributes.Labels, i.Attributes.Tags, i.Attributes.TagsAll)
 		if res.Mode == "managed" && res.Type == "aws_iam_role" {
 			inst.Trust, inst.TrustUnreadable = roleTrust(i.Attributes.AssumeRolePolicy)
+		}
+		if strings.HasPrefix(res.Type, "azurerm_") {
+			inst.Azure = azureRBAC(res.Type, i.Attributes.ID, i.Attributes.azureAttributes)
 		}
 		// What Terraform's list resources return is listed by its
 		// identity's ID, which the state of a resource has from

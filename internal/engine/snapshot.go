@@ -75,7 +75,7 @@ func importBlocks(dir string) ([]tfrun.ImportBlock, error) {
 			blocks = append(blocks, tfrun.ImportBlock{To: strings.TrimSpace(string(to.Expr.Range().SliceBytes(f.Src))), ID: id})
 		}
 	}
-	return blocks, nil
+	return append(blocks, moduleImports(dir, files)...), nil
 }
 
 // resourceAddresses returns the resources of the root in dir, as

@@ -113,7 +113,7 @@ func writeProviderServices(b *strings.Builder, name string) error {
 		title = name
 	}
 	fmt.Fprintf(b, "\n## %s\n\n", title)
-	fmt.Fprintf(b, "`arkwarden-import import %s` has %d services", name, len(services))
+	fmt.Fprintf(b, "`arkwarden-import %s` has %d services", name, len(services))
 	if len(optIn) > 0 {
 		fmt.Fprintf(b, ", and %d opt-in", len(optIn))
 	}

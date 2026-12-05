@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
@@ -88,6 +89,13 @@ type moduleGroup struct {
 	// variables and outputsFile are variables.tf and outputs.tf.
 	variables   []byte
 	outputsFile []byte
+	// importIDs, if set, are the import IDs of each cluster's members by
+	// slot: the module imports them itself, from imports.tf, by the
+	// import_ids its calls pass (see Options.ModuleImports). nil: the
+	// root's imports.tf imports into the module's resources.
+	importIDs []map[string]string
+	// imports is the module's imports.tf, set with importIDs.
+	imports []byte
 }
 
 // modularize moves clusters of resources that occur at least twice with the
@@ -97,7 +105,7 @@ type moduleGroup struct {
 // the module directories it wrote, and holds the ones it calls in refs
 // (see ModuleRefs.hold); it changes nothing when no shape repeats, or when moving
 // would break a reference it can't follow.
-func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas) ([]string, bool, error) {
+func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas, moduleImports bool) ([]string, bool, error) {
 	generated, err := ws.Load(rootfile.GeneratedFileName)
 	if err != nil {
 		return nil, false, err
@@ -105,6 +113,11 @@ func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Na
 	groups := groupClusters(findClusters(generated))
 	if len(groups) == 0 {
 		return nil, false, nil
+	}
+	if moduleImports {
+		if err := assignImportIDs(ws, groups); err != nil {
+			return nil, false, err
+		}
 	}
 	moved := map[string]string{} // member address -> "call.slot"
 	for _, g := range groups {
@@ -122,13 +135,26 @@ func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Na
 		return nil, false, nil
 	}
 
-	versions, err := moduleVersionsFile(ws)
+	versions, err := moduleVersionsFile(ws, nil)
 	if err != nil {
 		return nil, false, err
+	}
+	var importingVersions []byte
+	for _, g := range groups {
+		if g.importIDs != nil {
+			if importingVersions, err = moduleVersionsFile(ws, tfrun.ModuleImportsMinimum); err != nil {
+				return nil, false, err
+			}
+			break
+		}
 	}
 	var created []string
 	for _, g := range groups {
 		path := filepath.Join(modulesDir, g.name)
+		versions := versions
+		if g.importIDs != nil {
+			versions = importingVersions
+		}
 		wrote, err := refs.Hold(ws.Dir, path, func(at string) error { return writeModule(at, g, versions) })
 		if err != nil {
 			return created, false, err
@@ -296,6 +322,9 @@ func buildModule(g *moduleGroup, schemas *tfjson.ProviderSchemas) (bool, error) 
 	}
 	sort.Strings(g.outputs)
 	var err error
+	if g.importIDs != nil {
+		g.imports = addImportInput(g, first)
+	}
 	if g.variables, err = moduleVariablesFile(g); err != nil {
 		return false, err
 	}
@@ -602,7 +631,11 @@ func writeModule(path string, g *moduleGroup, versions []byte) error {
 		"outputs.tf":              g.outputsFile,
 		"README.md":               []byte(readme.String()),
 		rootfile.VersionsFileName: versions,
+		rootfile.ImportsFileName:  g.imports,
 	} {
+		if content == nil {
+			continue
+		}
 		if err := os.WriteFile(filepath.Join(path, name), content, 0o644); err != nil {
 			return err
 		}
@@ -621,6 +654,8 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 	resources := generated.Resources()
 	movedBlocks := map[*hclwrite.Block]bool{}
 	importTo := map[string][]string{}
+	// importedByModule are the resources the module imports itself.
+	importedByModule := map[string]bool{}
 	var renames []prefixRename
 	var calls []*hclwrite.Block
 	// The module calls the root already has, in any file or taken (a module
@@ -653,6 +688,7 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 			for i, m := range c.members {
 				movedBlocks[m.Write] = true
 				importTo[m.Address] = []string{"module", call, AddressType(m.Address), c.slots[i]}
+				importedByModule[m.Address] = g.importIDs != nil
 				typ, name, _ := strings.Cut(m.Address, ".")
 				for _, attr := range moduleOutputs {
 					renames = append(renames, prefixRename{[]string{typ, name, attr}, []string{"module", call, outputName(c.slots[i], attr)}})
@@ -690,7 +726,12 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 	if err != nil {
 		return err
 	}
+	var imported []*hclwrite.Block
 	for _, imp := range imports.Imports() {
+		if importedByModule[imp.To] {
+			imported = append(imported, imp.Write)
+			continue
+		}
 		if to, ok := importTo[imp.To]; ok {
 			traversal := hcl.Traversal{hcl.TraverseRoot{Name: to[0]}}
 			for _, step := range to[1:] {
@@ -699,6 +740,8 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 			imp.Write.Body().SetAttributeTraversal("to", traversal)
 		}
 	}
+	// The last edit of the blocks there are (see RemoveBlocks).
+	imports.RemoveBlocks(imported)
 	ws.Save(imports)
 	return nil
 }
@@ -709,14 +752,14 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 // the plan is still Exact to the baseline. Undoing it releases the modules
 // it wrote, but for those another root calls (see ModuleRefs). The module calls of taken are not
 // reused for the calls it adds.
-func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names) *tidyEdit {
+func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, moduleImports bool) *tidyEdit {
 	return &tidyEdit{
 		edit: func(*tidyAttempt) (edited, error) {
 			schemas, err := tf.ProvidersSchema(ctx)
 			if err != nil {
 				return edited{}, fmt.Errorf("terraform providers schema: %w", err)
 			}
-			_, changed, err := modularize(ws, modulesDir, refs, taken, schemas)
+			_, changed, err := modularize(ws, modulesDir, refs, taken, schemas, moduleImports)
 			if err != nil || !changed {
 				return edited{}, err
 			}
@@ -733,7 +776,9 @@ func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, mod
 // moduleVersionsFile renders a generated module's versions.tf from its
 // root's, in ws: the same providers and Terraform versions, as lower bounds
 // only, as modules should (~> 6.14 becomes >= 6.14). The root pins the rest.
-func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
+// A module that imports its own resources requires Terraform atLeast, which
+// the others leave nil.
+func moduleVersionsFile(ws *run.Workspace, atLeast *version.Version) ([]byte, error) {
 	root, err := ws.Load(rootfile.VersionsFileName)
 	if err != nil {
 		return nil, err
@@ -744,13 +789,16 @@ func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
 		if b.Type != "terraform" {
 			continue
 		}
+		if _, ok := b.Body.Attributes["required_version"]; !ok && atLeast != nil {
+			terraform.SetAttributeValue("required_version", cty.StringVal(">= "+atLeast.String()))
+		}
 		if attr, ok := b.Body.Attributes["required_version"]; ok {
 			if v, diags := attr.Expr.Value(nil); !diags.HasErrors() && isKnownString(v) {
 				lower, err := rootfile.LowerBound(v.AsString())
 				if err != nil {
 					return nil, fmt.Errorf("%s: required_version: %w", root.Path, err)
 				}
-				terraform.SetAttributeValue("required_version", cty.StringVal(lower))
+				terraform.SetAttributeValue("required_version", cty.StringVal(raisedTo(lower, atLeast)))
 			}
 		}
 		for _, inner := range b.Body.Blocks {
@@ -784,6 +832,18 @@ func moduleVersionsFile(ws *run.Workspace) ([]byte, error) {
 		}
 	}
 	return hclwrite.Format(f.Bytes()), nil
+}
+
+// raisedTo returns the lower bound lower, such as ">= 1.16", raised to
+// atLeast where that is later; nil atLeast leaves it.
+func raisedTo(lower string, atLeast *version.Version) string {
+	if atLeast == nil {
+		return lower
+	}
+	if v, err := version.NewVersion(strings.TrimSpace(strings.TrimPrefix(lower, ">="))); err == nil && !v.LessThan(atLeast) {
+		return lower
+	}
+	return ">= " + atLeast.String()
 }
 
 // aliasedProvider reports whether r uses a configuration of its provider

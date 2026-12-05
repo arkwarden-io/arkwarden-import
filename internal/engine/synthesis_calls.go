@@ -5,6 +5,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -189,7 +190,15 @@ func importTargets(dir string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return hclfile.ImportTargets(imports), nil
+	targets := hclfile.ImportTargets(imports)
+	// What the local modules import, as the root's own blocks would (see
+	// Options.ModuleImports).
+	files, err := hclfile.ConfigFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(targets, hclfile.ModuleImportTargets(dir, files))
+	return targets, nil
 }
 
 // movedAddresses returns the new address of each resource whose import
@@ -222,6 +231,7 @@ func moduleCalls(dir string, moved map[string]string, declined []ModuleCall) ([]
 			continue
 		}
 		call := ModuleCall{Name: b.Labels[0], Source: hclfile.StringAttribute(b.Body, "source"), Version: hclfile.StringAttribute(b.Body, "version")}
+		_, call.ImportIDs = b.Body.Attributes[hclfile.ImportIDsVariable]
 		for from, to := range moved {
 			if strings.HasPrefix(to, "module."+call.Name+".") {
 				call.Resources = append(call.Resources, from)

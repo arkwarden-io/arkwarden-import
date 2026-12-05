@@ -227,7 +227,7 @@ func (t *tidying) localModules() (*tidyEdit, error) {
 	if t.r.Opts.ModulesDir == "" {
 		return nil, nil
 	}
-	return liftModules(t.ctx, t.tf, t.ws, t.r.Opts.ModulesDir, t.r.Modules, t.r.Taken), nil
+	return liftModules(t.ctx, t.tf, t.ws, t.r.Opts.ModulesDir, t.r.Modules, t.r.Taken, t.r.Opts.ModuleImports), nil
 }
 
 // liftLiteralsValidated lifts repeated identifiers when the configuration

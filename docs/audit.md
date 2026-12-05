@@ -108,7 +108,7 @@ yq '.resources[] | select(.include and .tags.owner == null) | .type + " " + .id'
 An import with `--all` brings in everything the default selection includes, which, with `--managed-state`, is what nothing manages. Into a scratch `--out`, it is an audit: it writes configuration you don't keep, never applies it to your cloud or your state, and never reaches a backend. To check the configuration it applies an import-only plan to a private state file in a temporary directory, which it removes. It runs `terraform plan` on every root it generates, so it takes longer than `discover`, and Terraform's provider reads each resource.
 
 ```sh
-arkwarden-import import aws --services='*' --regions=eu-west-2,us-east-1 --all \
+arkwarden-import aws --services='*' --regions=eu-west-2,us-east-1 --all \
   --managed-state='s3://my-terraform-state/prod?region=eu-west-2' \
   --out=audit-out --report-tags=owner,team --modules=none
 ```
