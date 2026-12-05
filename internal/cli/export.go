@@ -64,7 +64,8 @@ func newExportCmd() *cobra.Command {
 			"replaces IDs and names with HMAC-SHA256 hashes under a key only you hold.\n" +
 			"The report holds no times, so pass --started-at and --finished-at (RFC 3339) to\n" +
 			"put them in the run document; --finished-at is also the inventory's\n" +
-			"generated_at, which is the time of the export without it.\n" +
+			"generated_at, which is when the report the document is made from was written\n" +
+			"without it.\n" +
 			"The run document describes the run the output directory's report is of: an\n" +
 			"import's report.json, or, if it has none, the drift report drift.json; --command\n" +
 			"names the one to describe when it has both (default: import). --command\n" +
@@ -123,7 +124,7 @@ func newExportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&f.configFile, "config", "", "the import's configuration file, whose backend says where each root's state is, for the OCSF inventory and findings")
 	cmd.Flags().StringVar(&f.hashKeyFile, "hash-key-file", "", "file with the key --hash-ids hashes with (at least 16 bytes), instead of "+export.KeyEnv)
 	cmd.Flags().StringVar(&f.startedAt, "started-at", "", "when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at")
-	cmd.Flags().StringVar(&f.finishedAt, "finished-at", "", "when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: now)")
+	cmd.Flags().StringVar(&f.finishedAt, "finished-at", "", "when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: when the report was written)")
 	cmd.Flags().StringVar(&f.command, "command", "", "command whose run to describe: "+strings.Join(export.Commands, ", ")+" (default: the one whose report the output directory has, import if both; incremental, which has the import's report, and discover and verify, which have none of that kind, must be named)")
 	cmd.Flags().StringVar(&f.requestID, "request-id", "", "ID a control plane gave to ask for this run, for the run document's request_id: 1 to 128 letters, digits, and . _ : -")
 	return cmd

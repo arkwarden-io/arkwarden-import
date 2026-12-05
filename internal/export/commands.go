@@ -61,7 +61,7 @@ func buildFromDiscover(opts Options) (any, error) {
 	case "google":
 		r.Provider.Source = "hashicorp/google"
 	}
-	return buildOCSFInventory(r, opts, d.resources, runID, generatedAt(opts))
+	return buildOCSFInventory(r, opts, d.resources, runID, generatedAt(opts, filepath.Join(opts.Out, inventoryDir)))
 }
 
 // buildDiscoverRun is the run document of a discover run: ok if every
@@ -119,7 +119,7 @@ func buildFromVerify(opts Options) (any, error) {
 	case DocRun:
 		return buildVerifyRun(v, opts, runID), nil
 	case DocOCSFFindings:
-		return buildFindingsOfVerify(v, opts, runID, generatedAt(opts))
+		return buildFindingsOfVerify(v, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, report.VerifyJSONFile)))
 	}
 	return buildVerifyGate(v, runID), nil
 }
