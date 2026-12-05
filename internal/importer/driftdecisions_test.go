@@ -17,6 +17,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -302,5 +303,40 @@ func TestDriftDecidesEachEnvironmentOfAMergedRoot(t *testing.T) {
 	}
 	if !reflect.DeepEqual(written.Changes, want) {
 		t.Errorf("decisions file\n%+v\nwant\n%+v", written.Changes, want)
+	}
+}
+
+// A map key in a credential format, such as a tag keyed by a token, shows
+// in no drift report, nor in the decisions file --write-decisions writes.
+func TestDriftHidesCredentialKeysInAttributePaths(t *testing.T) {
+	t.Parallel()
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	out := driftOutput(t, "aws/1/eu-west-2")
+	f := &fakeDriftCheck{out: out, accepted: report.DriftWritten, results: map[string]*drift.Result{"aws/1/eu-west-2": {Backend: "s3", Resources: 1, Changes: []drift.Change{
+		{Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket", Attribute: "tags." + token, Before: "old", After: "new", Kind: drift.Changed, Outcome: drift.Kept},
+	}}}}
+	options := driftOptions(out, f)
+	options.WriteDecisions = true
+	options.WriteDecisionsTo = filepath.Join(t.TempDir(), "drift.yaml")
+	var stdout bytes.Buffer
+	if err := Drift(context.Background(), options, &stdout); err != nil {
+		t.Fatal(err)
+	}
+	files := []string{
+		filepath.Join(out, report.Dir, report.DriftJSONFile),
+		filepath.Join(out, report.Dir, report.DriftMarkdownFile),
+		options.WriteDecisionsTo,
+	}
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(content), token) {
+			t.Errorf("%s holds the key", filepath.Base(file))
+		}
+	}
+	if c := readDrift(t, out).Changes; len(c) != 1 || !strings.HasPrefix(c[0].Attribute, "tags."+secret.Redacted) {
+		t.Errorf("changes %+v", c)
 	}
 }

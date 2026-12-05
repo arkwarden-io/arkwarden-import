@@ -4,12 +4,14 @@
 package drift
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 
 	tfjson "github.com/hashicorp/terraform-json"
 
@@ -200,4 +202,42 @@ func entryKey(m map[string]any, k string) string {
 		return ""
 	}
 	return name
+}
+
+// DisplayPath returns attribute, the path of a Change, as a report may
+// show it: from the first map key in a credential format, such as a tag
+// keyed by a token, nothing of the path is shown, but one placeholder,
+// "(sensitive value) #" and a short digest of what it hides, so that two
+// such keys stay apart and a report is the same each time. A key may hold
+// dots, as a JWT does, so a credential is looked for in up to maxKeySpan
+// segments joined; where it ends is not told, so the rest of the path
+// goes with it. The raw path is for matching a change to the code.
+func DisplayPath(attribute string) string {
+	segments := strings.Split(attribute, ".")
+	for i := range segments {
+		for j := i + 1; j <= min(i+maxKeySpan, len(segments)); j++ {
+			// The segment at i is needed for the match, so that the path
+			// before a key is shown.
+			if secret.CredentialFormat(strings.Join(segments[i:j], ".")) != "" && (j == i+1 || secret.CredentialFormat(strings.Join(segments[i+1:j], ".")) == "") {
+				return hidePath(segments[:i], strings.Join(segments[i:], "."))
+			}
+		}
+	}
+	// A format that spans the dots in some other way: nothing of the
+	// path past its first segment is shown.
+	if secret.CredentialFormat(attribute) != "" {
+		return hidePath(segments[:1], strings.Join(segments[1:], "."))
+	}
+	return attribute
+}
+
+// maxKeySpan is how many dot-separated segments DisplayPath joins to look
+// for a credential in.
+const maxKeySpan = 6
+
+// hidePath is shown, the segments of a path kept, and a placeholder for
+// hidden, the rest.
+func hidePath(shown []string, hidden string) string {
+	sum := sha256.Sum256([]byte(hidden))
+	return strings.Join(append(slices.Clone(shown), fmt.Sprintf("%s #%x", secret.Redacted, sum[:3])), ".")
 }
