@@ -259,6 +259,8 @@ Narrow the identity to the workflow file and branch that import, such as `--cert
 
 ### Signed evidence upload
 
+The evidence is signed as exported, without `control-plane-hash-ids` or `control-plane-drop-addresses`, so it holds the IDs, names and addresses they keep from the control plane: the action refuses `sign-evidence` with `control-plane-url` and either of them, before it installs anything, and the upload itself is skipped with a warning where they are set.
+
 With `sign-evidence` and `control-plane-url` both set, the Control plane step sends the evidence after the run's documents, with the same session and run token, to a control plane that keeps signed evidence (hosted evidence is a feature of its paid plans):
 
 1. `POST <control-plane-url>/api/v1/evidence` with `Idempotency-Key: <run_id>:evidence:<GITHUB_RUN_ID>:<GITHUB_RUN_ATTEMPT>` and the JSON body `{"sums": ..., "bundle": ..., "manifest": ...}` (the text of `SHA256SUMS`, the bundle's JSON and the text of `manifest.json`), gzipped, which the control plane takes up to 2 MB. It checks the signature and the certificate (a workflow of this repository, at the manifest's commit and workflow run) before it keeps anything, and answers a signed URL for each listed file.

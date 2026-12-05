@@ -497,6 +497,14 @@ evidence_reason() {
 upload_evidence() {
   local dir=${EVIDENCE_DIR-} name sums bundle manifest ev_run_id workflow_key
   [[ -n "$dir" ]] || return 0
+  # The evidence is signed as exported, with no --hash-ids or
+  # --drop-addresses, so its files hold the IDs, names and addresses those
+  # inputs keep from the control plane; it can't be sent redacted without
+  # changing what was signed.
+  if [[ "$hash_ids" == true || "$drop_addresses" == true ]]; then
+    evidence_warn "control-plane-hash-ids or control-plane-drop-addresses is set, and the signed evidence is not redacted: it stays in the repository only"
+    return 1
+  fi
   if linked "$dir" || [[ ! -d "$dir" ]]; then
     evidence_warn "$dir isn't a directory that no symbolic link leads to"
     return 1

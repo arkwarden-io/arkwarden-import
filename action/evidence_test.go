@@ -619,3 +619,30 @@ func TestEvidenceUploadRefusesAnUploadThatIsNotAPutToAFile(t *testing.T) {
 		})
 	}
 }
+
+// The signed evidence is written without control-plane-hash-ids or
+// control-plane-drop-addresses, so it carries the IDs and addresses they
+// keep from the control plane: it isn't sent with either.
+func TestEvidenceUploadIsNotSentWhereTheExportIsRedacted(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"hash-ids":       {"HASH_IDS": "true", "HASH_KEY": "0123456789abcdef0123456789abcdef"},
+		"drop-addresses": {"DROP_ADDRESSES": "true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cp := newControlPlane(t)
+			cp.queue(evidencePath, 201)
+			cp.answers[evidencePath] = evidenceAnswer(cp, "pending")
+			cp.answers[completePath] = `{"id":"x","status":"complete","expires_at":"2027-11-28T10:00:00Z"}`
+			res := uploadEvidence(t, cp, env)
+			if res.err != nil {
+				t.Fatalf("the step failed: %v\n%s", res.err, res.output)
+			}
+			if cp.count(evidencePath) != 0 || cp.count(storagePrefix+"report.json") != 0 || cp.count(storagePrefix+"run.json") != 0 {
+				t.Errorf("evidence was sent although the export is redacted:\n%s", res.output)
+			}
+			if !strings.Contains(res.output, "::warning::control plane: the signed evidence wasn't uploaded") {
+				t.Errorf("no warning:\n%s", res.output)
+			}
+		})
+	}
+}
