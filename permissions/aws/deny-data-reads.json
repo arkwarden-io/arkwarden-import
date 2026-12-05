@@ -122,6 +122,8 @@
         "kendra:Query",
         "kendra:Retrieve",
         "wisdom:Retrieve",
+        "wisdom:GetContent",
+        "qbusiness:GetMedia",
         "rekognition:SearchFaces",
         "rekognition:SearchFacesByImage",
         "rekognition:SearchUsers",

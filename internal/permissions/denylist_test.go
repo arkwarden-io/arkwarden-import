@@ -57,8 +57,6 @@ var notDataRead = map[string]string{
 	// Doubtful: left allowed until someone decides they are data reads.
 	"iq:DownloadAttachment":         "doubtful: a presigned link to a chat attachment",
 	"support:DownloadAttachment":    "doubtful: a presigned link to a support case attachment",
-	"qbusiness:GetMedia":            "doubtful: the media of a system message",
-	"wisdom:GetContent":             "doubtful: knowledge content and a presigned link to it",
 	"s3:GetObjectAnnotation":        "doubtful: an annotation on an object, not its content",
 	"s3:GetObjectVersionAnnotation": "doubtful: an annotation on an object version, not its content",
 }
