@@ -71,6 +71,10 @@ jobs:
           path: ${{ runner.temp }}/schema-metadata
       - name: Commit it
         run: |
+          # The artifact comes from jobs that ran the providers' code, and
+          # this job holds a write token: use only what the check passes,
+          # and make the NOTICE and the title from the checked files.
+          releases=$(.github/scripts/schema-metadata-validate.sh "$RUNNER_TEMP/schema-metadata")
           new="$RUNNER_TEMP/schema-metadata/internal/catalogue/schemameta"
           status=0
           .github/scripts/schema-metadata-summary.sh internal/catalogue/schemameta "$new" > "$RUNNER_TEMP/summary.md" || status=$?
@@ -78,12 +82,7 @@ jobs:
             exit "$status"
           fi
           cp "$new"/*.json.gz internal/catalogue/schemameta/
-          cp "$RUNNER_TEMP/schema-metadata/NOTICE" NOTICE
-          releases=$(for f in internal/catalogue/schemameta/*.json.gz; do
-            p=$(basename "$f" .json.gz)
-            printf '%s %s, ' "$p" "$(gzip -dc "$f" | sed -n '1s/.*"version":"\([^"]*\)".*/\1/p')"
-          done)
-          releases=${releases%, }
+          .github/scripts/schema-metadata-notice.sh internal/catalogue/schemameta > NOTICE
           title="chore(catalogue): regenerate the schema metadata for $releases"
           echo "TITLE=$title" >> "$GITHUB_ENV"
           {
