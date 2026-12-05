@@ -326,7 +326,8 @@ func (d *Drift) Markdown() string {
 	b.WriteString("# Drift report\n\n")
 	b.WriteString("What changed in the cloud since each root was last applied, and what the next `terraform apply` of its code would do about it. ")
 	if d.Totals.Written > 0 {
-		b.WriteString("The changes accepted into the code were written into the roots' files; nothing else was changed: not the state, not the cloud.\n\n")
+		b.WriteString("The changes accepted into the code were written into the roots' files; nothing else was changed: not the state, not the cloud. ")
+		b.WriteString("Each was written only after a plan of the edited code, made without reading the cloud again, showed no change to what was written and no change to any other resource that the plan of the code before the edit did not show: a `terraform plan` of the edited roots has nothing left to change for them.\n\n")
 	} else {
 		b.WriteString("Nothing was changed: not the code, not the state, not the cloud.\n\n")
 	}
