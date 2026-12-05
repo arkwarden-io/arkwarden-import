@@ -19,6 +19,17 @@ name: Release
 # GoReleaser has run, which signs the checksum file and pushes and signs
 # the image, the tag and the draft stay, and the version can't be
 # released again (see the last two steps).
+#
+# What binds a release to main and to an approver is the release
+# environment's settings, not this file: whoever can push a branch can
+# dispatch that branch's copy of it, with the checks above removed. In
+# Settings > Environments > release, "Required reviewers" must name the
+# people who may release and "Deployment branches and tags" must be
+# "Selected branches and tags" with only main, and a tag ruleset must limit
+# who can create v* tags. Check those after any change to the environment;
+# a run of this file from another branch must stop at the environment, and
+# the signatures it makes name that branch, which what verifies them
+# (install.sh, docs/install.md) refuses.
 on:
   workflow_dispatch:
     inputs:
