@@ -55,6 +55,37 @@ func TestCheckFailures(t *testing.T) {
 	}
 }
 
+// A root left as it was names what generates it, so the hint doesn't send
+// the user to --allow-partial for it.
+func TestCheckFailuresRefusedRoots(t *testing.T) {
+	refused := fmt.Errorf("out/aws: %w", rootDecision{}.refused(errors.New("out/aws is a root an earlier import generated, which may be in use: pass --regenerate to generate it again, or --incremental to add what is new to it")).reason)
+	other := errors.New("service sqs: access denied")
+
+	for _, tc := range []struct {
+		name     string
+		failures []error
+		want     string
+		partial  bool
+	}{
+		{"only refused roots", []error{refused}, "pass what each one above names", false},
+		{"refused and other failures", []error{refused, other}, "--allow-partial to accept the other failures", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkFailures(tc.failures, false)
+			msg := err.Error()
+			if !strings.Contains(msg, tc.want) || !strings.Contains(msg, "--regenerate") {
+				t.Errorf("error %q: want %q and the root's own --regenerate", msg, tc.want)
+			}
+			if got := strings.Contains(msg, "--allow-partial"); got != tc.partial {
+				t.Errorf("error %q mentions --allow-partial: %v, want %v", msg, got, tc.partial)
+			}
+			if code := ExitCode(err); code != report.ExitIncomplete {
+				t.Errorf("exit code: got %d, want %d", code, report.ExitIncomplete)
+			}
+		})
+	}
+}
+
 func TestExitCode(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
