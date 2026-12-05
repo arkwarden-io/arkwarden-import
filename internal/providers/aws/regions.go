@@ -80,12 +80,6 @@ func HomeRegionOf(region string) string {
 	return region
 }
 
-// HomeRegionIn returns the home region of the partition regions are in
-// (see GlobalRegionOf).
-func HomeRegionIn(regions []string) string {
-	return HomeRegionOf(GlobalRegionOf(regions))
-}
-
 // PartitionOfRegion returns the partition of region, as ARNs name it
 // (aws, aws-cn or aws-us-gov, for instance): a region's name tells it, and
 // so does a global pseudo-region's.

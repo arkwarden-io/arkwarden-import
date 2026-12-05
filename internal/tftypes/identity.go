@@ -44,56 +44,6 @@ var (
 	valueEscaper = strings.NewReplacer(`\`, `\\`, `,`, `\,`)
 )
 
-// ParseIdentityID returns the identity an ID made by IdentityID is of.
-// It returns false for text IdentityID doesn't make, such as a pair
-// without an equals sign, a backslash before a character that needs none,
-// or keys out of order or repeated.
-func ParseIdentityID(id string) (map[string]string, bool) {
-	identity := map[string]string{}
-	if id == "" {
-		return identity, true
-	}
-	var key, value strings.Builder
-	inValue := false
-	finish := func() bool {
-		if !inValue {
-			return false
-		}
-		identity[key.String()] = value.String()
-		key.Reset()
-		value.Reset()
-		inValue = false
-		return true
-	}
-	for i := 0; i < len(id); i++ {
-		c := id[i]
-		cur := &key
-		if inValue {
-			cur = &value
-		}
-		switch {
-		case c == '\\':
-			i++
-			if i == len(id) || (id[i] != '\\' && id[i] != ',' && (id[i] != '=' || inValue)) {
-				return nil, false
-			}
-			cur.WriteByte(id[i])
-		case c == '=' && !inValue:
-			inValue = true
-		case c == ',':
-			if !finish() {
-				return nil, false
-			}
-		default:
-			cur.WriteByte(c)
-		}
-	}
-	if !finish() || IdentityID(identity) != id {
-		return nil, false
-	}
-	return identity, true
-}
-
 // IdentityValues returns the attributes of an identity as Terraform's JSON
 // output has them, in a resource's state or in the results of terraform
 // query, as strings: a string as it is, a number in its shortest form

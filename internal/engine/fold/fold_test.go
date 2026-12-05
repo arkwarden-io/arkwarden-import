@@ -441,7 +441,7 @@ func TestFoldRejectsBadFiles(t *testing.T) {
 	}
 }
 
-// Dir reads the .tf files of a directory and Write writes what changed.
+// Write writes what changed into a directory.
 func TestFoldDir(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -451,7 +451,7 @@ func TestFoldDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("resource {"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Dir(dir, Options{})
+	r, err := Files(readDir(t, dir), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

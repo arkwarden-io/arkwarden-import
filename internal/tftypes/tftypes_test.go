@@ -5,7 +5,6 @@ package tftypes
 
 import (
 	"encoding/json"
-	"maps"
 	"slices"
 	"testing"
 )
@@ -87,9 +86,6 @@ func TestIdentityIDEscapes(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("%q: got %q, want %q", tt.identity, got, tt.want)
 		}
-		if back, ok := ParseIdentityID(got); !ok || !maps.Equal(back, nonNil(tt.identity)) {
-			t.Errorf("%q: parsed %q back as %q, %v", tt.identity, got, back, ok)
-		}
 	}
 }
 
@@ -109,37 +105,16 @@ func TestIdentityIDInjective(t *testing.T) {
 	}
 }
 
-// Text IdentityID doesn't make isn't an ID.
-func TestParseIdentityIDRefuses(t *testing.T) {
-	t.Parallel()
-	for _, id := range []string{"a", "a=b,", ",a=b", "a=b,,c=d", `a=b\`, `a=\x`, `a\x=b`, "b=1,a=2", "a=1,a=2", `a=b\=`} {
-		if got, ok := ParseIdentityID(id); ok {
-			t.Errorf("%q: parsed as %q", id, got)
-		}
-	}
-}
-
-func nonNil(m map[string]string) map[string]string {
-	if m == nil {
-		return map[string]string{}
-	}
-	return m
-}
-
-// Any identity's ID reads back as the identity, so no two share one.
+// No two identities share an ID.
 func FuzzIdentityID(f *testing.F) {
 	for _, seed := range [][4]string{{"name", "a", "region", "b"}, {"a=b", "c,d", `e\`, "f"}, {"", "", "x", "="}, {"k", `\,`, "k2", `,\=`}} {
 		f.Add(seed[0], seed[1], seed[2], seed[3])
 	}
 	f.Fuzz(func(t *testing.T, k1, v1, k2, v2 string) {
-		identity := map[string]string{k1: v1, k2: v2}
-		id := IdentityID(identity)
-		back, ok := ParseIdentityID(id)
-		if !ok || !maps.Equal(back, identity) {
-			t.Fatalf("%q: ID %q read back as %q, %v", identity, id, back, ok)
-		}
-		if IdentityID(back) != id {
-			t.Fatalf("%q: ID %q changed on the way back", identity, id)
+		one := map[string]string{k1: v1, k2: v2}
+		other := map[string]string{k1 + "," + k2: v1 + "=" + v2}
+		if IdentityID(one) == IdentityID(other) {
+			t.Fatalf("%q and %q both have the ID %q", one, other, IdentityID(one))
 		}
 	})
 }

@@ -149,7 +149,7 @@ func TestDrift(t *testing.T) {
 		t.Errorf("runs: %v, want %v", runner.runs, want)
 	}
 	// drift checks the roots are those the user confirmed.
-	if digest, err := driftpolicy.RootsDigest(out); err != nil || !slices.Equal(runner.rootsDigests, []string{digest}) {
+	if digest, err := driftpolicy.ReadRoots(out, nil); err != nil || !slices.Equal(runner.rootsDigests, []string{digest}) {
 		t.Errorf("--roots-digest %v, want %s (%v)", runner.rootsDigests, digest, err)
 	}
 	r := structured(t, res)

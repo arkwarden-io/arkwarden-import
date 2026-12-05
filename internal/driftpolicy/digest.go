@@ -13,15 +13,6 @@ import (
 	"strings"
 )
 
-// RootsDigest returns the digest of the files Terraform reads under the
-// output directory out (see ReadRoots). The MCP server confirms a drift
-// run for the roots with one digest, and drift, given it, runs only on
-// roots that still have it, checked as it copies them before it stages
-// any: Terraform runs on the copy.
-func RootsDigest(out string) (string, error) {
-	return ReadRoots(out, nil)
-}
-
 // ReadRoots reads each file Terraform reads under the output directory
 // out once, hands its path and content to read, if not nil, and returns
 // a digest of them all, each by its path and a hash of the content read
