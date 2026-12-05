@@ -907,3 +907,25 @@ func TestCollectDriftSecrets(t *testing.T) {
 		})
 	}
 }
+
+// A map key in a credential format never shows in the path of a change
+// a report shows, and two such keys stay apart.
+func TestDisplayPathHidesCredentialKeys(t *testing.T) {
+	t.Parallel()
+	a := "ghp_" + strings.Repeat("a1B2", 9)
+	b := "ghp_" + strings.Repeat("z9Y8", 9)
+	for _, p := range []string{"tags." + a, "tags." + a + ".x", "labels." + a + "[0]", "a." + b} {
+		got := DisplayPath(p)
+		if strings.Contains(got, a) || strings.Contains(got, b) || !strings.Contains(got, secret.Redacted) {
+			t.Errorf("DisplayPath(%q) = %q", p, got)
+		}
+	}
+	if x, y := DisplayPath("tags."+a), DisplayPath("tags."+b); x == y || x != DisplayPath("tags."+a) {
+		t.Errorf("keys not kept apart and stable: %q, %q", x, y)
+	}
+	for _, p := range []string{"", "tags.Env", "ingress[1].cidr_blocks[0]", "environment[0].variables.LOG_LEVEL"} {
+		if got := DisplayPath(p); got != p {
+			t.Errorf("DisplayPath(%q) = %q, want it unchanged", p, got)
+		}
+	}
+}

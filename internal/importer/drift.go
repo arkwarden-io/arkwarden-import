@@ -684,7 +684,7 @@ func checkDriftRoot(ctx context.Context, options DriftOptions, decider driftpoli
 // as the report has it, before it is decided.
 func reportDriftChange(rel, env string, c drift.Change) report.DriftChange {
 	return report.DriftChange{
-		Root: rel, Environment: env, Address: c.Address, Type: c.Type, ModuleCall: c.ModuleAddress, Attribute: c.Attribute,
+		Root: rel, Environment: env, Address: c.Address, Type: c.Type, ModuleCall: c.ModuleAddress, Attribute: drift.DisplayPath(c.Attribute),
 		Before: c.Before, After: c.After, Kind: c.Kind, Covers: c.Covers, IDs: c.IDs,
 	}
 }

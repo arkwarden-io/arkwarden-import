@@ -4,12 +4,14 @@
 package drift
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 
 	tfjson "github.com/hashicorp/terraform-json"
 
@@ -200,4 +202,25 @@ func entryKey(m map[string]any, k string) string {
 		return ""
 	}
 	return name
+}
+
+// DisplayPath returns attribute, the path of a Change, as a report may
+// show it: each segment that is a map key in a credential format, such as
+// a tag keyed by a token, becomes "(sensitive value) #" and a short
+// digest of the key, so that two such keys stay apart and a report is the
+// same each time. The raw path is for matching a change to the code.
+func DisplayPath(attribute string) string {
+	segments := strings.Split(attribute, ".")
+	for i, s := range segments {
+		// A key may carry an index after it, such as ghp_x[0].
+		name, rest := s, ""
+		if j := strings.IndexByte(s, '['); j > 0 {
+			name, rest = s[:j], s[j:]
+		}
+		if secret.CredentialFormat(name) != "" {
+			sum := sha256.Sum256([]byte(name))
+			segments[i] = fmt.Sprintf("%s #%x%s", secret.Redacted, sum[:3], rest)
+		}
+	}
+	return strings.Join(segments, ".")
 }
