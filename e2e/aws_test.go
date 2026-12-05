@@ -258,6 +258,10 @@ func TestAWSRoundTrip(t *testing.T) {
 	if err != nil || len(modules) == 0 {
 		t.Errorf("no generated IAM role module under %s (%v)", hclfile.ModulesDirName, err)
 	}
+	// Only the bucket whose ownership leaves ACLs enabled has one to import.
+	if imported["aws_s3_bucket_acl"] != 1 {
+		t.Errorf("aws_s3_bucket_acl: imported %d, want the one of the bucket with ACLs enabled", imported["aws_s3_bucket_acl"])
+	}
 	seeded := map[string]int{}
 	for _, r := range state {
 		if r.Type == "aws_cloudformation_stack" {
@@ -488,6 +492,29 @@ func discoverAWS(ctx context.Context, t *testing.T, created []*tfjson.StateResou
 			if listed.Type == "aws_sqs_queue" && listed.ID == id && listed.Tags["Project"] != "arkwarden-import-e2e" {
 				t.Errorf("discover recorded the tags of queue %s as %v, want Project=arkwarden-import-e2e", id, listed.Tags)
 			}
+		}
+	}
+	// IAM has no tags in the Tagging API: roles come with them in the account's
+	// authorization details, a policy's from ListPolicyTags.
+	for _, r := range created {
+		if r.Type != "aws_iam_policy" && r.Type != "aws_iam_role" {
+			continue
+		}
+		id, _ := r.AttributeValues["id"].(string)
+		if tags, _ := r.AttributeValues["tags"].(map[string]any); tags["Project"] == nil {
+			continue
+		}
+		found := false
+		for _, listed := range f.Resources {
+			if listed.Type == r.Type && listed.ID == id {
+				found = true
+				if listed.Tags["Project"] != "arkwarden-import-e2e" {
+					t.Errorf("discover recorded the tags of %s %s as %v, want Project=arkwarden-import-e2e", r.Type, id, listed.Tags)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("discover didn't list %s %s", r.Type, id)
 		}
 	}
 	if excluded == 0 {

@@ -76,6 +76,7 @@ resource "aws_iam_role" "app" {
 
 resource "aws_iam_policy" "app" {
   name = "${local.name}-app"
+  tags = local.tags
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -294,6 +295,35 @@ resource "aws_s3_bucket_policy" "artifacts" {
       Condition = { Bool = { "aws:SecureTransport" = "false" } }
     }]
   })
+}
+
+# A bucket with ACLs enabled and one that isn't the default, which the import
+# keeps as an aws_s3_bucket_acl (artifacts' ownership enforces the bucket owner,
+# so it has none to import). Floci refuses a public ACL while a public access
+# block is in force, as AWS does.
+resource "aws_s3_bucket" "assets" {
+  bucket = "${local.name}-assets"
+}
+
+resource "aws_s3_bucket_ownership_controls" "assets" {
+  bucket = aws_s3_bucket.assets.id
+  rule {
+    object_ownership = "BucketOwnerPreferred"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "assets" {
+  bucket                  = aws_s3_bucket.assets.id
+  block_public_acls       = false
+  block_public_policy     = false
+  ignore_public_acls      = false
+  restrict_public_buckets = false
+}
+
+resource "aws_s3_bucket_acl" "assets" {
+  bucket     = aws_s3_bucket.assets.id
+  acl        = "public-read"
+  depends_on = [aws_s3_bucket_ownership_controls.assets, aws_s3_bucket_public_access_block.assets]
 }
 
 # The VPC's default security group is one the default selection leaves out:
