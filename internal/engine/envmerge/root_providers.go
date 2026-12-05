@@ -39,21 +39,44 @@ func (w *rootWriter) providerBlocks() ([]byte, error) {
 	}
 	var args strings.Builder
 	if argument := w.m.profile.RegionArgument; argument != "" {
-		region := ""
-		for _, root := range w.m.roots {
+		// Each environment's region: the stack's, unless the roots are of
+		// regions the configuration file puts in one stack (see
+		// config.StackRegions).
+		regions := make([]string, len(w.m.roots))
+		first := ""
+		same := true
+		for e, root := range w.m.roots {
 			if r, ok := root.provider.Config[argument].(string); ok && r != "" {
-				region = r
-			} else if root.region != "" {
-				region = root.region
+				regions[e] = r
+			} else {
+				regions[e] = root.region
 			}
-			if region != "" {
-				break
+			switch {
+			case regions[e] == "":
+			case first == "":
+				first = regions[e]
+			case regions[e] != first:
+				same = false
 			}
 		}
-		if region != "" {
-			w.region = &envVariable{name: uniqueEnvName(w.used, w.m.profile.RegionLocal, ""), what: w.m.profile.RegionTitle + " of the stack", ty: cty.String, values: map[int]hclwrite.Tokens{}, hasDefault: true, defaultValue: hclwrite.TokensForValue(cty.StringVal(region))}
-			for e := range w.m.envs {
-				w.region.values[e] = w.region.defaultValue
+		if first != "" {
+			what := w.m.profile.RegionTitle + " of the stack"
+			if !same {
+				what = w.m.profile.RegionTitle + " of the environment"
+			}
+			w.region = &envVariable{name: uniqueEnvName(w.used, w.m.profile.RegionLocal, ""), what: what, ty: cty.String, values: map[int]hclwrite.Tokens{}}
+			if same {
+				w.region.hasDefault, w.region.defaultValue = true, hclwrite.TokensForValue(cty.StringVal(first))
+				for e := range w.m.envs {
+					w.region.values[e] = w.region.defaultValue
+				}
+			} else {
+				for e, region := range regions {
+					if region != "" {
+						w.region.values[e] = hclwrite.TokensForValue(cty.StringVal(region))
+					}
+				}
+				w.region.setDefault(len(w.m.envs))
 			}
 			fmt.Fprintf(&args, "%s = var.%s\n", argument, w.region.name)
 		}

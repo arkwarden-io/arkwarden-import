@@ -542,11 +542,16 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 	dirOf, p.split = splitDirs(options, layout, provider, c.scope, resources.byService, dirOf, envOf)
 	p.byDir, p.skipped = importsByDir(blocks, resources.byService, dirOf)
 	if options.MergeEnvironments && len(layout.envNames) > 0 {
-		stackLayouts, err := rootLayouts(ctx, provider, stackLayout(layout.pattern))
+		pattern := stackLayout(layout.pattern)
+		stackLayouts, err := rootLayouts(ctx, provider, pattern)
 		if err != nil {
 			return nil, err
 		}
-		p.places = mergePlaces(resources.byService, envOf, dirOf, layoutDirs(stackLayouts[0], options.Out, providerDir(provider), envOf), p.kept, p.byDir)
+		stackOf := layoutDirs(stackLayouts[0], options.Out, providerDir(provider), envOf)
+		if region := scopeRegion(c.scope); region != "" {
+			stackOf = mappedStackDirs(r.stackRegions, provider.Profile().Command, region, pattern, options.Out, providerDir(provider), envOf, stackOf)
+		}
+		p.places = mergePlaces(resources.byService, envOf, dirOf, stackOf, p.kept, p.byDir)
 	}
 	return p, nil
 }
