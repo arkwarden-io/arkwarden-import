@@ -75,6 +75,10 @@ jobs:
             // Exact bot logins, not a *[bot] pattern, which would exempt any
             // GitHub App that pushes a commit.
             const bots = new Set(['dependabot[bot]', 'github-actions[bot]', 'coderabbitai[bot]']);
+            // The copyright holders own the code and need no licence grant.
+            // A commit naming a holder is exempt only when a holder opened
+            // the pull request: a commit's author email proves nothing.
+            const holders = new Set(['arkwarden-io', 'IgnatG']);
             const marker = '<!-- arkwarden-import-cla -->';
             const { owner, repo } = context.repo;
             const number = context.payload.pull_request
@@ -120,12 +124,13 @@ jobs:
               const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: number, per_page: 100 });
               const users = new Map();
               const unknown = new Set();
-              if (pr.user && !bots.has(pr.user.login)) {
+              const holderOpened = Boolean(pr.user && holders.has(pr.user.login));
+              if (pr.user && !bots.has(pr.user.login) && !holderOpened) {
                 users.set(pr.user.login, pr.user.id);
               }
               for (const c of commits) {
                 if (c.author && c.author.login) {
-                  if (!bots.has(c.author.login)) {
+                  if (!bots.has(c.author.login) && !(holderOpened && holders.has(c.author.login))) {
                     users.set(c.author.login, c.author.id);
                   }
                 } else {
