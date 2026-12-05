@@ -5,6 +5,7 @@ package repocheck
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -146,7 +147,8 @@ func runCLA(t *testing.T, s claScenario) claCalls {
 	out, err := cmd.Output()
 	if err != nil {
 		var stderr []byte
-		if exitErr, ok := err.(*exec.ExitError); ok {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
 			stderr = exitErr.Stderr
 		}
 		t.Fatalf("node: %v\n%s", err, stderr)
