@@ -76,11 +76,16 @@ func pickSelection(path string, openPicker, terminal bool, open func(string) err
 // and checked as the run checks them, without listing anything. The MCP
 // server checks an import here before the user is asked to confirm it,
 // as the end-to-end tests' in-process server does.
-// args start with the command and the provider; --check goes right after
-// them, where a -- among the flags can't make it an argument.
+// args start with the provider, or with import or discover and the
+// provider; --check goes right after them, where a -- among the flags
+// can't make it an argument.
 func CheckRun(ctx context.Context, args []string) error {
 	cmd := NewCmdRoot() //nolint:contextcheck // NewCmdRoot builds the commands, whose runs take the context from ExecuteContext
-	cmd.SetArgs(slices.Insert(slices.Clone(args), 2, "--"+providers.CheckFlag))
+	after := 1
+	if len(args) > 0 && (args[0] == "import" || args[0] == "discover") {
+		after = 2
+	}
+	cmd.SetArgs(slices.Insert(slices.Clone(args), min(after, len(args)), "--"+providers.CheckFlag))
 	// Nothing to print: the MCP server's standard output is the protocol's.
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)

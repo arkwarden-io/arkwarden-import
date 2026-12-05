@@ -1,6 +1,6 @@
 # AWS
 
-`arkwarden-import import aws` and `arkwarden-import discover aws` list the resources of one or more AWS accounts, region by region, and generate configuration for the `hashicorp/aws` provider. The [services reference](reference/services.md#aws) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import aws` and `arkwarden-import discover aws` list the resources of one or more AWS accounts, region by region, and generate configuration for the `hashicorp/aws` provider. The [services reference](reference/services.md#aws) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 arkwarden-import discover aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2,eu-west-1
@@ -50,7 +50,7 @@ The end-to-end tests run against emulators and the commercial partition. The par
 `--accounts` imports the accounts it names, and `--organization` every active account of the organization the credentials belong to. Listing the organization's accounts needs `organizations:ListAccounts`, which the management account and a delegated administrator have. In each account, ArkWarden Import assumes the role `--assume-role` names, where `{account}` stands for the account ID. It defaults to `arn:aws:iam::{account}:role/arkwarden-import-readonly`, the role the permissions configuration creates:
 
 ```sh
-arkwarden-import import aws --organization --services=vpc,subnet,sg --regions=eu-west-2 --all \
+arkwarden-import aws --organization --services=vpc,subnet,sg --regions=eu-west-2 --all \
   --assume-role 'arn:aws:iam::{account}:role/arkwarden-import-readonly' --parallel 4
 ```
 
@@ -99,7 +99,7 @@ Auto Scaling, and the controllers that run in an EKS (or any Kubernetes) cluster
 
 ```sh
 arkwarden-import discover aws --profile prod --cfn-stack app
-arkwarden-import import aws --profile prod --cfn-stack app --cfn-stack arn:aws:cloudformation:eu-west-2:123456789012:stack/old/1a2b3c4d
+arkwarden-import aws --profile prod --cfn-stack app --cfn-stack arn:aws:cloudformation:eu-west-2:123456789012:stack/old/1a2b3c4d
 ```
 
 Before anything is listed, ArkWarden Import reads each stack, changing nothing: `cloudformation:DescribeStacks` once for each stack named and each stack nested in one, for its status, then `ListStackResources` and `GetTemplate` (the template after its transforms, the `Processed` stage) once for each stack, nested ones included, which `ReadOnlyAccess` grants. It imports in the stacks' regions, with the global services, such as IAM, in their own call as `--regions` would, and without `--services` lists only the services of the stacks' resource types. It doesn't scan the region's other stacks, as the default selection does. Stack resources are matched with what is listed by their physical IDs and types, as for [what the default selection leaves out](#what-the-default-selection-leaves-out), from the listed data alone: a resource that shares its ID with another, such as a bucket policy, which has its bucket's, goes to the stack's resource of its type whose properties name the other, though its physical ID differs. Everything else listed is excluded, as outside the import's scope, and no selection file rule brings it back. The log says, for each stack, how many resources it has, which can't be imported and which aren't retained.
@@ -233,14 +233,14 @@ Tags come from the Resource Groups Tagging API of each region listed, and of `us
 `--id` applies to every service, by the type without `aws_`:
 
 ```sh
-arkwarden-import import aws --services=vpc,subnet --regions=eu-west-2 --all --id=vpc=vpc-0a1b2c3d
-arkwarden-import import aws --services=s3 --regions=eu-west-2 --all --id=s3_bucket=my-logs,my-assets
+arkwarden-import aws --services=vpc,subnet --regions=eu-west-2 --all --id=vpc=vpc-0a1b2c3d
+arkwarden-import aws --services=s3 --regions=eu-west-2 --all --id=s3_bucket=my-logs,my-assets
 ```
 
 `--tag` works for three services: EC2 instances (`ec2_instance`), EBS volumes (`ebs`) and API Gateway REST APIs (`api_gateway`). The first two pass it to the EC2 API; the third checks each REST API's tags. It applies to all three:
 
 ```sh
-arkwarden-import import aws --services=ec2_instance,ebs --regions=eu-west-2 --all \
+arkwarden-import aws --services=ec2_instance,ebs --regions=eu-west-2 --all \
   --tag Environment=prod
 ```
 

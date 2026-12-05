@@ -47,7 +47,7 @@ arkwarden-import pick --selection selection.yaml
 `import`, with the same flags and the selection, writes one root per account and region:
 
 ```sh
-arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
+arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 ```
 
 For each root, ArkWarden Import writes an `import` block per resource and has Terraform generate their configuration. It then tidies the configuration: references instead of IDs, shared tags as a local, clusters of resources as calls of curated modules. It keeps a change only if a new plan shows no extra changes. Last, it runs the verification gate: format, validate, a plan with no changes, the output standard, scanners, secrets and determinism. `infrastructure/_reports/report.md` summarises the run, and each root's `README.md` says what is left to do.
@@ -71,7 +71,7 @@ When new resources appear, run `discover` again, which marks them `new`, review 
 
 ```sh
 arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2
-arkwarden-import import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
+arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml \
   --incremental --managed-state=infrastructure
 ```
 

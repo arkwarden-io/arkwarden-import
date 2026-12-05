@@ -1,6 +1,6 @@
 # Google Cloud
 
-`arkwarden-import import google` and `arkwarden-import discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import google` and `arkwarden-import discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 gcloud auth application-default login
@@ -30,7 +30,7 @@ Every import names its projects; there is no default:
 Listing an organization's or a folder's projects needs `resourcemanager.projects.list` and `resourcemanager.folders.list`, which `roles/browser` and `roles/viewer` grant. Each project goes into roots of its own, so with several, a custom `--layout` must contain `{account}` (or `{provider}/{service}`, which gets the project and region put in). `--parallel` imports that many projects at once, each with its own Terraform (see [Running in parallel](usage.md#running-in-parallel)), and a project that fails is reported while the run goes on to the next.
 
 ```sh
-arkwarden-import import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
+arkwarden-import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
 ```
 
 ## Regions
@@ -119,8 +119,8 @@ The labels all resources of a root share move to the provider's `default_labels`
 `--id` takes the type without `google_` and the ID the lister records: for what `cloud_asset` lists, the full name, or a bucket's name:
 
 ```sh
-arkwarden-import import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
-arkwarden-import import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
+arkwarden-import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
+arkwarden-import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
   --id=compute_network=projects/my-project/global/networks/shared-vpc
 ```
 
