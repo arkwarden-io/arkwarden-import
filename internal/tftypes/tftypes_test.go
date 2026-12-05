@@ -5,6 +5,7 @@ package tftypes
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"testing"
 )
@@ -105,15 +106,27 @@ func TestIdentityIDInjective(t *testing.T) {
 	}
 }
 
-// No two identities share an ID.
+// No two different identities share an ID: whatever two identities of up to
+// two attributes are, they have the same ID only when they are equal.
 func FuzzIdentityID(f *testing.F) {
-	for _, seed := range [][4]string{{"name", "a", "region", "b"}, {"a=b", "c,d", `e\`, "f"}, {"", "", "x", "="}, {"k", `\,`, "k2", `,\=`}} {
-		f.Add(seed[0], seed[1], seed[2], seed[3])
+	for _, seed := range [][8]string{
+		// Identities that collide without escaping.
+		{"name", "a,region=b", "", "", "name", "a", "region", "b"},
+		{"a=b", "c", "", "", "a", "b=c", "", ""},
+		{"k", `x\`, "j", "y", "k", "x", "j", `\,y`},
+		{"k,j", "v", "", "", "k", "v", "j", "v"},
+		// Equal identities, and equal ones written in another order.
+		{"a", "1", "b", "2", "b", "2", "a", "1"},
+		{"", "", "x", "=", "", "", "x", "="},
+		// Escapes that read as other escapes.
+		{"k", `\,`, "k2", `,\=`, "k", `\\,`, "k2", `\=`},
+	} {
+		f.Add(seed[0], seed[1], seed[2], seed[3], seed[4], seed[5], seed[6], seed[7])
 	}
-	f.Fuzz(func(t *testing.T, k1, v1, k2, v2 string) {
+	f.Fuzz(func(t *testing.T, k1, v1, k2, v2, k3, v3, k4, v4 string) {
 		one := map[string]string{k1: v1, k2: v2}
-		other := map[string]string{k1 + "," + k2: v1 + "=" + v2}
-		if IdentityID(one) == IdentityID(other) {
+		other := map[string]string{k3: v3, k4: v4}
+		if !maps.Equal(one, other) && IdentityID(one) == IdentityID(other) {
 			t.Fatalf("%q and %q both have the ID %q", one, other, IdentityID(one))
 		}
 	})
