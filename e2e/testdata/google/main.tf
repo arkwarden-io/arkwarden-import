@@ -125,3 +125,46 @@ resource "google_kms_crypto_key" "app" {
   key_ring        = google_kms_key_ring.app.id
   rotation_period = "7776000s"
 }
+
+# A Cloud Run service with a public invoker: a call of the cloud-run module.
+# floci-gcp stores what the request sets, as Google Cloud would report the
+# settings the module always sets.
+resource "google_cloud_run_v2_service" "web" {
+  name                = "${local.name}-web"
+  location            = "us-central1"
+  deletion_protection = false
+  ingress             = "INGRESS_TRAFFIC_ALL"
+  launch_stage        = "GA"
+
+  template {
+    service_account       = google_service_account.worker.email
+    execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
+
+    containers {
+      name  = "web"
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+
+      ports {
+        name           = "http1"
+        container_port = 8080
+      }
+
+      resources {
+        cpu_idle          = true
+        startup_cpu_boost = false
+        limits = {
+          cpu    = "1000m"
+          memory = "512Mi"
+        }
+      }
+    }
+  }
+}
+
+resource "google_cloud_run_v2_service_iam_member" "web_public" {
+  project  = google_cloud_run_v2_service.web.project
+  location = google_cloud_run_v2_service.web.location
+  name     = google_cloud_run_v2_service.web.name
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}

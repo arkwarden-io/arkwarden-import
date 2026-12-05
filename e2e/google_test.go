@@ -63,6 +63,9 @@ func TestGoogleRoundTrip(t *testing.T) {
 		adapters.GoogleServiceAccount().Source: {"google_service_account", "google_project_iam_member"},
 		adapters.GoogleProjectIAM().Source:     {"google_project_iam_member"},
 		adapters.GoogleNetwork().Source:        {"google_compute_network", "google_compute_subnetwork", "google_compute_firewall"},
+		// The Cloud Run service in us-central1's root; its public invoker,
+		// which iam lists in global's, stays a resource of that root.
+		adapters.GoogleCloudRun().Source: {"google_cloud_run_v2_service"},
 	})
 	// The grants to people and the group in one call; the service
 	// account's stays with the account.
@@ -230,9 +233,10 @@ func checkGoogleImport(ctx context.Context, t *testing.T, engineName, execPath, 
 		}
 	}
 
-	// Only a root with a call of the network module, which creates the
-	// network through google-beta, requires google-beta.
-	beta := len(moduleResources(coverage, adapters.GoogleNetwork().Source)) > 0
+	// Only a root with a call of the network or the Cloud Run module,
+	// which create their resources through google-beta, requires
+	// google-beta.
+	beta := len(moduleResources(coverage, adapters.GoogleNetwork().Source)) > 0 || len(moduleResources(coverage, adapters.GoogleCloudRun().Source)) > 0
 	imported := map[string]int{}
 	for _, dir := range generatedDirs(t, out) {
 		if !beta && strings.Contains(readFile(t, filepath.Join(dir, "versions.tf")), "google-beta") {
@@ -314,8 +318,10 @@ func assetSearch(t *testing.T, endpoint string, state []*tfjson.StateResource) *
 		case "google_kms_crypto_key":
 			id := v["id"].(string) // projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>
 			res["assetType"], res["name"], res["location"] = "cloudkms.googleapis.com/CryptoKey", "//cloudkms.googleapis.com/"+id, strings.Split(id, "/")[3]
-		case "google_project_iam_member":
-			continue // a binding in the project's IAM policy, not a resource
+		case "google_cloud_run_v2_service":
+			res["assetType"], res["name"], res["location"] = "run.googleapis.com/Service", "//run.googleapis.com/"+v["id"].(string), v["location"]
+		case "google_project_iam_member", "google_cloud_run_v2_service_iam_member":
+			continue // a binding in an IAM policy, not a resource
 		default:
 			t.Fatalf("assetSearch: no asset type for %s", r.Type)
 		}
@@ -324,11 +330,41 @@ func assetSearch(t *testing.T, endpoint string, state []*tfjson.StateResource) *
 	for _, res := range results {
 		res["project"] = "projects/123456789012"
 	}
+	// The policies of the Cloud Run services, from the grants state lists.
+	servicePolicies := []map[string]any{}
+	for _, r := range state {
+		if r.Type != "google_cloud_run_v2_service" {
+			continue
+		}
+		bindings := []map[string]any{}
+		for _, g := range state {
+			// The grant's name is the service's full name in state.
+			if g.Type == "google_cloud_run_v2_service_iam_member" && strings.HasSuffix("/"+g.AttributeValues["name"].(string), "/"+r.AttributeValues["name"].(string)) {
+				bindings = append(bindings, map[string]any{"role": g.AttributeValues["role"], "members": []any{g.AttributeValues["member"]}})
+			}
+		}
+		servicePolicies = append(servicePolicies, map[string]any{
+			"resource":  "//run.googleapis.com/" + r.AttributeValues["id"].(string),
+			"project":   "projects/123456789012",
+			"assetType": "run.googleapis.com/Service",
+			"policy":    map[string]any{"bindings": bindings},
+		})
+	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	stand := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/dns/v1/"+project+"managedZones" {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"managedZones": []}`))
+			return
+		}
+		if r.URL.Path == "/v1/"+project[:len(project)-1]+":searchAllIamPolicies" {
+			q := r.URL.Query()
+			page := map[string]any{"results": []map[string]any{}}
+			if slices.Contains(q["assetTypes"], "run.googleapis.com/Service") {
+				page["results"] = servicePolicies
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(page)
 			return
 		}
 		if !strings.HasSuffix(r.URL.Path, ":searchAllResources") {
@@ -376,6 +412,7 @@ func isolateGoogleConfig(t *testing.T, endpoint string) {
 		"GOOGLE_SERVICE_USAGE_CUSTOM_ENDPOINT":    endpoint + "/v1/",
 		"GOOGLE_IAM_BETA_CUSTOM_ENDPOINT":         endpoint + "/v1/", // service accounts
 		"GOOGLE_KMS_CUSTOM_ENDPOINT":              endpoint + "/v1/",
+		"GOOGLE_CLOUD_RUN_V2_CUSTOM_ENDPOINT":     endpoint + "/v2/",
 	} {
 		t.Setenv(k, v)
 	}
