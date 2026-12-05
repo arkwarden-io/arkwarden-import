@@ -37,7 +37,8 @@ locals {
   # on fine-grained Cloud Storage buckets and objects): log entries, read
   # directly, through a log view or copied out of their bucket, table,
   # model, row and entity data, objects, downloads, function source, traces,
-  # health records and API key strings. Reading through a log view takes
+  # health records, API key strings and the console output, screenshot and
+  # guest attributes of VM instances. Reading through a log view takes
   # views.access, which view-level grants give, so it is denied as well.
   # arkwarden-import lists through Cloud Asset Inventory and the services'
   # configuration APIs, and the generated roots import no data, so none of

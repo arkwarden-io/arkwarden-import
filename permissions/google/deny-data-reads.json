@@ -25,5 +25,8 @@
   "healthcare.googleapis.com/dicomStores.dicomWebRead",
   "healthcare.googleapis.com/hl7V2Messages.get",
   "healthcare.googleapis.com/hl7V2Messages.list",
-  "apikeys.googleapis.com/keys.getKeyString"
+  "apikeys.googleapis.com/keys.getKeyString",
+  "compute.googleapis.com/instances.getSerialPortOutput",
+  "compute.googleapis.com/instances.getScreenshot",
+  "compute.googleapis.com/instances.getGuestAttributes"
 ]
