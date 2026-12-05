@@ -113,6 +113,9 @@ func TestSandboxCleanupTrustOnGoogleNamesTheRefAndTheWorkflow(t *testing.T) {
 	// The cleanup environment's name must only appear inside the group that
 	// also names the ref and the workflow.
 	start := strings.Index(condition, "'sandbox-cleanup'")
+	if start < 0 {
+		t.Fatalf("the attribute condition does not name the cleanup environment:\n%s", condition)
+	}
 	group := condition[start:]
 	if !strings.Contains(group, "assertion.ref ==") || !strings.Contains(group, "assertion.job_workflow_ref ==") {
 		t.Errorf("the ref and the workflow must be required together with the cleanup environment:\n%s", condition)

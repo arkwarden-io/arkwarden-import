@@ -142,7 +142,7 @@ func runCLA(t *testing.T, s claScenario) claCalls {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(node, harnessPath, scriptPath, string(input))
+	cmd := exec.CommandContext(t.Context(), node, harnessPath, scriptPath, string(input))
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {

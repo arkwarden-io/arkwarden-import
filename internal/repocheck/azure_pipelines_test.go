@@ -65,7 +65,7 @@ func TestAzurePipelinesVerifiesAndRunsTheDigest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(fakeDocker), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("bash", "-c", verifyStep(t))
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", verifyStep(t))
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
@@ -109,7 +109,7 @@ func TestAzurePipelinesStopsWithoutADigest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(noDigest), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("bash", "-c", verifyStep(t))
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", verifyStep(t))
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
