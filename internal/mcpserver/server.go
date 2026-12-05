@@ -31,6 +31,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
@@ -248,4 +249,20 @@ func sameDir(a, b string) bool {
 		return strings.EqualFold(a, b)
 	}
 	return a == b
+}
+
+// recordRun leaves a note beside the report of the run that ran in out,
+// which the user confirmed, so that an export of it says the MCP server
+// started it, for which client, and that the user confirmed it (see
+// export.RecordMCP). The note is for the export only: a run without it
+// is described as one started on the command line, so a failure to write
+// it doesn't fail the run.
+func (t *tools) recordRun(req *mcp.CallToolRequest, command, out string) {
+	client := ""
+	if req.Session != nil {
+		if params := req.Session.InitializeParams(); params != nil && params.ClientInfo != nil {
+			client = params.ClientInfo.Name
+		}
+	}
+	_ = export.RecordMCP(out, command, client)
 }

@@ -111,6 +111,9 @@ type resource struct {
 	Region      string            `json:"region,omitempty"`
 	Tags        map[string]string `json:"tags,omitempty"`
 	Owner       string            `json:"owner,omitempty"`
+	// Findings counts what the gate's scanners found about the resource;
+	// absent when nothing was.
+	Findings *resourceFindings `json:"findings,omitempty"`
 }
 
 type redaction struct {
@@ -165,18 +168,19 @@ var commandDocuments = map[string][]string{
 const requestIDPattern = `^[A-Za-z0-9._:-]{1,128}$`
 
 type runDoc struct {
-	Schema       string    `json:"schema"`
-	RunID        string    `json:"run_id"`
-	RequestID    string    `json:"request_id,omitempty"`
-	Command      string    `json:"command"`
-	ExitCode     int       `json:"exit_code"`
-	Outcome      string    `json:"outcome"`
-	StartedAt    string    `json:"started_at,omitempty"`
-	FinishedAt   string    `json:"finished_at,omitempty"`
-	Tool         component `json:"tool"`
-	Engine       component `json:"engine"`
-	Coverage     counts    `json:"coverage"`
-	FailureCodes []string  `json:"failure_codes,omitempty"`
+	Schema       string       `json:"schema"`
+	RunID        string       `json:"run_id"`
+	RequestID    string       `json:"request_id,omitempty"`
+	Command      string       `json:"command"`
+	ExitCode     int          `json:"exit_code"`
+	Outcome      string       `json:"outcome"`
+	StartedAt    string       `json:"started_at,omitempty"`
+	FinishedAt   string       `json:"finished_at,omitempty"`
+	Tool         component    `json:"tool"`
+	Engine       component    `json:"engine"`
+	Coverage     counts       `json:"coverage"`
+	FailureCodes []string     `json:"failure_codes,omitempty"`
+	Attribution  *attribution `json:"attribution,omitempty"`
 }
 
 // driftRunDoc is the run document of a run that records neither an exit
@@ -184,14 +188,15 @@ type runDoc struct {
 // what an import covers: a drift run (drift.json), and the runs of discover
 // and verify.
 type driftRunDoc struct {
-	Schema       string   `json:"schema"`
-	RunID        string   `json:"run_id"`
-	RequestID    string   `json:"request_id,omitempty"`
-	Command      string   `json:"command"`
-	Outcome      string   `json:"outcome"`
-	StartedAt    string   `json:"started_at,omitempty"`
-	FinishedAt   string   `json:"finished_at,omitempty"`
-	FailureCodes []string `json:"failure_codes,omitempty"`
+	Schema       string       `json:"schema"`
+	RunID        string       `json:"run_id"`
+	RequestID    string       `json:"request_id,omitempty"`
+	Command      string       `json:"command"`
+	Outcome      string       `json:"outcome"`
+	StartedAt    string       `json:"started_at,omitempty"`
+	FinishedAt   string       `json:"finished_at,omitempty"`
+	FailureCodes []string     `json:"failure_codes,omitempty"`
+	Attribution  *attribution `json:"attribution,omitempty"`
 }
 
 type gateCheck struct {

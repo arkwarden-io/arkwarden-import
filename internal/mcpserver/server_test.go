@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -1453,5 +1454,27 @@ func TestQueryTypesRefusedWithTofu(t *testing.T) {
 				t.Errorf("asked %v, runs %v, checked %v: want none", asked, runner.runs, runner.checked)
 			}
 		})
+	}
+}
+
+// A run the user confirmed leaves a note for export, so that its run
+// document says the MCP server started it. A client that sent no name, or
+// no session, still leaves one.
+func TestRecordRunLeavesANoteForExport(t *testing.T) {
+	out := t.TempDir()
+	reports := filepath.Join(out, report.Dir)
+	if err := os.MkdirAll(reports, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(reports, "report.json"), []byte(`{"schema_version":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	newTools(&fakeRunner{}, out).recordRun(&mcp.CallToolRequest{}, export.CommandImport, out)
+	note, err := os.ReadFile(filepath.Join(reports, export.AttributionFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(note), `"entry_point": "mcp"`) || !strings.Contains(string(note), `"elicited": true`) {
+		t.Errorf("note: %s", note)
 	}
 }

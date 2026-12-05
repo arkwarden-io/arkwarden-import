@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -173,6 +174,7 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 		}
 		return errorResult(fmt.Sprintf("The import couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
 	}
+	t.recordRun(req, export.CommandImport, in.Out)
 	result := importResult(in.Out, &r, code)
 	return textResult(importText(in.Out, &r, result, code)), result, nil
 }

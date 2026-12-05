@@ -19,6 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -173,6 +174,7 @@ func (t *tools) drift(ctx context.Context, req *mcp.CallToolRequest, in DriftInp
 	if err != nil || failed != nil {
 		return failed, nil, err
 	}
+	t.recordRun(req, export.CommandDrift, in.Out)
 	result := driftResult(d, code, in.Out)
 	return textResult(driftText(result)), result, nil
 }
@@ -385,6 +387,7 @@ func (t *tools) finishDrift(ctx context.Context, req *mcp.CallToolRequest, args 
 	if err != nil || failed != nil {
 		return failed, nil, err
 	}
+	t.recordRun(req, export.CommandDrift, in.Out)
 	result := driftResult(d, code, in.Out)
 	text := driftText(result)
 	if in.WriteDecisions {
