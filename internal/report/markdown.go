@@ -318,26 +318,28 @@ func writeFindings(b *strings.Builder, findings []Finding, limit int) int {
 		if i == limit {
 			return len(findings) - i
 		}
-		root := "`" + f.Root + "`"
+		// The root, ID, address, service and message come from the cloud or a
+		// scanner quoting it.
+		root := mdtext.Code(f.Root)
 		if f.Environment != "" {
-			root += " as " + f.Environment
+			root += " as " + mdtext.Prose(f.Environment)
 		}
 		heading := fmt.Sprintf("- %s, not about one resource:", root)
 		switch {
 		case f.ID != "":
-			about := "`" + f.ID + "`"
+			about := mdtext.Code(f.ID)
 			if f.Service != "" {
-				about += ", " + f.Service
+				about += ", " + mdtext.Prose(f.Service)
 			}
-			heading = fmt.Sprintf("- `%s` in %s (%s):", f.Address, root, about)
+			heading = fmt.Sprintf("- %s in %s (%s):", mdtext.Code(f.Address), root, about)
 		case f.Address != "":
-			heading = fmt.Sprintf("- `%s` in %s:", f.Address, root)
+			heading = fmt.Sprintf("- %s in %s:", mdtext.Code(f.Address), root)
 		}
 		if heading != group {
 			group = heading
 			b.WriteString(heading + "\n")
 		}
-		fmt.Fprintf(b, "  - %s: %s\n", f.Scanner, f.String())
+		fmt.Fprintf(b, "  - %s: %s\n", mdtext.Prose(f.Scanner), mdtext.Prose(f.String()))
 	}
 	return 0
 }
