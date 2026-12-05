@@ -27,6 +27,9 @@ run "data_reads_denied_but_objects" {
       "bigquery.googleapis.com/tables.getData",
       "datastore.googleapis.com/entities.get",
       "apikeys.googleapis.com/keys.getKeyString",
+      "compute.googleapis.com/instances.getSerialPortOutput",
+      "compute.googleapis.com/instances.getScreenshot",
+      "compute.googleapis.com/instances.getGuestAttributes",
     ], google_iam_deny_policy.data_reads[0].rules[0].deny_rule[0].denied_permissions)) == 0
     error_message = "A data read roles/viewer allows isn't denied."
   }
