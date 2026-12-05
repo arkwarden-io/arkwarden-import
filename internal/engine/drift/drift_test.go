@@ -932,6 +932,21 @@ func TestDisplayPathHidesCredentialKeys(t *testing.T) {
 	if got := DisplayPath("tags." + jwt); !strings.HasPrefix(got, "tags."+secret.Redacted) {
 		t.Errorf("DisplayPath of a JWT key = %q", got)
 	}
+	// Nothing of a path after a credential shows, whatever follows it.
+	for _, p := range []string{"tags." + a + "[x]", "tags." + a + "[x].more", "tags." + jwt + ".more.than.one", "tags." + jwt + "[0].y"} {
+		got := DisplayPath(p)
+		if !strings.HasPrefix(got, "tags."+secret.Redacted) || strings.Contains(got, "more") || strings.Contains(got, "[x]") || strings.Contains(got, "eyJ") || strings.Contains(got, "a1B2") || strings.Contains(got, "dBjft") {
+			t.Errorf("DisplayPath(%q) = %q", p, got)
+		}
+	}
+	// A long path is looked through in linear time.
+	long := strings.TrimSuffix(strings.Repeat("seg.", 1000), ".")
+	if got := DisplayPath(long); got != long {
+		t.Error("a long path without a credential changed")
+	}
+	if got := DisplayPath(long + "." + a); strings.Contains(got, a) || !strings.HasPrefix(got, "seg.") {
+		t.Errorf("a long path with a credential: %.60q", got)
+	}
 	if x, y := DisplayPath("tags."+a), DisplayPath("tags."+b); x == y || x != DisplayPath("tags."+a) {
 		t.Errorf("keys not kept apart and stable: %q, %q", x, y)
 	}
