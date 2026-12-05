@@ -4,13 +4,16 @@
 name: CLA
 
 # Enforces the Contributor License Agreement (CLA.md). On every pull request
-# it sets the CLA commit status on the head commit: green when every author
-# of the pull request's commits has signed, red otherwise, with a comment
-# saying who hasn't. A contributor signs once by commenting the exact phrase
-# below on a pull request; the signature is recorded in
-# signatures/version1/cla.json on the cla-signatures branch, so the status
-# stays green on their later pull requests. Comment `recheck` (or the older
-# `recreate-cla`) to set the status again.
+# it sets the CLA commit status on the head commit: green when the pull
+# request's opener and every author of its commits have signed, red
+# otherwise, with a comment saying who hasn't. The opener counts as well as
+# the commit authors because a commit's author is whatever email its maker
+# chose, and so can name a contributor who signed or an exempt bot, whereas
+# the opener is the account GitHub authenticated. A contributor signs once
+# by commenting the exact phrase below on a pull request; the signature is
+# recorded in signatures/version1/cla.json on the cla-signatures branch, so
+# the status stays green on their later pull requests. Comment `recheck`
+# (or the older `recreate-cla`) to set the status again.
 #
 # One-time setup: the cla-signatures branch must exist (the workflow writes to
 # it but doesn't create it) and must not be protected. Create it empty, and
@@ -23,9 +26,10 @@ name: CLA
 # pull_request_target runs with the base repository's token, which writing
 # the signature store and the status on fork pull requests needs. Nothing is
 # checked out, so the pull request's code never runs with the token, and the
-# script below only compares the comment and the commit authors' logins with
-# fixed strings. It replaces contributor-assistant/github-action, which is
-# archived upstream, and reads and writes the same signature file.
+# script below only compares the comment, the opener's login and the
+# commit authors' logins with fixed strings. It replaces
+# contributor-assistant/github-action, which is archived upstream, and
+# reads and writes the same signature file.
 
 on:
   issue_comment:
@@ -105,14 +109,20 @@ jobs:
               return '`' + (clean || 'no name') + '`';
             }
 
-            // The pull request's head commit and the authors of its commits:
-            // GitHub users by login, and authors no GitHub user matches by
-            // the name in the commit.
+            // The pull request's head commit, its opener and the authors of
+            // its commits: GitHub users by login, and authors no GitHub user
+            // matches by the name in the commit. The opener must sign unless
+            // an exempt bot: a commit's author is the email its maker chose,
+            // so naming a signed contributor or an exempt bot there says
+            // nothing about who sent the pull request.
             async function authors() {
               const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
               const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: number, per_page: 100 });
               const users = new Map();
               const unknown = new Set();
+              if (pr.user && !bots.has(pr.user.login)) {
+                users.set(pr.user.login, pr.user.id);
+              }
               for (const c of commits) {
                 if (c.author && c.author.login) {
                   if (!bots.has(c.author.login)) {
@@ -125,13 +135,13 @@ jobs:
               return { head: pr.head.sha, users, unknown };
             }
 
-            // Signs for the commenter when they author a commit of the pull
-            // request and haven't signed yet. Retries when another run wrote
-            // the store in between.
+            // Signs for the commenter when they opened the pull request or
+            // author a commit of it, and haven't signed yet. Retries when
+            // another run wrote the store in between.
             async function sign(users) {
               const login = context.payload.comment.user.login;
               if (!users.has(login)) {
-                core.info(`${login} signed, but authors no commit of #${number}: not recorded`);
+                core.info(`${login} signed, but neither opened #${number} nor authors a commit of it: not recorded`);
                 return;
               }
               for (let attempt = 0; attempt < 5; attempt++) {
