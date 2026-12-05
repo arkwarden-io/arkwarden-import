@@ -13,7 +13,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/hashicorp/terraform-exec/tfexec"
+	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
@@ -90,8 +92,8 @@ func RedactError(err error, forms []string) error {
 }
 
 // TextForms returns values and the forms text quotes them in: escaped as a
-// JSON string (with and without HTML escaping) and as a Go or HCL quoted
-// string, longest first, so that a longer form is replaced before a value
+// JSON string (with and without HTML escaping), as a Go quoted string and
+// as a generated .tf file holds them, longest first, so that a longer form is replaced before a value
 // it holds.
 func TextForms(values []string) []string {
 	seen := map[string]bool{}
@@ -118,6 +120,12 @@ func TextForms(values []string) []string {
 		add(q[1 : len(q)-1])
 		q = strconv.QuoteToASCII(v)
 		add(q[1 : len(q)-1])
+		// How Terraform and hclwrite write it into a .tf file: quoted, with
+		// a template sequence doubled.
+		hq := string(hclwrite.TokensForValue(cty.StringVal(v)).Bytes())
+		add(hq[1 : len(hq)-1])
+		// And in a heredoc, which doubles the sequences only.
+		add(strings.NewReplacer("${", "$${", "%{", "%%{").Replace(v))
 	}
 	sort.SliceStable(forms, func(i, j int) bool { return len(forms[i]) > len(forms[j]) })
 	return forms
