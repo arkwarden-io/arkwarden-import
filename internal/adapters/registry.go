@@ -30,7 +30,7 @@ type Registry struct {
 // copies them into each registry it returns.
 var builtin = map[string][]Adapter{
 	"aws":    {awsS3Bucket, awsIAMRole, awsVPC},
-	"azure":  {azureUserAssignedIdentity, azureRedisCache},
+	"azure":  {azureUserAssignedIdentity, azureRedisCache, azureServiceBusNamespace},
 	"google": {googleNetwork, googleStorageBucket, googleServiceAccount, googleProjectIAM, googleKMS},
 }
 
@@ -119,6 +119,10 @@ func AzureUserAssignedIdentity() Adapter { return azureUserAssignedIdentity.clon
 // AzureRedisCache returns a copy of the adapter of
 // Azure/avm-res-cache-redis/azurerm.
 func AzureRedisCache() Adapter { return azureRedisCache.clone() }
+
+// AzureServiceBusNamespace returns a copy of the adapter of
+// Azure/avm-res-servicebus-namespace/azurerm.
+func AzureServiceBusNamespace() Adapter { return azureServiceBusNamespace.clone() }
 
 // GoogleNetwork returns a copy of the adapter of
 // terraform-google-modules/network/google.
