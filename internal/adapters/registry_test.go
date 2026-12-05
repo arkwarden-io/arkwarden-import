@@ -106,8 +106,7 @@ func TestRegistriesAreIndependent(t *testing.T) {
 	}
 }
 
-// What a caller hands Add or Replace is copied, and so is what a registry
-// is cloned from.
+// What a caller hands Add or Replace is copied.
 func TestRegistryCopiesWhatItIsGiven(t *testing.T) {
 	t.Parallel()
 	own := Adapter{Source: "example.com/own/module", Members: []string{"a"}}
@@ -117,13 +116,8 @@ func TestRegistryCopiesWhatItIsGiven(t *testing.T) {
 	if got := r.For("own")[0].Members[0]; got != "a" {
 		t.Errorf("changing the adapter after Add changed the registry's: %q", got)
 	}
-	c := r.Clone()
-	c.Replace("own")
-	if len(r.For("own")) != 1 {
-		t.Error("changing a clone changed the registry")
-	}
 	var none *Registry
-	if none.For("aws") != nil || none.Providers() != nil || len(none.Clone().Providers()) != 0 {
+	if none.For("aws") != nil || none.Providers() != nil {
 		t.Error("a nil registry has adapters")
 	}
 	if len(NewRegistry().Providers()) != 0 {

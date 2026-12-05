@@ -51,18 +51,6 @@ func Builtin() *Registry {
 	return r
 }
 
-// Clone returns a registry with copies of r's adapters.
-func (r *Registry) Clone() *Registry {
-	c := NewRegistry()
-	if r == nil {
-		return c
-	}
-	for family, list := range r.byFamily {
-		c.byFamily[family] = cloneAll(list)
-	}
-	return c
-}
-
 // For returns copies of the adapters of a family of curated modules, such
 // as azure (see harvest.Profile.Modules), in the order the engine tries
 // them.

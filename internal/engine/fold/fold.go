@@ -7,7 +7,7 @@
 // references and import blocks rewritten to the new addresses. It reads and
 // writes configuration files only: it knows no provider and runs no
 // Terraform, so the engine and anything else that has a directory of .tf
-// files can call it (see Files and Dir).
+// files can call it (see Files).
 //
 // A group is folded only where that is clearly safe: three or more
 // resources of one type, in one file, whose arguments and nested blocks are
@@ -19,7 +19,6 @@ package fold
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -152,31 +151,6 @@ func (r *Result) Write(dir string) error {
 		}
 	}
 	return nil
-}
-
-// Dir folds the .tf files of dir, and returns what changed without writing
-// it (see Result.Write).
-func Dir(dir string, opts Options) (*Result, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.tf"))
-	if err != nil {
-		return nil, err
-	}
-	files := map[string][]byte{}
-	for _, path := range paths {
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, err
-		}
-		if info.IsDir() {
-			continue
-		}
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		files[filepath.Base(path)] = content
-	}
-	return Files(files, opts)
 }
 
 // parsed is a configuration file read.

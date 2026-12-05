@@ -635,7 +635,7 @@ func TestUntrustedTerraform(t *testing.T) {
 // once the output directory is locked.
 func TestDriftChecksTheRootsDigest(t *testing.T) {
 	out := driftOutput(t, "aws/1/eu-west-2")
-	digest, err := driftpolicy.RootsDigest(out)
+	digest, err := driftpolicy.ReadRoots(out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -683,7 +683,7 @@ func TestDriftRunsTheConfirmedRoots(t *testing.T) {
 	if err := os.WriteFile(state, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	digest, err := driftpolicy.RootsDigest(out)
+	digest, err := driftpolicy.ReadRoots(out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

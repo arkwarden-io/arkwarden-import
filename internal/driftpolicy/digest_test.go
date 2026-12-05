@@ -36,7 +36,7 @@ func TestRootsDigest(t *testing.T) {
 	writeFiles(t, out, map[string]string{"aws/1/eu-west-2/providers.tf": "provider \"aws\" {}\n"})
 	digest := func() string {
 		t.Helper()
-		d, err := driftpolicy.RootsDigest(out)
+		d, err := driftpolicy.ReadRoots(out, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +60,7 @@ func TestRootsDigest(t *testing.T) {
 			before = after
 		}
 	}
-	if d, err := driftpolicy.RootsDigest(filepath.Join(out, "missing")); err != nil || d == "" {
+	if d, err := driftpolicy.ReadRoots(filepath.Join(out, "missing"), nil); err != nil || d == "" {
 		t.Errorf("no output directory: %q, %v", d, err)
 	}
 }
@@ -106,7 +106,7 @@ func TestRootsDigestFailsClosed(t *testing.T) {
 				t.Skipf("no symbolic links here: %v", err)
 			}
 
-			d, err := driftpolicy.RootsDigest(out)
+			d, err := driftpolicy.ReadRoots(out, nil)
 
 			switch {
 			case tc.want == "" && (err != nil || d == ""):
@@ -130,7 +130,7 @@ func TestRootsDigestOfAnUnreadableFile(t *testing.T) {
 	if _, err := os.ReadFile(path); err == nil {
 		t.Skip("the file can be read all the same, as by root")
 	}
-	if d, err := driftpolicy.RootsDigest(out); err == nil {
+	if d, err := driftpolicy.ReadRoots(out, nil); err == nil {
 		t.Errorf("got %q, want an error", d)
 	}
 }
@@ -142,7 +142,7 @@ func TestReadRootsDigestsWhatItHands(t *testing.T) {
 	out := t.TempDir()
 	files := map[string]string{"aws/providers.tf": "provider \"aws\" {}\n", "aws/vars/prod/terraform.tfvars": "x = 1\n"}
 	writeFiles(t, out, files)
-	want, err := driftpolicy.RootsDigest(out)
+	want, err := driftpolicy.ReadRoots(out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

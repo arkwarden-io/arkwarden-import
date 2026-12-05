@@ -102,7 +102,7 @@ type DriftOptions struct {
 	// compiled providers' (see untrustedTerraform). Without any, none
 	// installs.
 	ProviderSources []string
-	// RootsDigest, if set, is the driftpolicy.RootsDigest of Out the
+	// RootsDigest, if set, is the driftpolicy.ReadRoots digest of Out the
 	// roots must still have once the output directory is locked, before
 	// Terraform runs: the MCP server's, for the roots the user confirmed.
 	// Terraform then runs on a copy of the bytes the digest covers, never

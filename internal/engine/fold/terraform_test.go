@@ -61,7 +61,7 @@ output "api" {
 	terraform(t, dir, "init")
 	terraform(t, dir, "apply", "-auto-approve")
 
-	r, err := Dir(dir, Options{})
+	r, err := Files(readDir(t, dir), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
