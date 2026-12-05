@@ -1,0 +1,62 @@
+-- imports.tf --
+import {
+  to = aws_iam_policy.read
+  id = "read"
+}
+
+
+
+
+-- generated.tf --
+resource "aws_iam_policy" "read" {
+  policy = module.logs.arn
+}
+
+
+
+
+
+module "logs" {
+  source = "../../../modules/s3_bucket_HASH"
+  bucket = "logs"
+  tags   = local.tags
+  import_ids = {
+    this       = "logs"
+    versioning = "logs"
+  }
+}
+
+module "state" {
+  source = "../../../modules/s3_bucket_HASH"
+  bucket = "state"
+  tags   = local.tags
+  import_ids = {
+    this       = "state"
+    versioning = "state"
+  }
+}
+-- module/imports.tf --
+import {
+  to = aws_s3_bucket.this
+  id = var.import_ids["this"]
+}
+
+import {
+  to = aws_s3_bucket_versioning.versioning
+  id = var.import_ids["versioning"]
+}
+-- module/variables.tf --
+variable "bucket" {
+  description = "The bucket of the module's aws_s3_bucket."
+  type        = string
+}
+
+variable "tags" {
+  description = "The tags of the module's aws_s3_bucket."
+  type        = map(string)
+}
+
+variable "import_ids" {
+  description = "The import IDs of the module's resources, by their names in the module, which imports.tf imports them by on the first apply; delete it, and this variable, once they are in state."
+  type        = map(string)
+}

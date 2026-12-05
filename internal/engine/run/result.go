@@ -223,4 +223,7 @@ type ModuleCall struct {
 	Resources []string
 	// Declined, if set, is why the resources stayed where they were.
 	Declined string
+	// ImportIDs is set if the call passes import_ids, the IDs its module
+	// imports its resources by (see Options.ModuleImports).
+	ImportIDs bool `json:",omitempty"`
 }

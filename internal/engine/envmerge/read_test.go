@@ -112,3 +112,17 @@ func TestReplaceLocalsJoinsTemplateText(t *testing.T) {
 		}
 	}
 }
+
+// A root whose module calls pass the IDs their modules import by isn't
+// merged: a merged root's imports are its imports.tfvars', by address.
+func TestReadEnvRootDeclinesModuleImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "generated.tf"), []byte("module \"logs\" {\n  source     = \"../../modules/bucket\"\n  import_ids = { this = \"logs\" }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, reason, err := readEnvRoot(MergeRoot{Env: "dev", Dir: dir, Provider: rootfile.Provider{Name: "aws"}}, t.TempDir())
+	if err != nil || !strings.Contains(reason, "passes import_ids") {
+		t.Errorf("readEnvRoot: reason %q, err %v", reason, err)
+	}
+}

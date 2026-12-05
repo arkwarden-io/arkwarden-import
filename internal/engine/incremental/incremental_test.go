@@ -656,3 +656,34 @@ func TestAppliedTagsNeedTheLocal(t *testing.T) {
 		t.Error("tags applied without a local")
 	}
 }
+
+// What the root's local modules import for it is existing too, with no
+// address of a resource block, as a module's resources have none.
+func TestExistingCountsModuleImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	module := filepath.Join(dir, "modules", "bucket")
+	if err := os.MkdirAll(module, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		filepath.Join(module, "imports.tf"): "import {\n  to = aws_s3_bucket.this\n  id = var.import_ids[\"this\"]\n}\n",
+		filepath.Join(dir, "generated.tf"):  "module \"logs\" {\n  source     = \"./modules/bucket\"\n  import_ids = { this = \"logs\" }\n}\n",
+		filepath.Join(dir, "imports.tf"):    "import {\n  to = aws_vpc.main\n  id = \"vpc-0abc\"\n}\n",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Existing(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[run.External]string{
+		{Type: "aws_s3_bucket", ID: "logs"}: "",
+		{Type: "aws_vpc", ID: "vpc-0abc"}:   "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

@@ -103,6 +103,9 @@ func readmeFile(result *Result) []byte {
 	} else {
 		fmt.Fprintf(&b, "%d. Delete `%s`: the import blocks have done their job.\n", step+2, rootfile.ImportsFileName)
 	}
+	if calls := importingCalls(result); len(calls) > 0 {
+		b.WriteString(moduleImportsStep(step+3, calls))
+	}
 
 	if len(result.Rejected) > 0 {
 		fmt.Fprintf(&b, "\n## Left out\n\nTerraform couldn't import these resources, or generate valid configuration for them. `%s` has their blocks and errors: fix them and move the import blocks into `%s` and the resources into the configuration, or leave the resources out.\n\n", rootfile.RejectedFileName, rootfile.ImportsFileName)
@@ -178,6 +181,30 @@ func modulesSection(calls []ModuleCall) string {
 		for _, c := range declined {
 			fmt.Fprintf(&b, "- %s (`%s` %s): %s\n", codeList(c.Resources), c.Source, c.Version, c.Declined)
 		}
+	}
+	return b.String()
+}
+
+// importingCalls returns the module calls that pass import_ids.
+func importingCalls(result *Result) []ModuleCall {
+	var calls []ModuleCall
+	for _, m := range result.Modules {
+		if m.ImportIDs && m.Declined == "" {
+			calls = append(calls, m)
+		}
+	}
+	return calls
+}
+
+// moduleImportsStep is the README step that deletes what the modules that
+// import their own resources have of their imports: each call's import_ids,
+// and in each module its imports.tf and import_ids variable, once every
+// root that calls the module has recorded its resources.
+func moduleImportsStep(n int, calls []ModuleCall) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d. Delete the imports of the modules that import their own resources, which have done their job too: the `%s` argument of each call below, and in each module it calls, `%s` and the `%s` variable (a module that other roots call too, once they are applied as well):\n\n", n, hclfile.ImportIDsVariable, rootfile.ImportsFileName, hclfile.ImportIDsVariable)
+	for _, c := range calls {
+		fmt.Fprintf(&b, "   - `module.%s`, from `%s`\n", c.Name, c.Source)
 	}
 	return b.String()
 }

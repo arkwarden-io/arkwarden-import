@@ -317,6 +317,10 @@ type toolchain struct {
 	// moduleOptions).
 	adapters   []adapters.Adapter
 	modulesDir string
+	// moduleImports is whether generated local modules import their own
+	// resources (see Options.ImportsInModules): the flag, and an engine
+	// that can.
+	moduleImports bool
 	// newer are the modules called below their newest release, and unused
 	// those not called, as they accept only an older major release of the
 	// provider, for the report.
@@ -365,6 +369,15 @@ func (r *Run) toolchain(ctx context.Context, provider harvest.Provider, c *callC
 		t.unused = append(t.unused, report.UnusedModule{Source: m.module, Version: m.version, Accepts: m.constraint.String()})
 	}
 	t.adapters, t.modulesDir = moduleOptions(mode, options.Out, withoutModules(resolved, t.root.refused))
+	if options.ImportsInModules && t.modulesDir != "" {
+		reason, err := t.binary.ModuleImportsUnsupported(ctx, t.execPath)
+		if err != nil {
+			return nil, err
+		}
+		if t.moduleImports = reason == ""; !t.moduleImports {
+			logging.Warnf("--imports-in-modules ignored, the roots keep their import blocks: %s", reason)
+		}
+	}
 	return t, nil
 }
 
@@ -413,7 +426,7 @@ func (r *Run) callRoot(ctx context.Context, c *callContext, registry, execPath s
 func engineOptions(provider harvest.Provider, c *callContext, l *callListing, t *toolchain) engine.Options {
 	opts := catalogueEngineOptions(c.cat, t.root.version)
 	opts.Config, opts.Scanners, opts.SplitFiles, opts.TidyLabels = t.root.files, gate.DefaultScanners(c.options.Policies), true, true
-	opts.Adapters, opts.ModulesDir = t.adapters, t.modulesDir
+	opts.Adapters, opts.ModulesDir, opts.ModuleImports = t.adapters, t.modulesDir, t.moduleImports
 	opts.IncludeOwned, opts.CommandTimeout = c.options.IncludeOwned, c.options.EngineTimeout
 	profile := provider.Profile()
 	opts.Traits = engineTraits(profile.Traits)

@@ -114,3 +114,31 @@ func TestDriftSessionWithoutState(t *testing.T) {
 		t.Errorf("staging removed: %v", err)
 	}
 }
+
+// A module that imports its own resources has them not applied until
+// they are in state, as a root's import blocks do.
+func TestNotAppliedCountsModuleImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	module := filepath.Join(dir, "modules", "bucket")
+	if err := os.MkdirAll(module, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		filepath.Join(module, "imports.tf"): "import {\n  to = aws_s3_bucket.this\n  id = var.import_ids[\"this\"]\n}\n",
+		filepath.Join(dir, "main.tf"):       "module \"logs\" {\n  source     = \"./modules/bucket\"\n  import_ids = { this = \"logs\" }\n}\n\nmodule \"state\" {\n  source     = \"./modules/bucket\"\n  import_ids = { this = \"state\" }\n}\n",
+		filepath.Join(dir, "imports.tf"):    "import {\n  to = aws_sqs_queue.jobs\n  id = \"jobs\"\n}\n",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := hclfile.ConfigFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := notApplied(dir, files, map[string]bool{"module.logs.aws_s3_bucket.this": true})
+	if want := []string{"aws_sqs_queue.jobs", "module.state.aws_s3_bucket.this"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("not applied %v, want %v", got, want)
+	}
+}
