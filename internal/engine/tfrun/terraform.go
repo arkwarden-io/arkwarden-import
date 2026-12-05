@@ -461,6 +461,12 @@ func (t *timedDriftTerraform) StatePull(ctx context.Context, opts ...tfexec.Stat
 	return state, err
 }
 
+func (t *timedDriftTerraform) WorkspaceSelect(ctx context.Context, workspace string, opts ...tfexec.WorkspaceSelectOption) error {
+	return t.bounded(ctx, func(ctx context.Context) error {
+		return t.drift.WorkspaceSelect(ctx, workspace, opts...)
+	})
+}
+
 func (t *timedDriftTerraform) Apply(ctx context.Context, opts ...tfexec.ApplyOption) error {
 	return t.bounded(ctx, func(ctx context.Context) error {
 		return t.drift.Apply(ctx, opts...)

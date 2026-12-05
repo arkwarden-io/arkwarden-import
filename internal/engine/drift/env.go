@@ -24,8 +24,11 @@ import (
 // is initialised with env's settings (see hclfile.BackendConfigFile); a root
 // without a backend keeps each environment's state in the workspace named
 // after it (see tfrun.WorkspaceStateFile), which is read as it is: "" where env
-// has none yet.
-func pullDriftState(ctx context.Context, tf tfrun.DriftTerraform, dir, backend, env string) (string, error) {
+// has none yet. A non-empty workspace is selected once initialised, for a
+// cloud block or remote backend that names its workspaces by tags or
+// prefix. Terraform finds the credentials of an HCP Terraform host itself,
+// in TF_TOKEN_<host> or its credentials file, which drift never reads.
+func pullDriftState(ctx context.Context, tf tfrun.DriftTerraform, dir, backend, env, workspace string) (string, error) {
 	if env != "" && backend == "local" {
 		content, err := os.ReadFile(tfrun.WorkspaceStateFile(dir, env))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -43,6 +46,11 @@ func pullDriftState(ctx context.Context, tf tfrun.DriftTerraform, dir, backend, 
 	}
 	if err := tfrun.Init(ctx, tf, opts...); err != nil {
 		return "", fmt.Errorf("terraform init: %w", err)
+	}
+	if workspace != "" {
+		if err := tf.WorkspaceSelect(ctx, workspace); err != nil {
+			return "", fmt.Errorf("terraform workspace select %s: %w", workspace, err)
+		}
 	}
 	state, err := tf.StatePull(ctx)
 	if err != nil {
@@ -103,4 +111,13 @@ func notImported(ids map[string]string, inState map[string]bool) []string {
 	}
 	sort.Strings(addresses)
 	return addresses
+}
+
+// backendDescription names a backend for an error: HCP Terraform's cloud
+// block, or a backend by its type.
+func backendDescription(backend string) string {
+	if backend == backendCloud {
+		return "cloud block"
+	}
+	return backend + " backend"
 }

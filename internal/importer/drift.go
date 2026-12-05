@@ -131,7 +131,7 @@ type driftCheck func(ctx context.Context, dir, staging string, opts drift.Option
 // options.Rules accept, once the plan of the edited code says it takes
 // them. With WriteDecisions, it writes the decisions file, which it
 // changes only after every root is checked. A root it can't check,
-// such as one with a remote backend, is reported and makes it exit with
+// such as one with a backend drift doesn't read, is reported and makes it exit with
 // report.ExitCouldNotRun; with DetailedExitCode, an accepted change the
 // plan rejected makes it exit with report.ExitDriftRejected, and drift
 // left makes it exit with report.ExitDrift.
@@ -641,6 +641,7 @@ func checkDriftRoot(ctx context.Context, options DriftOptions, decider driftpoli
 	opts := drift.Options{
 		StateOnly: engineOpts.StateOnly, Rules: engine.DriftRules(engineOpts), Adapters: own,
 		CommandTimeout: options.EngineTimeout, Environment: env, Backends: options.Backends, OutDir: options.Out,
+		Workspace: os.Getenv("TF_WORKSPACE"),
 	}
 	if target.lock != nil {
 		opts.WithRootLock = target.withRootLock

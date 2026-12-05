@@ -33,6 +33,9 @@ type driftSession struct {
 	// its backend (see rootBackend).
 	files   []*hclfile.File
 	backend string
+	// workspace is the workspace to select after the init, for a cloud
+	// block or remote backend that names its workspaces by tags or prefix.
+	workspace string
 	// imports are env's import IDs, by address (see hclfile.MergedImportIDs).
 	imports map[string]string
 	// staged says the copy was made, to remove.
@@ -53,7 +56,8 @@ type driftSession struct {
 
 // openDriftSession reads the root in dir to check it as opts say, or
 // fails with an UnsupportedBackendError for a backend Check doesn't read
-// state from.
+// state from, or without the workspace a root needs selected (see
+// selectsWorkspace).
 func openDriftSession(dir, staging string, opts Options) (*driftSession, error) {
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
@@ -64,6 +68,12 @@ func openDriftSession(dir, staging string, opts Options) (*driftSession, error) 
 		return nil, err
 	}
 	s := &driftSession{dir: dir, staging: staging, env: opts.Environment, opts: opts, files: files, backend: backend}
+	if selectsWorkspace(files) {
+		if opts.Workspace == "" {
+			return nil, fmt.Errorf("the %s names its workspaces by tags or a prefix, so drift can't tell which one to read: set TF_WORKSPACE to its name, or name one in the block with workspaces { name = ... }", backendDescription(backend))
+		}
+		s.workspace = opts.Workspace
+	}
 	if s.env != "" {
 		if s.imports, err = hclfile.MergedImportIDs(dir, s.env); err != nil {
 			return nil, err
@@ -93,7 +103,7 @@ func (s *driftSession) stage(ctx context.Context, tf tfrun.DriftTerraform) (bool
 
 // pullAndStage is stage, with the root's lock held.
 func (s *driftSession) pullAndStage(ctx context.Context, tf tfrun.DriftTerraform) (bool, error) {
-	state, err := pullDriftState(ctx, tf, s.dir, s.backend, s.env)
+	state, err := pullDriftState(ctx, tf, s.dir, s.backend, s.env, s.workspace)
 	if err != nil || !stateHasResources(state) {
 		return false, err
 	}
