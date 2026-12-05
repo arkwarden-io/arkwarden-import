@@ -6,18 +6,18 @@ This page says how long an import takes on a large estate, how much memory it ne
 
 | | |
 |---|---|
-| Machine | Linux on arm64, 8 CPUs, 15 GiB of RAM, with the emulator, Terraform and Arkwarden Import all on it |
-| Software | Arkwarden Import built from commit `db70229`; Terraform 1.16.6; `hashicorp/aws` 6.73.0, the release Arkwarden Import pins; [Floci](https://github.com/floci-io/floci) 2.5.0 in Docker |
+| Machine | Linux on arm64, 8 CPUs, 15 GiB of RAM, with the emulator, Terraform and ArkWarden Import all on it |
+| Software | ArkWarden Import built from commit `db70229`; Terraform 1.16.6; `hashicorp/aws` 6.73.0, the release ArkWarden Import pins; [Floci](https://github.com/floci-io/floci) 2.5.0 in Docker |
 | Options | The defaults, with `--all --allow-partial --regions=us-east-1 --services=vpc,subnet,sg,s3,iam,sqs,sns` |
 | Estate | One account and region, seeded into an empty emulator by [`TestAWSScale`](https://github.com/arkwarden-io/arkwarden-import/blob/main/e2e/scale_aws_test.go), which reaches the emulator at `127-0-0-1.nip.io` so that the S3 buckets import |
 
-Of every 100 resources in the estate's nominal size, 18 are IAM roles, 20 subnets, 15 queues, 15 topics, 14 security groups, 5 S3 buckets and 2 VPCs. At 1,000 that is 180 roles, 203 subnets, 150 queues, 150 topics, 142 security groups, 50 buckets and 21 VPCs, which Arkwarden Import lists as 896 resources; it then adds three resources to each bucket (ownership controls, public access block and encryption configuration) and discovers 1,046. The sizes below are the nominal ones, with what Arkwarden Import discovered in brackets.
+Of every 100 resources in the estate's nominal size, 18 are IAM roles, 20 subnets, 15 queues, 15 topics, 14 security groups, 5 S3 buckets and 2 VPCs. At 1,000 that is 180 roles, 203 subnets, 150 queues, 150 topics, 142 security groups, 50 buckets and 21 VPCs, which ArkWarden Import lists as 896 resources; it then adds three resources to each bucket (ownership controls, public access block and encryption configuration) and discovers 1,046. The sizes below are the nominal ones, with what ArkWarden Import discovered in brackets.
 
-Each time is the wall clock of one run, from the log Arkwarden Import writes, which starts when Arkwarden Import starts. Each size was run once, except 2,500, which was run twice, with 834 and 836 seconds; the first run is the one in the tables, and the times of each root come from the second. Memory is the sum of the resident memory of Arkwarden Import and every process under it (Terraform and its provider), sampled every 250 ms; the memory of Arkwarden Import alone and the provider's, the largest process, are the peaks of each.
+Each time is the wall clock of one run, from the log ArkWarden Import writes, which starts when ArkWarden Import starts. Each size was run once, except 2,500, which was run twice, with 834 and 836 seconds; the first run is the one in the tables, and the times of each root come from the second. Memory is the sum of the resident memory of ArkWarden Import and every process under it (Terraform and its provider), sampled every 250 ms; the memory of ArkWarden Import alone and the provider's, the largest process, are the peaks of each.
 
 ## Results
 
-| Estate (discovered) | `discover` | `import` | Imported | Listing | `generate-config` | Plans up to the snapshot | Tidy-up and gate | Memory, all processes | Memory, Arkwarden Import alone | Memory, the provider | Cloud API calls |
+| Estate (discovered) | `discover` | `import` | Imported | Listing | `generate-config` | Plans up to the snapshot | Tidy-up and gate | Memory, all processes | Memory, ArkWarden Import alone | Memory, the provider | Cloud API calls |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1,000 (1,046) | 7 s | 6 min 8 s | 1,042 | 7 s | 16 s | 2 min 59 s | 2 min 45 s | 1.9 GiB | 0.4 GiB | 0.7 GiB | 15,798 |
 | 2,500 (2,606) | 19 s | 13 min 54 s | 2,602 | 21 s | 45 s | 6 min 36 s | 6 min 12 s | 2.3 GiB | 0.4 GiB | 1.5 GiB | 31,375 |
@@ -35,10 +35,10 @@ Against the numbers published before, which were measured on commit `cbe5079`, w
 - **Listing** lists everything, asks each S3 bucket about its configuration, and works out the roots. It is limited by `--rate-limit`, 20 requests a second by default.
 - **`generate-config`** is Terraform generating the first configuration of each root, added up over the roots.
 - **The plans up to the snapshot** are the plans that read every resource from the cloud, then the import of the root into a private snapshot, added up over the roots. **The tidy-up and gate** are the rest of the import: the plans against the snapshot that tidy the configuration, and the verification gate. The harness now times the tidy-up and gate of each root and adds them up (`verify_s`); the times in the tables come from before that, so they are what is left of the `import` time after the other three, which also holds the start-up and the time between roots.
-- **API calls** are every call Arkwarden Import and Terraform made, counted by a proxy in front of the emulator: 12.0 for each discovered resource at 2,500 and 5,000, and 15.1 at 1,000. The 1,000 run imported its region root of 862 resources into the snapshot twice (the log says "imported 862 resources again, for the provider configuration the tidy steps changed"), and so did the 2,500 run without the split, which also made 15.1 for each resource. The split runs didn't.
-- **Imported** resources were all but 4 at every size: 1,042 of 1,046, 2,602 of 2,606 and 5,202 of 5,206, and all three runs ended with exit code 0. The S3 buckets are in. The 4 left out are Floci's default VPC and its 3 default subnets, which Arkwarden Import discovers and excludes. The earlier runs ended with exit code 3, as every bucket was left out.
+- **API calls** are every call ArkWarden Import and Terraform made, counted by a proxy in front of the emulator: 12.0 for each discovered resource at 2,500 and 5,000, and 15.1 at 1,000. The 1,000 run imported its region root of 862 resources into the snapshot twice (the log says "imported 862 resources again, for the provider configuration the tidy steps changed"), and so did the 2,500 run without the split, which also made 15.1 for each resource. The split runs didn't.
+- **Imported** resources were all but 4 at every size: 1,042 of 1,046, 2,602 of 2,606 and 5,202 of 5,206, and all three runs ended with exit code 0. The S3 buckets are in. The 4 left out are Floci's default VPC and its 3 default subnets, which ArkWarden Import discovers and excludes. The earlier runs ended with exit code 3, as every bucket was left out.
 - **Floci** itself used 62 MiB after the 1,000 run, 90 MiB after the 2,500 run and 185 MiB after the 5,000 run.
-- **Memory** is higher than before, 1.9, 2.3 and 3.6 GiB against 1.4, 1.8 and 2.7 GiB, now that the buckets are imported too. Terraform plans one root at a time, and its provider is the biggest process; Arkwarden Import itself uses 0.4 to 0.5 GiB.
+- **Memory** is higher than before, 1.9, 2.3 and 3.6 GiB against 1.4, 1.8 and 2.7 GiB, now that the buckets are imported too. Terraform plans one root at a time, and its provider is the biggest process; ArkWarden Import itself uses 0.4 to 0.5 GiB.
 - **The CPUs are mostly idle.** The runs used 1.9 to 2.0 of the 8 CPUs on average (user and system time over the wall clock).
 
 ### What changed
@@ -58,7 +58,7 @@ Without the split the import is 63% slower and makes 8,022 more API calls, mostl
 
 ### Where the time goes
 
-The time of each root, from the logs of the second 2,500 run and of the 5,000 run, from when Arkwarden Import starts generating the root to when it starts the next. The IAM root is the global one; the others are the region's, one for each service:
+The time of each root, from the logs of the second 2,500 run and of the 5,000 run, from when ArkWarden Import starts generating the root to when it starts the next. The IAM root is the global one; the others are the region's, one for each service:
 
 | Root | Resources at 2,500 | Time | For each resource | Resources at 5,000 | Time | For each resource |
 |---|---|---|---|---|---|---|
@@ -95,14 +95,14 @@ The first row was measured on the 2,500-resource estate, as above. The others we
 
 - **Scope what you import.** `--services`, `--skip`, `--tag`, `--where` and `--id` (see [Usage](usage.md#filtering)) cut the work in proportion, since every plan reads only what is in scope. `arkwarden-import discover` first, then a selection file, lets you import a few services at a time.
 - **Raise `--rate-limit`** when listing is slow and your account's API limits allow it. It does nothing for Terraform's reads, which have their own limits.
-- **Leave the split on.** A region with more than 1,500 resources goes by service by itself. Terraform plans a root as one graph, so a root that is too large is slow; Arkwarden Import warns when one has more than 2,000 resources. A `--layout` of your own is never split.
+- **Leave the split on.** A region with more than 1,500 resources goes by service by itself. Terraform plans a root as one graph, so a root that is too large is slow; ArkWarden Import warns when one has more than 2,000 resources. A `--layout` of your own is never split.
 - **`--engine-parallelism`** didn't help at 1,000 resources on this machine. Against a real API, where each read waits for a response, it may; that wasn't measured.
 - **Run regions and accounts together** with `--parallel` (see [Running in parallel](usage.md#running-in-parallel)). These estates had one region, so it wasn't measured here.
 - **Import what is new with `--incremental`**, and resume a failed run with `--resume`, instead of importing everything again (see [Usage](usage.md#day-to-day)). Neither was measured here.
 
 ## What the numbers don't say
 
-- **The emulator isn't AWS.** Floci runs on the same machine, in memory, so a request returns in a millisecond or so, and it never throttles. A real account adds the network round trip to every call, and AWS throttles. Most of an import is Terraform's provider reading each resource for each plan, so an import on a real account takes longer, by an amount these numbers can't say. They are what Arkwarden Import and Terraform cost on this machine, with the cloud out of the way.
+- **The emulator isn't AWS.** Floci runs on the same machine, in memory, so a request returns in a millisecond or so, and it never throttles. A real account adds the network round trip to every call, and AWS throttles. Most of an import is Terraform's provider reading each resource for each plan, so an import on a real account takes longer, by an amount these numbers can't say. They are what ArkWarden Import and Terraform cost on this machine, with the cloud out of the way.
 - **Only AWS, one region, seven services.** Other services have other per-resource costs, as the table of roots shows: subnets and SNS topics cost several times what queues do. Azure and Google Cloud have their own listers; the Azure emulator lacks Resource Graph, so its listing can't be measured this way. Terraform was the engine throughout, not OpenTofu.
 - **One run of each size,** except 2,500, which was run twice and agreed within 1%. The time of each root comes from one run.
 - **The split of the time into phases is approximate.** The harness times the plans up to the snapshot of each root, and where each root ends, from the log, and the tidy-up and gate in the tables is what was left of the `import` time, which is exact only for the runs with one root in each group, the 1,000 estate and the `--split-threshold=0` run. A new run adds the roots' tidy-up and gate up, so the listing, `generate-config`, the plans up to the snapshot and the tidy-up and gate add up to the wall clock, within a second or so of start-up.
@@ -123,9 +123,9 @@ SCALE_RUNS=import SCALE_ARGS=--split-threshold=0 SCALE_OUT=scale-results-nosplit
 | `SCALE_RUNS` | `discover,import` | The runs for each size, in order: `discover`, `discover-rate` (with `--rate-limit=200`), `import`, `scoped` (`--services=sqs,sns`) and `resume` (the import again, after `import`) |
 | `SCALE_ARGS` | none | Flags for the import runs |
 | `SCALE_LABEL` | none | A label for the results |
-| `SCALE_BIN` | built here | An Arkwarden Import binary built with the `aws` tag |
+| `SCALE_BIN` | built here | An ArkWarden Import binary built with the `aws` tag |
 | `SCALE_NAME` | `arkwarden-import-scale-floci-<pid>` | The name of the Floci container. The default has the script's process id in it, so two runs on one machine don't stop each other's emulator |
 | `SCALE_PORT` | a free port | The host port of Floci. Unset, Docker picks a free one each time the emulator starts |
 | `SCALE_WARM` | `1` | `0` skips the warm-up import that downloads the AWS provider into the plugin cache, which would otherwise count in the first run |
 
-Each line of `results.jsonl` has the wall clock, the phases, the peak memory, the requests by service and the plans by step. `log-<size>-<run>.txt` has what Arkwarden Import logged, with the time of each line. A 5,000-resource import takes over half an hour, and the machine needs several GiB of RAM free.
+Each line of `results.jsonl` has the wall clock, the phases, the peak memory, the requests by service and the plans by step. `log-<size>-<run>.txt` has what ArkWarden Import logged, with the time of each line. A 5,000-resource import takes over half an hour, and the machine needs several GiB of RAM free.

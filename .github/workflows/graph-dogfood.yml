@@ -1,7 +1,7 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# The Arkwarden Graph trial: builds a snapshot of the Arkwarden proxy's
+# The ArkWarden Graph trial: builds a snapshot of the ArkWarden proxy's
 # Terraform state with arkwarden-graph
 # (https://github.com/arkwarden-io/arkwarden-graph), checks it, summarises it
 # and keeps it as an artifact. AWS only for now: the Azure and Google Cloud
@@ -181,7 +181,7 @@ jobs:
           echo
         }
         {
-          echo "## Arkwarden Graph snapshot"
+          echo "## ArkWarden Graph snapshot"
           echo
           echo "Built by arkwarden-graph at \`$ARKWARDEN_GRAPH_COMMIT\`, with hashed IDs (the key is not kept)."
           echo

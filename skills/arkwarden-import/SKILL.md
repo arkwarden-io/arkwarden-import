@@ -1,18 +1,18 @@
 ---
 name: arkwarden-import
-description: Bring existing AWS, Azure or Google Cloud resources under Terraform or OpenTofu with Arkwarden Import, audit what no state manages, and check or accept drift. Use when the user wants to import, adopt or codify infrastructure that already exists, find unmanaged resources, or see what changed in the cloud since the roots were applied.
+description: Bring existing AWS, Azure or Google Cloud resources under Terraform or OpenTofu with ArkWarden Import, audit what no state manages, and check or accept drift. Use when the user wants to import, adopt or codify infrastructure that already exists, find unmanaged resources, or see what changed in the cloud since the roots were applied.
 ---
 
-# Arkwarden Import
+# ArkWarden Import
 
-Arkwarden Import lists cloud resources, imports the ones a selection file includes, and writes Terraform roots that plan with no changes. It only reads the cloud and writes files: it never changes your cloud or your state. To check its work it applies an import-only plan to a private state file, which it removes. Your job is to run it with the user, never past them.
+ArkWarden Import lists cloud resources, imports the ones a selection file includes, and writes Terraform roots that plan with no changes. It only reads the cloud and writes files: it never changes your cloud or your state. To check its work it applies an import-only plan to a private state file, which it removes. Your job is to run it with the user, never past them.
 
 ## Rules
 
 - Never run `terraform apply`, `tofu apply`, `terraform import` or any command that changes state or the cloud. Applying is the user's step.
 - Never write a secret value into a file, a prompt or a command. Generated roots take secrets as `sensitive` variables without defaults; the user sets them from their secret store or with `TF_VAR_<name>`.
 - Never start an import, a drift run or a drift accept the user hasn't agreed to. Show what it will read or change first.
-- Use the Arkwarden Import MCP tools when they are available (`discover`, `import`, `report`, `drift`, `drift_accept`): `import`, `drift` and `drift_accept` ask the user to confirm themselves. Otherwise use the CLI, and ask the user before each of those commands.
+- Use the ArkWarden Import MCP tools when they are available (`discover`, `import`, `report`, `drift`, `drift_accept`): `import`, `drift` and `drift_accept` ask the user to confirm themselves. Otherwise use the CLI, and ask the user before each of those commands.
 - Never edit `selection.yaml` or a drift decisions file after the user has confirmed a run on it: the MCP server then refuses the run.
 - Don't pass `--force-unlock`, `--include-owned` or `--allow-partial` unless the user asks for them.
 
@@ -30,7 +30,7 @@ arkwarden-import discover google --services='*' --projects=my-project --regions=
 
 `--pick=false` skips the terminal picker. If part of the estate is already under Terraform, add `--managed-state` with that state (state files, a directory, `s3://`, `gs://`, an Azure blob URL, `tfc://<organization>/<workspace>`, or `backend`), so nothing is imported twice.
 
-For a resource type no service lists, Arkwarden Import can list it through Terraform's own list resources: `--services=query --query-types=aws_flow_log` (the `query_types` parameter over MCP), with Terraform 1.14 or later, not OpenTofu. Those resources have no tags, so tag rules and `--env-tags` can't decide them.
+For a resource type no service lists, ArkWarden Import can list it through Terraform's own list resources: `--services=query --query-types=aws_flow_log` (the `query_types` parameter over MCP), with Terraform 1.14 or later, not OpenTofu. Those resources have no tags, so tag rules and `--env-tags` can't decide them.
 
 ### 2. Review the selection with the user
 

@@ -1,12 +1,12 @@
 # Development
 
-How Arkwarden Import's code is written: where things go, the conventions the code already follows, how it is tested, and how a change gets from a branch into `main`. [CONTRIBUTING.md](https://github.com/arkwarden-io/arkwarden-import/blob/main/CONTRIBUTING.md) covers setting up the tools; this page is the reference behind it. Where a rule has an example in the code, the path is given: read it before writing something similar.
+How ArkWarden Import's code is written: where things go, the conventions the code already follows, how it is tested, and how a change gets from a branch into `main`. [CONTRIBUTING.md](https://github.com/arkwarden-io/arkwarden-import/blob/main/CONTRIBUTING.md) covers setting up the tools; this page is the reference behind it. Where a rule has an example in the code, the path is given: read it before writing something similar.
 
 The module is large: three cloud SDKs, so compiling all of it takes several GB of RAM and minutes. Nothing here assumes you can. The fast checks never build the module, and the heavy ones (lint, vet, tests, golden files, `go mod tidy`) run on GitHub on demand (see [Checks](#checks)).
 
 ## Layout
 
-Everything but `main.go` and the three small packages of `pkg/` is under `internal/`: Arkwarden Import has no Go API for others to import beyond those (see [Go packages](packages.md)). The CloudFormation translator is a module of its own, [`github.com/IgnatG/cfn2tf`](https://github.com/IgnatG/cfn2tf), which Arkwarden Import requires. `main.go` stays at the root so that `go install github.com/arkwarden-io/arkwarden-import@latest` keeps working, and only sets up logging and turns the outcome into the exit code.
+Everything but `main.go` and the three small packages of `pkg/` is under `internal/`: ArkWarden Import has no Go API for others to import beyond those (see [Go packages](packages.md)). The CloudFormation translator is a module of its own, [`github.com/IgnatG/cfn2tf`](https://github.com/IgnatG/cfn2tf), which ArkWarden Import requires. `main.go` stays at the root so that `go install github.com/arkwarden-io/arkwarden-import@latest` keeps working, and only sets up logging and turns the outcome into the exit code.
 
 | Package | What belongs there |
 |---|---|
@@ -15,7 +15,7 @@ Everything but `main.go` and the three small packages of `pkg/` is under `intern
 | `internal/importer` | The orchestration of an import, with no Cobra in it: `Options`, `Command`, `Run` with its `Import`, `Verify`, `Drift`, the report and the exit codes. Anything a command does that can be tested without a command goes here. |
 | `internal/harvest` | The API listers implement and the importer drives: `Provider` with its `Profile`, the optional capabilities (`capabilities.go`), `Lister`, `ListerOf`, `Settings`, `Resource`, filters, tags and labels. |
 | `internal/providers/aws`, `azure`, `google` | The listers: the only code that calls the clouds' APIs. `internal/providers/providertest` holds the fake cloud and the listers' contract their tests share, and links no cloud SDK. |
-| `internal/catalogue` | What Arkwarden Import knows about each Terraform resource type, as YAML under `data/`, its schema and its golden tests (see [Catalogue](catalogue.md)), and in `schemameta`, the defaults and argument constraints read out of the providers' code, with their generator (see [Schema metadata](catalogue.md#schema-metadata)), and `cmd/listcoverage`, which counts the list resources (the types `terraform query` can discover) of each provider's newest release and names those no lister lists, for the nightly `adapters` workflow's summary. |
+| `internal/catalogue` | What ArkWarden Import knows about each Terraform resource type, as YAML under `data/`, its schema and its golden tests (see [Catalogue](catalogue.md)), and in `schemameta`, the defaults and argument constraints read out of the providers' code, with their generator (see [Schema metadata](catalogue.md#schema-metadata)), and `cmd/listcoverage`, which counts the list resources (the types `terraform query` can discover) of each provider's newest release and names those no lister lists, for the nightly `adapters` workflow's summary. |
 | `internal/engine` | Runs Terraform or OpenTofu: import blocks, `plan -generate-config-out`, repairs, references, locals, modules, secrets, and the verification gate, for a root of its own (`Generate`) or added to one (`Add`). It never changes your cloud or your state: it applies an import-only plan to a private state file, which it removes. Its parts are packages of their own, which never import it: `hclfile` reads and edits configuration files, `rootfile` names the files of a root and writes those made from data alone (import, provider, version and moved blocks), `tfrun` runs Terraform and reads its plans, `secret` finds secrets and keeps their values out of the output, `gate` runs the verification gate's checks, `envmerge` merges the roots of a stack's environments into the root they share (`MergeRoots`) and works on that root afterwards, with the gate's checks the engine gives it (`FullGate`), and `drift` finds what changed in the cloud since a root was applied and takes the changes it accepts into the root's code, held to the rules of the output the engine gives it (`DriftRules`). `cmd/opacapabilities` checks the OPA capabilities the gate gives conftest against the newest conftest, for the nightly `adapters` workflow. |
 | `internal/adapters` | Curated module adapters (module, exact version, mapping), the snapshots of module interfaces they are checked against, and `cmd/adaptercheck`, which the nightly `adapters` workflow runs. |
 | `internal/tfquery` | Lists through Terraform's own list resources (`terraform query`), for the `query` service every provider has: a list block per type, identities only, in a private working directory under `<out>/.arkwarden-import`, and the results as resources imported by their identity. |
@@ -26,7 +26,7 @@ Everything but `main.go` and the three small packages of `pkg/` is under `intern
 | `internal/mcpserver`, `picker` | The MCP server for AI agents and the terminal picker. |
 | `internal/ratelimit`, `fsutil`, `filelock`, `logging`, `version`, `tftypes` | Small shared helpers: request rates per cloud API, atomic file writes, locks on the output directory and the provider cache, the filter that drops client libraries' debug lines, the version a build reports (set at link time by release builds), and the resource types that are other names of each other, such as `aws_alb` and `aws_lb`, which the engine and `managed` match alike, and the ID of a resource imported by its identity, which they key it by alike. |
 | `internal/runstate` | The state one command's run keeps for all its listings: its rate limiter, and what the providers build once for the run, such as SDK configurations, credentials and limited clients (`runstate.Kept`). It travels in the context, so runs in one process never share it. |
-| `pkg/tfstate`, `typemap`, `secretscan` | The public packages other modules import (see [Go packages](packages.md)): reading Terraform state, mapping inventory types and ARNs to Terraform types, and the secret detectors, the tag filter and the ID hash. They import only the leaves `internal/catalogue`, `tftypes` and `secretdetect`, never the engine or Terraform's execution libraries. `internal/secretdetect` holds the detectors themselves, with no import of Arkwarden Import's, for `internal/engine/secret`, `internal/export` and `pkg/secretscan`. |
+| `pkg/tfstate`, `typemap`, `secretscan` | The public packages other modules import (see [Go packages](packages.md)): reading Terraform state, mapping inventory types and ARNs to Terraform types, and the secret detectors, the tag filter and the ID hash. They import only the leaves `internal/catalogue`, `tftypes` and `secretdetect`, never the engine or Terraform's execution libraries. `internal/secretdetect` holds the detectors themselves, with no import of ArkWarden Import's, for `internal/engine/secret`, `internal/export` and `pkg/secretscan`. |
 | `internal/repocheck` | Tests of the repository's scripts and `.gitignore`, run against real Git repositories. |
 | `e2e/` | Round trips against cloud emulators, behind the `e2e` build tag ([e2e/README.md](https://github.com/arkwarden-io/arkwarden-import/blob/main/e2e/README.md)). |
 | `permissions/`, `action/`, `docs/` | Read-only IAM templates, the GitHub Action, and this site. |
@@ -65,7 +65,7 @@ A cached plan cannot see a broken import ID (Terraform skips an import whose add
 
 **Security model.** The snapshot holds every attribute of every resource in the clear, secrets included, for the life of the root.
 
-- It lives in `arkwarden-import-snapshot-*` under the system's temporary directory, mode 0700 (`fsutil.MakePrivate`), never in the output or the root's backend, and Arkwarden Import never touches the user's own state.
+- It lives in `arkwarden-import-snapshot-*` under the system's temporary directory, mode 0700 (`fsutil.MakePrivate`), never in the output or the root's backend, and ArkWarden Import never touches the user's own state.
 - `terraform state mv` and `rm` keep a backup beside the state and can't be told not to; the backups are in the same private directory.
 - It is removed on every exit path (`defer`s in `generate`, and when the build fails; so are those kept for other provider configurations), and a run starts by removing directories of a killed run older than 12 hours.
 - The saved plan is in the same directory, and removed after the apply; the copy of the root is removed with `gate.VerifyCopy`'s function.
@@ -86,16 +86,16 @@ Imports run one way across the modules' seams, and CI fails a change that turns 
 | `internal/driftpolicy` | `importer`, `cli`, `mcpserver` | The importer, the commands and the MCP server use it; it reads changes as the report has them. |
 | `internal/config` | `internal/providers/*`, `cli`, `mcpserver` | `config.Load` takes the providers' profiles from its caller. |
 | `internal/selection`, `report` | `importer`, `internal/providers/*`, `cli`, `mcpserver` | The importer uses them, and they see listed resources through `harvest`. |
-| `internal/discovery` | anything of Arkwarden Import's but `harvest` | It reads listed resources through `harvest`; the importer drives it. |
-| `internal/fsutil`, `ratelimit`, `logging`, `version`, `catalogue/schemameta`, `tftypes` | anything of Arkwarden Import's | Leaf helpers: anything can use them without a cycle. |
-| `internal/runstate` | anything of Arkwarden Import's but `ratelimit` | Every provider and the engine can use a run's state without a cycle. |
-| `internal/filelock` | anything of Arkwarden Import's but `fsutil` | The lock checks its file with the leaf `fsutil`, as the output's other files are checked. |
+| `internal/discovery` | anything of ArkWarden Import's but `harvest` | It reads listed resources through `harvest`; the importer drives it. |
+| `internal/fsutil`, `ratelimit`, `logging`, `version`, `catalogue/schemameta`, `tftypes` | anything of ArkWarden Import's | Leaf helpers: anything can use them without a cycle. |
+| `internal/runstate` | anything of ArkWarden Import's but `ratelimit` | Every provider and the engine can use a run's state without a cycle. |
+| `internal/filelock` | anything of ArkWarden Import's but `fsutil` | The lock checks its file with the leaf `fsutil`, as the output's other files are checked. |
 
 Some of these would be an import cycle today as well, such as the engine importing `harvest` (`harvest` imports `catalogue`, which imports the engine), so the compiler stops them first; the rule keeps the direction if that chain goes. `depguard` reads the files golangci-lint compiles: the default build's, test files included, and the `integration`, `e2e` and `sandbox` ones (see [Build tags](#build-tags)). To add a rule, add a list under `linters.settings.depguard.rules` with a `desc` for each package it denies, then import a denied package somewhere it applies, check that `golangci-lint run --enable-only depguard ./...` reports it, and take the import out.
 
 ## Licence headers
 
-Arkwarden Import is licensed under AGPL-3.0-only ([LICENSE](https://github.com/arkwarden-io/arkwarden-import/blob/main/LICENSE)).
+ArkWarden Import is licensed under AGPL-3.0-only ([LICENSE](https://github.com/arkwarden-io/arkwarden-import/blob/main/LICENSE)).
 
 Every Go file starts with this header, then a blank line, then any build constraint, then the package's doc comment (`internal/cli/providers/provider_cmd_aws.go`):
 
@@ -116,7 +116,7 @@ New shell scripts, workflows, YAML files and Makefiles carry the same two lines 
 
 ## Names
 
-`scripts/check-names.sh` fails when a tracked file uses one of a few names Arkwarden Import doesn't use (an old project name, label prefix and package name; the script lists them). It runs where the header check runs, and `make fast-names` runs it on every file. A file that really needs one of them goes into `.github/names-allowlist.txt`, with the reason; the list is empty.
+`scripts/check-names.sh` fails when a tracked file uses one of a few names ArkWarden Import doesn't use (an old project name, label prefix and package name; the script lists them). It runs where the header check runs, and `make fast-names` runs it on every file. A file that really needs one of them goes into `.github/names-allowlist.txt`, with the reason; the list is empty.
 
 ## Rewriting code
 
@@ -156,7 +156,7 @@ The code is read more than written, so comments carry the reasoning. Write them 
 
 - **Standard output carries results only**: the service list, `--format=json`'s report (`report.WriteJSON(os.Stdout)` in `internal/importer/engine_run.go`). The MCP server runs the binary and parses its standard output as data (`internal/mcpserver`), so a stray line there breaks it.
 - **Everything else is a log line**, through `log/slog`: `logging.Infof` for progress, `Warnf` for what was left out or didn't work, `Errorf` for what stopped a command, `Debugf` for what only `--verbose` shows (`internal/logging`). `main` sends them to standard error, in the text the standard logger wrote: the time, then the message, and no level; a library's use of the standard `log` package reaches the same writer, minus the `[TRACE]` and `[DEBUG]` lines of client libraries, which can contain whole HTTP requests. Never `fmt.Print` progress.
-- Start a provider's messages with its name and say what happened and what Arkwarden Import does about it: `aws: sqs isn't available in this region; skipping it (...)`.
+- Start a provider's messages with its name and say what happened and what ArkWarden Import does about it: `aws: sqs isn't available in this region; skipping it (...)`.
 - Detail that helps only when debugging is logged at Debug (`--verbose`, a flag of every command); work to build it goes behind the lister's `Verbose()`.
 - Never log credentials, secret values or whole API responses.
 
@@ -171,7 +171,7 @@ A provider is a `harvest.Provider` whose `Services` maps each service name, as u
 
 ### Adding an AWS type
 
-What Arkwarden Import knows of an AWS type is its catalogue entry, in the file of the service that lists it under `internal/catalogue/data/aws/`. Adding a type takes:
+What ArkWarden Import knows of an AWS type is its catalogue entry, in the file of the service that lists it under `internal/catalogue/data/aws/`. Adding a type takes:
 
 1. **A lister for it**, or none: a `cloud_control` entry lists it through the Cloud Control API with no Go at all. A type a lister records goes in the `types` its service declares in `serviceTable` (`internal/providers/aws/services.go`), from which the provider works out the types the `query` service leaves to the others (`harvest.Profile.ListedTypes`). `TestListedTypesAreDeclared` (`internal/cli`) checks them against the lister's code.
 2. **Its catalogue entry**: the import ID, `arn` where its ID isn't an ARN, skip rules and children, as [Catalogue](catalogue.md) describes, and two fields the provider reads besides:

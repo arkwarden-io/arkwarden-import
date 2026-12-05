@@ -53,17 +53,17 @@ output "gh_commands" {
 }
 
 output "diagram_service_account" {
-  description = "The email of arkwarden-diagram-ci-sandbox, which Arkwarden Diagram's sandbox workflow signs in as (GOOGLE_SERVICE_ACCOUNT in its sandbox environment). Empty unless diagram_enabled."
+  description = "The email of arkwarden-diagram-ci-sandbox, which ArkWarden Diagram's sandbox workflow signs in as (GOOGLE_SERVICE_ACCOUNT in its sandbox environment). Empty unless diagram_enabled."
   value       = var.diagram_enabled ? google_service_account.diagram[0].email : ""
 }
 
 output "diagram_workload_identity_provider" {
-  description = "The full name of the provider Arkwarden Diagram's sandbox workflow signs in through (GOOGLE_WORKLOAD_IDENTITY_PROVIDER in its sandbox environment). Empty unless diagram_enabled."
+  description = "The full name of the provider ArkWarden Diagram's sandbox workflow signs in through (GOOGLE_WORKLOAD_IDENTITY_PROVIDER in its sandbox environment). Empty unless diagram_enabled."
   value       = var.diagram_enabled ? google_iam_workload_identity_pool_provider.diagram[0].name : ""
 }
 
 output "diagram_gh_commands" {
-  description = "Set the variables of the Arkwarden Diagram repository's sandbox environment that its sandbox-google workflow reads. Run them where gh is signed in as an administrator of that repository. Empty unless diagram_enabled."
+  description = "Set the variables of the ArkWarden Diagram repository's sandbox environment that its sandbox-google workflow reads. Run them where gh is signed in as an administrator of that repository. Empty unless diagram_enabled."
   value = !var.diagram_enabled ? "" : join("\n", [
     "gh variable set GOOGLE_PROJECT_ID --env ${var.diagram_environment} --repo ${var.diagram_repository} --body ${var.project_id}",
     "gh variable set GOOGLE_REGION --env ${var.diagram_environment} --repo ${var.diagram_repository} --body ${var.region}",

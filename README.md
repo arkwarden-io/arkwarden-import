@@ -1,15 +1,15 @@
-# Arkwarden Import
+# ArkWarden Import
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/arkwarden-io/arkwarden-import/badge)](https://scorecard.dev/viewer/?uri=github.com/arkwarden-io/arkwarden-import)
 
-Arkwarden Import generates Terraform configuration for infrastructure that already exists. It lists your resources, writes an `import` block for each, and has Terraform (or OpenTofu) generate the configuration with `plan -generate-config-out`. It then tidies that configuration and checks that it plans with no changes.
+ArkWarden Import generates Terraform configuration for infrastructure that already exists. It lists your resources, writes an `import` block for each, and has Terraform (or OpenTofu) generate the configuration with `plan -generate-config-out`. It then tidies that configuration and checks that it plans with no changes.
 
 - **Clean code, not a dump:** references between resources instead of IDs, shared tags as locals, secrets as variables, and clusters of resources as calls of curated modules.
 - **Checked, not hoped:** a change to the generated code is kept only if the plan still shows no changes, every root goes through a verification gate (format, validate, a plan with no changes, scanners, secrets, determinism), and the report says what was imported, what was left out and why.
 - **Read-only:** it never changes your cloud or your state (an import-only plan is applied only to a private state file, which it removes); least-privilege [permission templates](docs/permissions.md) for each cloud.
 - **AWS, Azure and Google Cloud**, with Terraform or OpenTofu, from the command line, a [GitHub Action](action/README.md), [GitLab CI or Azure Pipelines](docs/ci.md), or an [AI agent over MCP](docs/mcp.md).
 
-Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; Arkwarden Import is for whole accounts, subscriptions and projects (see [Arkwarden Import and Terraform's own import](docs/index.md#arkwarden-import-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
+Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; ArkWarden Import is for whole accounts, subscriptions and projects (see [ArkWarden Import and Terraform's own import](docs/index.md#arkwarden-import-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
 
 Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [arkwarden-io.github.io/arkwarden-import](https://arkwarden-io.github.io/arkwarden-import/).
 
@@ -47,7 +47,7 @@ There is one build for each cloud, `aws`, `azure` or `google`; the command is `a
 - `go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@latest` (`azure` or `google` likewise), with Go 1.27 or later;
 - the [GitHub Action](action/README.md), in a workflow.
 
-Arkwarden Import needs Terraform 1.5 or later, or OpenTofu 1.6 or later with `--engine=tofu`. It downloads the engine if there is none on `PATH`. It also needs credentials that can read the resources: the [permission templates](docs/permissions.md) grant read-only access on each cloud. `arkwarden-import version` checks the install.
+ArkWarden Import needs Terraform 1.5 or later, or OpenTofu 1.6 or later with `--engine=tofu`. It downloads the engine if there is none on `PATH`. It also needs credentials that can read the resources: the [permission templates](docs/permissions.md) grant read-only access on each cloud. `arkwarden-import version` checks the install.
 
 ## Import
 
@@ -89,7 +89,7 @@ arkwarden-import import google --services='*' --projects=my-project --regions=gl
 
 ## Apply the generated roots
 
-Arkwarden Import writes configuration and no state. Each root holds the generated configuration and `imports.tf`, with one `import` block per resource. You don't create or edit a state file first: the first `terraform apply` writes it.
+ArkWarden Import writes configuration and no state. Each root holds the generated configuration and `imports.tf`, with one `import` block per resource. You don't create or edit a state file first: the first `terraform apply` writes it.
 
 ```sh
 cd infrastructure/aws/123456789012/eu-west-2
@@ -100,7 +100,7 @@ rm imports.tf     # the resources are in the state
 ```
 
 - **State:** a `backend` (`s3`, `azurerm` or `gcs`) in the [configuration file](docs/configuration.md) gives each root a `backend.tf` with a state key of its own, and `arkwarden-import bootstrap --config <file>` writes a root that creates the storage. Without one, each root keeps local state in `terraform.tfstate`.
-- **Secrets:** Arkwarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them.
+- **Secrets:** ArkWarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them.
 - **Resources another state manages:** import with `--managed-state` pointing at that state, and they are left out, so no resource ends up in two states.
 - **`rejected.hcl`:** what Terraform couldn't import, with its errors. Terraform doesn't load it: fix a resource and move its blocks back, or leave it out (see [Provider errors](docs/provider-errors.md)).
 
@@ -148,11 +148,11 @@ See [Options that go together](docs/usage.md#options-that-go-together) for the f
 
 1.  The provider's listers call the cloud's APIs and record each resource's type, ID and attributes. The [catalogue](docs/catalogue.md) turns them into the ID Terraform imports the resource by, and says which resources the default selection leaves out.
 2.  The selection decides which of them to import (see [Choosing what to import](docs/usage.md#choosing-what-to-import)).
-3.  Arkwarden Import writes an `import` block for each one into a root, and runs `terraform plan -generate-config-out` (or `tofu`), so the provider itself reads every resource and writes its configuration.
+3.  ArkWarden Import writes an `import` block for each one into a root, and runs `terraform plan -generate-config-out` (or `tofu`), so the provider itself reads every resource and writes its configuration.
 4.  It tidies the generated configuration: references between resources, shared tags and identifiers as locals, secrets as variables, and clusters of resources as module calls. Each change is kept only if a new plan shows no extra changes.
 5.  It runs the verification gate on every root and writes a report.
 
-Arkwarden Import reads the cloud and writes files; it never changes your cloud or your state. To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards; no provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
+ArkWarden Import reads the cloud and writes files; it never changes your cloud or your state. To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards; no provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
 
 ## Supported providers
 
@@ -172,14 +172,14 @@ Each is covered in depth: inventory APIs, the catalogue, curated modules, and en
 
 ## Privacy
 
-Arkwarden Import collects no telemetry and sends nothing to its authors or anyone else. A run connects only to your clouds' APIs, the registries Terraform downloads providers and modules from, the state you point it at, and HashiCorp's release site when it has to download Terraform. [Privacy](docs/privacy.md) lists every connection and every file it writes.
+ArkWarden Import collects no telemetry and sends nothing to its authors or anyone else. A run connects only to your clouds' APIs, the registries Terraform downloads providers and modules from, the state you point it at, and HashiCorp's release site when it has to download Terraform. [Privacy](docs/privacy.md) lists every connection and every file it writes.
 
 ## Contributing
 
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) describes the workflow: branches and pull requests against `main`, commit messages, the checks CI runs, and how to rewrite golden files and generated docs on GitHub without a local Go toolchain. [docs/development.md](docs/development.md) is the reference for how the code is written: the layout, the conventions, the tests and the checks behind them. The [documentation](docs/index.md) explains how Arkwarden Import works from the user's side. Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says, and follow the [code of conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) describes the workflow: branches and pull requests against `main`, commit messages, the checks CI runs, and how to rewrite golden files and generated docs on GitHub without a local Go toolchain. [docs/development.md](docs/development.md) is the reference for how the code is written: the layout, the conventions, the tests and the checks behind them. The [documentation](docs/index.md) explains how ArkWarden Import works from the user's side. Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says, and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
-Arkwarden Import is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). The schema metadata it embeds, the defaults and argument constraints read out of the HashiCorp Terraform providers' code (`internal/catalogue/schemameta/*.json.gz`), is MPL-2.0, as those providers are ([LICENSES/MPL-2.0.txt](LICENSES/MPL-2.0.txt)): [NOTICE](NOTICE) names the releases it was read from and where their source is. OPA's capabilities file it embeds (`internal/engine/gate/conftest_capabilities.json`) is Apache-2.0, as OPA is ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)), and NOTICE names its release too (see [Licences](docs/catalogue.md#licences)). The JSON Schemas of the documents `arkwarden-import export` writes (`schemas/*.schema.json`) are Apache-2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)), so that any tool can validate the documents and generate types from them.
+ArkWarden Import is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). The schema metadata it embeds, the defaults and argument constraints read out of the HashiCorp Terraform providers' code (`internal/catalogue/schemameta/*.json.gz`), is MPL-2.0, as those providers are ([LICENSES/MPL-2.0.txt](LICENSES/MPL-2.0.txt)): [NOTICE](NOTICE) names the releases it was read from and where their source is. OPA's capabilities file it embeds (`internal/engine/gate/conftest_capabilities.json`) is Apache-2.0, as OPA is ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)), and NOTICE names its release too (see [Licences](docs/catalogue.md#licences)). The JSON Schemas of the documents `arkwarden-import export` writes (`schemas/*.schema.json`) are Apache-2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)), so that any tool can validate the documents and generate types from them.
 
-A commercial licence is also available for organisations that cannot use Arkwarden Import under the AGPL, for example to embed it in a closed-source product or to run a modified version as a service without publishing the changes. Contact [contact@arkwarden.io](mailto:contact@arkwarden.io). The third-party parts named above stay under their own licences either way.
+A commercial licence is also available for organisations that cannot use ArkWarden Import under the AGPL, for example to embed it in a closed-source product or to run a modified version as a service without publishing the changes. Contact [contact@arkwarden.io](mailto:contact@arkwarden.io). The third-party parts named above stay under their own licences either way.

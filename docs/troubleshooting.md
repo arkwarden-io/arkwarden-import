@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find the message you see, or the exit code, below. Arkwarden Import logs to stderr, and records what an import did in the `_reports/` directory of the output (`infrastructure/_reports/` by default): `report.md` for people and `report.json` for tools (see [Report](output.md#report)). `arkwarden-import report [output-directory]` prints it again.
+Find the message you see, or the exit code, below. ArkWarden Import logs to stderr, and records what an import did in the `_reports/` directory of the output (`infrastructure/_reports/` by default): `report.md` for people and `report.json` for tools (see [Report](output.md#report)). `arkwarden-import report [output-directory]` prints it again.
 
 ## Exit codes
 
@@ -49,11 +49,11 @@ A service fails with the cloud's denial in its message, `service <name>: ...`, a
 
 ## A Terraform command took too long
 
-`terraform plan: timed out after 1h0m0s` (or `terraform init: ...`, `terraform validate: ...`) means one Terraform or OpenTofu command of a root ran longer than `--engine-timeout`, one hour by default. The command is stopped and that root fails; with `--parallel`, the other accounts, subscriptions or projects carry on. A provider retrying an endpoint it can't reach, or a module download that stalls, are the usual causes: run with `TF_LOG=debug` to see which. For a very large root, raise `--engine-timeout` (`0` for no limit). Terraform plans and applies ten resources at once; `--engine-parallelism <n>` (or `engine-parallelism` in the configuration file) passes `-parallelism=<n>` to every plan and apply Arkwarden Import runs, which a very large root whose provider allows more calls finishes sooner with, and Arkwarden Import warns when a root has more than 2,000 resources, where splitting it with `--layout` helps too. Setting `TF_CLI_ARGS` does not do this: Arkwarden Import runs Terraform without it. `arkwarden-import verify` takes the flag too.
+`terraform plan: timed out after 1h0m0s` (or `terraform init: ...`, `terraform validate: ...`) means one Terraform or OpenTofu command of a root ran longer than `--engine-timeout`, one hour by default. The command is stopped and that root fails; with `--parallel`, the other accounts, subscriptions or projects carry on. A provider retrying an endpoint it can't reach, or a module download that stalls, are the usual causes: run with `TF_LOG=debug` to see which. For a very large root, raise `--engine-timeout` (`0` for no limit). Terraform plans and applies ten resources at once; `--engine-parallelism <n>` (or `engine-parallelism` in the configuration file) passes `-parallelism=<n>` to every plan and apply ArkWarden Import runs, which a very large root whose provider allows more calls finishes sooner with, and ArkWarden Import warns when a root has more than 2,000 resources, where splitting it with `--layout` helps too. Setting `TF_CLI_ARGS` does not do this: ArkWarden Import runs Terraform without it. `arkwarden-import verify` takes the flag too.
 
 ## AWS: Resource Explorer isn't set up
 
-With `--resource-explorer`, a log line such as `aws: Resource Explorer can't rule out services in eu-west-2: no index; listing every service` isn't an error: Arkwarden Import lists every service in that region, as it does without the flag, which only takes longer. The reason after the region says what is missing:
+With `--resource-explorer`, a log line such as `aws: Resource Explorer can't rule out services in eu-west-2: no index; listing every service` isn't an error: ArkWarden Import lists every service in that region, as it does without the flag, which only takes longer. The reason after the region says what is missing:
 
 | Reason | Fix |
 |---|---|
@@ -87,17 +87,17 @@ A project without the Cloud DNS, Cloud SQL Admin or Cloud Scheduler API enabled 
 
 The import exits 2 when it has no engine to run:
 
-- `install terraform: ...`: no Terraform 1.5 or later was on `PATH` or in Arkwarden Import's cache, and downloading the newest tested release from `releases.hashicorp.com` failed, as it does offline or behind a firewall that blocks it. Install Terraform yourself, or pass its path with `--terraform-path`.
-- `install tofu: ...`: no OpenTofu 1.6 or later was on `PATH` or in Arkwarden Import's cache, and downloading the newest tested release from `get.opentofu.org` and `github.com` failed, as it does offline or behind a firewall that blocks them, or `the checksums aren't signed by OpenTofu's key` or `doesn't match its checksum`, when what came back isn't what the OpenTofu project published: nothing is installed then. Install OpenTofu yourself, or pass its path with `--terraform-path`.
+- `install terraform: ...`: no Terraform 1.5 or later was on `PATH` or in ArkWarden Import's cache, and downloading the newest tested release from `releases.hashicorp.com` failed, as it does offline or behind a firewall that blocks it. Install Terraform yourself, or pass its path with `--terraform-path`.
+- `install tofu: ...`: no OpenTofu 1.6 or later was on `PATH` or in ArkWarden Import's cache, and downloading the newest tested release from `get.opentofu.org` and `github.com` failed, as it does offline or behind a firewall that blocks them, or `the checksums aren't signed by OpenTofu's key` or `doesn't match its checksum`, when what came back isn't what the OpenTofu project published: nothing is installed then. Install OpenTofu yourself, or pass its path with `--terraform-path`.
 - A log line `terraform: not using <path>: ...` says why a binary on `PATH` was passed over, such as a version older than 1.5.
 
-The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform or OpenTofu is kept in Arkwarden Import's cache directory (below) for the next run, and replaced if it is newer than the release Arkwarden Import is tested with.
+The [container image](install.md#container-image) has pinned Terraform and OpenTofu binaries. A downloaded Terraform or OpenTofu is kept in ArkWarden Import's cache directory (below) for the next run, and replaced if it is newer than the release ArkWarden Import is tested with.
 
-An import also needs the registry: `look up registry.terraform.io/hashicorp/aws versions: ...` means Arkwarden Import couldn't ask it for the provider's releases, which it pins the newest of, and Terraform downloads the provider from it too, so there is no fully offline import. Behind a proxy, set `HTTPS_PROXY` (and `NO_PROXY`), which Arkwarden Import and Terraform both read; a proxy that re-signs TLS needs its certificate authority trusted (see [Behind a TLS-intercepting proxy](configuration.md#behind-a-tls-intercepting-proxy)). Where the registry's modules can't be reached, `--modules=local` uses generated local modules only (see [Modules](modules.md)).
+An import also needs the registry: `look up registry.terraform.io/hashicorp/aws versions: ...` means ArkWarden Import couldn't ask it for the provider's releases, which it pins the newest of, and Terraform downloads the provider from it too, so there is no fully offline import. Behind a proxy, set `HTTPS_PROXY` (and `NO_PROXY`), which ArkWarden Import and Terraform both read; a proxy that re-signs TLS needs its certificate authority trusted (see [Behind a TLS-intercepting proxy](configuration.md#behind-a-tls-intercepting-proxy)). Where the registry's modules can't be reached, `--modules=local` uses generated local modules only (see [Modules](modules.md)).
 
 ## Disk space for providers
 
-`terraform init` failing with `no space left on device` means the providers didn't fit: the AWS provider alone is about 700 MB unpacked. Arkwarden Import gives every Terraform it runs one plugin cache, so each provider version is downloaded once, and Terraform links the roots' providers to it where it can. The cache is `arkwarden-import/plugins` under the user cache directory: `$XDG_CACHE_HOME`, or `~/.cache`, on Linux, `~/Library/Caches` on macOS and `%LocalAppData%` on Windows. It replaces any `TF_PLUGIN_CACHE_DIR` you set. Runs on one machine share it: each `terraform init` holds the lock of `arkwarden-import/plugins.lock` next to it, so another run waits, logging that it does, rather than install the same provider at the same time. The system releases the lock of a run that is killed.
+`terraform init` failing with `no space left on device` means the providers didn't fit: the AWS provider alone is about 700 MB unpacked. ArkWarden Import gives every Terraform it runs one plugin cache, so each provider version is downloaded once, and Terraform links the roots' providers to it where it can. The cache is `arkwarden-import/plugins` under the user cache directory: `$XDG_CACHE_HOME`, or `~/.cache`, on Linux, `~/Library/Caches` on macOS and `%LocalAppData%` on Windows. It replaces any `TF_PLUGIN_CACHE_DIR` you set. Runs on one machine share it: each `terraform init` holds the lock of `arkwarden-import/plugins.lock` next to it, so another run waits, logging that it does, rather than install the same provider at the same time. The system releases the lock of a run that is killed.
 
 - Leave a few GB free there, and more for both engines: Terraform's and OpenTofu's registries give the same provider separate copies.
 - Each new provider release adds a version; deleting `arkwarden-import/plugins` frees them all, and the next import downloads what it needs again.
@@ -107,7 +107,7 @@ The lock file a root gets, `.terraform.lock.hcl`, holds the provider's checksums
 
 ## Emulators
 
-Arkwarden Import can list a local emulator instead of a cloud, as its end-to-end tests do:
+ArkWarden Import can list a local emulator instead of a cloud, as its end-to-end tests do:
 
 - **AWS:** `AWS_ENDPOINT_URL=http://localhost:4566` sends the AWS SDK's calls, and the Terraform provider's, to an emulator such as [Floci](https://github.com/floci-io/floci).
 - **Google Cloud:** `ARKWARDEN_IMPORT_GOOGLE_ENDPOINT=http://localhost:4588` sends the listers' calls to an emulator, without credentials. Point the Terraform provider there too, with its `GOOGLE_*_CUSTOM_ENDPOINT` variables.

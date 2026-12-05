@@ -1,6 +1,6 @@
-# What Arkwarden Diagram's own Google Cloud sandbox workflow (sandbox-google.yml in
-# the Arkwarden Diagram repository) needs in the project, off unless
-# diagram_enabled is set: Arkwarden Diagram applies and destroys the Google
+# What ArkWarden Diagram's own Google Cloud sandbox workflow (sandbox-google.yml in
+# the ArkWarden Diagram repository) needs in the project, off unless
+# diagram_enabled is set: ArkWarden Diagram applies and destroys the Google
 # Cloud plans its emit gate generates, in this project, as a service
 # account of its own, which only that repository's sandbox environment
 # can sign in as. Nothing here changes arkwarden-import's own pool, provider or
@@ -8,7 +8,7 @@
 # service accounts trusts it.
 #
 # - arkwarden-diagram-github, a workload identity pool of its own, with a provider
-#   that accepts the GitHub OIDC tokens of one subject: the Arkwarden Diagram
+#   that accepts the GitHub OIDC tokens of one subject: the ArkWarden Diagram
 #   repository's sandbox environment, by the repository's and its owner's
 #   immutable IDs, in a job of that workflow file on main that a person
 #   started (workflow_dispatch). No other repository, fork, branch,
@@ -22,7 +22,7 @@
 #   diagram_grantable_roles).
 #
 # What the service account can still do, because Google Cloud can't limit
-# it (README, "Arkwarden Diagram's sandbox in the second Google Cloud project"):
+# it (README, "ArkWarden Diagram's sandbox in the second Google Cloud project"):
 # - Service Account User, Creator and Deleter hold for every service
 #   account in the project, arkwarden-import's too: no IAM condition can name
 #   them (a service account has no resource name in a condition), and a
@@ -51,9 +51,9 @@ locals {
   # immutable subjects: gh api repos/<repository>/actions/oidc/customization/sub).
   diagram_subject = "repo:${split("/", var.diagram_repository)[0]}@${var.diagram_repository_owner_id}/${split("/", var.diagram_repository)[1]}@${var.diagram_repository_id}:environment:${var.diagram_environment}"
 
-  # The Arkwarden Diagram service account's roles: the narrowest predefined roles
+  # The ArkWarden Diagram service account's roles: the narrowest predefined roles
   # that create and delete the kinds of resources the four plans hold
-  # (scripts/emit-plans.ts in the Arkwarden Diagram repository). Google Cloud
+  # (scripts/emit-plans.ts in the ArkWarden Diagram repository). Google Cloud
   # can't limit a role to names under a prefix, so they apply to the
   # whole project, which is why the sandbox should have a project of its
   # own, as the fixture's do.
@@ -123,7 +123,7 @@ locals {
 
   # The roles the plans grant their own service accounts in the project's
   # IAM policy (log, metric and Artifact Registry reading, and Cloud SQL
-  # client and instance user). The Arkwarden Diagram account may change the
+  # client and instance user). The ArkWarden Diagram account may change the
   # project's IAM policy for these alone: a request that grants or
   # revokes any other role is refused, so it can't grant itself or
   # anyone else more, or take anyone's roles away.
@@ -163,7 +163,7 @@ resource "google_iam_workload_identity_pool" "diagram" {
   depends_on = [google_project_service.enabled]
 }
 
-# Accepts the tokens of one job: the Arkwarden Diagram repository's sandbox
+# Accepts the tokens of one job: the ArkWarden Diagram repository's sandbox
 # environment, by the repository's and its owner's immutable IDs, running
 # the sandbox workflow file as it is on the main branch, started by hand
 # (workflow_dispatch), and no others.
@@ -196,7 +196,7 @@ resource "google_iam_workload_identity_pool_provider" "diagram" {
   }
 }
 
-# Creates and destroys what the Arkwarden Diagram plans hold.
+# Creates and destroys what the ArkWarden Diagram plans hold.
 resource "google_service_account" "diagram" {
   count = local.diagram
 

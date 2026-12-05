@@ -1,6 +1,6 @@
 # Moving from Terraformer or terracognita
 
-Terraformer was archived in March 2026, and terracognita's last release was in May 2023. Both wrote configuration for the provider release they were built with, and a state file beside it. Arkwarden Import writes configuration for the latest provider and no state: Terraform reads each resource into your state when you apply its `import` blocks. For how the tools compare, see [Arkwarden Import and other tools](compare.md).
+Terraformer was archived in March 2026, and terracognita's last release was in May 2023. Both wrote configuration for the provider release they were built with, and a state file beside it. ArkWarden Import writes configuration for the latest provider and no state: Terraform reads each resource into your state when you apply its `import` blocks. For how the tools compare, see [ArkWarden Import and other tools](compare.md).
 
 Whatever you have from them is a Terraform root in use, or a state file, or both. Pick the path that fits.
 
@@ -20,7 +20,7 @@ Use this when the resources they imported are working under Terraform and you on
 2. Review `selection.yaml`, then run `arkwarden-import import` with the same flags and `--selection=selection.yaml`. The new roots hold only what no state has yet.
 3. Plan and apply each new root in its own directory (see [Applying the roots](output.md#applying-the-roots)).
 
-The state needs to be in format version 4, as Terraform 0.12 and later write it. Version 3 is refused with a hint to upgrade it with Terraform 0.12 or later first. Arkwarden Import reads each resource's type and ID, so the provider address in the state doesn't matter to it.
+The state needs to be in format version 4, as Terraform 0.12 and later write it. Version 3 is refused with a hint to upgrade it with Terraform 0.12 or later first. ArkWarden Import reads each resource's type and ID, so the provider address in the state doesn't matter to it.
 
 ## Replace their output
 
@@ -47,11 +47,11 @@ Terraformer wrote states with provider addresses such as `registry.terraform.io/
 terraform state replace-provider -- -/aws registry.terraform.io/hashicorp/aws
 ```
 
-Run it once for each provider the state names (`-/azurerm`, `-/google`). Arkwarden Import itself doesn't need this step: it reads the state for the resources' types and IDs only, and writes none of its own.
+Run it once for each provider the state names (`-/azurerm`, `-/google`). ArkWarden Import itself doesn't need this step: it reads the state for the resources' types and IDs only, and writes none of its own.
 
 ## Differences to expect
 
-| Terraformer or terracognita | Arkwarden Import |
+| Terraformer or terracognita | ArkWarden Import |
 |---|---|
 | A file for each resource, or a compact file for each service | One file for each service in a root for each account (subscription, project) and region; see [Output](output.md) |
 | `--filter`, `--resources`, `--excludes`, or `--include` and `--exclude` | `--services`, `--skip`, `--id`, `--tag`, `--where`, and a reviewed selection file; see [Usage](usage.md) |

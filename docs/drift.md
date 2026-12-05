@@ -141,7 +141,7 @@ An argument can reach more than the resource that changed: every resource the mo
 
 ### Secrets
 
-A value the provider marks sensitive, or one Arkwarden Import would take for a secret (see [Secrets](output.md#secrets)), is never written into the code or the report. Accepting it reports it as `secret`: where the code reads it from a sensitive variable, update the secret store or the `TF_VAR_` variable; elsewhere, move it into a sensitive variable by hand.
+A value the provider marks sensitive, or one ArkWarden Import would take for a secret (see [Secrets](output.md#secrets)), is never written into the code or the report. Accepting it reports it as `secret`: where the code reads it from a sensitive variable, update the secret store or the `TF_VAR_` variable; elsewhere, move it into a sensitive variable by hand.
 
 ### What is a hand edit for now
 
@@ -278,4 +278,4 @@ The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/a
 
 ## From an AI agent
 
-`arkwarden-import mcp` serves drift to AI agents as two tools: `drift`, which only reports, and `drift_accept`, which takes changes into the code. Both run only roots whose providers and modules are those Arkwarden Import generates roots with, and only once the user confirms, as Terraform runs the roots' providers with the server's credentials; the `report` tool reads `drift.md` with `kind: drift` (see [AI agents](mcp.md)).
+`arkwarden-import mcp` serves drift to AI agents as two tools: `drift`, which only reports, and `drift_accept`, which takes changes into the code. Both run only roots whose providers and modules are those ArkWarden Import generates roots with, and only once the user confirms, as Terraform runs the roots' providers with the server's credentials; the `report` tool reads `drift.md` with `kind: drift` (see [AI agents](mcp.md)).

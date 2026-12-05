@@ -91,19 +91,19 @@ variable "deny_data_reads" {
 }
 
 variable "diagram_enabled" {
-  description = "Whether Arkwarden Diagram's own sandbox workflow may sign in to this project: its workload identity pool and provider, and the arkwarden-diagram-ci-sandbox service account that applies and destroys its Google Cloud plans (diagram.tf). Off unless set."
+  description = "Whether ArkWarden Diagram's own sandbox workflow may sign in to this project: its workload identity pool and provider, and the arkwarden-diagram-ci-sandbox service account that applies and destroys its Google Cloud plans (diagram.tf). Off unless set."
   type        = bool
   default     = false
 }
 
 variable "diagram_repository" {
-  description = "The Arkwarden Diagram repository, as owner/name, for the provider's description and the gh commands the diagram_gh_commands output prints."
+  description = "The ArkWarden Diagram repository, as owner/name, for the provider's description and the gh commands the diagram_gh_commands output prints."
   type        = string
   default     = "arkwarden-io/arkwarden-diagram"
 }
 
 variable "diagram_repository_id" {
-  description = "The Arkwarden Diagram repository's immutable numeric ID, which its workload identity provider requires: unlike its name, no other repository can take it."
+  description = "The ArkWarden Diagram repository's immutable numeric ID, which its workload identity provider requires: unlike its name, no other repository can take it."
   type        = string
   default     = "1483229977"
 
@@ -114,7 +114,7 @@ variable "diagram_repository_id" {
 }
 
 variable "diagram_repository_owner_id" {
-  description = "The immutable numeric ID of the Arkwarden Diagram repository's owner, which its workload identity provider requires."
+  description = "The immutable numeric ID of the ArkWarden Diagram repository's owner, which its workload identity provider requires."
   type        = string
   default     = "364751523"
 
@@ -125,25 +125,25 @@ variable "diagram_repository_owner_id" {
 }
 
 variable "diagram_environment" {
-  description = "The environment of the Arkwarden Diagram repository whose jobs may sign in: the one that requires its reviewers' approval."
+  description = "The environment of the ArkWarden Diagram repository whose jobs may sign in: the one that requires its reviewers' approval."
   type        = string
   default     = "sandbox"
 }
 
 variable "diagram_workflow" {
-  description = "The path of the Arkwarden Diagram workflow file whose jobs may sign in, which its provider also requires."
+  description = "The path of the ArkWarden Diagram workflow file whose jobs may sign in, which its provider also requires."
   type        = string
   default     = ".github/workflows/sandbox-google.yml"
 }
 
 variable "diagram_workflow_branch" {
-  description = "The ref the Arkwarden Diagram workflow file must be run from, as its tokens' job_workflow_ref names it: only the file on this branch gets in, so a branch's own copy of the workflow can't sign in."
+  description = "The ref the ArkWarden Diagram workflow file must be run from, as its tokens' job_workflow_ref names it: only the file on this branch gets in, so a branch's own copy of the workflow can't sign in."
   type        = string
   default     = "refs/heads/main"
 }
 
 variable "diagram_pool_id" {
-  description = "The Arkwarden Diagram workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
+  description = "The ArkWarden Diagram workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
   type        = string
   default     = "arkwarden-diagram-github"
 }

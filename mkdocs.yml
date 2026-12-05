@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # The documentation site, built from docs/ (see .github/workflows/docs.yml).
-site_name: Arkwarden Import
+site_name: ArkWarden Import
 site_description: Terraform configuration for the infrastructure you already have, checked to plan with no changes.
 site_url: https://arkwarden-io.github.io/arkwarden-import/
 repo_url: https://github.com/arkwarden-io/arkwarden-import
 repo_name: arkwarden-io/arkwarden-import
 edit_uri: edit/main/docs/
-copyright: Arkwarden Import is licensed under AGPL-3.0-only.
+copyright: ArkWarden Import is licensed under AGPL-3.0-only.
 strict: true
 # The build's own pins (docs/requirements.in and .txt) aren't part of the site.
 exclude_docs: |

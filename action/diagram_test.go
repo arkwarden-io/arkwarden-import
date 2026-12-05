@@ -27,7 +27,7 @@ done
 echo '{"schema":"arkwarden-import/graph/v1"}' > "$file"
 `
 
-// fakeNode stands in for node running the Arkwarden Diagram CLI: it logs its
+// fakeNode stands in for node running the ArkWarden Diagram CLI: it logs its
 // arguments and prints a flowchart, or what FAKE_NODE_OUT says. With
 // FAKE_NODE_FAIL it fails; with FAKE_NODE_FAIL_BASE, when it is given a base;
 // with FAKE_NODE_EMPTY it prints nothing.
@@ -53,7 +53,7 @@ type diagramResult struct {
 }
 
 // runDiagram runs diagram.sh in a directory that has the fake arkwarden-import
-// and node, the Arkwarden Diagram CLI file (tmp/arkwarden-diagram.mjs) and the files the
+// and node, the ArkWarden Diagram CLI file (tmp/arkwarden-diagram.mjs) and the files the
 // test asks for. $DIR in a value of env is that directory.
 func runDiagram(t *testing.T, mode string, env, files map[string]string) diagramResult {
 	t.Helper()
@@ -249,11 +249,11 @@ func TestDrawNamesAShortKey(t *testing.T) {
 func TestDrawOnlyWarns(t *testing.T) {
 	t.Run("no CLI", func(t *testing.T) {
 		res := runDiagram(t, "draw", map[string]string{"CLI": ""}, nil)
-		warned(t, res, "the Arkwarden Diagram CLI wasn't installed")
+		warned(t, res, "the ArkWarden Diagram CLI wasn't installed")
 	})
 	t.Run("missing CLI file", func(t *testing.T) {
 		res := runDiagram(t, "draw", map[string]string{"CLI": "$DIR/nowhere.mjs"}, nil)
-		warned(t, res, "the Arkwarden Diagram CLI wasn't installed")
+		warned(t, res, "the ArkWarden Diagram CLI wasn't installed")
 	})
 	t.Run("export fails", func(t *testing.T) {
 		warned(t, draw(t, map[string]string{"FAKE_EXPORT_FAIL": "1"}, false), "arkwarden-import export (graph) failed: unknown document graph")

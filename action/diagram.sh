@@ -4,7 +4,7 @@
 
 # Draws the imported estate as a Mermaid diagram (the Keep the earlier graph
 # and Draw the diagram steps of action.yml, with diagram true): arkwarden-import
-# export's graph document, drawn by the Arkwarden Diagram CLI, in the job summary and
+# export's graph document, drawn by the ArkWarden Diagram CLI, in the job summary and
 # in the body of the pull request. Nothing here fails the job: the diagram is
 # an extra, so whatever goes wrong is a warning and the run goes on without it.
 #
@@ -30,7 +30,7 @@
 # replaced by a line saying so.
 #
 # Inputs, as variables: OUT, HASH_IDS, DROP_ADDRESSES; for draw, BINARY, CLI
-# (the Arkwarden Diagram CLI's .mjs file, which the install step's path output says;
+# (the ArkWarden Diagram CLI's .mjs file, which the install step's path output says;
 # empty when it wasn't installed), BASE (keep's path), HASH_KEY (else
 # ARKWARDEN_IMPORT_EXPORT_KEY) and the runner's RUNNER_TEMP and GITHUB_STEP_SUMMARY.
 # ARKWARDEN_IMPORT_DIAGRAM_MAX is the most characters of a diagram to add (default
@@ -92,7 +92,7 @@ draw() {
   cli="${CLI-}"
   graph="$temp/arkwarden-import-graph.json"
   mermaid="$temp/arkwarden-import-diagram.mmd"
-  [[ -n "$cli" && -f "$cli" ]] || skip "the Arkwarden Diagram CLI wasn't installed: no diagram"
+  [[ -n "$cli" && -f "$cli" ]] || skip "the ArkWarden Diagram CLI wasn't installed: no diagram"
   command -v node > /dev/null || skip "node isn't installed: no diagram"
   rm -f "$graph" "$mermaid" "$temp/arkwarden-import-diagram.md"
 
