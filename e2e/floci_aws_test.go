@@ -17,13 +17,14 @@ import (
 )
 
 // createDefaultGroupRules gives the default security group of each VPC
-// in the emulator account accessKey names, in region, the inbound rule
+// in the emulator account accessKey names, in us-east-1, the inbound rule
 // AWS gives it and Floci doesn't: all traffic from the group itself. The
 // default selection leaves out a default group only while it is as AWS
 // creates it, so without the rule each would be imported as one
 // configuration has changed, which no AWS account would show. The rule
 // is the cloud's, not the fixture's, so the test's state doesn't hold it.
-func createDefaultGroupRules(ctx context.Context, t *testing.T, accessKey, region string) {
+func createDefaultGroupRules(ctx context.Context, t *testing.T, accessKey string) {
+	const region = "us-east-1"
 	t.Helper()
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(accessKey, "test", "")))

@@ -46,7 +46,7 @@ func TestAWSClusters(t *testing.T) {
 	}
 	plugins := pluginCacheDir(cache)
 	seed(ctx, t, "aws-clusters", execPath, plugins)
-	createDefaultGroupRules(ctx, t, clustersAccount, "us-east-1")
+	createDefaultGroupRules(ctx, t, clustersAccount)
 	t.Setenv("AWS_ACCESS_KEY_ID", clustersAccount)
 
 	out := t.TempDir()

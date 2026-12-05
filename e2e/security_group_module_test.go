@@ -50,7 +50,7 @@ func TestAWSSecurityGroupModule(t *testing.T) {
 	plugins := pluginCacheDir(cache)
 	seed(ctx, t, "aws-security-group", execPath, plugins)
 	revokeCreatedEgressRules(ctx, t, securityGroupAccount, "us-east-1", "arkwarden-import-e2e-web", "arkwarden-import-e2e-plain")
-	createDefaultGroupRules(ctx, t, securityGroupAccount, "us-east-1")
+	createDefaultGroupRules(ctx, t, securityGroupAccount)
 	t.Setenv("AWS_ACCESS_KEY_ID", securityGroupAccount)
 
 	out := t.TempDir()
