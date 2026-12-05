@@ -8,7 +8,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
@@ -159,7 +158,9 @@ func UnmergedBlocks(dir string, env UnmergeEnv, ids map[string]string) (map[stri
 			Address: block,
 			File:    filepath.Base(r.file.Path),
 			Text:    string(hclwrite.Format([]byte(b.String()))),
-			Import:  string(hclwrite.Format([]byte(fmt.Sprintf("import {\nto = %s\nid = %s\n}\n", block, strconv.Quote(ids[address]))))),
+			// The ID is a cloud value, a literal for HCL to write: strconv.Quote
+			// leaves a template sequence live and writes escapes HCL can't read.
+			Import: string(hclwrite.Format([]byte(fmt.Sprintf("import {\nto = %s\nid = %s\n}\n", block, hclwrite.TokensForValue(cty.StringVal(ids[address])).Bytes())))),
 		}
 	}
 	return blocks, "", nil
