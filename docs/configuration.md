@@ -109,7 +109,7 @@ The generated Terraform holds no credentials. The identity decides how ArkWarden
 
 ### Merging environments
 
-With `environments:`, the roots each stack has in its environments merge into one root they share, laid out as hand-written multi-environment code usually is: one set of `.tf` files, and what differs between the environments in var files. A stack is the roots of one provider, region and `{service}`, if the layout has it: `<out>/envs/dev/aws/111111111111/eu-west-2/` and `<out>/envs/prod/aws/222222222222/eu-west-2/` merge into `<out>/aws/eu-west-2/`. With a `--layout` of your own, the merged root's directory is the layout without its segments that hold `{env}` or `{account}`, which is the subscription on Azure and the project on Google Cloud. Set `merge-environments: false` under `settings`, or pass `--merge-environments=false`, to keep a root per environment; `--merge-environments` without `environments:` is an error.
+With `environments:`, the roots each stack has in its environments merge into one root they share, laid out as hand-written multi-environment code usually is: one set of `.tf` files, and what differs between the environments in var files. A stack is the roots of one provider, region and `{service}`, if the layout has it: `<out>/envs/dev/aws/111111111111/eu-west-2/` and `<out>/envs/prod/aws/222222222222/eu-west-2/` merge into `<out>/aws/eu-west-2/`. Environments in different regions are one stack where `stack_regions` says so (see [Environments in different regions](#environments-in-different-regions)). With a `--layout` of your own, the merged root's directory is the layout without its segments that hold `{env}` or `{account}`, which is the subscription on Azure and the project on Google Cloud. Set `merge-environments: false` under `settings`, or pass `--merge-environments=false`, to keep a root per environment; `--merge-environments` without `environments:` is an error.
 
 Merging runs once every account, subscription and project of the command is imported, as a stack's environments are usually in different ones. It matches each environment's resources by type and import ID, a module call by those of the resources in it, then by label, then by the matched resources they refer to, with the environments' tokens, the account, subscription or project ID and the AWS region taken out of names and IDs first, so `shop-prd-orders` matches `shop-dev-orders`. Tags compare as each resource has them in full: a root makes the tags its resources share `local.tags` (Google: `local.labels`) only where two or more have them, so `merge(local.tags, { Owner = "alice" })` in one environment's root, such as one that gained a resource since, and the same tags written out in another's are the same tags. What differs is written as:
 
@@ -117,6 +117,7 @@ Merging runs once every account, subscription and project of the command is impo
 |---|---|
 | A name holding the environment's token | A named local in `locals.tf`, from `naming_prefix = "<workload>-${var.env}"`: `orders_name = "${local.naming_prefix}-orders"` |
 | The account, subscription or project ID, or the region, in a value | `data.aws_caller_identity`, `data.aws_region`, `data.azurerm_client_config` or `data.google_project`, through locals |
+| The region of the environments' roots, where `stack_regions` puts roots of different regions in one stack | `var.aws_region`, set in each environment's `terraform.tfvars` (the region most environments have is its default, with three environments or more) |
 | A boolean, or an enum-like value, one environment alone has | A condition on the environment: `force_destroy = var.env == "dev"` |
 | Any other value | A variable, typed from the provider's schema and described, set in each environment's `terraform.tfvars`; with three environments or more, the value a strict majority has is its default |
 | Resources some environments only have | `count = var.deploy_<feature> ? 1 : 0`, one `deploy_` variable per feature: resources that refer to one another, or whose names start with the same word |
@@ -164,6 +165,28 @@ The roots a stack merged are kept under `<out>/.arkwarden-import/premerge/`, and
 - `arkwarden-import drift` checks a merged root once per environment, with its backend settings and var files; `--environment` names the environments to check. A change accepted for an environment is written into its `vars/<env>/terraform.tfvars` where a variable sets the value, the instance's key of a `for_each` map variable included, or into the block of a feature only that environment has, and never into code other environments share (see [Drift](drift.md#roots-environments-share)).
 
 An environment the merged root doesn't have yet, such as one added to `environments:` since, joins it in the run that imports it: the stack merges again with every environment, those the run doesn't have from their kept roots, unplanned, and the new environment's resources are matched with the others'. Where that fails, or would give what the merged root has other addresses, the merged root stays as it was for the other environments, merged again without the new one where the run has something new of them, and the new environment keeps roots of its own, which the report names with why (`apart` and `apart_reason` in `report.json`); a later run that imports it tries again. The roots of an earlier import without environments, which keep their directories, are never merged; what `--regenerate` hands over from them to the roots of their environments merges with the rest.
+
+### Environments in different regions
+
+A stack is the roots of one region, so environments in different regions, such as prod in `eu-west-2` and dev in `eu-west-1`, keep roots of their own. `stack_regions` says that they are one stack. Under the provider command it names the stack's region, which names the merged root's directory, and under that the environments whose region joins it, each with that region:
+
+```yaml
+environments:
+  dev:
+    aws: { accounts: ["111111111111"] }
+  prod:
+    aws: { accounts: ["222222222222"] }
+stack_regions:
+  aws:
+    eu-west-2:          # the stack's region: <out>/aws/eu-west-2/
+      dev: eu-west-1    # dev's roots in eu-west-1 are in it, with those of eu-west-2
+```
+
+`arkwarden-import import aws --regions=eu-west-1,eu-west-2 --merge-environments` then merges dev's roots in `eu-west-1` and prod's in `eu-west-2` into `<out>/aws/eu-west-2/`. The region becomes a value of each environment, as the other values that differ are: `var.aws_region`, which the provider block reads, is set in `vars/dev/terraform.tfvars` and `vars/prod/terraform.tfvars` (with three environments or more, the region most of them have is its default and they leave it out), and what holds the region, such as an ARN or an availability zone, reads it from `data.aws_region`. Each environment keeps the state its root had, in the region it is in, and the README of the merged root lists each environment's region. A region that isn't named is a stack of its own, as before, and so are the global services' roots.
+
+Only an environment's regions that are named join a stack; the environments that are in the stack's own region need no entry. The setting takes no cloud call: it only decides which roots a stack merges. Without it nothing changes, and with `--merge-environments=false` it is ignored. A stack still takes one root of each environment: where dev has resources in `eu-west-2` too, its roots of `eu-west-1` and `eu-west-2` are both in the stack, which isn't merged, and the report says so; import fewer `--regions`.
+
+The file is checked when it is read. A region mapping fails for a provider command whose roots aren't laid out by region (only `aws` is), without `environments:`, for an environment the file doesn't have, a name that isn't a region such as `eu-west-2`, an environment's region that is the stack's own, and an environment's region in two stacks. It applies to `import` only; `verify` and `drift` read each merged root as it is, with the region its var files set.
 
 ## Behind a TLS-intercepting proxy
 
