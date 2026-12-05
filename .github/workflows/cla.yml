@@ -26,8 +26,8 @@ name: CLA
 # pull_request_target runs with the base repository's token, which writing
 # the signature store and the status on fork pull requests needs. Nothing is
 # checked out, so the pull request's code never runs with the token, and the
-# script below only compares the comment, the opener's login and the
-# commit authors' logins with fixed strings. It replaces
+# script below only compares the comment, the opener's and the commit
+# authors' logins and numeric ids with fixed values. It replaces
 # contributor-assistant/github-action, which is archived upstream, and
 # reads and writes the same signature file.
 
@@ -76,9 +76,12 @@ jobs:
             // GitHub App that pushes a commit.
             const bots = new Set(['dependabot[bot]', 'github-actions[bot]', 'coderabbitai[bot]']);
             // The copyright holders own the code and need no licence grant.
-            // A commit naming a holder is exempt only when a holder opened
-            // the pull request: a commit's author email proves nothing.
-            const holders = new Set(['arkwarden-io', 'IgnatG']);
+            // They are matched by numeric GitHub user id, which a deleted and
+            // re-registered login does not inherit: arkwarden-io is
+            // 364751523 and IgnatG is 6107088. A commit naming a holder is
+            // exempt only when a holder opened the pull request: a commit's
+            // author email proves nothing.
+            const holders = new Set([364751523, 6107088]);
             const marker = '<!-- arkwarden-import-cla -->';
             const { owner, repo } = context.repo;
             const number = context.payload.pull_request
@@ -124,18 +127,23 @@ jobs:
               const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: number, per_page: 100 });
               const users = new Map();
               const unknown = new Set();
-              const holderOpened = Boolean(pr.user && holders.has(pr.user.login));
+              const holderOpened = Boolean(pr.user && holders.has(pr.user.id));
               if (pr.user && !bots.has(pr.user.login) && !holderOpened) {
                 users.set(pr.user.login, pr.user.id);
               }
               for (const c of commits) {
                 if (c.author && c.author.login) {
-                  if (!bots.has(c.author.login) && !(holderOpened && holders.has(c.author.login))) {
+                  if (!bots.has(c.author.login) && !(holderOpened && holders.has(c.author.id))) {
                     users.set(c.author.login, c.author.id);
                   }
                 } else {
                   unknown.add(quoted(c.commit.author ? c.commit.author.name : c.sha));
                 }
+              }
+              // The commits API stops at 250; fail closed rather than judge a
+              // pull request on the commits it happened to return.
+              if (commits.length !== pr.commits) {
+                unknown.add(`${pr.commits - commits.length} commits that could not be listed`);
               }
               return { head: pr.head.sha, users, unknown };
             }
