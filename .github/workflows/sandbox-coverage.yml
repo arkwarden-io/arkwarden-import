@@ -12,6 +12,8 @@ on:
     paths:
       - e2e/testdata/sandbox/**
       - .github/scripts/sandbox-*.sh
+      - .github/scripts/*clean-plan-rate*
+      - .github/scripts/testdata/clean-plan-rate/**
       - .github/workflows/sandbox-*.yml
   workflow_dispatch:
 
@@ -33,3 +35,5 @@ jobs:
           persist-credentials: false
       - name: Check the sweeps cover the estates
         run: .github/scripts/sandbox-sweep-coverage.sh
+      - name: Check the clean-plan rate script
+        run: .github/scripts/check-clean-plan-rate.sh

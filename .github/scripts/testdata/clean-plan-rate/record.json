@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "cloud": "aws",
+  "estate": "main",
+  "provider": {
+    "source": "hashicorp/example",
+    "version": "1.2.3"
+  },
+  "engine": {
+    "name": "terraform",
+    "version": "1.0.0"
+  },
+  "resources_imported": 8,
+  "resources_clean": 5,
+  "resources_left_out": 2,
+  "date": "2026-01-02",
+  "commit": "abc123"
+}
