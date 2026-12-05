@@ -23,6 +23,9 @@ type exportFlags struct {
 	document      string
 	command       string
 	requestID     string
+	entryPoint    string
+	mcpClient     string
+	mcpElicited   bool
 	dropTags      []string
 	dropAllTags   bool
 	dropAddresses bool
@@ -75,6 +78,9 @@ func newExportCmd() *cobra.Command {
 			"--command verify describes a verify run, from verify.json, and with the gate\n" +
 			"and ocsf-findings documents. --request-id puts the ID a control plane gave to ask for the run into\n" +
 			"the run document.\n" +
+			"The run document also says how the run was started (--entry-point; cli unless the\n" +
+			"MCP server left a note for it) and, in GitHub Actions, the actor, workflow run ID\n" +
+			"and job ID (GITHUB_ACTOR, GITHUB_RUN_ID, GITHUB_JOB): never a token.\n" +
 			"drift-summary counts the changes drift.json lists, by root, environment,\n" +
 			"outcome and resource type, with the addresses of the resources that changed\n" +
 			"and never a value: --hash-ids hashes the addresses, and --drop-addresses leaves\n" +
@@ -126,6 +132,9 @@ func newExportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&f.finishedAt, "finished-at", "", "when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: now)")
 	cmd.Flags().StringVar(&f.command, "command", "", "command whose run to describe: "+strings.Join(export.Commands, ", ")+" (default: the one whose report the output directory has, import if both; incremental, which has the import's report, and discover and verify, which have none of that kind, must be named)")
 	cmd.Flags().StringVar(&f.requestID, "request-id", "", "ID a control plane gave to ask for this run, for the run document's request_id: 1 to 128 letters, digits, and . _ : -")
+	cmd.Flags().StringVar(&f.entryPoint, "entry-point", "", "how the run was started, for the run document's attribution: "+strings.Join(export.EntryPoints, ", ")+" (default: mcp if the MCP server started the run, else cli)")
+	cmd.Flags().StringVar(&f.mcpClient, "mcp-client", "", "with --entry-point mcp, the name the MCP client gave the server, for the run document's attribution")
+	cmd.Flags().BoolVar(&f.mcpElicited, "mcp-elicited", false, "with --entry-point mcp, that the client's user confirmed the run when asked, for the run document's attribution")
 	return cmd
 }
 
@@ -134,6 +143,10 @@ func buildExport(out string, f exportFlags) ([]byte, error) {
 	opts := export.Options{
 		Out: out, Document: f.document, DropTags: f.dropTags, DropAllTags: f.dropAllTags,
 		Command: f.command, RequestID: f.requestID, DropAddresses: f.dropAddresses,
+		Attribution: export.Attribution{EntryPoint: f.entryPoint, MCPClient: f.mcpClient, MCPElicited: f.mcpElicited},
+	}
+	if f.document == export.DocRun {
+		opts.Attribution.GitHub = export.GitHubFromEnv(os.Getenv)
 	}
 	var err error
 	if f.document == export.DocOCSFInventory || f.document == export.DocOCSFFindings {

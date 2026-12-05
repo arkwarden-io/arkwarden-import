@@ -95,7 +95,8 @@ for doc in inventory run gate graph; do
   flags=()
   case "$doc" in
     inventory) flags=(--drop-tags ${times[@]+"${times[@]}"}) ;;
-    run | graph) flags=(${times[@]+"${times[@]}"}) ;;
+    run) flags=(--entry-point=action ${times[@]+"${times[@]}"}) ;;
+    graph) flags=(${times[@]+"${times[@]}"}) ;;
   esac
   if ! err=$("$bin" export "$out" "--schema=$doc" "--out-file=$dir/$doc.json" ${flags[@]+"${flags[@]}"} 2>&1 > /dev/null); then
     # A release from before the graph document: sign the others.

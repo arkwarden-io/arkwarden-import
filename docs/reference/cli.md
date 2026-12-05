@@ -284,9 +284,12 @@ arkwarden-import export [output-directory] [flags]
 | `--drop-addresses` |  | leave resource addresses and root paths out of the documents that have them, such as the drift summary, the graph, the OCSF inventory and the OCSF findings |
 | `--drop-tag` |  | tag key to leave out of the inventory; repeat or comma-separate for several |
 | `--drop-tags` |  | leave all tags out of the inventory |
+| `--entry-point` |  | how the run was started, for the run document's attribution: cli, action, mcp, control_plane (default: mcp if the MCP server started the run, else cli) |
 | `--finished-at` |  | when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: now) |
 | `--hash-ids` |  | replace IDs and names in the inventory, and addresses (and, in the OCSF inventory and findings, paths) in the drift summary, the graph, the OCSF inventory and the OCSF findings, with HMAC-SHA256 hashes under a key you hold: from ARKWARDEN_IMPORT_EXPORT_KEY, or --hash-key-file; Azure resource IDs are lower-cased before hashing |
 | `--hash-key-file` |  | file with the key --hash-ids hashes with (at least 16 bytes), instead of ARKWARDEN_IMPORT_EXPORT_KEY |
+| `--mcp-client` |  | with --entry-point mcp, the name the MCP client gave the server, for the run document's attribution |
+| `--mcp-elicited` |  | with --entry-point mcp, that the client's user confirmed the run when asked, for the run document's attribution |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--out-file` |  | file to write the document to (default: standard output) |
 | `--print-schema` |  | print the JSON Schema of the document --schema names, not the document |

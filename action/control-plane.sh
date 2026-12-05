@@ -788,6 +788,10 @@ upload() {
           flags=(--command=drift ${drift_times[@]+"${drift_times[@]}"})
         fi
         if [[ -n "$request_id" ]]; then flags+=("--request-id=$request_id"); fi
+        # A run a control plane asked for says so; any other run of the Action
+        # is the Action's own. The actor, run ID and job come from the job's
+        # environment.
+        if [[ -n "$request_id" ]]; then flags+=(--entry-point=control_plane); else flags+=(--entry-point=action); fi
         ;;
       gate)
         if [[ "$send_verify" == true ]]; then flags=(--command=verify); fi

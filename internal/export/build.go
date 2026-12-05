@@ -59,6 +59,9 @@ type Options struct {
 	// RequestID, if set, is the run document's request_id, which a control
 	// plane gave to ask for the run.
 	RequestID string
+	// Attribution says how the run was started and who started it, for the
+	// run document (see Attribution).
+	Attribution Attribution
 	// DropAddresses leaves the resource addresses, module addresses and
 	// paths out of the documents that have them (the drift summary, the
 	// OCSF inventory and the OCSF findings); HashKey hashes them otherwise.
@@ -104,6 +107,12 @@ func Build(opts Options) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	switch d := doc.(type) {
+	case *runDoc:
+		d.Attribution = opts.Attribution.resolve(opts.Out, d.RunID)
+	case *driftRunDoc:
+		d.Attribution = opts.Attribution.resolve(opts.Out, d.RunID)
+	}
 	encoded, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, err
@@ -131,6 +140,12 @@ func checkOptions(opts Options) error {
 	}
 	if opts.RequestID != "" && opts.Document != DocRun {
 		return fmt.Errorf("a request ID goes into the run document only, not the %s document", opts.Document)
+	}
+	if err := opts.Attribution.check(); err != nil {
+		return err
+	}
+	if opts.Attribution.EntryPoint != "" && opts.Document != DocRun {
+		return fmt.Errorf("an entry point goes into the run document only, not the %s document", opts.Document)
 	}
 	if opts.Command != "" && !slices.Contains(Commands, opts.Command) {
 		return fmt.Errorf("unknown command %q: want one of %s", opts.Command, strings.Join(Commands, ", "))

@@ -1211,6 +1211,12 @@
         "persistent": false
       },
       {
+        "name": "entry-point",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
         "name": "finished-at",
         "type": "string",
         "default": "",
@@ -1227,6 +1233,19 @@
         "name": "hash-key-file",
         "type": "string",
         "default": "",
+        "persistent": false
+      },
+      {
+        "name": "mcp-client",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
+        "name": "mcp-elicited",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": false
       },
       {
