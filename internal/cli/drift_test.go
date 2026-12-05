@@ -215,3 +215,17 @@ func TestDriftConfig(t *testing.T) {
 		})
 	}
 }
+
+// With --untrusted-roots, Terraform may install the providers compiled in
+// and no others.
+func TestDriftProviderSources(t *testing.T) {
+	got := driftProviderSources(map[string][]string{
+		"azure": {"hashicorp/azurerm", "Azure/azapi"},
+		"aws":   {"hashicorp/aws"},
+		"other": {"hashicorp/aws"},
+	})
+
+	if want := []string{"Azure/azapi", "hashicorp/aws", "hashicorp/azurerm"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

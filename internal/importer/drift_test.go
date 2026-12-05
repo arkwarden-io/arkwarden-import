@@ -598,20 +598,36 @@ func (*curatedProvider) Profile() harvest.Profile { return harvest.Profile{Modul
 
 // Terraform runs on roots that may come from someone else with a CLI
 // configuration of the run's own, which installs providers from their
-// registries alone: no filesystem mirror, such as a terraform.d directory
-// the roots carry.
+// registries alone, and only the compiled providers: no filesystem
+// mirror, such as a terraform.d directory the roots carry, and no provider
+// that only a root's state names.
 func TestUntrustedTerraform(t *testing.T) {
-	private := t.TempDir()
+	for name, tc := range map[string]struct {
+		sources []string
+		want    string
+	}{
+		"sources": {[]string{"hashicorp/aws", "Azure/azapi", "registry.terraform.io/hashicorp/google"}, `provider_installation {
+  direct {
+    include = ["registry.terraform.io/hashicorp/aws", "registry.opentofu.org/hashicorp/aws", "registry.terraform.io/azure/azapi", "registry.opentofu.org/azure/azapi", "registry.terraform.io/hashicorp/google"]
+  }
+}
+`},
+		"none": {nil, "provider_installation {\n  direct {\n    include = []\n  }\n}\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			private := t.TempDir()
 
-	env, err := untrustedTerraform(private)
+			env, err := untrustedTerraform(private, tc.sources)
 
-	if err != nil {
-		t.Fatal(err)
-	}
-	config := env["TF_CLI_CONFIG_FILE"]
-	content, err := os.ReadFile(config)
-	if err != nil || filepath.Dir(config) != private || string(content) != "provider_installation {\n  direct {}\n}\n" {
-		t.Errorf("TF_CLI_CONFIG_FILE %s has %q (%v), want direct installation alone, in %s", config, content, err, private)
+			if err != nil {
+				t.Fatal(err)
+			}
+			config := env["TF_CLI_CONFIG_FILE"]
+			content, err := os.ReadFile(config)
+			if err != nil || filepath.Dir(config) != private || string(content) != tc.want {
+				t.Errorf("TF_CLI_CONFIG_FILE %s has %q (%v), want %q, in %s", config, content, err, tc.want, private)
+			}
+		})
 	}
 }
 

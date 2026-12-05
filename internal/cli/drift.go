@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -83,6 +84,11 @@ func newDriftCmd() *cobra.Command {
 			if options.Out, err = outDir(cmd, args, options.Out); err != nil {
 				return err
 			}
+			if options.UntrustedRoots {
+				// Terraform installs the providers compiled in and no
+				// others, whatever the roots' files or states name.
+				options.ProviderSources = driftProviderSources(providers.Sources())
+			}
 			ctx, stop := interruptContext(cmd.Context())
 			defer stop()
 			return importer.Interrupted(ctx, importer.Drift(ctx, options, cmd.OutOrStdout()))
@@ -111,6 +117,18 @@ func newDriftCmd() *cobra.Command {
 	cmd.Flags().StringVar(&options.RootsDigest, "roots-digest", "", "run only if the files Terraform reads under the output directory still have this digest, as the MCP server checked them")
 	_ = cmd.Flags().MarkHidden("roots-digest")
 	return cmd
+}
+
+// driftProviderSources returns the source addresses in sources, those of
+// the compiled providers by their commands' names, sorted and without
+// repeats.
+func driftProviderSources(sources map[string][]string) []string {
+	var all []string
+	for _, s := range sources {
+		all = append(all, s...)
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // driftRules is the value of --accept or --keep: both add to one list, in
