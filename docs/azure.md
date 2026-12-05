@@ -80,6 +80,8 @@ Not imported, and why:
 | Type | Why |
 |---|---|
 | `azurerm_monitor_data_collection_rule_association` | Resource Graph doesn't list them. They are extension resources of the virtual machine (or other resource) they are on, so finding them takes one request for each resource, or one for each data collection rule, which isn't read from what was listed. aztft maps one by its ID, so an `import` block of your own with it works. |
+| `azurerm_eventgrid_event_subscription` | Event subscriptions of topics, domains and other resources are extension resources, which the import doesn't list under their owner (azlist's schema has none below a topic or a domain); only those of a system topic are imported. aztft maps one by its ID, so an `import` block of your own works. |
+| `azurerm_managed_redis` | aztft maps no Azure Managed Redis cluster (`Microsoft.Cache/redisEnterprise`) from its ID, so it is left out, with the reason, unless `--azapi` imports it as `azapi_resource`. |
 
 The other types aztfexport's users asked for, `azurerm_redis_cache`, `azurerm_api_management` and `azurerm_mssql_elasticpool`, are listed by Resource Graph or as children of the server, and aztft maps them from their IDs, so there is nothing to add: the unit tests keep that matrix, and the Azure sandbox is where an import of each is proved.
 
