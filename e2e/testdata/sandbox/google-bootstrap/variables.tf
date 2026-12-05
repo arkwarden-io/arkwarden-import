@@ -44,6 +44,18 @@ variable "github_cleanup_subject" {
   default     = "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup"
 }
 
+variable "cleanup_ref" {
+  description = "The only ref the sandbox-cleanup environment's tokens are trusted from: the scheduled clean-up deploys from main alone, and the provider checks the token's ref, so that a branch's copy of the workflow can't use the environment even if its deployment branches aren't limited to main."
+  type        = string
+  default     = "refs/heads/main"
+}
+
+variable "cleanup_workflow" {
+  description = "The workflow file, in the repository, that the sandbox-cleanup environment's tokens are trusted in, as it is on cleanup_ref (the token's job_workflow_ref): another workflow that names the environment is refused."
+  type        = string
+  default     = ".github/workflows/sandbox-leftovers.yml"
+}
+
 variable "pool_id" {
   description = "The workload identity pool's ID. A deleted pool keeps its ID for 30 days, so pick another to create the pool again sooner."
   type        = string

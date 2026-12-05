@@ -467,6 +467,8 @@ The scheduled clean-up never sweeps while a run is live. Each cloud's job waits 
 
 ### Trusting the clean-up
 
+No one approves the `sandbox-cleanup` environment's jobs, so what stops a branch's workflow from naming it is, in the clouds that can say so, the token itself, and in all of them the environment's settings, which only the repository's admin can set. The AWS role and the Google Cloud provider accept its tokens only from `refs/heads/main` and from `.github/workflows/sandbox-leftovers.yml` as main has it (`ref` and `job_workflow_ref`), whatever the environment allows. Azure's federated credentials match the subject alone, so Azure relies on the environment: in Settings > Environments > `sandbox-cleanup`, Deployment branches and tags must be "Selected branches and tags" with only `main`, and no other workflow should name the environment. Check that after any change to the environment.
+
 The `sandbox-cleanup` environment needs the variables the clean-up reads, as `sandbox` has them: `AWS_REGION`, `AWS_SECOND_REGION` (if set), `AWS_FIXTURE_ROLE_ARN`; `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_FIXTURE_CLIENT_ID`, `AZURE_RESOURCE_GROUP`, and the `AZURE_SECOND_` ones for the second subscription; `GOOGLE_PROJECT_ID`, `GOOGLE_REGION`, `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`, `GOOGLE_FIXTURE_SERVICE_ACCOUNT`, and the `GOOGLE_SECOND_` ones for the second project. Then each fixture identity must trust the subject `repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup`, once, in each cloud and, for Azure and Google Cloud, in each subscription or project. The bootstraps do it when applied again; where the bootstrap's state is gone, the CLI does the same.
 
 AWS, by the bootstrap, as an administrator of the account, from the state you kept:
@@ -490,10 +492,17 @@ cat > fixture-trust.json <<EOF
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {"StringEquals": {
       "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-      "token.actions.githubusercontent.com:sub": [
-        "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox",
-        "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup"
-      ]
+      "token.actions.githubusercontent.com:sub": "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox"
+    }}
+  }, {
+    "Effect": "Allow",
+    "Principal": {"Federated": "arn:aws:iam::$account:oidc-provider/token.actions.githubusercontent.com"},
+    "Action": "sts:AssumeRoleWithWebIdentity",
+    "Condition": {"StringEquals": {
+      "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+      "token.actions.githubusercontent.com:sub": "repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup",
+      "token.actions.githubusercontent.com:ref": "refs/heads/main",
+      "token.actions.githubusercontent.com:job_workflow_ref": "arkwarden-io/arkwarden-import/.github/workflows/sandbox-leftovers.yml@refs/heads/main"
     }}
   }]
 }
@@ -540,7 +549,7 @@ for project in <first-project-id> <second-project-id>; do
   number=$(gcloud projects describe "$project" --format 'value(projectNumber)')
   gcloud iam workload-identity-pools providers update-oidc github-actions --project "$project" \
     --location global --workload-identity-pool arkwarden-import-github \
-    --attribute-condition "assertion.repository_id == '1483232484' && assertion.repository_owner_id == '364751523' && assertion.environment in ['sandbox', 'sandbox-cleanup']"
+    --attribute-condition "assertion.repository_id == '1483232484' && assertion.repository_owner_id == '364751523' && (assertion.environment == 'sandbox' || (assertion.environment == 'sandbox-cleanup' && assertion.ref == 'refs/heads/main' && assertion.job_workflow_ref == 'arkwarden-io/arkwarden-import/.github/workflows/sandbox-leftovers.yml@refs/heads/main'))"
   gcloud iam service-accounts add-iam-policy-binding "arkwarden-import-ci-fixture@$project.iam.gserviceaccount.com" \
     --project "$project" --role roles/iam.workloadIdentityUser \
     --member "principal://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/arkwarden-import-github/subject/repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox-cleanup"

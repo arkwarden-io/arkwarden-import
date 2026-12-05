@@ -196,7 +196,10 @@ resource "google_iam_workload_identity_pool" "github" {
 # Accepts the tokens of the repository's sandbox environment, and of its
 # sandbox-cleanup environment, which deploys from main alone for the
 # scheduled clean-up (sandbox-leftovers.yml), and no others, by the
-# repository's and its owner's immutable IDs. A token's subject becomes
+# repository's and its owner's immutable IDs. No one approves the cleanup
+# environment's jobs, so its tokens are accepted only when they say that the
+# job is the clean-up workflow as main has it (job_workflow_ref) on main
+# (ref), whatever the environment's own settings allow. A token's subject becomes
 # the principal's, which the service accounts trust: the read-only one
 # trusts the sandbox environment's alone.
 resource "google_iam_workload_identity_pool_provider" "github" {
@@ -214,7 +217,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   attribute_condition = join(" && ", [
     "assertion.repository_id == '${var.github_repository_id}'",
     "assertion.repository_owner_id == '${var.github_repository_owner_id}'",
-    "assertion.environment in ['sandbox', 'sandbox-cleanup']",
+    "(assertion.environment == 'sandbox' || (assertion.environment == 'sandbox-cleanup' && assertion.ref == '${var.cleanup_ref}' && assertion.job_workflow_ref == '${var.github_repository}/${var.cleanup_workflow}@${var.cleanup_ref}'))",
   ])
 
   oidc {

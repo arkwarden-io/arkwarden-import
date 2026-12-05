@@ -17,7 +17,11 @@
 # which needs no approval but deploys from main alone, so what runs
 # unattended is this file as main has it: a clean-up, which creates
 # nothing. Its fixture identities trust sandbox-cleanup's tokens as well
-# as sandbox's (see the bootstraps in e2e/testdata/sandbox).
+# as sandbox's (see the bootstraps in e2e/testdata/sandbox): AWS and Google
+# Cloud only from this workflow as main has it (the token's ref and
+# job_workflow_ref); Azure by the environment's subject alone, so that the
+# environment's deployment branches must be limited to main in its settings
+# (e2e/README.md, Trusting the clean-up).
 #
 # Each cloud's job waits in the concurrency group of that cloud's sandbox
 # workflow, so it never sweeps while a run is live. In a group, a run

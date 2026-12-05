@@ -20,7 +20,10 @@
 # environment, and nothing else: no key is stored. The fixture role also
 # trusts those of the sandbox-cleanup environment, which deploys from main
 # alone and needs no approval, for the scheduled clean-up
-# (sandbox-leftovers.yml), which only deletes.
+# (sandbox-leftovers.yml), which only deletes. The environment's own settings
+# are not the only control: that trust also requires the token's ref to be
+# main and its job_workflow_ref to be the clean-up workflow as main has it,
+# so a branch's workflow that names the environment can't sign in.
 
 provider "aws" {
   region = var.region
@@ -74,7 +77,9 @@ resource "aws_iam_policy" "boundary" {
 }
 
 data "aws_iam_policy_document" "fixture_trust" {
+  # The sandbox environment: its reviewers approve each job.
   statement {
+    sid     = "SandboxEnvironment"
     effect  = "Allow"
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -92,7 +97,44 @@ data "aws_iam_policy_document" "fixture_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.issuer}:sub"
-      values   = [var.github_subject, var.github_cleanup_subject]
+      values   = [var.github_subject]
+    }
+  }
+
+  # The sandbox-cleanup environment: no one approves its jobs, so the token
+  # itself must say that it is the clean-up workflow, on main.
+  statement {
+    sid     = "CleanupEnvironmentOnMain"
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = ["arn:${local.partition}:iam::${local.account}:oidc-provider/${local.issuer}"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.issuer}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.issuer}:sub"
+      values   = [var.github_cleanup_subject]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.issuer}:ref"
+      values   = [var.cleanup_ref]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.issuer}:job_workflow_ref"
+      values   = ["${var.github_repository}/${var.cleanup_workflow}@${var.cleanup_ref}"]
     }
   }
 }
