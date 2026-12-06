@@ -499,7 +499,7 @@ jobs:
           run: ^TestAWSRoundTrip$
           skip: ""
         - shard: selection
-          run: ^TestAWSSelection(Rules|CloudFormation(MCP)?)?$
+          run: ^TestAWSSelection(Rules|WithDependencies|CloudFormation(MCP)?)?$
           skip: ""
         - shard: incremental
           run: ^TestAWSIncremental$

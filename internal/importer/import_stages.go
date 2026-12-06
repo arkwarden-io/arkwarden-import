@@ -254,7 +254,12 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	if err != nil {
 		return nil, err
 	}
-	l.selected, l.leftOut = r.selectResources(listed, l.defaults, chosen, c.scope, provider.Profile().NameTag, c.importID)
+	profile := provider.Profile()
+	if c.options.WithDependencies {
+		l.selected, l.leftOut = r.selectWithDependencies(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, &dependencyCase{foldCase: profile.Traits.CaseInsensitiveIDs})
+	} else {
+		l.selected, l.leftOut = r.selectResources(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID)
+	}
 	return l, nil
 }
 
