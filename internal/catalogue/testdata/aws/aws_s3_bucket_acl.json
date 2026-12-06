@@ -1,1 +1,1 @@
-{"resources": [{"id": "logs,log-delivery-write", "name": "logs"}, {"id": "assets", "name": "assets"}]}
+{"resources": [{"id": "logs,log-delivery-write", "name": "logs"}, {"id": "assets", "name": "assets"}, {"id": "delivery", "name": "delivery"}]}

@@ -521,7 +521,10 @@ func removeIn(address, typ string, prefix []string, syntax *hclsyntax.Body, writ
 				c.proven, c.setting = true, false
 			}
 		}
-		if keep[c.key()] || rules.verifiedOnly && !c.verified() {
+		// A null is never kept: the keys of repeated blocks, such as a grant's
+		// grantee, are the same, so one grantee's id put back would keep every
+		// other's id = null.
+		if !c.null && keep[c.key()] || rules.verifiedOnly && !c.verified() {
 			continue
 		}
 		write.RemoveAttribute(name)
