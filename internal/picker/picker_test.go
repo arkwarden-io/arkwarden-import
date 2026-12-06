@@ -718,3 +718,71 @@ func TestOnlyNewFilterThroughUpdate(t *testing.T) {
 		t.Errorf("u again: rows %q", labels(m))
 	}
 }
+
+// owner:name filters by who owns a resource, by the file's owner keys, and
+// owner: by those with none; a row names the owner.
+func TestOwnerFilterAndRow(t *testing.T) {
+	f := testFile()
+	f.Resources[0].Tags = map[string]string{"Team": "Data", "env": "prod"}
+	f.Resources[1].Tags = map[string]string{"owner": "web", "team": "ignored"}
+	f.Resources[2].Tags = map[string]string{"cost-centre": "net"}
+	m := New("selection.yaml", f, nil)
+	ids := func() string {
+		var got []string
+		for _, r := range f.Resources {
+			if m.shown(r) {
+				got = append(got, r.ID)
+			}
+		}
+		return strings.Join(got, ",")
+	}
+	for search, want := range map[string]string{
+		"owner:data":          "logs",
+		"OWNER:WEB":           "assets",
+		"owner:":              "vpc-default,ci",
+		"owner:w":             "assets",
+		"owner:web env=prod":  "",
+		"owner:data env=prod": "logs",
+		"owner:data bucket":   "logs",
+		"owner:web logs":      "",
+	} {
+		m.search = search
+		if got := ids(); got != want {
+			t.Errorf("%q: got %q, want %q", search, got, want)
+		}
+	}
+	// A search with no owner: term still searches the tag text.
+	m.search = "ignored"
+	if got := ids(); got != "assets" {
+		t.Errorf("plain search: got %q", got)
+	}
+
+	m.search = ""
+	if row := m.renderRow(row{depth: 2, label: "logs", resources: []int{0}}); !strings.Contains(row, "· owner Data") {
+		t.Errorf("row %q doesn't name the owner", row)
+	}
+	if row := m.renderRow(row{depth: 2, label: "ci", resources: []int{3}}); strings.Contains(row, "owner") {
+		t.Errorf("row %q of a resource without an owner names one", row)
+	}
+
+	// Other owner keys change who owns it.
+	f.OwnerKeys = []string{"cost-centre"}
+	m.search = "owner:net"
+	if got := ids(); got != "vpc-default" {
+		t.Errorf("owner keys cost-centre: got %q", got)
+	}
+
+	// a includes what the search shows: a whole owner at once.
+	f.OwnerKeys = nil
+	for i := range f.Resources {
+		f.Resources[i].Include = false
+	}
+	m.search = "owner:web"
+	m.invalidate()
+	press(m, "a")
+	for _, r := range f.Resources {
+		if r.Include != (r.ID == "assets") {
+			t.Errorf("%s included = %v after a on owner:web", r.ID, r.Include)
+		}
+	}
+}

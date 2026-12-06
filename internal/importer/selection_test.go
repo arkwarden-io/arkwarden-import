@@ -759,9 +759,19 @@ func TestDiscoverPrintsSummary(t *testing.T) {
 	if got.DiscoveryCount != want || got.Selection != run.options.Selection || len(got.Types) != 2 || len(got.Scopes) != 1 || len(got.Tags) != 2 {
 		t.Errorf("summary: %s", out.String())
 	}
+	wantOwners := []report.DiscoveryOwner{
+		{Owner: "", DiscoveryCount: report.DiscoveryCount{Listed: 3, Excluded: 3, TerraformState: 1, CloudFormation: 1, Cloud: 1}},
+		{Owner: "web", DiscoveryCount: report.DiscoveryCount{Listed: 1, Included: 1}},
+	}
+	if !reflect.DeepEqual(got.Owners, wantOwners) {
+		t.Errorf("owners %+v, want %+v", got.Owners, wantOwners)
+	}
 	d := run.summary()
 	if lines := tagLines(d); !reflect.DeepEqual(lines, []string{"by team: (not tagged) 0 of 3 not managed, web 1 of 1 not managed"}) {
 		t.Errorf("tag lines: %q", lines)
+	}
+	if line := ownerLine(d); line != "by owner: (no owner) 0 of 3 not managed, web 1 of 1 not managed" {
+		t.Errorf("owner line: %q", line)
 	}
 }
 

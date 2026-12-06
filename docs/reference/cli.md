@@ -534,6 +534,7 @@ arkwarden-import pick [flags]
 
 | Flag | Default | Description |
 |---|---|---|
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, to show it and search by it (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--selection` | `selection.yaml` | selection file to edit, from arkwarden-import discover |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 

@@ -20,7 +20,7 @@ func TestPickNeedsATerminal(t *testing.T) {
 	if err := os.WriteFile(path, []byte("not a selection file"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := pick(path); !errors.Is(err, errNoTerminal) {
+	if err := pick(path, nil); !errors.Is(err, errNoTerminal) {
 		t.Errorf("pick: %v, want %v", err, errNoTerminal)
 	}
 

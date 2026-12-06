@@ -310,8 +310,11 @@ func (r *Run) writeSelection(partial bool) error {
 	logging.Infof("listed %d resources into %s: %d not managed, %d excluded by default (%d in a Terraform state, %d by Terraform tags, %d by CloudFormation, %d by other tools, %d by the cloud or other defaults); review it, then import with --selection %s",
 		c.Listed, path, c.Included, c.Excluded, c.TerraformState, c.TerraformTag, c.CloudFormation, c.OtherTool, c.Cloud, path)
 	if r.options.Format != FormatJSON {
-		// JSON has them, by type and scope too.
+		// JSON has them, by type, scope and owner too.
 		for _, line := range tagLines(d) {
+			logging.Info(line)
+		}
+		if line := ownerLine(d); line != "" {
 			logging.Info(line)
 		}
 	}
@@ -321,7 +324,7 @@ func (r *Run) writeSelection(partial bool) error {
 // summary summarises what discover listed, each resource once, as the
 // default selection decided it (see report.Discovery).
 func (r *Run) summary() *report.Discovery {
-	d := report.NewDiscovery(r.selectionPath(), r.options.ReportTags)
+	d := report.NewDiscovery(r.selectionPath(), r.options.ReportTags, r.options.OwnerKeys)
 	seen := map[string]bool{}
 	for _, l := range r.listed {
 		k := l.Scope + "\n" + l.Type + " " + l.ID
@@ -362,6 +365,23 @@ func tagLines(d *report.Discovery) []string {
 	}
 	flush()
 	return lines
+}
+
+// ownerLine is the log line of what discover listed by who owns it, as the
+// tags of --owner-keys say, or "" when no listed resource has an owner.
+func ownerLine(d *report.Discovery) string {
+	parts := make([]string, 0, len(d.Owners))
+	for _, o := range d.Owners {
+		name := o.Owner
+		if name == "" {
+			name = "(no owner)"
+		}
+		parts = append(parts, fmt.Sprintf("%s %d of %d not managed", name, o.Included, o.Listed))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "by owner: " + strings.Join(parts, ", ")
 }
 
 // backendState is the --managed-state source that stands for the state of

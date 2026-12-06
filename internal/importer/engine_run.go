@@ -468,6 +468,13 @@ func (r *Run) SelectionToPick() string {
 	return r.toPick
 }
 
+// OwnerKeys are the tag keys, tried in order, whose value says who owns a
+// resource (--owner-keys), for the picker to name the owners by; none: the
+// defaults (see report.DefaultOwnerKeys).
+func (r *Run) OwnerKeys() []string {
+	return r.options.OwnerKeys
+}
+
 // openOutput starts a scope: the run's index of what earlier imports left
 // in out is made anew, to be read when first asked, so that what the
 // scope's own roots write isn't in it, and what the scopes before it left
