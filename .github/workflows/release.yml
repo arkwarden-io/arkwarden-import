@@ -279,3 +279,19 @@ jobs:
       - name: Keep the tag of the failed release
         if: failure() && steps.goreleaser.outcome != 'skipped' && steps.goreleaser.outcome != ''
         run: echo "::error::$VERSION failed after GoReleaser ran, which may have signed or published part of it; its tag and draft release stay, so that the version isn't released again from another commit. Release the next version."
+
+  # A release published with the workflow token starts no workflow, so the
+  # check of the published action is started here; a dispatch is the one
+  # event that token may start a workflow with.
+  released-action:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write       # start the Released action workflow
+    steps:
+      - name: Run the released action
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh workflow run released-action.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$VERSION"

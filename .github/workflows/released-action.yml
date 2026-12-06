@@ -1,0 +1,96 @@
+# Copyright 2026 Gabriel Ignat
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Released action
+
+# Runs the action as a user's workflow gets it: the action/ of a release tag,
+# installing that release with `version:`, so the download, the signature and
+# checksum checks and the binary are the published ones. The Action test
+# workflow covers the action of each commit, with a binary built from it;
+# this one covers what is already out. It imports a queue from the Floci AWS
+# emulator, so no cloud account is involved.
+#
+# The release workflow starts it once a release is published; it also runs
+# once a week (a release's assets or the sigstore services it is checked
+# against can change after it), and by hand for any tag. The action is
+# taken from the tag, not from this commit: an action on main may need flags
+# the release doesn't have yet.
+on:
+  schedule:
+    - cron: "23 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to run, such as v0.1.0 (default the latest release)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  released-action:
+    name: released action
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AWS_ENDPOINT_URL: http://localhost:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_REGION: us-east-1
+    steps:
+      - name: Choose the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
+            echo "::error::not a release tag: $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Running the action of $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+      - name: Install the engine and scanners
+        uses: ./.github/actions/setup-engines
+        with:
+          engine: terraform
+      - name: Start Floci and create a queue
+        run: |
+          docker compose -f e2e/compose.yaml up -d --wait
+          aws sqs create-queue --queue-name arkwarden-import-released
+      - name: Run the released action
+        id: arkwarden-import
+        uses: ./action
+        with:
+          version: ${{ steps.release.outputs.tag }}
+          engine: terraform
+          provider: aws
+          services: sqs
+          regions: us-east-1
+          out: ${{ runner.temp }}/out
+      - name: Check the output
+        env:
+          EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
+          REPORT: ${{ steps.arkwarden-import.outputs.report }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          test "$EXIT_CODE" = 0
+          test -f "$REPORT"
+          grep -r --include=imports.tf "aws_sqs_queue" "$RUNNER_TEMP/out"
+          # The action puts the release it installed on PATH.
+          arkwarden-import version | tee /dev/stderr | grep -qx "arkwarden-import $TAG"
