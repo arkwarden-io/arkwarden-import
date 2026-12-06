@@ -21,7 +21,7 @@ var Version = devVersion
 
 // devVersion is the version of a build that sets none and records none. It
 // also tells buildVersion that the linker left Version alone.
-const devVersion = "v0.1.0-dev"
+const devVersion = "v0.2.0-dev"
 
 // init adopts the version the Go build information records, as go install
 // module@version and builds in a git checkout record one. The linker's
