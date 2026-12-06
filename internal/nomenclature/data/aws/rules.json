@@ -38,10 +38,19 @@
             }
         },
         "aws_accessanalyzer_archive_rule": {
-            "vendor_type": null,
+            "vendor_type": "AccessAnalyzer:CreateArchiveRuleRequest.ruleName",
             "name_attribute": "rule_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z][A-Za-z0-9_.-]*$` (AWS API model shape `com.amazonaws.accessanalyzer#Name`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateArchiveRuleRequest.ruleName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_account_alternate_contact": {
             "vendor_type": "Account:Name",
@@ -92,9 +101,10 @@
                 "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$",
                 "allowed_characters": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\".",
                 "scope": "region",
-                "scope_text": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\"."
+                "scope_text": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\".",
+                "forbidden_prefixes": ["internal-"]
             },
-            "curation": "aws_alb is the provider's other name for aws_lb, with the same rule from CreateLoadBalancer. The reserved internal- prefix is not checked."
+            "curation": "aws_alb is the provider's other name for aws_lb, with the same rule from CreateLoadBalancer, including the reserved internal- prefix."
         },
         "aws_alb_listener": {
             "vendor_type": null,
@@ -292,16 +302,34 @@
             "rules": null
         },
         "aws_appautoscaling_policy": {
-            "vendor_type": null,
+            "vendor_type": "Application Auto Scaling:PutScalingPolicyRequest.PolicyName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^\\p{Print}+$` uses a Unicode class, so it is not checked. Read from the AWS API model shape `com.amazonaws.applicationautoscaling#PolicyName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutScalingPolicyRequest.PolicyName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape PolicyName."
         },
         "aws_appautoscaling_scheduled_action": {
-            "vendor_type": null,
+            "vendor_type": "Application Auto Scaling:PutScheduledActionRequest.ScheduledActionName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!((^[ ]+.*)|(.*([\\u0000-\\u001f]|[\\u007f-\\u009f]|[:/|])+.*)|(.*[ ]+$))).+$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.applicationautoscaling#ScheduledActionName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutScheduledActionRequest.ScheduledActionName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ScheduledActionName."
         },
         "aws_appautoscaling_target": {
             "vendor_type": null,
@@ -372,10 +400,19 @@
             }
         },
         "aws_appconfig_extension": {
-            "vendor_type": null,
+            "vendor_type": "AppConfig:CreateExtensionRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[^\\/#:\\n]{1,64}$",
+                "allowed_characters": "Must match the regular expression `^[^\\/#:\\n]{1,64}$` (AWS API model shape `com.amazonaws.appconfig#ExtensionOrParameterName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateExtensionRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ExtensionOrParameterName."
         },
         "aws_appfabric_app_authorization": {
             "vendor_type": null,
@@ -558,10 +595,19 @@
             }
         },
         "aws_apprunner_observability_configuration": {
-            "vendor_type": null,
+            "vendor_type": "AppRunner:CreateObservabilityConfigurationRequest.ObservabilityConfigurationName",
             "name_attribute": "observability_configuration_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 4,
+                "max_length": 32,
+                "length_text": "4-32",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{3,31}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9\\-_]{3,31}$` (AWS API model shape `com.amazonaws.apprunner#ObservabilityConfigurationName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateObservabilityConfigurationRequest.ObservabilityConfigurationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ObservabilityConfigurationName."
         },
         "aws_apprunner_service": {
             "vendor_type": "AppRunner:ServiceName",
@@ -578,16 +624,34 @@
             }
         },
         "aws_apprunner_vpc_connector": {
-            "vendor_type": null,
+            "vendor_type": "AppRunner:CreateVpcConnectorRequest.VpcConnectorName",
             "name_attribute": "vpc_connector_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 4,
+                "max_length": 40,
+                "length_text": "4-40",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{3,39}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9\\-_]{3,39}$` (AWS API model shape `com.amazonaws.apprunner#VpcConnectorName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVpcConnectorRequest.VpcConnectorName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape VpcConnectorName."
         },
         "aws_apprunner_vpc_ingress_connection": {
-            "vendor_type": null,
+            "vendor_type": "AppRunner:CreateVpcIngressConnectionRequest.VpcIngressConnectionName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 4,
+                "max_length": 40,
+                "length_text": "4-40",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{3,39}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9\\-_]{3,39}$` (AWS API model shape `com.amazonaws.apprunner#VpcIngressConnectionName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVpcIngressConnectionRequest.VpcIngressConnectionName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape VpcIngressConnectionName."
         },
         "aws_appstream_fleet": {
             "vendor_type": "AppStream:Name",
@@ -618,10 +682,19 @@
             }
         },
         "aws_appstream_stack": {
-            "vendor_type": null,
+            "vendor_type": "AppStream:CreateStackRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$` (AWS API model shape `com.amazonaws.appstream#Name`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateStackRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_appstream_user": {
             "vendor_type": "AppStream:Username",
@@ -638,16 +711,34 @@
             }
         },
         "aws_appsync_api": {
-            "vendor_type": null,
+            "vendor_type": "AppSync:CreateApiRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 50,
+                "length_text": "1-50",
+                "pattern": "^[A-Za-z0-9_\\-\\ ]+$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9_\\-\\ ]+$` (AWS API model shape `com.amazonaws.appsync#ApiName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateApiRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ApiName."
         },
         "aws_appsync_channel_namespace": {
-            "vendor_type": null,
+            "vendor_type": "AppSync:CreateChannelNamespaceRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 50,
+                "length_text": "1-50",
+                "pattern": "^([A-Za-z0-9](?:[A-Za-z0-9\\-]{0,48}[A-Za-z0-9])?)$",
+                "allowed_characters": "Must match the regular expression `^([A-Za-z0-9](?:[A-Za-z0-9\\-]{0,48}[A-Za-z0-9])?)$` (AWS API model shape `com.amazonaws.appsync#Namespace`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateChannelNamespaceRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Namespace."
         },
         "aws_appsync_datasource": {
             "vendor_type": "AppSync:ResourceName",
@@ -690,16 +781,34 @@
             "rules": null
         },
         "aws_athena_capacity_reservation": {
-            "vendor_type": null,
+            "vendor_type": "Athena:CreateCapacityReservationInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9._-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9._-]+$` (AWS API model shape `com.amazonaws.athena#CapacityReservationName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCapacityReservationInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CapacityReservationName."
         },
         "aws_athena_data_catalog": {
-            "vendor_type": null,
+            "vendor_type": "Athena:CreateDataCatalogInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.athena#CatalogNameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDataCatalogInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CatalogNameString."
         },
         "aws_athena_database": {
             "vendor_type": "Athena:DatabaseString",
@@ -730,10 +839,19 @@
             }
         },
         "aws_athena_prepared_statement": {
-            "vendor_type": null,
+            "vendor_type": "Athena:CreatePreparedStatementInput.StatementName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_@:]{1,256}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z_][a-zA-Z0-9_@:]{1,256}$` (AWS API model shape `com.amazonaws.athena#StatementName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePreparedStatementInput.StatementName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape StatementName."
         },
         "aws_athena_workgroup": {
             "vendor_type": "Athena:WorkGroupName",
@@ -774,22 +892,49 @@
             "rules": null
         },
         "aws_autoscaling_group": {
-            "vendor_type": null,
+            "vendor_type": "Auto Scaling:CreateAutoScalingGroupType.AutoScalingGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[!-9;-~]+$",
+                "allowed_characters": "This name must be unique per Region per account. The name can contain any ASCII character 33 to 126 including most punctuation characters, digits, and upper and lowercased letters. You cannot use a colon (:) in the name. Length read from the AWS API model shape `com.amazonaws.autoscaling#XmlStringMaxLen255`.",
+                "scope": "region",
+                "scope_text": "This name must be unique per Region per account. The name can contain any ASCII character 33 to 126 including most punctuation characters, digits, and upper and lowercased letters. You cannot use a colon (:) in the name."
+            },
+            "curation": "CreateAutoScalingGroup states the rule in words: ASCII 33 to 126 (! to ~) except the colon, which the pattern encodes. The model's 1-255 length trait is on the shape, not in this member's documentation, so no length is set."
         },
         "aws_autoscaling_lifecycle_hook": {
-            "vendor_type": null,
+            "vendor_type": "Auto Scaling:PutLifecycleHookType.LifecycleHookName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[A-Za-z0-9\\-_\\/]+$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9\\-_\\/]+$` (AWS API model shape `com.amazonaws.autoscaling#AsciiStringMaxLen255`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutLifecycleHookType.LifecycleHookName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AsciiStringMaxLen255."
         },
         "aws_autoscaling_policy": {
-            "vendor_type": null,
+            "vendor_type": "Auto Scaling:PutScalingPolicyType.PolicyName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\r\\n\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.autoscaling#XmlStringMaxLen255`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutScalingPolicyType.PolicyName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape XmlStringMaxLen255."
         },
         "aws_autoscalingplans_scaling_plan": {
             "vendor_type": null,
@@ -798,16 +943,34 @@
             "rules": null
         },
         "aws_backup_framework": {
-            "vendor_type": null,
+            "vendor_type": "Backup:CreateFrameworkInput.FrameworkName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": "^[a-zA-Z][_a-zA-Z0-9]*$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z][_a-zA-Z0-9]*$` (AWS API model shape `com.amazonaws.backup#FrameworkName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFrameworkInput.FrameworkName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FrameworkName."
         },
         "aws_backup_logically_air_gapped_vault": {
-            "vendor_type": null,
+            "vendor_type": "Backup:CreateLogicallyAirGappedBackupVaultInput.BackupVaultName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[a-zA-Z0-9\\-\\_]{2,50}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9\\-\\_]{2,50}$` (AWS API model shape `com.amazonaws.backup#BackupVaultName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateLogicallyAirGappedBackupVaultInput.BackupVaultName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape BackupVaultName."
         },
         "aws_backup_plan": {
             "vendor_type": null,
@@ -816,10 +979,19 @@
             "rules": null
         },
         "aws_backup_report_plan": {
-            "vendor_type": null,
+            "vendor_type": "Backup:CreateReportPlanInput.ReportPlanName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": "^[a-zA-Z][_a-zA-Z0-9]*$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z][_a-zA-Z0-9]*$` (AWS API model shape `com.amazonaws.backup#ReportPlanName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateReportPlanInput.ReportPlanName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ReportPlanName."
         },
         "aws_backup_restore_testing_plan": {
             "vendor_type": null,
@@ -874,10 +1046,19 @@
             "rules": null
         },
         "aws_batch_job_queue": {
-            "vendor_type": null,
+            "vendor_type": "Batch:CreateJobQueueRequest.jobQueueName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 128,
+                "length_text": "It can be up to 128 letters long. It can contain uppercase and lowercase letters, numbers, hyphens (-), and underscores (_).",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "It can be up to 128 letters long. It can contain uppercase and lowercase letters, numbers, hyphens (-), and underscores (_).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's jobQueueName is a plain String; CreateJobQueue states the rule in words, which the pattern encodes."
         },
         "aws_batch_scheduling_policy": {
             "vendor_type": null,
@@ -1218,28 +1399,64 @@
             }
         },
         "aws_cloudformation_stack": {
-            "vendor_type": null,
+            "vendor_type": "CloudFormation:CreateStackInput.StackName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 128,
+                "length_text": "The name must be unique in the Region in which you are creating the stack. A stack name can contain only alphanumeric characters (case sensitive) and hyphens. It must start with an alphabetical character and can't be longer than 128 characters.",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9-]*$",
+                "allowed_characters": "The name must be unique in the Region in which you are creating the stack. A stack name can contain only alphanumeric characters (case sensitive) and hyphens. It must start with an alphabetical character and can't be longer than 128 characters.",
+                "scope": "region",
+                "scope_text": "The name must be unique in the Region in which you are creating the stack. A stack name can contain only alphanumeric characters (case sensitive) and hyphens. It must start with an alphabetical character and can't be longer than 128 characters."
+            },
+            "curation": "CreateStack states the rule in words, which the pattern encodes."
         },
         "aws_cloudformation_stack_set": {
-            "vendor_type": null,
+            "vendor_type": "CloudFormation:CreateStackSetInput.StackSetName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 128,
+                "length_text": "The name must be unique in the Region where you create your StackSet. A stack name can contain only alphanumeric characters (case-sensitive) and hyphens. It must start with an alphabetic character and can't be longer than 128 characters.",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9-]*$",
+                "allowed_characters": "The name must be unique in the Region where you create your StackSet. A stack name can contain only alphanumeric characters (case-sensitive) and hyphens. It must start with an alphabetic character and can't be longer than 128 characters.",
+                "scope": "region",
+                "scope_text": "The name must be unique in the Region where you create your StackSet. A stack name can contain only alphanumeric characters (case-sensitive) and hyphens. It must start with an alphabetic character and can't be longer than 128 characters."
+            },
+            "curation": "CreateStackSet states the rule in words, which the pattern encodes."
         },
         "aws_cloudformation_type": {
-            "vendor_type": null,
+            "vendor_type": "CloudFormation:RegisterTypeInput.TypeName",
             "name_attribute": "type_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 10,
+                "max_length": 204,
+                "length_text": "10-204",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[A-Za-z0-9]{2,64}::[A-Za-z0-9]{2,64}::[A-Za-z0-9]{2,64}(::MODULE){0,1}$` rejects plain names, so it is not checked. Read from the AWS API model shape `com.amazonaws.cloudformation#TypeName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's RegisterTypeInput.TypeName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TypeName."
         },
         "aws_cloudfront_anycast_ip_list": {
-            "vendor_type": null,
+            "vendor_type": "CloudFront:CreateAnycastIpListRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[a-zA-Z0-9-_]{1,64}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9-_]{1,64}$` (AWS API model shape `com.amazonaws.cloudfront#AnycastIpListName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAnycastIpListRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AnycastIpListName."
         },
         "aws_cloudfront_cache_policy": {
             "vendor_type": null,
@@ -1248,10 +1465,19 @@
             "rules": null
         },
         "aws_cloudfront_connection_function": {
-            "vendor_type": null,
+            "vendor_type": "CloudFront:CreateConnectionFunctionRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[a-zA-Z0-9-_]{1,64}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9-_]{1,64}$` (AWS API model shape `com.amazonaws.cloudfront#FunctionName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateConnectionFunctionRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FunctionName."
         },
         "aws_cloudfront_connection_group": {
             "vendor_type": null,
@@ -1266,10 +1492,19 @@
             "rules": null
         },
         "aws_cloudfront_distribution_tenant": {
-            "vendor_type": null,
+            "vendor_type": "CloudFront:CreateDistributionTenantRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-.]{1,126}[a-zA-Z0-9]$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9][a-zA-Z0-9-.]{1,126}[a-zA-Z0-9]$` (AWS API model shape `com.amazonaws.cloudfront#string`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDistributionTenantRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape string."
         },
         "aws_cloudfront_field_level_encryption_profile": {
             "vendor_type": null,
@@ -1298,10 +1533,19 @@
             "rules": null
         },
         "aws_cloudfront_key_value_store": {
-            "vendor_type": null,
+            "vendor_type": "CloudFront:CreateKeyValueStoreRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[a-zA-Z0-9-_]{1,64}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9-_]{1,64}$` (AWS API model shape `com.amazonaws.cloudfront#KeyValueStoreName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateKeyValueStoreRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape KeyValueStoreName."
         },
         "aws_cloudfront_multitenant_distribution": {
             "vendor_type": null,
@@ -1364,34 +1608,79 @@
             "rules": null
         },
         "aws_cloudtrail": {
-            "vendor_type": null,
+            "vendor_type": "CloudTrail:CreateTrailRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 128,
+                "length_text": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-) Start with a letter or number, and end with a letter or number Be between 3 and 128 characters Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
+                "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9]|[._-][a-zA-Z0-9])*$",
+                "allowed_characters": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-) Start with a letter or number, and end with a letter or number Be between 3 and 128 characters Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's trail Name is a plain String; CreateTrail states the rule in words, which the pattern encodes: letters, numbers, periods, underscores and dashes, starting and ending with a letter or number, with no two separators in a row. The rule that a name must not be in IP address format is not checked."
         },
         "aws_cloudtrail_event_data_store": {
-            "vendor_type": null,
+            "vendor_type": "CloudTrail:CreateEventDataStoreRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 128,
+                "length_text": "3-128",
+                "pattern": "^[a-zA-Z0-9._\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9._\\-]+$` (AWS API model shape `com.amazonaws.cloudtrail#EventDataStoreName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateEventDataStoreRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape EventDataStoreName."
         },
         "aws_cloudwatch_alarm_mute_rule": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch:PutAlarmMuteRuleInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.cloudwatch#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutAlarmMuteRuleInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_cloudwatch_composite_alarm": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch:PutCompositeAlarmInput.AlarmName",
             "name_attribute": "alarm_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.cloudwatch#AlarmName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutCompositeAlarmInput.AlarmName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AlarmName."
         },
         "aws_cloudwatch_contributor_insight_rule": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch:PutInsightRuleInput.RuleName",
             "name_attribute": "rule_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[\\x20-\\x7E]+$",
+                "allowed_characters": "Must match the regular expression `^[\\x20-\\x7E]+$` (AWS API model shape `com.amazonaws.cloudwatch#InsightRuleName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutInsightRuleInput.RuleName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape InsightRuleName."
         },
         "aws_cloudwatch_contributor_managed_insight_rule": {
             "vendor_type": null,
@@ -1400,10 +1689,19 @@
             "rules": null
         },
         "aws_cloudwatch_dashboard": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch:PutDashboardInput.DashboardName",
             "name_attribute": "dashboard_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "The maximum length is 255, and valid characters are A-Z, a-z, 0-9, \"-\", and \"_\".",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "The maximum length is 255, and valid characters are A-Z, a-z, 0-9, \"-\", and \"_\".",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DashboardName is a plain String; PutDashboard states the rule in words, which the pattern encodes."
         },
         "aws_cloudwatch_event_api_destination": {
             "vendor_type": "CloudWatch Events:ApiDestinationName",
@@ -1482,10 +1780,19 @@
             }
         },
         "aws_cloudwatch_log_anomaly_detector": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch Logs:CreateLogAnomalyDetectorRequest.detectorName",
             "name_attribute": "detector_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": null,
+                "length_text": "at least 1",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.cloudwatchlogs#DetectorName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateLogAnomalyDetectorRequest.detectorName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DetectorName."
         },
         "aws_cloudwatch_log_delivery": {
             "vendor_type": null,
@@ -1494,16 +1801,34 @@
             "rules": null
         },
         "aws_cloudwatch_log_delivery_destination": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch Logs:PutDeliveryDestinationRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 60,
+                "length_text": "1-60",
+                "pattern": "^[\\w-]*$",
+                "allowed_characters": "Must match the regular expression `^[\\w-]*$` (AWS API model shape `com.amazonaws.cloudwatchlogs#DeliveryDestinationName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutDeliveryDestinationRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DeliveryDestinationName."
         },
         "aws_cloudwatch_log_delivery_source": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch Logs:PutDeliverySourceRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 60,
+                "length_text": "1-60",
+                "pattern": "^[\\w-]*$",
+                "allowed_characters": "Must match the regular expression `^[\\w-]*$` (AWS API model shape `com.amazonaws.cloudwatchlogs#DeliverySourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutDeliverySourceRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DeliverySourceName."
         },
         "aws_cloudwatch_log_destination": {
             "vendor_type": "CloudWatch Logs:DestinationName",
@@ -1590,16 +1915,34 @@
             }
         },
         "aws_cloudwatch_metric_stream": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch:PutMetricStreamInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "Valid characters are A-Z, a-z, 0-9, \"-\" and \"_\". Length read from the AWS API model shape `com.amazonaws.cloudwatch#MetricStreamName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "PutMetricStream states the valid characters in words, which the pattern encodes. The model's 1-255 length trait is on the shape, not in this member's documentation, so no length is set."
         },
         "aws_cloudwatch_query_definition": {
-            "vendor_type": null,
+            "vendor_type": "CloudWatch Logs:PutQueryDefinitionRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.cloudwatchlogs#QueryDefinitionName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutQueryDefinitionRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape QueryDefinitionName."
         },
         "aws_cloudwatchomni_access_grant": {
             "vendor_type": null,
@@ -1668,16 +2011,34 @@
             "rules": null
         },
         "aws_codebuild_fleet": {
-            "vendor_type": null,
+            "vendor_type": "CodeBuild:CreateFleetInput.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 2,
+                "max_length": 128,
+                "length_text": "2-128",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{1,127}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9\\-_]{1,127}$` (AWS API model shape `com.amazonaws.codebuild#FleetName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFleetInput.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FleetName."
         },
         "aws_codebuild_project": {
-            "vendor_type": null,
+            "vendor_type": "CodeBuild:CreateProjectInput.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 2,
+                "max_length": 150,
+                "length_text": "2-150",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{1,149}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9\\-_]{1,149}$` (AWS API model shape `com.amazonaws.codebuild#ProjectName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateProjectInput.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ProjectName."
         },
         "aws_codebuild_report_group": {
             "vendor_type": "CodeBuild:ReportGroupName",
@@ -2068,10 +2429,19 @@
             }
         },
         "aws_config_organization_custom_policy_rule": {
-            "vendor_type": null,
+            "vendor_type": "Config Service:PutOrganizationConfigRuleRequest.OrganizationConfigRuleName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[A-Za-z0-9-_]+$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9-_]+$` (AWS API model shape `com.amazonaws.configservice#OrganizationConfigRuleName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's PutOrganizationConfigRuleRequest.OrganizationConfigRuleName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape OrganizationConfigRuleName."
         },
         "aws_config_organization_custom_rule": {
             "vendor_type": "Config Service:StringWithCharLimit64",
@@ -2116,10 +2486,19 @@
             }
         },
         "aws_connect_contact_flow_module": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateContactFlowModuleRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 127,
+                "length_text": "1-127",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `\\S` uses no anchor at the start of every alternative, which makes a failing match slow and the rule unclear, so it is not checked. Read from the AWS API model shape `com.amazonaws.connect#ContactFlowModuleName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateContactFlowModuleRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ContactFlowModuleName."
         },
         "aws_connect_hours_of_operation": {
             "vendor_type": "Connect:CommonNameLength127",
@@ -2148,34 +2527,79 @@
             "rules": null
         },
         "aws_connect_queue": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateQueueRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 127,
+                "length_text": "1-127",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.connect#CommonNameLength127`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateQueueRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CommonNameLength127."
         },
         "aws_connect_quick_connect": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateQuickConnectRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 127,
+                "length_text": "1-127",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.connect#QuickConnectName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateQuickConnectRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape QuickConnectName."
         },
         "aws_connect_routing_profile": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateRoutingProfileRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 127,
+                "length_text": "1-127",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.connect#RoutingProfileName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateRoutingProfileRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape RoutingProfileName."
         },
         "aws_connect_security_profile": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateSecurityProfileRequest.SecurityProfileName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 127,
+                "length_text": "1-127",
+                "pattern": "^[ a-zA-Z0-9_@-]+$",
+                "allowed_characters": "Must match the regular expression `^[ a-zA-Z0-9_@-]+$` (AWS API model shape `com.amazonaws.connect#CreateSecurityProfileName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateSecurityProfileRequest.SecurityProfileName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CreateSecurityProfileName."
         },
         "aws_connect_user": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateUserRequest.Username",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 100,
+                "length_text": "1-100",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.connect#AgentUsername`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateUserRequest.Username, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AgentUsername."
         },
         "aws_connect_user_hierarchy_group": {
             "vendor_type": null,
@@ -2184,10 +2608,19 @@
             "rules": null
         },
         "aws_connect_vocabulary": {
-            "vendor_type": null,
+            "vendor_type": "Connect:CreateVocabularyRequest.VocabularyName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 140,
+                "length_text": "1-140",
+                "pattern": "^[0-9a-zA-Z._-]+$",
+                "allowed_characters": "Must match the regular expression `^[0-9a-zA-Z._-]+$` (AWS API model shape `com.amazonaws.connect#VocabularyName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVocabularyRequest.VocabularyName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape VocabularyName."
         },
         "aws_continuum_integration": {
             "vendor_type": null,
@@ -2258,10 +2691,19 @@
             "rules": null
         },
         "aws_datapipeline_pipeline": {
-            "vendor_type": null,
+            "vendor_type": "Data Pipeline:CreatePipelineInput.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 1024,
+                "length_text": "1-1024",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\r\\n\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.datapipeline#id`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePipelineInput.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape id."
         },
         "aws_datasync_agent": {
             "vendor_type": "DataSync:TagValue",
@@ -2406,10 +2848,19 @@
             "rules": null
         },
         "aws_dax_cluster": {
-            "vendor_type": null,
+            "vendor_type": "DAX:CreateClusterRequest.ClusterName",
             "name_attribute": "cluster_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 20,
+                "length_text": "A name must contain from 1 to 20 alphanumeric characters or hyphens. The first character must be a letter. A name cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "A name must contain from 1 to 20 alphanumeric characters or hyphens. The first character must be a letter. A name cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's ClusterName is a plain String; DAX's CreateCluster states the rule in words, which the pattern encodes."
         },
         "aws_dax_parameter_group": {
             "vendor_type": null,
@@ -2424,10 +2875,19 @@
             "rules": null
         },
         "aws_db_cluster_snapshot": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBClusterSnapshotMessage.DBClusterSnapshotIdentifier",
             "name_attribute": "db_cluster_snapshot_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBClusterSnapshotIdentifier is a plain String; CreateDBClusterSnapshot states the rule in words, which the pattern encodes."
         },
         "aws_db_event_subscription": {
             "vendor_type": null,
@@ -2451,22 +2911,49 @@
             "curation": "The model's DBInstanceIdentifier is a plain String; CreateDBInstance states the rule in words. The pattern encodes them: a letter first, then letters, numbers or single hyphens, never a hyphen last."
         },
         "aws_db_option_group": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateOptionGroupMessage.OptionGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's OptionGroupName is a plain String; CreateOptionGroup states the rule in words, which the pattern encodes: a letter first, then letters, numbers or single hyphens, never a hyphen last."
         },
         "aws_db_parameter_group": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBParameterGroupMessage.DBParameterGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBParameterGroupName is a plain String; CreateDBParameterGroup states the rule in words, which the pattern encodes: a letter first, then letters, numbers or single hyphens, never a hyphen last."
         },
         "aws_db_proxy": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBProxyRequest.DBProxyName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "This name must be unique for all proxies owned by your Amazon Web Services account in the specified Amazon Web Services Region. An identifier must begin with a letter and must contain only ASCII letters, digits, and hyphens; it can't end with a hyphen or contain two consecutive hyphens. Length read from the AWS API model shape `com.amazonaws.rds#DBProxyName`.",
+                "scope": "region",
+                "scope_text": "This name must be unique for all proxies owned by your Amazon Web Services account in the specified Amazon Web Services Region. An identifier must begin with a letter and must contain only ASCII letters, digits, and hyphens; it can't end with a hyphen or contain two consecutive hyphens."
+            },
+            "curation": "CreateDBProxy states the rule in words, which the pattern encodes. The model's 1-63 length trait is on the shape, not in this member's documentation, so no length is set."
         },
         "aws_db_proxy_endpoint": {
             "vendor_type": "RDS:DBProxyEndpointName",
@@ -2483,10 +2970,19 @@
             }
         },
         "aws_db_snapshot": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBSnapshotMessage.DBSnapshotIdentifier",
             "name_attribute": "db_snapshot_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "Must contain from 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBSnapshotIdentifier is a plain String; CreateDBSnapshot states the rule in words, which the pattern encodes."
         },
         "aws_db_snapshot_copy": {
             "vendor_type": null,
@@ -2495,10 +2991,19 @@
             "rules": null
         },
         "aws_db_subnet_group": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBSubnetGroupMessage.DBSubnetGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default. First character must be a letter.",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9._ -]*$",
+                "allowed_characters": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default. First character must be a letter.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBSubnetGroupName is a plain String; CreateDBSubnetGroup states the rule in words, which the pattern encodes. The reserved name default is not checked."
         },
         "aws_default_network_acl": {
             "vendor_type": null,
@@ -2557,10 +3062,19 @@
             }
         },
         "aws_devicefarm_instance_profile": {
-            "vendor_type": null,
+            "vendor_type": "Device Farm:CreateInstanceProfileRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 256,
+                "length_text": "up to 256",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.devicefarm#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateInstanceProfileRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_devicefarm_network_profile": {
             "vendor_type": "Device Farm:Name",
@@ -2591,10 +3105,19 @@
             }
         },
         "aws_devicefarm_test_grid_project": {
-            "vendor_type": null,
+            "vendor_type": "Device Farm:CreateTestGridProjectRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `\\S` uses no anchor at the start of every alternative, which makes a failing match slow and the rule unclear, so it is not checked. Read from the AWS API model shape `com.amazonaws.devicefarm#ResourceName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTestGridProjectRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_devicefarm_upload": {
             "vendor_type": "Device Farm:Name",
@@ -2715,16 +3238,34 @@
             "rules": null
         },
         "aws_docdb_cluster": {
-            "vendor_type": null,
+            "vendor_type": "DocDB:CreateDBClusterMessage.DBClusterIdentifier",
             "name_attribute": "cluster_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. The first character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. The first character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBClusterIdentifier is a plain String; Amazon DocumentDB's CreateDBCluster states the rule in words, which the pattern encodes."
         },
         "aws_docdb_cluster_instance": {
-            "vendor_type": null,
+            "vendor_type": "DocDB:CreateDBInstanceMessage.DBInstanceIdentifier",
             "name_attribute": "identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. The first character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. The first character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBInstanceIdentifier is a plain String; Amazon DocumentDB's CreateDBInstance states the rule in words, which the pattern encodes."
         },
         "aws_docdb_cluster_parameter_group": {
             "vendor_type": null,
@@ -2753,10 +3294,19 @@
             }
         },
         "aws_docdb_subnet_group": {
-            "vendor_type": null,
+            "vendor_type": "DocDB:CreateDBSubnetGroupMessage.DBSubnetGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default.",
+                "pattern": "^[a-zA-Z0-9._ -]+$",
+                "allowed_characters": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBSubnetGroupName is a plain String; Amazon DocumentDB's CreateDBSubnetGroup states the rule in words, which the pattern encodes. The reserved name default is not checked."
         },
         "aws_docdbelastic_cluster": {
             "vendor_type": null,
@@ -2861,10 +3411,19 @@
             "rules": null
         },
         "aws_dynamodb_global_secondary_index": {
-            "vendor_type": null,
+            "vendor_type": "DynamoDB:CreateGlobalSecondaryIndexAction.IndexName",
             "name_attribute": "index_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 255,
+                "length_text": "3-255",
+                "pattern": "^[a-zA-Z0-9_.-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9_.-]+$` (AWS API model shape `com.amazonaws.dynamodb#IndexName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateGlobalSecondaryIndexAction.IndexName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape IndexName."
         },
         "aws_dynamodb_global_table": {
             "vendor_type": "DynamoDB:TableName",
@@ -2997,10 +3556,19 @@
             "rules": null
         },
         "aws_ec2_managed_prefix_list": {
-            "vendor_type": null,
+            "vendor_type": "EC2:CreateManagedPrefixListRequest.PrefixListName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Up to 255 characters in length.",
+                "pattern": null,
+                "allowed_characters": "Up to 255 characters in length.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's PrefixListName is a plain String; CreateManagedPrefixList states a length only. The reserved com.amazonaws prefix is not checked."
         },
         "aws_ec2_network_insights_access_scope": {
             "vendor_type": null,
@@ -3196,16 +3764,34 @@
             "rules": null
         },
         "aws_ecs_service": {
-            "vendor_type": null,
+            "vendor_type": "ECS:CreateServiceRequest.serviceName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed. Service names must be unique within a cluster, but you can have similarly named services in multiple clusters within a Region or across multiple Regions.",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "Up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed. Service names must be unique within a cluster, but you can have similarly named services in multiple clusters within a Region or across multiple Regions.",
+                "scope": "parent",
+                "scope_text": "Up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed. Service names must be unique within a cluster, but you can have similarly named services in multiple clusters within a Region or across multiple Regions."
+            },
+            "curation": "The model's serviceName is a plain String; CreateService states the rule in words, which the pattern encodes. The name is unique within a cluster, so the scope is the parent."
         },
         "aws_ecs_task_definition": {
-            "vendor_type": null,
-            "name_attribute": "tags.Name",
+            "vendor_type": "ECS:RegisterTaskDefinitionRequest.family",
+            "name_attribute": "family",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed.",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "Up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "A task definition is named by its family. The model's family is a plain String; RegisterTaskDefinition states the rule in words, which the pattern encodes."
         },
         "aws_ecs_task_set": {
             "vendor_type": null,
@@ -3377,10 +3963,19 @@
             "rules": null
         },
         "aws_elasticache_replication_group": {
-            "vendor_type": null,
-            "name_attribute": "tags.Name",
+            "vendor_type": "ElastiCache:CreateReplicationGroupMessage.ReplicationGroupId",
+            "name_attribute": "replication_group_id",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 40,
+                "length_text": "A name must contain from 1 to 40 alphanumeric characters or hyphens. The first character must be a letter. A name cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "A name must contain from 1 to 40 alphanumeric characters or hyphens. The first character must be a letter. A name cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The replication group's own identifier is replication_group_id. The model's ReplicationGroupId is a plain String; CreateReplicationGroup states the rule in words, which the pattern encodes."
         },
         "aws_elasticache_reserved_cache_node": {
             "vendor_type": null,
@@ -3395,10 +3990,19 @@
             "rules": null
         },
         "aws_elasticache_subnet_group": {
-            "vendor_type": null,
+            "vendor_type": "ElastiCache:CreateCacheSubnetGroupMessage.CacheSubnetGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Must contain no more than 255 alphanumeric characters or hyphens.",
+                "pattern": "^[a-zA-Z0-9-]+$",
+                "allowed_characters": "Must contain no more than 255 alphanumeric characters or hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's CacheSubnetGroupName is a plain String; CreateCacheSubnetGroup states the rule in words, which the pattern encodes."
         },
         "aws_elasticache_user": {
             "vendor_type": "ElastiCache:UserName",
@@ -3447,10 +4051,19 @@
             "rules": null
         },
         "aws_elb": {
-            "vendor_type": "Elastic Load Balancing:AccessPointName",
+            "vendor_type": "Elastic Load Balancing:CreateAccessPointInput.LoadBalancerName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 32,
+                "length_text": "This name must be unique within your set of load balancers for the region, must have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, and cannot begin or end with a hyphen.",
+                "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$",
+                "allowed_characters": "This name must be unique within your set of load balancers for the region, must have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, and cannot begin or end with a hyphen.",
+                "scope": "region",
+                "scope_text": "This name must be unique within your set of load balancers for the region, must have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, and cannot begin or end with a hyphen."
+            },
+            "curation": "The model's AccessPointName shape states no rule; CreateLoadBalancer on Classic Load Balancing states it in words, which the pattern encodes."
         },
         "aws_emr_cluster": {
             "vendor_type": null,
@@ -3471,16 +4084,34 @@
             "rules": null
         },
         "aws_emr_security_configuration": {
-            "vendor_type": null,
+            "vendor_type": "EMR:CreateSecurityConfigurationInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 10280,
+                "length_text": "up to 10280",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\r\\n\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.emr#XmlString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateSecurityConfigurationInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape XmlString."
         },
         "aws_emr_studio": {
-            "vendor_type": null,
+            "vendor_type": "EMR:CreateStudioInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 256,
+                "length_text": "up to 256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\r\\n\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.emr#XmlStringMaxLen256`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateStudioInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape XmlStringMaxLen256."
         },
         "aws_emrcontainers_job_template": {
             "vendor_type": null,
@@ -3683,10 +4314,19 @@
             }
         },
         "aws_fsx_openzfs_volume": {
-            "vendor_type": null,
+            "vendor_type": "FSx:CreateVolumeRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 203,
+                "length_text": "1-203",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[^\\u0000\\u0085\\u2028\\u2029\\r\\n]{1,203}$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.fsx#VolumeName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVolumeRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape VolumeName."
         },
         "aws_fsx_s3_access_point_attachment": {
             "vendor_type": null,
@@ -3743,10 +4383,19 @@
             }
         },
         "aws_gamelift_game_server_group": {
-            "vendor_type": null,
+            "vendor_type": "GameLift:CreateGameServerGroupInput.GameServerGroupName",
             "name_attribute": "game_server_group_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9-\\.]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9-\\.]+$` (AWS API model shape `com.amazonaws.gamelift#GameServerGroupName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateGameServerGroupInput.GameServerGroupName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape GameServerGroupName."
         },
         "aws_gamelift_game_session_queue": {
             "vendor_type": "GameLift:GameSessionQueueName",
@@ -3763,10 +4412,19 @@
             }
         },
         "aws_gamelift_script": {
-            "vendor_type": null,
+            "vendor_type": "GameLift:CreateScriptInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 1024,
+                "length_text": "1-1024",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.gamelift#NonZeroAndMaxString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateScriptInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NonZeroAndMaxString."
         },
         "aws_glacier_vault": {
             "vendor_type": null,
@@ -3789,22 +4447,49 @@
             }
         },
         "aws_globalaccelerator_cross_account_attachment": {
-            "vendor_type": null,
+            "vendor_type": "Global Accelerator:CreateCrossAccountAttachmentRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": "^[\\S\\s]+$",
+                "allowed_characters": "Must match the regular expression `^[\\S\\s]+$` (AWS API model shape `com.amazonaws.globalaccelerator#AttachmentName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCrossAccountAttachmentRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AttachmentName."
         },
         "aws_globalaccelerator_custom_routing_accelerator": {
-            "vendor_type": null,
+            "vendor_type": "Global Accelerator:CreateCustomRoutingAcceleratorRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "up to 255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.globalaccelerator#GenericString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCustomRoutingAcceleratorRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape GenericString."
         },
         "aws_glue_catalog": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateCatalogRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!(.*[.\\/\\\\]|aws:)).*$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#CatalogNameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCatalogRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CatalogNameString."
         },
         "aws_glue_catalog_database": {
             "vendor_type": null,
@@ -3813,10 +4498,19 @@
             "rules": null
         },
         "aws_glue_catalog_table": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateTableRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTableRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_classifier": {
             "vendor_type": null,
@@ -3831,16 +4525,34 @@
             "rules": null
         },
         "aws_glue_crawler": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateCrawlerRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCrawlerRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_data_quality_ruleset": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateDataQualityRulesetRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDataQualityRulesetRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_dev_endpoint": {
             "vendor_type": null,
@@ -3849,16 +4561,34 @@
             "rules": null
         },
         "aws_glue_job": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateJobRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateJobRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_ml_transform": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateMLTransformRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateMLTransformRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_registry": {
             "vendor_type": "Glue:SchemaRegistryNameString",
@@ -3889,16 +4619,34 @@
             }
         },
         "aws_glue_security_configuration": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateSecurityConfigurationRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateSecurityConfigurationRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_trigger": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateTriggerRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTriggerRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_glue_user_defined_function": {
             "vendor_type": null,
@@ -3907,10 +4655,19 @@
             "rules": null
         },
         "aws_glue_workflow": {
-            "vendor_type": null,
+            "vendor_type": "Glue:CreateWorkflowRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.glue#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateWorkflowRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_grafana_workspace": {
             "vendor_type": null,
@@ -4179,10 +4936,19 @@
             }
         },
         "aws_iam_virtual_mfa_device": {
-            "vendor_type": null,
+            "vendor_type": "IAM:CreateVirtualMFADeviceRequest.VirtualMFADeviceName",
             "name_attribute": "virtual_mfa_device_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": null,
+                "length_text": "at least 1",
+                "pattern": "^[\\w+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w+=,.@-]+$` (AWS API model shape `com.amazonaws.iam#virtualMFADeviceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVirtualMFADeviceRequest.VirtualMFADeviceName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape virtualMFADeviceName."
         },
         "aws_identitystore_user": {
             "vendor_type": null,
@@ -4205,10 +4971,19 @@
             }
         },
         "aws_imagebuilder_container_recipe": {
-            "vendor_type": null,
+            "vendor_type": "imagebuilder:CreateContainerRecipeRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$",
+                "allowed_characters": "Must match the regular expression `^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$` (AWS API model shape `com.amazonaws.imagebuilder#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateContainerRecipeRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_imagebuilder_distribution_configuration": {
             "vendor_type": "imagebuilder:ResourceName",
@@ -4273,16 +5048,34 @@
             }
         },
         "aws_imagebuilder_lifecycle_policy": {
-            "vendor_type": null,
+            "vendor_type": "imagebuilder:CreateLifecyclePolicyRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$",
+                "allowed_characters": "Must match the regular expression `^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$` (AWS API model shape `com.amazonaws.imagebuilder#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateLifecyclePolicyRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_imagebuilder_workflow": {
-            "vendor_type": null,
+            "vendor_type": "imagebuilder:CreateWorkflowRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$",
+                "allowed_characters": "Must match the regular expression `^[-_A-Za-z-0-9][-_A-Za-z0-9 ]{1,126}[-_A-Za-z-0-9]$` (AWS API model shape `com.amazonaws.imagebuilder#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateWorkflowRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_inspector2_filter": {
             "vendor_type": null,
@@ -4349,16 +5142,34 @@
             "rules": null
         },
         "aws_iot_authorizer": {
-            "vendor_type": null,
+            "vendor_type": "IoT:CreateAuthorizerRequest.authorizerName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[\\w=,@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w=,@-]+$` (AWS API model shape `com.amazonaws.iot#AuthorizerName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAuthorizerRequest.authorizerName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AuthorizerName."
         },
         "aws_iot_billing_group": {
-            "vendor_type": null,
+            "vendor_type": "IoT:CreateBillingGroupRequest.billingGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9:_-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9:_-]+$` (AWS API model shape `com.amazonaws.iot#BillingGroupName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateBillingGroupRequest.billingGroupName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape BillingGroupName."
         },
         "aws_iot_ca_certificate": {
             "vendor_type": null,
@@ -4367,10 +5178,19 @@
             "rules": null
         },
         "aws_iot_domain_configuration": {
-            "vendor_type": null,
+            "vendor_type": "IoT:CreateDomainConfigurationRequest.domainConfigurationName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[\\w.-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w.-]+$` (AWS API model shape `com.amazonaws.iot#DomainConfigurationName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDomainConfigurationRequest.domainConfigurationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DomainConfigurationName."
         },
         "aws_iot_policy": {
             "vendor_type": "IoT:PolicyName",
@@ -4387,10 +5207,19 @@
             }
         },
         "aws_iot_provisioning_template": {
-            "vendor_type": null,
+            "vendor_type": "IoT:CreateProvisioningTemplateRequest.templateName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 36,
+                "length_text": "1-36",
+                "pattern": "^[0-9A-Za-z_-]+$",
+                "allowed_characters": "Must match the regular expression `^[0-9A-Za-z_-]+$` (AWS API model shape `com.amazonaws.iot#TemplateName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateProvisioningTemplateRequest.templateName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TemplateName."
         },
         "aws_iot_role_alias": {
             "vendor_type": null,
@@ -4413,10 +5242,19 @@
             }
         },
         "aws_iot_thing_group": {
-            "vendor_type": null,
+            "vendor_type": "IoT:CreateThingGroupRequest.thingGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9:_-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9:_-]+$` (AWS API model shape `com.amazonaws.iot#ThingGroupName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateThingGroupRequest.thingGroupName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ThingGroupName."
         },
         "aws_iot_thing_type": {
             "vendor_type": "IoT:ThingTypeName",
@@ -4513,10 +5351,19 @@
             "rules": null
         },
         "aws_key_pair": {
-            "vendor_type": null,
-            "name_attribute": "tags.Name",
+            "vendor_type": "EC2:CreateKeyPairRequest.KeyName",
+            "name_attribute": "key_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Up to 255 ASCII characters",
+                "pattern": null,
+                "allowed_characters": "Up to 255 ASCII characters",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "A key pair is named by key_name. The model's KeyName is a plain String; CreateKeyPair states a length only, so no pattern is set."
         },
         "aws_keyspaces_keyspace": {
             "vendor_type": null,
@@ -4573,10 +5420,19 @@
             }
         },
         "aws_kinesis_stream_consumer": {
-            "vendor_type": null,
+            "vendor_type": "Kinesis:RegisterStreamConsumerInput.ConsumerName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9_.-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9_.-]+$` (AWS API model shape `com.amazonaws.kinesis#ConsumerName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's RegisterStreamConsumerInput.ConsumerName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ConsumerName."
         },
         "aws_kinesis_video_stream": {
             "vendor_type": null,
@@ -4627,10 +5483,19 @@
             }
         },
         "aws_kms_custom_key_store": {
-            "vendor_type": null,
+            "vendor_type": "KMS:CreateCustomKeyStoreRequest.CustomKeyStoreName",
             "name_attribute": "custom_key_store_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.kms#CustomKeyStoreNameType`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCustomKeyStoreRequest.CustomKeyStoreName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CustomKeyStoreNameType."
         },
         "aws_kms_external_key": {
             "vendor_type": null,
@@ -4671,16 +5536,34 @@
             "rules": null
         },
         "aws_lakeformation_lf_tag_expression": {
-            "vendor_type": null,
+            "vendor_type": "LakeFormation:CreateLFTagExpressionRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*$` uses a Unicode escape, so it is not checked. Read from the AWS API model shape `com.amazonaws.lakeformation#NameString`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateLFTagExpressionRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NameString."
         },
         "aws_lambda_alias": {
-            "vendor_type": null,
+            "vendor_type": "Lambda:CreateAliasRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9-_]+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.lambda#Alias`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAliasRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Alias."
         },
         "aws_lambda_capacity_provider": {
             "vendor_type": null,
@@ -4784,9 +5667,10 @@
                 "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$",
                 "allowed_characters": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\".",
                 "scope": "region",
-                "scope_text": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\"."
+                "scope_text": "This name must be unique per region per account, can have a maximum of 32 characters, must contain only alphanumeric characters or hyphens, must not begin or end with a hyphen, and must not begin with \"internal-\".",
+                "forbidden_prefixes": ["internal-"]
             },
-            "curation": "The model's LoadBalancerName shape states no rule; CreateLoadBalancer states it in words. The pattern encodes the characters and the hyphen rule; the reserved internal- prefix needs a lookahead, which the checker does not use, so it is not checked."
+            "curation": "The model's LoadBalancerName shape states no rule; CreateLoadBalancer states it in words. The pattern encodes the characters and the hyphen rule; the reserved internal- prefix needs a lookahead, so it is forbidden_prefixes instead."
         },
         "aws_lb_cookie_stickiness_policy": {
             "vendor_type": "Elastic Load Balancing:PolicyName",
@@ -4828,10 +5712,19 @@
             "curation": "The model's TargetGroupName shape states no rule; CreateTargetGroup states it in words, which the pattern encodes."
         },
         "aws_lb_trust_store": {
-            "vendor_type": null,
+            "vendor_type": "Elastic Load Balancing v2:CreateTrustStoreInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 32,
+                "length_text": "1-32",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^([a-zA-Z0-9]+-)*[a-zA-Z0-9]+$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.elasticloadbalancingv2#TrustStoreName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTrustStoreInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TrustStoreName."
         },
         "aws_lex_bot": {
             "vendor_type": null,
@@ -4900,10 +5793,19 @@
             "rules": null
         },
         "aws_lightsail_bucket": {
-            "vendor_type": null,
+            "vendor_type": "Lightsail:CreateBucketRequest.bucketName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 54,
+                "length_text": "3-54",
+                "pattern": "^[a-z0-9][a-z0-9-]{1,52}[a-z0-9]$",
+                "allowed_characters": "Must match the regular expression `^[a-z0-9][a-z0-9-]{1,52}[a-z0-9]$` (AWS API model shape `com.amazonaws.lightsail#BucketName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateBucketRequest.bucketName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape BucketName."
         },
         "aws_lightsail_certificate": {
             "vendor_type": null,
@@ -4912,10 +5814,19 @@
             "rules": null
         },
         "aws_lightsail_container_service": {
-            "vendor_type": null,
+            "vendor_type": "Lightsail:CreateContainerServiceRequest.serviceName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-z0-9]{1,2}|[a-z0-9][a-z0-9-]+[a-z0-9]$` uses no anchor at the start of every alternative, which makes a failing match slow and the rule unclear, so it is not checked. Read from the AWS API model shape `com.amazonaws.lightsail#ContainerServiceName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateContainerServiceRequest.serviceName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ContainerServiceName."
         },
         "aws_lightsail_database": {
             "vendor_type": null,
@@ -4924,16 +5835,34 @@
             "rules": null
         },
         "aws_lightsail_disk": {
-            "vendor_type": null,
+            "vendor_type": "Lightsail:CreateDiskRequest.diskName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^\\w[\\w\\-]*\\w$",
+                "allowed_characters": "Must match the regular expression `^\\w[\\w\\-]*\\w$` (AWS API model shape `com.amazonaws.lightsail#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDiskRequest.diskName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_lightsail_distribution": {
-            "vendor_type": null,
+            "vendor_type": "Lightsail:CreateDistributionRequest.distributionName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^\\w[\\w\\-]*\\w$",
+                "allowed_characters": "Must match the regular expression `^\\w[\\w\\-]*\\w$` (AWS API model shape `com.amazonaws.lightsail#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDistributionRequest.distributionName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_lightsail_domain": {
             "vendor_type": "Lightsail:DomainName",
@@ -5202,10 +6131,19 @@
             }
         },
         "aws_mq_broker": {
-            "vendor_type": null,
+            "vendor_type": "mq:CreateBrokerRequest.BrokerName",
             "name_attribute": "broker_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 50,
+                "length_text": "This value must be unique in your Amazon Web Services account, 1-50 characters long, must contain only letters, numbers, dashes, and underscores, and must not contain white spaces, brackets, wildcard characters, or special characters.",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "allowed_characters": "This value must be unique in your Amazon Web Services account, 1-50 characters long, must contain only letters, numbers, dashes, and underscores, and must not contain white spaces, brackets, wildcard characters, or special characters.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's BrokerName is a plain string; CreateBroker states the rule in words, which the pattern encodes."
         },
         "aws_mq_configuration": {
             "vendor_type": null,
@@ -5240,16 +6178,34 @@
             "rules": null
         },
         "aws_msk_replicator": {
-            "vendor_type": null,
+            "vendor_type": "Kafka:CreateReplicatorRequest.ReplicatorName",
             "name_attribute": "replicator_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[0-9A-Za-z][0-9A-Za-z-]{0,}$",
+                "allowed_characters": "Must match the regular expression `^[0-9A-Za-z][0-9A-Za-z-]{0,}$` (AWS API model shape `com.amazonaws.kafka#__stringMin1Max128Pattern09AZaZ09AZaZ0`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateReplicatorRequest.ReplicatorName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape __stringMin1Max128Pattern09AZaZ09AZaZ0."
         },
         "aws_msk_serverless_cluster": {
-            "vendor_type": null,
+            "vendor_type": "Kafka:CreateClusterV2Request.ClusterName",
             "name_attribute": "cluster_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.kafka#__stringMin1Max64`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateClusterV2Request.ClusterName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape __stringMin1Max64."
         },
         "aws_msk_topic": {
             "vendor_type": null,
@@ -5294,10 +6250,19 @@
             "rules": null
         },
         "aws_neptune_cluster": {
-            "vendor_type": null,
+            "vendor_type": "Neptune:CreateDBClusterMessage.DBClusterIdentifier",
             "name_attribute": "cluster_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBClusterIdentifier is a plain String; Neptune's CreateDBCluster states the rule in words, which the pattern encodes."
         },
         "aws_neptune_cluster_endpoint": {
             "vendor_type": null,
@@ -5306,10 +6271,19 @@
             "rules": null
         },
         "aws_neptune_cluster_instance": {
-            "vendor_type": null,
+            "vendor_type": "Neptune:CreateDBInstanceMessage.DBInstanceIdentifier",
             "name_attribute": "identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBInstanceIdentifier is a plain String; Neptune's CreateDBInstance states the rule in words, which the pattern encodes."
         },
         "aws_neptune_cluster_parameter_group": {
             "vendor_type": null,
@@ -5324,22 +6298,49 @@
             "rules": null
         },
         "aws_neptune_global_cluster": {
-            "vendor_type": null,
+            "vendor_type": "Neptune:CreateGlobalClusterMessage.GlobalClusterIdentifier",
             "name_attribute": "global_cluster_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[A-Za-z][0-9A-Za-z-:._]*$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z][0-9A-Za-z-:._]*$` (AWS API model shape `com.amazonaws.neptune#GlobalClusterIdentifier`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateGlobalClusterMessage.GlobalClusterIdentifier, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape GlobalClusterIdentifier."
         },
         "aws_neptune_parameter_group": {
-            "vendor_type": null,
+            "vendor_type": "Neptune:CreateDBParameterGroupMessage.DBParameterGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Cannot end with a hyphen or contain two consecutive hyphens",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Cannot end with a hyphen or contain two consecutive hyphens",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBParameterGroupName is a plain String; Neptune's CreateDBParameterGroup states the rule in words, which the pattern encodes."
         },
         "aws_neptune_subnet_group": {
-            "vendor_type": null,
+            "vendor_type": "Neptune:CreateDBSubnetGroupMessage.DBSubnetGroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default.",
+                "pattern": "^[a-zA-Z0-9._ -]+$",
+                "allowed_characters": "Must contain no more than 255 letters, numbers, periods, underscores, spaces, or hyphens. Must not be default.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's DBSubnetGroupName is a plain String; Neptune's CreateDBSubnetGroup states the rule in words, which the pattern encodes. The reserved name default is not checked."
         },
         "aws_neptunegraph_graph": {
             "vendor_type": null,
@@ -5408,10 +6409,19 @@
             }
         },
         "aws_networkfirewall_tls_inspection_configuration": {
-            "vendor_type": null,
+            "vendor_type": "Network Firewall:CreateTLSInspectionConfigurationRequest.TLSInspectionConfigurationName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": "^[a-zA-Z0-9-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9-]+$` (AWS API model shape `com.amazonaws.networkfirewall#ResourceName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTLSInspectionConfigurationRequest.TLSInspectionConfigurationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_networkfirewall_vpc_endpoint_association": {
             "vendor_type": null,
@@ -5648,22 +6658,49 @@
             "rules": null
         },
         "aws_opensearch_application": {
-            "vendor_type": null,
+            "vendor_type": "OpenSearch:CreateApplicationRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 30,
+                "length_text": "3-30",
+                "pattern": "^[a-z][a-z0-9\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-z][a-z0-9\\-]+$` (AWS API model shape `com.amazonaws.opensearch#ApplicationName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateApplicationRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ApplicationName."
         },
         "aws_opensearch_domain": {
-            "vendor_type": null,
+            "vendor_type": "OpenSearch:CreateDomainRequest.DomainName",
             "name_attribute": "domain_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 28,
+                "length_text": "3-28",
+                "pattern": "^[a-z][a-z0-9\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-z][a-z0-9\\-]+$` (AWS API model shape `com.amazonaws.opensearch#DomainName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDomainRequest.DomainName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DomainName."
         },
         "aws_opensearch_package": {
-            "vendor_type": null,
+            "vendor_type": "OpenSearch:CreatePackageRequest.PackageName",
             "name_attribute": "package_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 256,
+                "length_text": "3-256",
+                "pattern": "^[a-z][a-z0-9\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-z][a-z0-9\\-]+$` (AWS API model shape `com.amazonaws.opensearch#PackageName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePackageRequest.PackageName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape PackageName."
         },
         "aws_opensearchserverless_access_policy": {
             "vendor_type": null,
@@ -5834,10 +6871,19 @@
             "rules": null
         },
         "aws_placement_group": {
-            "vendor_type": null,
+            "vendor_type": "EC2:CreatePlacementGroupRequest.GroupName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 255,
+                "length_text": "Must be unique within the scope of your account for the Region. Constraints: Up to 255 ASCII characters",
+                "pattern": null,
+                "allowed_characters": "Must be unique within the scope of your account for the Region. Constraints: Up to 255 ASCII characters",
+                "scope": "region",
+                "scope_text": "Must be unique within the scope of your account for the Region. Constraints: Up to 255 ASCII characters"
+            },
+            "curation": "The model's GroupName is a plain String; CreatePlacementGroup states a length and the scope only, so no pattern is set."
         },
         "aws_prometheus_anomaly_detector": {
             "vendor_type": null,
@@ -5890,28 +6936,64 @@
             "rules": null
         },
         "aws_quicksight_analysis": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateAnalysisRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 2048,
+                "length_text": "1-2048",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#AnalysisName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAnalysisRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AnalysisName."
         },
         "aws_quicksight_custom_permissions": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateCustomPermissionsRequest.CustomPermissionsName",
             "name_attribute": "custom_permissions_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[a-zA-Z0-9+=,.@_-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9+=,.@_-]+$` (AWS API model shape `com.amazonaws.quicksight#CustomPermissionsName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCustomPermissionsRequest.CustomPermissionsName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CustomPermissionsName."
         },
         "aws_quicksight_dashboard": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateDashboardRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 2048,
+                "length_text": "1-2048",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#DashboardName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDashboardRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape DashboardName."
         },
         "aws_quicksight_data_set": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateDataSetRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#ResourceName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDataSetRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_quicksight_data_source": {
             "vendor_type": "QuickSight:ResourceName",
@@ -5928,10 +7010,19 @@
             }
         },
         "aws_quicksight_folder": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateFolderRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 200,
+                "length_text": "1-200",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#FolderName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFolderRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FolderName."
         },
         "aws_quicksight_group": {
             "vendor_type": "QuickSight:GroupName",
@@ -5954,22 +7045,49 @@
             "rules": null
         },
         "aws_quicksight_template": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateTemplateRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 2048,
+                "length_text": "1-2048",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#TemplateName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTemplateRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TemplateName."
         },
         "aws_quicksight_template_alias": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateTemplateAliasRequest.AliasName",
             "name_attribute": "alias_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 2048,
+                "length_text": "1-2048",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[\\w\\-]+|(\\$LATEST)|(\\$PUBLISHED)$` uses no anchor at the start of every alternative, which makes a failing match slow and the rule unclear, so it is not checked. Read from the AWS API model shape `com.amazonaws.quicksight#AliasName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTemplateAliasRequest.AliasName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AliasName."
         },
         "aws_quicksight_theme": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateThemeRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 2048,
+                "length_text": "1-2048",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#ThemeName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateThemeRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ThemeName."
         },
         "aws_quicksight_user": {
             "vendor_type": "QuickSight:UserName",
@@ -5986,16 +7104,34 @@
             }
         },
         "aws_quicksight_vpc_connection": {
-            "vendor_type": null,
+            "vendor_type": "QuickSight:CreateVPCConnectionRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 128,
+                "length_text": "1-128",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.quicksight#ResourceName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateVPCConnectionRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResourceName."
         },
         "aws_ram_permission": {
-            "vendor_type": null,
+            "vendor_type": "RAM:CreatePermissionRequest.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 36,
+                "length_text": "1-36",
+                "pattern": "^[\\w.-]*$",
+                "allowed_characters": "Must match the regular expression `^[\\w.-]*$` (AWS API model shape `com.amazonaws.ram#PermissionName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePermissionRequest.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape PermissionName."
         },
         "aws_ram_resource_share": {
             "vendor_type": null,
@@ -6037,10 +7173,19 @@
             "rules": null
         },
         "aws_rds_cluster_instance": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateDBInstanceMessage.DBInstanceIdentifier",
             "name_attribute": "identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens.",
+                "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
+                "allowed_characters": "Must contain from 1 to 63 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "A cluster instance is created with CreateDBInstance, whose DBInstanceIdentifier rule is stated in words and encoded by the pattern, as for aws_db_instance."
         },
         "aws_rds_cluster_parameter_group": {
             "vendor_type": null,
@@ -6067,16 +7212,34 @@
             "rules": null
         },
         "aws_rds_global_cluster": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateGlobalClusterMessage.GlobalClusterIdentifier",
             "name_attribute": "global_cluster_identifier",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[A-Za-z][0-9A-Za-z-:._]*$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z][0-9A-Za-z-:._]*$` (AWS API model shape `com.amazonaws.rds#GlobalClusterIdentifier`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateGlobalClusterMessage.GlobalClusterIdentifier, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape GlobalClusterIdentifier."
         },
         "aws_rds_integration": {
-            "vendor_type": null,
+            "vendor_type": "RDS:CreateIntegrationMessage.IntegrationName",
             "name_attribute": "integration_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z](?:-?[a-zA-Z0-9]+)*$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.rds#IntegrationName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateIntegrationMessage.IntegrationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape IntegrationName."
         },
         "aws_rds_reserved_instance": {
             "vendor_type": null,
@@ -6097,10 +7260,19 @@
             "rules": null
         },
         "aws_redshift_authentication_profile": {
-            "vendor_type": null,
+            "vendor_type": "Redshift:CreateAuthenticationProfileMessage.AuthenticationProfileName",
             "name_attribute": "authentication_profile_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 63,
+                "length_text": "up to 63",
+                "pattern": "^[a-zA-Z0-9\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9\\-]+$` (AWS API model shape `com.amazonaws.redshift#AuthenticationProfileNameString`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAuthenticationProfileMessage.AuthenticationProfileName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AuthenticationProfileNameString."
         },
         "aws_redshift_cluster": {
             "vendor_type": null,
@@ -6149,16 +7321,34 @@
             "rules": null
         },
         "aws_redshift_idc_application": {
-            "vendor_type": null,
+            "vendor_type": "Redshift:CreateRedshiftIdcApplicationMessage.RedshiftIdcApplicationName",
             "name_attribute": "redshift_idc_application_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.redshift#RedshiftIdcApplicationName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateRedshiftIdcApplicationMessage.RedshiftIdcApplicationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape RedshiftIdcApplicationName."
         },
         "aws_redshift_integration": {
-            "vendor_type": null,
+            "vendor_type": "Redshift:CreateIntegrationMessage.IntegrationName",
             "name_attribute": "integration_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z][a-zA-Z0-9]*(-[a-zA-Z0-9]+)*$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.redshift#IntegrationName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateIntegrationMessage.IntegrationName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape IntegrationName."
         },
         "aws_redshift_parameter_group": {
             "vendor_type": null,
@@ -6351,10 +7541,19 @@
             "rules": null
         },
         "aws_route53_cidr_collection": {
-            "vendor_type": null,
+            "vendor_type": "Route 53:CreateCidrCollectionRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[0-9A-Za-z_\\-]+$",
+                "allowed_characters": "Must match the regular expression `^[0-9A-Za-z_\\-]+$` (AWS API model shape `com.amazonaws.route53#CollectionName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateCidrCollectionRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CollectionName."
         },
         "aws_route53_cidr_location": {
             "vendor_type": null,
@@ -6369,10 +7568,19 @@
             "rules": null
         },
         "aws_route53_key_signing_key": {
-            "vendor_type": null,
+            "vendor_type": "Route 53:CreateKeySigningKeyRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 3,
+                "max_length": 128,
+                "length_text": "3-128",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.route53#SigningKeyName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateKeySigningKeyRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape SigningKeyName."
         },
         "aws_route53_record": {
             "vendor_type": "Route 53:DNSName",
@@ -6389,28 +7597,64 @@
             }
         },
         "aws_route53_resolver_endpoint": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateResolverEndpointRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateResolverEndpointRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_route53_resolver_firewall_domain_list": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateFirewallDomainListRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFirewallDomainListRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_route53_resolver_firewall_rule": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateFirewallRuleRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFirewallRuleRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_route53_resolver_firewall_rule_group": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateFirewallRuleGroupRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateFirewallRuleGroupRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_route53_resolver_firewall_rule_group_association": {
             "vendor_type": null,
@@ -6419,16 +7663,34 @@
             "rules": null
         },
         "aws_route53_resolver_query_log_config": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateResolverQueryLogConfigRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#ResolverQueryLogConfigName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateResolverQueryLogConfigRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ResolverQueryLogConfigName."
         },
         "aws_route53_resolver_rule": {
-            "vendor_type": null,
+            "vendor_type": "Route53Resolver:CreateResolverRuleRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 64,
+                "length_text": "up to 64",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!^[0-9]+$)([a-zA-Z0-9\\-_' ']+)$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.route53resolver#Name`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateResolverRuleRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_route53_resolver_rule_association": {
             "vendor_type": null,
@@ -6437,10 +7699,19 @@
             "rules": null
         },
         "aws_route53_traffic_policy": {
-            "vendor_type": null,
+            "vendor_type": "Route 53:CreateTrafficPolicyRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 512,
+                "length_text": "up to 512",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.route53#TrafficPolicyName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTrafficPolicyRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TrafficPolicyName."
         },
         "aws_route53_traffic_policy_instance": {
             "vendor_type": null,
@@ -6597,13 +7868,15 @@
             "rules": {
                 "min_length": 3,
                 "max_length": 63,
-                "length_text": "Bucket names must be between 3 (min) and 63 (max) characters long. Bucket names can consist only of lowercase letters, numbers, periods (.), and hyphens (-). Bucket names must begin and end with a letter or number.",
+                "length_text": "Bucket names must be between 3 (min) and 63 (max) characters long. Bucket names can consist only of lowercase letters, numbers, periods (.), and hyphens (-). Bucket names must begin and end with a letter or number. Bucket names must not start with the prefix xn--. Bucket names must not start with the prefix sthree-. Bucket names must not start with the prefix amzn-s3-demo-. Bucket names must not end with the suffix -s3alias. Bucket names must not end with the suffix --ol-s3. Bucket names must not end with the suffix .mrap. Bucket names must not end with the suffix --x-s3. Bucket names must not end with the suffix --table-s3.",
                 "pattern": "^[a-z0-9][a-z0-9.-]*[a-z0-9]$",
-                "allowed_characters": "Bucket names must be between 3 (min) and 63 (max) characters long. Bucket names can consist only of lowercase letters, numbers, periods (.), and hyphens (-). Bucket names must begin and end with a letter or number.",
+                "allowed_characters": "Bucket names must be between 3 (min) and 63 (max) characters long. Bucket names can consist only of lowercase letters, numbers, periods (.), and hyphens (-). Bucket names must begin and end with a letter or number. Bucket names must not start with the prefix xn--. Bucket names must not start with the prefix sthree-. Bucket names must not start with the prefix amzn-s3-demo-. Bucket names must not end with the suffix -s3alias. Bucket names must not end with the suffix --ol-s3. Bucket names must not end with the suffix .mrap. Bucket names must not end with the suffix --x-s3. Bucket names must not end with the suffix --table-s3.",
                 "scope": "other",
-                "scope_text": ""
+                "scope_text": "",
+                "forbidden_prefixes": ["xn--", "sthree-", "amzn-s3-demo-"],
+                "forbidden_suffixes": ["-s3alias", "--ol-s3", ".mrap", "--x-s3", "--table-s3"]
             },
-            "curation": "The S3 model's BucketName shape states no rule; the user guide does. The pattern encodes the length-free character and first/last rules; the prefixes, suffixes and IP-address form the page also forbids are not checked."
+            "curation": "The S3 model's BucketName shape states no rule; the user guide does. The pattern encodes the length-free character and first/last rules; the reserved prefixes and suffixes the page lists are forbidden_prefixes and forbidden_suffixes, because a pattern without lookahead cannot express them. The IP-address form and the -an suffix (allowed only in an account regional namespace) are not checked."
         },
         "aws_s3_bucket_analytics_configuration": {
             "vendor_type": null,
@@ -6768,10 +8041,19 @@
             "rules": null
         },
         "aws_sagemaker_algorithm": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateAlgorithmInput.AlgorithmName",
             "name_attribute": "algorithm_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#EntityName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAlgorithmInput.AlgorithmName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape EntityName."
         },
         "aws_sagemaker_app": {
             "vendor_type": "SageMaker:AppName",
@@ -6788,10 +8070,19 @@
             }
         },
         "aws_sagemaker_app_image_config": {
-            "vendor_type": "SageMaker:CreateAppImageConfigRequest",
+            "vendor_type": "SageMaker:CreateAppImageConfigRequest.AppImageConfigName",
             "name_attribute": "app_image_config_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 63,
+                "length_text": "up to 63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#AppImageConfigName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateAppImageConfigRequest.AppImageConfigName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape AppImageConfigName."
         },
         "aws_sagemaker_code_repository": {
             "vendor_type": "SageMaker:EntityName",
@@ -6808,10 +8099,19 @@
             }
         },
         "aws_sagemaker_data_quality_job_definition": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateDataQualityJobDefinitionRequest.JobDefinitionName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#MonitoringJobDefinitionName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateDataQualityJobDefinitionRequest.JobDefinitionName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape MonitoringJobDefinitionName."
         },
         "aws_sagemaker_device_fleet": {
             "vendor_type": "SageMaker:EntityName",
@@ -6898,10 +8198,19 @@
             }
         },
         "aws_sagemaker_hub": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateHubRequest.HubName",
             "name_attribute": "hub_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 63,
+                "length_text": "up to 63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#HubName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateHubRequest.HubName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape HubName."
         },
         "aws_sagemaker_hub_content_reference": {
             "vendor_type": null,
@@ -6924,10 +8233,19 @@
             }
         },
         "aws_sagemaker_hyper_parameter_tuning_job": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateHyperParameterTuningJobRequest.HyperParameterTuningJobName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 32,
+                "length_text": "1-32",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,31}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#HyperParameterTuningJobName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateHyperParameterTuningJobRequest.HyperParameterTuningJobName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape HyperParameterTuningJobName."
         },
         "aws_sagemaker_image": {
             "vendor_type": "SageMaker:ImageName",
@@ -6958,28 +8276,64 @@
             }
         },
         "aws_sagemaker_inference_component": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateInferenceComponentInput.InferenceComponentName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 63,
+                "length_text": "up to 63",
+                "pattern": "^[a-zA-Z0-9]([\\-a-zA-Z0-9]*[a-zA-Z0-9])?$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9]([\\-a-zA-Z0-9]*[a-zA-Z0-9])?$` (AWS API model shape `com.amazonaws.sagemaker#InferenceComponentName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateInferenceComponentInput.InferenceComponentName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape InferenceComponentName."
         },
         "aws_sagemaker_labeling_job": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateLabelingJobRequest.LabelingJobName",
             "name_attribute": "labeling_job_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#LabelingJobName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateLabelingJobRequest.LabelingJobName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape LabelingJobName."
         },
         "aws_sagemaker_mlflow_app": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateMlflowAppRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,255}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#MlflowAppName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateMlflowAppRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape MlflowAppName."
         },
         "aws_sagemaker_mlflow_tracking_server": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateMlflowTrackingServerRequest.TrackingServerName",
             "name_attribute": "tracking_server_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,255}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#TrackingServerName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateMlflowTrackingServerRequest.TrackingServerName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TrackingServerName."
         },
         "aws_sagemaker_model": {
             "vendor_type": "SageMaker:ModelName",
@@ -6996,16 +8350,34 @@
             }
         },
         "aws_sagemaker_model_card": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateModelCardRequest.ModelCardName",
             "name_attribute": "model_card_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#EntityName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateModelCardRequest.ModelCardName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape EntityName."
         },
         "aws_sagemaker_model_card_export_job": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateModelCardExportJobRequest.ModelCardExportJobName",
             "name_attribute": "model_card_export_job_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#EntityName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateModelCardExportJobRequest.ModelCardExportJobName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape EntityName."
         },
         "aws_sagemaker_model_package_group": {
             "vendor_type": "SageMaker:EntityName",
@@ -7022,10 +8394,19 @@
             }
         },
         "aws_sagemaker_monitoring_schedule": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateMonitoringScheduleRequest.MonitoringScheduleName",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#MonitoringScheduleName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateMonitoringScheduleRequest.MonitoringScheduleName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape MonitoringScheduleName."
         },
         "aws_sagemaker_notebook_instance": {
             "vendor_type": "SageMaker:NotebookInstanceName",
@@ -7056,22 +8437,49 @@
             }
         },
         "aws_sagemaker_pipeline": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreatePipelineRequest.PipelineName",
             "name_attribute": "pipeline_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "1-256",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,255}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#PipelineName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePipelineRequest.PipelineName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape PipelineName."
         },
         "aws_sagemaker_project": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateProjectInput.ProjectName",
             "name_attribute": "project_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 32,
+                "length_text": "1-32",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,31}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#ProjectEntityName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateProjectInput.ProjectName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ProjectEntityName."
         },
         "aws_sagemaker_space": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateSpaceRequest.SpaceName",
             "name_attribute": "space_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 63,
+                "length_text": "up to 63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#SpaceName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateSpaceRequest.SpaceName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape SpaceName."
         },
         "aws_sagemaker_studio_lifecycle_config": {
             "vendor_type": "SageMaker:StudioLifecycleConfigName",
@@ -7088,10 +8496,19 @@
             }
         },
         "aws_sagemaker_training_job": {
-            "vendor_type": null,
+            "vendor_type": "SageMaker:CreateTrainingJobRequest.TrainingJobName",
             "name_attribute": "training_job_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 63,
+                "length_text": "1-63",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.sagemaker#TrainingJobName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTrainingJobRequest.TrainingJobName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TrainingJobName."
         },
         "aws_sagemaker_user_profile": {
             "vendor_type": "SageMaker:UserProfileName",
@@ -7142,16 +8559,34 @@
             "rules": null
         },
         "aws_scheduler_schedule": {
-            "vendor_type": null,
+            "vendor_type": "Scheduler:CreateScheduleInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[0-9a-zA-Z-_.]+$",
+                "allowed_characters": "Must match the regular expression `^[0-9a-zA-Z-_.]+$` (AWS API model shape `com.amazonaws.scheduler#Name`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateScheduleInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape Name."
         },
         "aws_scheduler_schedule_group": {
-            "vendor_type": null,
+            "vendor_type": "Scheduler:CreateScheduleGroupInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 64,
+                "length_text": "1-64",
+                "pattern": "^[0-9a-zA-Z-_.]+$",
+                "allowed_characters": "Must match the regular expression `^[0-9a-zA-Z-_.]+$` (AWS API model shape `com.amazonaws.scheduler#ScheduleGroupName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateScheduleGroupInput.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ScheduleGroupName."
         },
         "aws_schemas_discoverer": {
             "vendor_type": null,
@@ -7196,9 +8631,11 @@
                 "pattern": "^[a-zA-Z0-9 ._:/()#,@\\[\\]+=&;{}!$*-]+$",
                 "allowed_characters": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$",
                 "scope": "parent",
-                "scope_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$"
+                "scope_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$",
+                "forbidden_prefixes": ["sg-"],
+                "affixes_case_insensitive": true
             },
-            "curation": "The model's GroupName is a plain String; CreateSecurityGroup states the rule in words, which the pattern encodes. The reserved sg- prefix needs a lookahead, which the checker does not use, so it is not checked."
+            "curation": "The model's GroupName is a plain String; CreateSecurityGroup states the rule in words, which the pattern encodes. The reserved sg- prefix needs a lookahead, so it is forbidden_prefixes instead, compared ignoring case because AWS says names are case-insensitive."
         },
         "aws_securityhub_account_v2": {
             "vendor_type": null,
@@ -7281,22 +8718,49 @@
             "rules": null
         },
         "aws_service_discovery_http_namespace": {
-            "vendor_type": null,
+            "vendor_type": "ServiceDiscovery:CreateHttpNamespaceRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 1024,
+                "length_text": "up to 1024",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!arn:)[!-~]{1,1024}$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.servicediscovery#NamespaceNameHttp`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateHttpNamespaceRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NamespaceNameHttp."
         },
         "aws_service_discovery_private_dns_namespace": {
-            "vendor_type": null,
+            "vendor_type": "ServiceDiscovery:CreatePrivateDnsNamespaceRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 253,
+                "length_text": "up to 253",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?!arn:)[!-~]{1,253}$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.servicediscovery#NamespaceNamePrivate`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePrivateDnsNamespaceRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NamespaceNamePrivate."
         },
         "aws_service_discovery_public_dns_namespace": {
-            "vendor_type": null,
+            "vendor_type": "ServiceDiscovery:CreatePublicDnsNamespaceRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": 253,
+                "length_text": "up to 253",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^([a-zA-Z0-9]([a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z0-9]([a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?$` uses a repetition inside a repetition, which can backtrack without limit, so it is not checked. Read from the AWS API model shape `com.amazonaws.servicediscovery#NamespaceNamePublic`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreatePublicDnsNamespaceRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape NamespaceNamePublic."
         },
         "aws_service_discovery_service": {
             "vendor_type": null,
@@ -7499,10 +8963,19 @@
             }
         },
         "aws_sfn_alias": {
-            "vendor_type": null,
+            "vendor_type": "SFN:CreateStateMachineAliasInput.name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 80,
+                "length_text": "1-80",
+                "pattern": null,
+                "allowed_characters": "The AWS API model's pattern `^(?=.*[a-zA-Z_\\-\\.])[a-zA-Z0-9_\\-\\.]+$` uses a lookaround, so it is not checked. Read from the AWS API model shape `com.amazonaws.sfn#CharacterRestrictedName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateStateMachineAliasInput.name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape CharacterRestrictedName."
         },
         "aws_sfn_state_machine": {
             "vendor_type": "SFN:Name",
@@ -7553,10 +9026,19 @@
             }
         },
         "aws_sns_platform_application": {
-            "vendor_type": null,
+            "vendor_type": "SNS:CreatePlatformApplicationInput.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 256,
+                "length_text": "Application names must be made up of only uppercase and lowercase ASCII letters, numbers, underscores, hyphens, and periods, and must be between 1 and 256 characters long.",
+                "pattern": "^[a-zA-Z0-9._-]+$",
+                "allowed_characters": "Application names must be made up of only uppercase and lowercase ASCII letters, numbers, underscores, hyphens, and periods, and must be between 1 and 256 characters long.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The model's Name is a plain String; CreatePlatformApplication states the rule in words, which the pattern encodes."
         },
         "aws_sns_topic": {
             "vendor_type": "SNS:CreateTopicInput.Name",
@@ -7763,10 +9245,19 @@
             "rules": null
         },
         "aws_ssoadmin_application": {
-            "vendor_type": null,
+            "vendor_type": "SSO Admin:CreateApplicationRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 100,
+                "length_text": "1-100",
+                "pattern": "^[\\S\\s]*$",
+                "allowed_characters": "Must match the regular expression `^[\\S\\s]*$` (AWS API model shape `com.amazonaws.ssoadmin#ApplicationNameType`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateApplicationRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape ApplicationNameType."
         },
         "aws_ssoadmin_permission_set": {
             "vendor_type": "SSO Admin:PermissionSetName",
@@ -7783,10 +9274,19 @@
             }
         },
         "aws_ssoadmin_trusted_token_issuer": {
-            "vendor_type": null,
+            "vendor_type": "SSO Admin:CreateTrustedTokenIssuerRequest.Name",
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": "^[\\w+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w+=,.@-]+$` (AWS API model shape `com.amazonaws.ssoadmin#TrustedTokenIssuerName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateTrustedTokenIssuerRequest.Name, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape TrustedTokenIssuerName."
         },
         "aws_storagegateway_cached_iscsi_volume": {
             "vendor_type": null,
@@ -7815,16 +9315,34 @@
             }
         },
         "aws_storagegateway_nfs_file_share": {
-            "vendor_type": null,
+            "vendor_type": "Storage Gateway:CreateNFSFileShareInput.FileShareName",
             "name_attribute": "file_share_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.storagegateway#FileShareName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateNFSFileShareInput.FileShareName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FileShareName."
         },
         "aws_storagegateway_smb_file_share": {
-            "vendor_type": null,
+            "vendor_type": "Storage Gateway:CreateSMBFileShareInput.FileShareName",
             "name_attribute": "file_share_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": 1,
+                "max_length": 255,
+                "length_text": "1-255",
+                "pattern": null,
+                "allowed_characters": "Read from the AWS API model shape `com.amazonaws.storagegateway#FileShareName`.",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateSMBFileShareInput.FileShareName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape FileShareName."
         },
         "aws_storagegateway_stored_iscsi_volume": {
             "vendor_type": null,
@@ -8697,10 +10215,19 @@
             "rules": null
         },
         "aws_workspaces_pool": {
-            "vendor_type": null,
+            "vendor_type": "WorkSpaces:CreateWorkspacesPoolRequest.PoolName",
             "name_attribute": "pool_name",
             "abbreviation": null,
-            "rules": null
+            "rules": {
+                "min_length": null,
+                "max_length": null,
+                "length_text": "",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+                "allowed_characters": "Must match the regular expression `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$` (AWS API model shape `com.amazonaws.workspaces#WorkspacesPoolName`).",
+                "scope": "other",
+                "scope_text": ""
+            },
+            "curation": "The name argument is the create call's CreateWorkspacesPoolRequest.PoolName, whose documentation states no rule; AWS states it as the length and pattern traits of the target shape WorkspacesPoolName."
         },
         "aws_workspaces_workspace": {
             "vendor_type": null,
