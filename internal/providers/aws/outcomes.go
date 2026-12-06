@@ -134,3 +134,12 @@ func dropRecorded(resources *[]harvest.Resource, typ, id string, from int, err e
 	})
 	return true
 }
+
+// isAccessDenied reports whether err says the role isn't allowed the call.
+func isAccessDenied(err error) bool {
+	switch apiErrorCode(err) {
+	case "AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "UnauthorizedAccess":
+		return true
+	}
+	return false
+}
