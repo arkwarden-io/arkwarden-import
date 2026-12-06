@@ -94,6 +94,12 @@ type Result struct {
 	// to that its listing found no longer in the cloud, for the README; a
 	// checkpoint doesn't keep them, as the next run looks again.
 	NotInCloud []rootfile.Import `json:"-"`
+	// Forgotten are the resources of such a root that an incremental import
+	// found no longer in the cloud and took out of it (--remove-gone): the
+	// root's removed blocks make state forget them, and their resource and
+	// import blocks are gone; for the README, which a checkpoint doesn't
+	// keep either.
+	Forgotten []rootfile.Import `json:"-"`
 	// UsedSnapshot says the root's later plans ran against a state snapshot
 	// (see Options.ImportOnce), which a caller may generate it again
 	// without (see NeedsFreshGeneration).
@@ -192,6 +198,23 @@ func (r *Result) Blocks() []Managed {
 		blocks = append(blocks, Managed{Type: imp.Type, ID: imp.ID, Address: imp.Type + "." + imp.Name})
 	}
 	return blocks
+}
+
+// Without returns r without the resources of gone, which a root forgot:
+// where it imported them, and their addresses. It returns r itself if
+// there are none.
+func (r *Result) Without(gone []rootfile.Import) *Result {
+	if len(gone) == 0 {
+		return r
+	}
+	address := map[string]bool{}
+	for _, g := range gone {
+		address[g.Type+"."+g.Name] = true
+	}
+	without := *r
+	without.Imported = slices.DeleteFunc(slices.Clone(r.Imported), func(i rootfile.Import) bool { return address[i.Type+"."+i.Name] })
+	without.Addresses = slices.DeleteFunc(slices.Clone(r.Addresses), func(m Managed) bool { return address[m.Address] })
+	return &without
 }
 
 // WithKept returns what a root holds once kept, resource blocks written

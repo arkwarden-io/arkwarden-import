@@ -186,11 +186,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
         run: .github/scripts/release-version.sh
+      # The tag ruleset lets only admins create tags, and a repository ruleset
+      # cannot exempt GitHub Actions, so the tag is created with the owner's
+      # token (fine-grained, Contents: read and write on this repository).
+      # No workflow runs on tag pushes, so a tag made with it starts nothing.
       - name: Tag
         id: tag
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error title=RELEASE_PLEASE_TOKEN is not set::the tag ruleset refuses tags created with the workflow token"
+            exit 1
+          fi
           git tag "$VERSION"
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
       - name: Install Cosign

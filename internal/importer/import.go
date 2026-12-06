@@ -165,6 +165,14 @@ type Options struct {
 	// Roots is what the run does with the roots earlier runs generated:
 	// generate them again (--regenerate), or add to them (--incremental).
 	Roots RootsMode
+	// RemoveGone, with RootsIncremental, makes an incremental import act on
+	// what it finds no longer in the cloud (see listedHere.notInCloud),
+	// under the same conditions it reports it: it writes a removed block,
+	// with destroy = false, for each such resource into the root's
+	// moves.tf, and deletes the resource's block and import block from
+	// the root, so that a plan makes state forget the resource without
+	// destroying anything (--remove-gone).
+	RemoveGone bool
 	// UntrustedRoots says the roots Terraform runs on, such as those an
 	// incremental import adds to, may come from someone else, as the MCP
 	// server's runs take them: Terraform keeps its working files for each

@@ -23,6 +23,9 @@ import (
 // pseudo-region.
 type IamLister struct {
 	Service
+	// parts gathers the policies and instance profiles whose tags failed
+	// to read.
+	parts harvest.Parts
 }
 
 // List lists the account's IAM resources section by section: users,
@@ -33,7 +36,10 @@ type IamLister struct {
 // role; only access keys are still listed user by user. The first error
 // ends the listing and is returned, so that a failed list never passes for
 // an empty one; the one exception is a user deleted between the details
-// that named it and the listing of its access keys (see iamGone).
+// that named it and the listing of its access keys (see iamGone). Users
+// and roles come with their tags; the details and the lists of policies and
+// instance profiles carry none, so those are read one call each (see
+// iamTags), and one that can't be read leaves the listing partial.
 func (g *IamLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -54,12 +60,34 @@ func (g *IamLister) list() error {
 		return fmt.Errorf("users: %w", err)
 	}
 	g.addGroups(details.groups)
-	g.addPolicies(details.policies)
+	g.addPolicies(client, details.policies)
 	g.addRoles(details.roles)
 	if err := g.getInstanceProfiles(client); err != nil {
 		return fmt.Errorf("instance profiles: %w", err)
 	}
-	return nil
+	return g.parts.Err()
+}
+
+// iamTags reads the tags of n resources of one type, one call each, a few
+// at a time, and returns them in the resources' order: none for a resource
+// whose tags it can't read, which it gathers as a failure of what(i), or
+// for one deleted since it was listed. Types the import leaves out whatever
+// is listed are not read at all.
+func (g *IamLister) iamTags(typ string, n int, what func(i int) string, read func(i int) ([]iamtypes.Tag, error)) [][]iamtypes.Tag {
+	tags := make([][]iamtypes.Tag, n)
+	if !g.Wants(typ) {
+		return tags
+	}
+	failures := make([]harvest.Parts, n)
+	inParallel(n, resourceParallel, func(i int) {
+		var err error
+		tags[i], err = read(i)
+		failures[i].Add(awsCodes, "tags of "+what(i), err)
+	})
+	for i := range failures {
+		g.parts.Merge(&failures[i])
+	}
+	return tags
 }
 
 // iamGone reports whether err says that the user whose access keys were
@@ -206,10 +234,22 @@ func (g *IamLister) addGroups(groups []iamtypes.GroupDetail) {
 	}
 }
 
-// addPolicies records the customer-managed policies by ARN.
-func (g *IamLister) addPolicies(policies []iamtypes.ManagedPolicyDetail) {
-	for _, policy := range policies {
-		g.add(aws.ToString(policy.Arn), aws.ToString(policy.PolicyName), "aws_iam_policy", nil)
+// addPolicies records the customer-managed policies by ARN, with their
+// tags, which the details leave out: ListPolicyTags, one call a policy.
+func (g *IamLister) addPolicies(client *iam.Client, policies []iamtypes.ManagedPolicyDetail) {
+	tags := g.iamTags("aws_iam_policy", len(policies),
+		func(i int) string { return "policy " + aws.ToString(policies[i].Arn) },
+		func(i int) ([]iamtypes.Tag, error) {
+			var tags []iamtypes.Tag
+			pages := iam.NewListPolicyTagsPaginator(client, &iam.ListPolicyTagsInput{PolicyArn: policies[i].Arn}, stopOnDuplicateToken)
+			err := eachIamPage(g.Context(), pages, func(tagPage *iam.ListPolicyTagsOutput) error {
+				tags = append(tags, tagPage.Tags...)
+				return nil
+			})
+			return tags, err
+		})
+	for i, policy := range policies {
+		g.add(aws.ToString(policy.Arn), aws.ToString(policy.PolicyName), "aws_iam_policy", withIamTags(nil, tags[i]))
 	}
 }
 
@@ -234,20 +274,35 @@ func (g *IamLister) addRoles(roles []iamtypes.RoleDetail) {
 }
 
 // getInstanceProfiles records every instance profile by name, iamPageSize
-// to a page.
+// to a page, each page with the tags of its profiles, which the list leaves
+// out: ListInstanceProfileTags, one call a profile.
 func (g *IamLister) getInstanceProfiles(client *iam.Client) error {
 	pages := iam.NewListInstanceProfilesPaginator(client, &iam.ListInstanceProfilesInput{MaxItems: aws.Int32(iamPageSize)}, stopOnDuplicateToken)
 	return eachIamPage(g.Context(), pages, func(page *iam.ListInstanceProfilesOutput) error {
-		for _, profile := range page.InstanceProfiles {
+		tags := g.iamTags("aws_iam_instance_profile", len(page.InstanceProfiles),
+			func(i int) string {
+				return "instance profile " + aws.ToString(page.InstanceProfiles[i].InstanceProfileName)
+			},
+			func(i int) ([]iamtypes.Tag, error) {
+				var tags []iamtypes.Tag
+				pages := iam.NewListInstanceProfileTagsPaginator(client, &iam.ListInstanceProfileTagsInput{InstanceProfileName: page.InstanceProfiles[i].InstanceProfileName}, stopOnDuplicateToken)
+				err := eachIamPage(g.Context(), pages, func(tagPage *iam.ListInstanceProfileTagsOutput) error {
+					tags = append(tags, tagPage.Tags...)
+					return nil
+				})
+				return tags, err
+			})
+		for i, profile := range page.InstanceProfiles {
 			name := aws.ToString(profile.InstanceProfileName)
-			g.add(name, name, "aws_iam_instance_profile", map[string]string{"name": name})
+			g.add(name, name, "aws_iam_instance_profile", withIamTags(map[string]string{"name": name}, tags[i]))
 		}
 		return nil
 	})
 }
 
-// withIamTags adds an IAM user's or role's tags to attributes as
-// tags.<key>, which the authorization details carry at no extra call, so
+// withIamTags adds an IAM resource's tags to attributes as tags.<key>
+// (a user's and a role's come with the authorization details at no extra
+// call, a policy's and an instance profile's from calls of their own), so
 // that the default selection sees them before generating anything, such
 // as a ManagedBy tag (see engine.OwnerTags.OwnedBy). It returns
 // attributes, or a new map when that is nil.

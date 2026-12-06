@@ -8,7 +8,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## AWS
 
-`arkwarden-import import aws` has 106 services, and 4 opt-in.
+`arkwarden-import aws` has 106 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -90,7 +90,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `route53` | `aws_route53_health_check`, `aws_route53_record`, `aws_route53_zone` |
 | `route53resolver` | `aws_route53_resolver_endpoint`, `aws_route53_resolver_rule` |
 | `route_table` | `aws_main_route_table_association`, `aws_route_table`, `aws_route_table_association` |
-| `s3` | `aws_s3_bucket`, `aws_s3_bucket_accelerate_configuration`, `aws_s3_bucket_cors_configuration`, `aws_s3_bucket_intelligent_tiering_configuration`, `aws_s3_bucket_inventory`, `aws_s3_bucket_lifecycle_configuration`, `aws_s3_bucket_logging`, `aws_s3_bucket_metric`, `aws_s3_bucket_notification`, `aws_s3_bucket_object_lock_configuration`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_replication_configuration`, `aws_s3_bucket_request_payment_configuration`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration` |
+| `s3` | `aws_s3_bucket`, `aws_s3_bucket_accelerate_configuration`, `aws_s3_bucket_acl`, `aws_s3_bucket_cors_configuration`, `aws_s3_bucket_intelligent_tiering_configuration`, `aws_s3_bucket_inventory`, `aws_s3_bucket_lifecycle_configuration`, `aws_s3_bucket_logging`, `aws_s3_bucket_metric`, `aws_s3_bucket_notification`, `aws_s3_bucket_object_lock_configuration`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_replication_configuration`, `aws_s3_bucket_request_payment_configuration`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration` |
 | `sagemaker` | `aws_sagemaker_domain` |
 | `scheduler` | `aws_scheduler_schedule_group` |
 | `secretsmanager` | `aws_secretsmanager_secret` |
@@ -125,7 +125,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Azure
 
-`arkwarden-import import azure` has 5 services, and 9 opt-in.
+`arkwarden-import azure` has 5 services, and 9 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -146,7 +146,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## Google Cloud
 
-`arkwarden-import import google` has 5 services, and 1 opt-in.
+`arkwarden-import google` has 5 services, and 1 opt-in.
 
 | Service | Terraform types |
 |---|---|

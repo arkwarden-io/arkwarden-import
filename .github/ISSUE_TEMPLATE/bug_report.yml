@@ -66,7 +66,7 @@ body:
       description: The command you ran, with its flags.
       render: sh
       placeholder: >-
-        arkwarden-import import aws --services=vpc,subnet --regions=eu-west-2
+        arkwarden-import aws --services=vpc,subnet --regions=eu-west-2
         --selection=selection.yaml
     validations:
       required: true

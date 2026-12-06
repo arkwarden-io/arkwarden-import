@@ -38,9 +38,11 @@ func newDriftCmd() *cobra.Command {
 			"and planned again with the code, to tell the changes the next apply would\n" +
 			"revert from those the code absorbs. Nothing is written to the state, and\n" +
 			"plans don't lock it, so read access to it is enough. " + sentence.List(options.Backends, "and") + "\n" +
-			"backends and local state are supported; HCP Terraform and other remote\n" +
-			"backends are refused. A root environments share is checked once per\n" +
-			"environment --environment names, or every one with --environment all, which\n" +
+			"backends, HCP Terraform and Terraform Enterprise (a cloud block, or the\n" +
+			"remote backend; TF_WORKSPACE selects a workspace named by tags or a prefix)\n" +
+			"and local state are supported; other backends are refused. A root\n" +
+			"environments share is checked once per environment --environment names, or\n" +
+			"every one with --environment all, which\n" +
 			"roots of more than one environment need, with its backend settings,\n" +
 			"vars/<env>/backend.hcl, or without a backend its workspace's local state, and\n" +
 			"its var files; as they share its code, an accepted change is written into\n" +

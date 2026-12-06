@@ -89,7 +89,7 @@ func fullReport() *Report {
 			Failures: []string{"s3 in aws/1/eu-west-2: access denied"},
 			Warnings: []string{"environment prod couldn't apply"},
 			NotInCloud: []NotInCloud{
-				{Path: "aws/1/eu-west-2", Address: "aws_sqs_queue.gone", ID: "https://sqs/1/gone", Scope: "aws/1/eu-west-2", Environment: "dev"},
+				{Path: "aws/1/eu-west-2", Address: "aws_sqs_queue.gone", ID: "https://sqs/1/gone", Scope: "aws/1/eu-west-2", Environment: "dev", Removed: true},
 			},
 			Moved:               []Move{move},
 			Departed:            []Move{move},

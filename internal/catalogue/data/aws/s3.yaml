@@ -26,6 +26,7 @@ types:
       - aws_s3_bucket_logging
       - aws_s3_bucket_public_access_block
       - aws_s3_bucket_ownership_controls
+      - aws_s3_bucket_acl
       - aws_s3_bucket_accelerate_configuration
       - aws_s3_bucket_request_payment_configuration
       - aws_s3_bucket_object_lock_configuration
@@ -35,6 +36,10 @@ types:
       - aws_s3_bucket_metric
       - aws_s3_bucket_intelligent_tiering_configuration
   aws_s3_bucket_accelerate_configuration: {}
+  aws_s3_bucket_acl:
+    # A canned ACL is imported by name (bucket,public-read), which gives the
+    # state its grants too: the argument says it better, and the two conflict.
+    omit: ["access_control_policy when acl"]
   aws_s3_bucket_cors_configuration: {}
   aws_s3_bucket_intelligent_tiering_configuration: {}
   aws_s3_bucket_inventory: {}

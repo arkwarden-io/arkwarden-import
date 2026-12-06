@@ -163,6 +163,9 @@ func (r *Report) notInCloudLines() []string {
 		if g.Environment != "" {
 			line += ", of " + g.Environment
 		}
+		if g.Removed {
+			line += ": removed from the root"
+		}
 		lines = append(lines, line)
 	}
 	return lines
@@ -359,4 +362,16 @@ func (r *Report) ownersMarkdown(b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "| %s | %d | %d | %d | %d | %d | %d |\n", owner, c.Discovered, c.Imported, c.Managed, c.OtherTool, c.Cloud, c.notManaged())
 	}
+}
+
+// notInCloudIntro says what to do about the resources the roots have that
+// the import didn't find: delete their blocks, or, for those the import
+// took out of the roots (see NotInCloud.Removed), plan and apply.
+func (r *Report) notInCloudIntro() string {
+	text := "The roots have these resources, but the import didn't find them, though it listed every resource of their type where they were: they have been deleted since, and the next plan of the root would create them again. Delete each one's import block, if the root's `imports.tf` still has it, then either delete its resource block, and anything that refers to it, and plan; or, if it should exist, plan to create it again."
+	removed := slices.ContainsFunc(r.NotInCloud, func(g NotInCloud) bool { return g.Removed })
+	if !removed {
+		return text + " The import changed nothing the roots have."
+	}
+	return text + " For those marked as removed, `--remove-gone` has done the first two: it deleted their resource and import blocks, and wrote a removed block with `destroy = false` for each into the root's `moves.tf`, so a plan forgets them from state, destroying nothing. Delete `moves.tf` once the root is applied. The import changed nothing else the roots have."
 }

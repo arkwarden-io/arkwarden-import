@@ -304,14 +304,28 @@ func (r *Report) AddNotInCloud(path, scope string, gone []rootfile.Import) {
 	}
 }
 
+// MarkRemoved marks removed, resources of the root at path that AddNotInCloud
+// recorded, as taken out of the root: their resource and import blocks are
+// deleted, and a removed block in the root's moves.tf makes state forget them.
+func (r *Report) MarkRemoved(path string, removed []rootfile.Import) {
+	for _, g := range removed {
+		address := g.Type + "." + g.Name
+		for i := range r.NotInCloud {
+			if n := &r.NotInCloud[i]; n.Path == path && n.Address == address && n.Environment == "" {
+				n.Removed = true
+			}
+		}
+	}
+}
+
 // NotInCloudAt returns the addresses of what the root at path, relative to
 // the output directory, has that is no longer in the cloud (see
 // AddNotInCloud), sorted, but for what ReaddressNotInCloud gave a merged
-// root.
+// root, and what MarkRemoved says the import took out of it.
 func (r *Report) NotInCloudAt(path string) []string {
 	var gone []string
 	for _, g := range r.NotInCloud {
-		if g.Path == path && g.Environment == "" {
+		if g.Path == path && g.Environment == "" && !g.Removed {
 			gone = append(gone, g.Address)
 		}
 	}
