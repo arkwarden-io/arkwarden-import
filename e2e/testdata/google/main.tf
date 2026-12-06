@@ -125,3 +125,12 @@ resource "google_kms_crypto_key" "app" {
   key_ring        = google_kms_key_ring.app.id
   rotation_period = "7776000s"
 }
+
+# A log sink in the project, which routes its audit logs to the bucket.
+# floci-gcp 0.14.0 serves Cloud Tasks over gRPC only, which Terraform doesn't
+# use, so there is no queue here.
+resource "google_logging_project_sink" "audit" {
+  name        = "${local.name}-audit"
+  destination = "storage.googleapis.com/${google_storage_bucket.assets.name}"
+  filter      = "logName:\"cloudaudit.googleapis.com\""
+}

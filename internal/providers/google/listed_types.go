@@ -86,6 +86,7 @@ var listedTypes = map[string]string{
 	"google_kms_key_ring":                          "cloud_asset",
 	"google_kms_key_ring_iam_member":               "iam",
 	"google_logging_metric":                        "cloud_asset",
+	"google_logging_project_sink":                  "cloud_asset",
 	"google_monitoring_alert_policy":               "cloud_asset",
 	"google_monitoring_notification_channel":       "cloud_asset",
 	"google_monitoring_uptime_check_config":        "cloud_asset",

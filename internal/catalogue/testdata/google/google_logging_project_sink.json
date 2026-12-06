@@ -1,0 +1,5 @@
+{"resources": [
+  {"id": "projects/acme-prod/sinks/audit", "name": "audit", "attributes": {"asset.project": "acme-prod", "asset.name": "audit"}},
+  {"id": "projects/acme-prod/sinks/_Default", "name": "_Default", "attributes": {"asset.project": "acme-prod", "asset.name": "_Default"}},
+  {"id": "projects/acme-prod/sinks/_Required", "name": "_Required", "attributes": {"asset.project": "acme-prod", "asset.name": "_Required"}}
+]}
