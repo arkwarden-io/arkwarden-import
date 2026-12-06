@@ -4,6 +4,8 @@
 package selection
 
 import (
+	"path/filepath"
+	"reflect"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -95,5 +97,36 @@ func TestOwnerRuleRoundTrip(t *testing.T) {
 	}
 	if len(back.Rules) != 1 || back.Rules[0].Exclude == nil || len(back.Rules[0].Exclude.Owner) != 2 || back.OwnerKeys != nil {
 		t.Errorf("read back rules %+v, owner keys %v from:\n%s", back.Rules, back.OwnerKeys, out)
+	}
+}
+
+// Owner rules survive the file discover writes and the picker saves: a
+// run again, or a save, keeps a selection by owner.
+func TestOwnerRulesSurviveSave(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	rules := []Rule{
+		{Include: &Match{Owner: Patterns{"web", "data-*"}}},
+		{Exclude: &Match{Owner: Patterns{""}, Type: Patterns{"aws_vpc"}}},
+	}
+	f := &File{Version: Version, Rules: rules, Resources: []Resource{{Type: "aws_vpc", ID: "vpc-1", Scope: "aws/1/eu-west-2", Tags: map[string]string{"team": "web"}}}}
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Rules, rules) {
+		t.Errorf("rules after save and load: %+v, want %+v", back.Rules, rules)
+	}
+	// Saving what was read back changes nothing.
+	again := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := back.Save(again); err != nil {
+		t.Fatal(err)
+	}
+	back2, err := Load(again)
+	if err != nil || !reflect.DeepEqual(back2.Rules, rules) {
+		t.Errorf("rules after a second save: %+v, %v", back2.Rules, err)
 	}
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -127,11 +128,18 @@ func (m *Model) shown(r selection.Resource) bool {
 	if m.search == "" {
 		return true
 	}
-	if !strings.Contains(m.search, "=") {
+	if !strings.Contains(m.search, "=") && !strings.Contains(strings.ToLower(m.search), ownerTerm) {
 		return matchesText(r, strings.ToLower(m.search))
 	}
-	// key=value terms filter by tag, all of them; other terms search.
+	// key=value terms filter by tag and owner:value by owner, all of them;
+	// other terms search.
 	for _, term := range strings.Fields(strings.ToLower(m.search)) {
+		if value, isOwner := strings.CutPrefix(term, ownerTerm); isOwner {
+			if !m.matchesOwner(r, value) {
+				return false
+			}
+			continue
+		}
 		key, value, isTag := strings.Cut(term, "=")
 		if !isTag || key == "" {
 			if !matchesText(r, term) {
@@ -144,6 +152,26 @@ func (m *Model) shown(r selection.Resource) bool {
 		}
 	}
 	return true
+}
+
+// ownerTerm starts a search term that filters by owner, as a selection
+// rule's owner does.
+const ownerTerm = "owner:"
+
+// owner returns who owns the resource, as its tags say (see
+// report.TagOwner), by the file's owner keys, or "" if nobody.
+func (m *Model) owner(r selection.Resource) string {
+	return report.TagOwner(r.Tags, m.file.OwnerKeys)
+}
+
+// matchesOwner reports whether the resource's owner has value, in lower
+// case, in it; with value "", whether it has no owner.
+func (m *Model) matchesOwner(r selection.Resource, value string) bool {
+	owner := m.owner(r)
+	if value == "" {
+		return owner == ""
+	}
+	return strings.Contains(strings.ToLower(owner), value)
 }
 
 // matchesText reports whether needle, in lower case, is part of the
@@ -493,7 +521,7 @@ func (m *Model) render() string {
 	case m.confirmQuit:
 		b.WriteString(newStyle.Render("Unsaved changes: s saves them, q again discards them.") + "\n")
 	case m.searching:
-		b.WriteString(faintStyle.Render("type to search, key=value for a tag (key= for untagged) · enter done · esc clear") + "\n")
+		b.WriteString(faintStyle.Render("type to search, key=value for a tag (key= for untagged), owner:name for an owner (owner: for none) · enter done · esc clear") + "\n")
 	default:
 		b.WriteString(faintStyle.Render("↑↓ move · → ← open, close · space include/exclude · a/n all/none shown · / search · u new only · s save · q quit") + "\n")
 	}
@@ -514,6 +542,9 @@ func (m *Model) renderRow(r row) string {
 	line := fmt.Sprintf("%s  %s %s", indent, box, r.label)
 	if res.New {
 		line += " " + newStyle.Render("new")
+	}
+	if owner := m.owner(res); owner != "" {
+		line += " " + faintStyle.Render("· owner "+logging.Printable(owner))
 	}
 	if res.Reason != "" {
 		line += " " + faintStyle.Render("· "+logging.Printable(res.Reason))

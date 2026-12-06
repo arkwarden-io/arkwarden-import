@@ -93,15 +93,21 @@ type Discovery struct {
 	Types  []DiscoveryType  `json:"types"`
 	Scopes []DiscoveryScope `json:"scopes,omitempty"`
 	Tags   []DiscoveryTag   `json:"tags,omitempty"`
+	// Owners count by who owns the resources, as their tags say (see
+	// TagOwner), "" for those with no owner; omitted when no listed
+	// resource has one, as in the report.
+	Owners []DiscoveryOwner `json:"owners,omitempty"`
 	// Failures are what couldn't be listed, or listed only in part: the
 	// counts miss what they would have found.
 	Failures []string `json:"failures,omitempty"`
 
-	tagKeys  []string
-	byType   map[string]*DiscoveryCount
-	byScope  map[string]*DiscoveryCount
-	byTag    map[[2]string]*DiscoveryCount
-	finished bool
+	tagKeys   []string
+	ownerKeys []string
+	byType    map[string]*DiscoveryCount
+	byScope   map[string]*DiscoveryCount
+	byTag     map[[2]string]*DiscoveryCount
+	byOwner   map[string]*DiscoveryCount
+	finished  bool
 }
 
 // DiscoveryCount counts listed resources: those the default selection
@@ -138,6 +144,13 @@ type DiscoveryTag struct {
 	DiscoveryCount
 }
 
+// DiscoveryOwner counts the listed resources of one owner, "" for those
+// with none.
+type DiscoveryOwner struct {
+	Owner string `json:"owner"`
+	DiscoveryCount
+}
+
 // add counts a resource the default selection excludes with reason, or
 // includes if reason is "".
 func (c *DiscoveryCount) add(reason string) {
@@ -162,8 +175,9 @@ func (c *DiscoveryCount) add(reason string) {
 }
 
 // NewDiscovery returns an empty summary of the selection file at path,
-// which counts by the value of each of tagKeys.
-func NewDiscovery(path string, tagKeys []string) *Discovery {
+// which counts by the value of each of tagKeys, and by who owns each
+// resource as the tags named by ownerKeys say (see TagOwner).
+func NewDiscovery(path string, tagKeys, ownerKeys []string) *Discovery {
 	var keys []string
 	for _, key := range tagKeys {
 		if !slices.Contains(keys, key) {
@@ -174,9 +188,11 @@ func NewDiscovery(path string, tagKeys []string) *Discovery {
 		SchemaVersion: SchemaVersion,
 		Selection:     path,
 		tagKeys:       keys,
+		ownerKeys:     ownerKeys,
 		byType:        map[string]*DiscoveryCount{},
 		byScope:       map[string]*DiscoveryCount{},
 		byTag:         map[[2]string]*DiscoveryCount{},
+		byOwner:       map[string]*DiscoveryCount{},
 	}
 }
 
@@ -201,9 +217,10 @@ func (d *Discovery) Add(scope, typ, reason string, tags map[string]string) {
 		}
 		d.byTag[k].add(reason)
 	}
+	at(d.byOwner, TagOwner(tags, d.ownerKeys)).add(reason)
 }
 
-// Finish sorts the counts into Types, Scopes and Tags.
+// Finish sorts the counts into Types, Scopes, Tags and Owners.
 func (d *Discovery) Finish() {
 	d.Types = make([]DiscoveryType, 0, len(d.byType))
 	for typ, c := range d.byType {
@@ -230,6 +247,15 @@ func (d *Discovery) Finish() {
 		}
 		return a.Value < b.Value
 	})
+	d.Owners = nil
+	for owner, c := range d.byOwner {
+		d.Owners = append(d.Owners, DiscoveryOwner{Owner: owner, DiscoveryCount: *c})
+	}
+	sort.Slice(d.Owners, func(i, j int) bool { return d.Owners[i].Owner < d.Owners[j].Owner })
+	// Without an owner tag in the listing there is nothing to count by.
+	if len(d.Owners) == 1 && d.Owners[0].Owner == "" {
+		d.Owners = nil
+	}
 	sort.Strings(d.Failures)
 	d.finished = true
 }

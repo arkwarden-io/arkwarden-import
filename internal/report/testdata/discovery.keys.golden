@@ -5,6 +5,16 @@ failures array of string omitempty
 included number
 listed number
 other_tool number
+owners array of object omitempty
+owners[].cloud number
+owners[].cloudformation number
+owners[].excluded number
+owners[].included number
+owners[].listed number
+owners[].other_tool number
+owners[].owner string
+owners[].terraform_state number
+owners[].terraform_tag number
 schema_version number
 scopes array of object omitempty
 scopes[].cloud number
