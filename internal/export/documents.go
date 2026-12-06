@@ -110,7 +110,9 @@ type resource struct {
 	Name        string            `json:"name,omitempty"`
 	Region      string            `json:"region,omitempty"`
 	Tags        map[string]string `json:"tags,omitempty"`
-	Owner       string            `json:"owner,omitempty"`
+	// Owner is what manages it; OwnedBy is who owns it, as its tags say.
+	Owner   string `json:"owner,omitempty"`
+	OwnedBy string `json:"owned_by,omitempty"`
 	// Findings counts what the gate's scanners found about the resource;
 	// absent when nothing was.
 	Findings *resourceFindings `json:"findings,omitempty"`

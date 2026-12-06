@@ -99,7 +99,7 @@ An emulator doesn't enforce IAM permissions or reproduce every AWS API quirk, so
 
 [`TestGoogleRoundTrip`](google_test.go) uses [floci-gcp](https://github.com/floci-io/floci-gcp), the Google Cloud member of the same emulator family:
 
-1. Terraform creates the resources in [`testdata/google`](testdata/google/main.tf) in floci-gcp: a VPC network with a subnetwork and a firewall rule, a Cloud Storage bucket, a Pub/Sub topic with a subscription, a service account, grants in the project's IAM policy, a KMS key ring with keys and a log sink to the bucket. floci-gcp 0.14.0 serves Cloud Tasks over gRPC only, so no queue is created: the catalogue's `google_cloud_tasks_queue` entry is covered by its golden file and a unit test.
+1. Terraform creates the resources in [`testdata/google`](testdata/google/main.tf) in floci-gcp: a VPC network with a subnetwork and a firewall rule, a Cloud Storage bucket, a Pub/Sub topic with a subscription, a service account, grants in the project's IAM policy, a KMS key ring with keys, a log sink to the bucket, and a Cloud Run service with a public invoker (floci-gcp runs it as metadata only, `FLOCI_GCP_SERVICES_CLOUDRUN_MOCK`). floci-gcp 0.14.0 serves Cloud Tasks over gRPC only, so no queue is created: the catalogue's `google_cloud_tasks_queue` entry is covered by its golden file and a unit test.
 2. `arkwarden-import google --all` imports them: with `--services='*'`, and again with `--env-tags`.
 3. Terraform plans the generated configuration. Every resource must be an import with no changes, and every resource type created in step 1 must be imported.
 
