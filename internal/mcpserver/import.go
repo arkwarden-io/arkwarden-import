@@ -35,6 +35,8 @@ type ImportInput struct {
 	Regenerate bool `json:"regenerate,omitempty" flag:"regenerate" jsonschema:"generate the roots the output directory already has again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed"`
 	// RemoveGone is --remove-gone, which only an incremental import takes.
 	RemoveGone bool `json:"remove_gone,omitempty" flag:"remove-gone" jsonschema:"with incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and their resource and import blocks deleted; a resource another block still refers to is kept and reported. It edits the roots the output directory has, so the user is told when asked to confirm"`
+	// WithDependencies is --with-dependencies.
+	WithDependencies bool `json:"with_dependencies,omitempty" flag:"with-dependencies" jsonschema:"also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule names and what was not listed"`
 }
 
 // ImportResult is what an import did.
@@ -217,6 +219,15 @@ func (t *tools) importPaths(in *ImportInput) error {
 // importMessage returns the question that asks the user to confirm an
 // import, an incremental one or one that generates the roots again.
 func importMessage(in ImportInput, summary *SelectionSummary, reads string) string {
+	text := importQuestion(in, summary, reads)
+	if in.WithDependencies {
+		text += " It also imports the resources the selection leaves out that the ones it includes refer to, as far as the listing says, instead of reading them through data sources."
+	}
+	return text
+}
+
+// importQuestion is importMessage without what with_dependencies adds.
+func importQuestion(in ImportInput, summary *SelectionSummary, reads string) string {
 	switch {
 	case in.Regenerate:
 		return fmt.Sprintf("Generate the roots in %q again, from scratch, from the %d resources that %q includes (%d excluded)? Their files are written again, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",

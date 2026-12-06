@@ -212,3 +212,63 @@ func TestOwnerKeysRejected(t *testing.T) {
 		})
 	}
 }
+
+// with_dependencies only widens the selection from what the listing says,
+// so it needs nothing beyond what import has: it is passed on as
+// --with-dependencies, and the user is told the import takes in more than
+// the selection file includes.
+func TestImportWithDependencies(t *testing.T) {
+	needProviders(t, "aws")
+	dir := t.TempDir()
+	selection := filepath.Join(dir, "selection.yaml")
+	if err := writeSelection(selection); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	var asked string
+	session := connect(t, runner, dir, func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+		asked = req.Params.Message
+		return &mcp.ElicitResult{Action: "accept"}, nil
+	})
+	args := importArgs(selection, generatedOut(t, dir))
+	args["with_dependencies"] = true
+
+	if res, text := call(t, session, "import", args); res.IsError {
+		t.Fatalf("result: %s", text)
+	}
+
+	if len(runner.runs) != 1 || !slices.Contains(runner.runs[0], "--with-dependencies") {
+		t.Errorf("runs: %v, want --with-dependencies", runner.runs)
+	}
+	if !strings.Contains(asked, "refer to") {
+		t.Errorf("confirmation %q doesn't say the import takes in what the selection's resources refer to", asked)
+	}
+}
+
+// Without with_dependencies the command gets no --with-dependencies, and
+// the user isn't told it takes more than the selection includes.
+func TestImportWithoutDependencies(t *testing.T) {
+	needProviders(t, "aws")
+	dir := t.TempDir()
+	selection := filepath.Join(dir, "selection.yaml")
+	if err := writeSelection(selection); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	var asked string
+	session := connect(t, runner, dir, func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+		asked = req.Params.Message
+		return &mcp.ElicitResult{Action: "accept"}, nil
+	})
+
+	if res, text := call(t, session, "import", importArgs(selection, generatedOut(t, dir))); res.IsError {
+		t.Fatalf("result: %s", text)
+	}
+
+	if len(runner.runs) != 1 || slices.Contains(runner.runs[0], "--with-dependencies") {
+		t.Errorf("runs: %v, want no --with-dependencies", runner.runs)
+	}
+	if strings.Contains(asked, "refer to") {
+		t.Errorf("confirmation %q mentions dependencies the import doesn't take in", asked)
+	}
+}
