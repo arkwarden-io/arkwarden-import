@@ -4,12 +4,15 @@
 package incremental
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 )
 
@@ -115,5 +118,62 @@ func TestForgetWithNothingGoneChangesNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, rootfile.MovesFileName)); !os.IsNotExist(err) {
 		t.Errorf("moves.tf: %v", err)
+	}
+}
+
+// A save that fails part-way leaves the root as it was: the removed blocks
+// written to moves.tf are taken back, and the files already saved are put
+// back, so that no removed block names a resource the root still declares.
+func TestForgetRollsBackWhenASaveFails(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, "versions.tf", "terraform {\n  required_version = \">= 1.10, < 2.0\"\n}\n")
+	writeConfig(t, dir, "a.tf", "resource \"aws_sqs_queue\" \"a\" {\n  name = \"a\"\n}\n")
+	writeConfig(t, dir, "b.tf", "resource \"aws_sqs_queue\" \"b\" {\n  name = \"b\"\n}\n")
+	writeConfig(t, dir, rootfile.ImportsFileName, "import {\n  to = aws_sqs_queue.a\n  id = \"q/a\"\n}\n\nimport {\n  to = aws_sqs_queue.b\n  id = \"q/b\"\n}\n")
+	writeConfig(t, dir, rootfile.MovesFileName, "moved {\n  from = aws_sqs_queue.x\n  to = aws_sqs_queue.a\n}\n")
+	names := []string{"a.tf", "b.tf", rootfile.ImportsFileName, rootfile.MovesFileName}
+	before := map[string]string{}
+	for _, name := range names {
+		before[name] = readFile(t, dir, name)
+	}
+
+	saves := 0
+	saveFile = func(f *hclfile.File) error {
+		saves++
+		if saves == 2 {
+			return errors.New("disk full")
+		}
+		return f.Save()
+	}
+	t.Cleanup(func() { saveFile = (*hclfile.File).Save })
+
+	gone := []rootfile.Import{{Type: "aws_sqs_queue", Name: "a", ID: "q/a"}, {Type: "aws_sqs_queue", Name: "b", ID: "q/b"}}
+	forgotten, _, err := Forget(dir, gone)
+	if err == nil || !strings.Contains(err.Error(), "disk full") || len(forgotten) != 0 {
+		t.Fatalf("got %+v, %v; want the save's error and nothing forgotten", forgotten, err)
+	}
+	if saves < 2 {
+		t.Fatalf("only %d saves: the failure was never injected", saves)
+	}
+	for _, name := range names {
+		if got := readFile(t, dir, name); got != before[name] {
+			t.Errorf("%s changed:\n%s\nwas:\n%s", name, got, before[name])
+		}
+	}
+}
+
+// Without a moves.tf of its own, a failed Forget leaves none behind.
+func TestForgetRollbackRemovesAMovesFileItMade(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, "versions.tf", "terraform {\n  required_version = \">= 1.10, < 2.0\"\n}\n")
+	writeConfig(t, dir, "a.tf", "resource \"aws_sqs_queue\" \"a\" {\n  name = \"a\"\n}\n")
+	saveFile = func(*hclfile.File) error { return errors.New("disk full") }
+	t.Cleanup(func() { saveFile = (*hclfile.File).Save })
+
+	if _, _, err := Forget(dir, []rootfile.Import{{Type: "aws_sqs_queue", Name: "a", ID: "q/a"}}); err == nil {
+		t.Fatal("want the save's error")
+	}
+	if _, err := os.Stat(filepath.Join(dir, rootfile.MovesFileName)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("moves.tf is left behind: %v", err)
 	}
 }

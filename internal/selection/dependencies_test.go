@@ -15,7 +15,7 @@ func TestNodeOf(t *testing.T) {
 		"vpc_id": "vpc-1", "main": "true", "as_created": "true", "target_group_arn": "arn:tg", "empty_id": "",
 	})
 	got := NodeOf(r, "rtb-1")
-	want := Node{IDs: []string{"rtb-1"}, Inside: []string{"rtb-1"}, Refs: []string{"arn:tg", "vpc-1"}}
+	want := Node{Type: "aws_route_table", IDs: []string{"rtb-1"}, Inside: []string{"rtb-1"}, Refs: []Ref{{"target_group_arn", "arn:tg"}, {"vpc_id", "vpc-1"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -33,7 +33,13 @@ func TestDependencies(t *testing.T) {
 		group  = "/subscriptions/s/resourceGroups/rg"
 	)
 	azure := []string{"/subscriptions/"}
-	node := func(id string, refs ...string) Node { return Node{IDs: []string{id}, Inside: []string{id}, Refs: refs} }
+	node := func(id string, refs ...string) Node {
+		n := Node{IDs: []string{id}, Inside: []string{id}}
+		for _, r := range refs {
+			n.Refs = append(n.Refs, Ref{"vpc_id", r})
+		}
+		return n
+	}
 	for _, tc := range []struct {
 		name         string
 		chosen, left []Node
@@ -106,6 +112,59 @@ func TestDependencies(t *testing.T) {
 			got, more := Dependencies(tc.chosen, tc.left, tc.fold, tc.limit)
 			if !reflect.DeepEqual(got, tc.want) || more != tc.more {
 				t.Errorf("got %v (more: %v), want %v (more: %v)", got, more, tc.want, tc.more)
+			}
+		})
+	}
+}
+
+func TestDependenciesChecksTheTypeOfTheTarget(t *testing.T) {
+	typed := func(typ, id string, refs ...Ref) Node {
+		return Node{Type: typ, IDs: []string{id}, Inside: []string{id}, Refs: refs}
+	}
+	for _, tc := range []struct {
+		name         string
+		chosen, left []Node
+		want         []int
+	}{
+		{
+			name:   "a function's name doesn't pull in a role of the same name",
+			chosen: []Node{typed("aws_lambda_function", "report", Ref{"function_name", "report"})},
+			left:   []Node{typed("aws_iam_role", "report")},
+		},
+		{
+			name:   "a name that fits the attribute's type does",
+			chosen: []Node{typed("aws_lambda_event_source_mapping", "m-1", Ref{"function_name", "report"})},
+			left:   []Node{typed("aws_iam_role", "report"), typed("aws_lambda_function", "report")},
+			want:   []int{1},
+		},
+		{
+			name:   "a name attribute that names no type is no reference",
+			chosen: []Node{typed("aws_instance", "i-1", Ref{"display_name", "web"})},
+			left:   []Node{typed("aws_iam_role", "web")},
+		},
+		{
+			name:   "an ID attribute checks the type too",
+			chosen: []Node{typed("aws_subnet", "subnet-1", Ref{"vpc_id", "vpc-1"})},
+			left:   []Node{typed("aws_security_group", "vpc-1"), typed("aws_vpc", "vpc-1")},
+			want:   []int{1},
+		},
+		{
+			name:   "an ARN is a full ID and needs no type fit",
+			chosen: []Node{typed("aws_lambda_function", "f", Ref{"role_arn", "arn:aws:iam::1:role/r"})},
+			left:   []Node{typed("aws_iam_role", "arn:aws:iam::1:role/r")},
+			want:   []int{0},
+		},
+		{
+			name:   "an attribute that names no one type matches by ID",
+			chosen: []Node{typed("aws_route", "r", Ref{"gateway_id", "igw-1"})},
+			left:   []Node{typed("aws_internet_gateway", "igw-1")},
+			want:   []int{0},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, _ := Dependencies(tc.chosen, tc.left, nil, 10)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
 	}

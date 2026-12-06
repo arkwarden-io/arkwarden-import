@@ -316,15 +316,17 @@ func TestRecordIamSkipsUnwantedAccessKeys(t *testing.T) {
 	assertRecorded(t, resources, recordedResource{"aws_iam_user", "bob", "bob", map[string]string{"force_destroy": "false"}})
 }
 
-// A policy or instance profile whose tags can't be read is still listed,
-// without them, and the listing is partial; one deleted since it was listed
-// is listed as it is, with no failure; and an import that leaves their
-// types out whatever is listed doesn't ask for their tags at all.
+// A policy or instance profile whose tags the role isn't allowed to read is
+// still listed, without them, and the listing is not partial; one whose tags
+// fail to read otherwise is listed too, and the listing is partial; one
+// deleted since it was listed is listed as it is, with no failure; and an
+// import that leaves their types out whatever is listed doesn't ask for
+// their tags at all.
 func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
 	t.Parallel()
 	// The tags are read four at a time, so the fake is called concurrently.
 	var mu sync.Mutex
-	answer := func(asked *[]string, call apiCall) string {
+	answer := func(asked *[]string, code string, call apiCall) string {
 		form, _ := url.ParseQuery(call.Body)
 		switch call.Op {
 		case "GetAccountAuthorizationDetails":
@@ -340,23 +342,22 @@ func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
 			if form.Get("PolicyArn") == recordIamCustomer+"gone" {
 				return recordQueryError(recordIamNS, "NoSuchEntity")
 			}
-			return recordQueryError(recordIamNS, "AccessDenied")
+			return recordQueryError(recordIamNS, code)
 		case "ListInstanceProfileTags":
 			mu.Lock()
 			*asked = append(*asked, form.Get("InstanceProfileName"))
 			mu.Unlock()
-			return recordQueryError(recordIamNS, "AccessDenied")
+			return recordQueryError(recordIamNS, code)
 		}
 		return ""
 	}
 
-	t.Run("unreadable", func(t *testing.T) {
+	t.Run("denied", func(t *testing.T) {
 		var asked []string
-		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, call) })
+		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, "AccessDenied", call) })
 		resources, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{})
-		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "tags of policy "+recordIamCustomer+"denied") ||
-			!strings.Contains(err.Error(), "tags of instance profile denied-profile") || strings.Contains(err.Error(), "gone") {
-			t.Fatalf("want a partial error naming the policy and profile whose tags failed, got %v", err)
+		if err != nil {
+			t.Fatalf("want no error when the tags are denied, got %v", err)
 		}
 		assertRecorded(t, resources,
 			recordedResource{"aws_iam_policy", recordIamCustomer + "denied", "denied", map[string]string{}},
@@ -364,9 +365,18 @@ func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
 			recordedResource{"aws_iam_instance_profile", "denied-profile", "denied-profile", map[string]string{"name": "denied-profile"}},
 		)
 	})
+	t.Run("failing", func(t *testing.T) {
+		var asked []string
+		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, "LimitExceeded", call) })
+		_, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{})
+		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "tags of policy "+recordIamCustomer+"denied") ||
+			!strings.Contains(err.Error(), "tags of instance profile denied-profile") || strings.Contains(err.Error(), "gone") {
+			t.Fatalf("want a partial error naming the policy and profile whose tags failed, got %v", err)
+		}
+	})
 	t.Run("unwanted", func(t *testing.T) {
 		var asked []string
-		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, call) })
+		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, "AccessDenied", call) })
 		unwanted := func(typ string) bool { return typ == "aws_iam_policy" || typ == "aws_iam_instance_profile" }
 		if _, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{Unwanted: unwanted}); err != nil {
 			t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
@@ -39,7 +40,8 @@ type IamLister struct {
 // that named it and the listing of its access keys (see iamGone). Users
 // and roles come with their tags; the details and the lists of policies and
 // instance profiles carry none, so those are read one call each (see
-// iamTags), and one that can't be read leaves the listing partial.
+// iamTags), and one that fails to read, other than for want of permission,
+// leaves the listing partial.
 func (g *IamLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -71,19 +73,32 @@ func (g *IamLister) list() error {
 // iamTags reads the tags of n resources of one type, one call each, a few
 // at a time, and returns them in the resources' order: none for a resource
 // whose tags it can't read, which it gathers as a failure of what(i), or
-// for one deleted since it was listed. Types the import leaves out whatever
-// is listed are not read at all.
+// for one deleted since it was listed, or one it isn't allowed to read the
+// tags of, which is no failure: its tags are unread, and it says so. Other
+// errors fail. Types the import leaves out whatever is listed are not read
+// at all.
 func (g *IamLister) iamTags(typ string, n int, what func(i int) string, read func(i int) ([]iamtypes.Tag, error)) [][]iamtypes.Tag {
 	tags := make([][]iamtypes.Tag, n)
 	if !g.Wants(typ) {
 		return tags
 	}
 	failures := make([]harvest.Parts, n)
+	var denied atomic.Int32
 	inParallel(n, resourceParallel, func(i int) {
 		var err error
 		tags[i], err = read(i)
+		if isAccessDenied(err) {
+			// A role that may list the resources but not read their tags has
+			// them unread: no resource is left out, so the listing isn't partial.
+			denied.Add(1)
+			tags[i] = nil
+			return
+		}
 		failures[i].Add(awsCodes, "tags of "+what(i), err)
 	})
+	if n := denied.Load(); n > 0 {
+		logging.Warnf("aws: iam: not allowed to read the tags of %d %s, so selection rules and owner detection don't see them", n, typ)
+	}
 	for i := range failures {
 		g.parts.Merge(&failures[i])
 	}
