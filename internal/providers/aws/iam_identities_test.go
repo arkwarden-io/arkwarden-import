@@ -6,6 +6,7 @@ package aws
 import (
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/iam"
@@ -104,7 +105,8 @@ func recordIamAttachment(name, arn string) string {
 // A page mixes users, groups, policies and roles, and the lister still
 // records them kind by kind. A user deleted before its access keys are
 // listed has them left out. Users and roles carry their tags, for the
-// default selection to see. No user, group or role is asked for its own
+// default selection to see; policies and instance profiles, whose lists
+// give none, are asked for them, one call each. No user, group or role is asked for its own
 // policies or groups.
 func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 	t.Parallel()
@@ -150,6 +152,15 @@ func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 				`<member><UserName>alice@example.com</UserName><AccessKeyId>AKIAALICE2</AccessKeyId><Status>Inactive</Status></member>`)
 		case call.Op == "ListAccessKeys" && user == "bob":
 			return recordQueryError(recordIamNS, "NoSuchEntity")
+
+		case call.Op == "ListPolicyTags" && form.Get("PolicyArn") == recordIamCustomer+"custom":
+			return recordIamList(call, "Tags", `<member><Key>owner</Key><Value>platform</Value></member>`, "")
+		case call.Op == "ListPolicyTags" && form.Get("PolicyArn") == recordIamCustomer+"boundary":
+			return recordIamList(call, "Tags", "", "")
+		case call.Op == "ListInstanceProfileTags" && form.Get("InstanceProfileName") == "app-profile":
+			return recordIamList(call, "Tags", `<member><Key>env</Key><Value>prod</Value></member>`, "")
+		case call.Op == "ListInstanceProfileTags" && form.Get("InstanceProfileName") == "batch-profile":
+			return recordIamList(call, "Tags", "", "")
 
 		case call.Op == "ListInstanceProfiles":
 			return recordIamList(call, "InstanceProfiles",
@@ -197,8 +208,8 @@ func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 			map[string]string{"group": "admins", "policy_arn": recordIamAWS + "IAMReadOnlyAccess"}},
 		recordedResource{"aws_iam_group", "devs", "devs", nil},
 
-		recordedResource{"aws_iam_policy", recordIamCustomer + "custom", "custom", nil},
-		recordedResource{"aws_iam_policy", recordIamCustomer + "boundary", "boundary", nil},
+		recordedResource{"aws_iam_policy", recordIamCustomer + "custom", "custom", map[string]string{"tags.owner": "platform"}},
+		recordedResource{"aws_iam_policy", recordIamCustomer + "boundary", "boundary", map[string]string{}},
 
 		recordedResource{"aws_iam_role", "app", "app", map[string]string{"tags.team": "data"}},
 		recordedResource{"aws_iam_role_policy", "app:inline-sqs", "app_inline-sqs", nil},
@@ -212,7 +223,7 @@ func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 			"AWSServiceRoleForSupport_AWSSupportServiceRolePolicy",
 			map[string]string{"role": "AWSServiceRoleForSupport", "policy_arn": recordIamAWS + "aws-service-role/AWSSupportServiceRolePolicy"}},
 
-		recordedResource{"aws_iam_instance_profile", "app-profile", "app-profile", map[string]string{"name": "app-profile"}},
+		recordedResource{"aws_iam_instance_profile", "app-profile", "app-profile", map[string]string{"name": "app-profile", "tags.env": "prod"}},
 		recordedResource{"aws_iam_instance_profile", "batch-profile", "batch-profile", map[string]string{"name": "batch-profile"}},
 	)
 }
@@ -302,4 +313,59 @@ func TestRecordIamSkipsUnwantedAccessKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRecorded(t, resources, recordedResource{"aws_iam_user", "bob", "bob", map[string]string{"force_destroy": "false"}})
+}
+
+// A policy or instance profile whose tags can't be read is still listed,
+// without them, and the listing is partial; one deleted since it was listed
+// is listed as it is, with no failure; and an import that leaves their
+// types out whatever is listed doesn't ask for their tags at all.
+func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
+	t.Parallel()
+	answer := func(asked *[]string, call apiCall) string {
+		form, _ := url.ParseQuery(call.Body)
+		switch call.Op {
+		case "GetAccountAuthorizationDetails":
+			return recordIamDetails(call, `<Policies>`+recordIamPolicy("denied", "ANPA1")+recordIamPolicy("gone", "ANPA2")+`</Policies>`, "")
+		case "ListInstanceProfiles":
+			return recordIamList(call, "InstanceProfiles",
+				`<member><InstanceProfileName>denied-profile</InstanceProfileName><InstanceProfileId>AIPA1</InstanceProfileId><Path>/</Path>
+					<Arn>arn:aws:iam::123456789012:instance-profile/denied-profile</Arn><Roles/></member>`, "")
+		case "ListPolicyTags":
+			*asked = append(*asked, form.Get("PolicyArn"))
+			if form.Get("PolicyArn") == recordIamCustomer+"gone" {
+				return recordQueryError(recordIamNS, "NoSuchEntity")
+			}
+			return recordQueryError(recordIamNS, "AccessDenied")
+		case "ListInstanceProfileTags":
+			*asked = append(*asked, form.Get("InstanceProfileName"))
+			return recordQueryError(recordIamNS, "AccessDenied")
+		}
+		return ""
+	}
+
+	t.Run("unreadable", func(t *testing.T) {
+		var asked []string
+		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, call) })
+		resources, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{})
+		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "tags of policy "+recordIamCustomer+"denied") ||
+			!strings.Contains(err.Error(), "tags of instance profile denied-profile") || strings.Contains(err.Error(), "gone") {
+			t.Fatalf("want a partial error naming the policy and profile whose tags failed, got %v", err)
+		}
+		assertRecorded(t, resources,
+			recordedResource{"aws_iam_policy", recordIamCustomer + "denied", "denied", map[string]string{}},
+			recordedResource{"aws_iam_policy", recordIamCustomer + "gone", "gone", map[string]string{}},
+			recordedResource{"aws_iam_instance_profile", "denied-profile", "denied-profile", map[string]string{"name": "denied-profile"}},
+		)
+	})
+	t.Run("unwanted", func(t *testing.T) {
+		var asked []string
+		ctx := useFakeAPI(t, func(call apiCall) string { return answer(&asked, call) })
+		unwanted := func(typ string) bool { return typ == "aws_iam_policy" || typ == "aws_iam_instance_profile" }
+		if _, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{Unwanted: unwanted}); err != nil {
+			t.Fatal(err)
+		}
+		if len(asked) != 0 {
+			t.Errorf("asked for the tags of %v, want none", asked)
+		}
+	})
 }

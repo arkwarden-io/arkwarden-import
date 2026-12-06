@@ -19,6 +19,7 @@ data "aws_s3_bucket" "app_logs" {
 #   aws_s3_bucket_logging
 #   aws_s3_bucket_public_access_block
 #   aws_s3_bucket_ownership_controls
+#   aws_s3_bucket_acl
 #   aws_s3_bucket_accelerate_configuration
 #   aws_s3_bucket_request_payment_configuration
 #   aws_s3_bucket_object_lock_configuration
