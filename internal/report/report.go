@@ -454,6 +454,10 @@ type NotInCloud struct {
 	ID          string `json:"id"`
 	Scope       string `json:"scope,omitempty"`
 	Environment string `json:"environment,omitempty"`
+	// Removed says the import took the resource out of the root (see
+	// Report.MarkRemoved): a removed block in its moves.tf makes state
+	// forget it.
+	Removed bool `json:"removed,omitempty"`
 }
 
 // Move is a resource a moved block moves within a root, or that a

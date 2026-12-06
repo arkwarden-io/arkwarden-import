@@ -139,7 +139,7 @@ func (c *listedCall) addTo(ctx context.Context, dir, fp string, d rootDecision, 
 	if err != nil {
 		return err
 	}
-	added, addedResult, holds, err := c.addToRoot(ctx, dir, c.byDir[dir], dirOpts, tr)
+	added, addedResult, holds, err := c.addToRoot(ctx, dir, c.byDir[dir], dirOpts, tr, c.removeGone(dir, d))
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}

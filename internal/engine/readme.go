@@ -73,7 +73,7 @@ func readmeFile(result *Result) []byte {
 		step++
 	}
 	planned := "Every resource should be planned for import,"
-	removes := len(result.Removed) > 0 || len(result.Retyped) > 0
+	removes := len(result.Removed) > 0 || len(result.Retyped) > 0 || len(result.Forgotten) > 0
 	switch {
 	case len(result.Moves) > 0 && removes:
 		planned = fmt.Sprintf("Every resource should be planned for import, or as moved for those `%s` moves, or as forgotten, not destroyed, for those it removes (see Moves),", rootfile.MovesFileName)
@@ -214,8 +214,8 @@ func moduleImportsStep(n int, calls []ModuleCall) string {
 // there is, with what to do about them: a plan would create them again,
 // and one with its import block still in imports.tf fails, as there is
 // nothing to import. arkwarden-import changes nothing the root has, so the
-// blocks stay for people to delete; a removed block wouldn't do, as it
-// only forgets what state has, and the resource isn't there to forget.
+// blocks stay for people to delete, unless it was asked to take them out
+// (--remove-gone, see Result.Forgotten), which movesSection lists.
 func notInCloudSection(gone []rootfile.Import) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n## No longer in the cloud\n\nThe incremental import that last added to this root didn't find these resources, though it listed every resource of their type where they were: they have been deleted since. The next plan would create them again, and fails while `%s` still has their import blocks. Delete each one's import block, if `%s` still has it, then either delete its resource block, and anything that refers to it, and plan; or, if it should exist, plan to create it again.\n\n", rootfile.ImportsFileName, rootfile.ImportsFileName)
@@ -233,7 +233,7 @@ func notInCloudSection(gone []rootfile.Import) string {
 // roots hand over, which must be applied first. It is empty if there is
 // none of these.
 func movesSection(result *Result) string {
-	if len(result.Moves) == 0 && len(result.Retyped) == 0 && len(result.Removed) == 0 && len(result.Arrived) == 0 {
+	if len(result.Moves) == 0 && len(result.Retyped) == 0 && len(result.Removed) == 0 && len(result.Arrived) == 0 && len(result.Forgotten) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -270,6 +270,12 @@ func movesSection(result *Result) string {
 				removed = fmt.Sprintf("`%s`, moved to `%s`", r.Instance, r.From)
 			}
 			fmt.Fprintf(&b, "| %s | %s |\n", removed, to)
+		}
+	}
+	if len(result.Forgotten) > 0 {
+		fmt.Fprintf(&b, "\nThese resources are no longer in the cloud. The removed blocks in `%s` make this root's state forget them, without destroying anything, and their resource and import blocks are deleted. Removed blocks with `destroy = false` need Terraform 1.7 or OpenTofu 1.10, so `%s` requires 1.10 or later while `%s` has them.\n\n", rootfile.MovesFileName, rootfile.VersionsFileName, rootfile.MovesFileName)
+		for _, g := range result.Forgotten {
+			fmt.Fprintf(&b, "- `%s.%s` (`%s`)\n", g.Type, g.Name, g.ID)
 		}
 	}
 	if len(result.Arrived) > 0 {

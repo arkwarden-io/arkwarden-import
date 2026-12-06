@@ -191,12 +191,43 @@ func (h *listedHere) notInCloud(existing map[engine.External]string) []rootfile.
 
 // recordNotInCloud records gone, the resources of the root in dir that
 // are no longer in the cloud (see listedHere.notInCloud), in the report,
-// and logs how many there are.
-func (c *callRecorder) recordNotInCloud(dir string, gone []rootfile.Import) {
+// and logs how many there are; with remove, what the import does about
+// them (see recordForgotten) instead of what to do.
+func (c *callRecorder) recordNotInCloud(dir string, gone []rootfile.Import, remove bool) {
 	if len(gone) == 0 {
 		return
 	}
 	out := c.run.options.Out
 	c.run.report.AddNotInCloud(relativePath(out, dir), c.scope, gone)
+	if remove {
+		logging.Warnf("%s: no longer in the cloud: %d of the root's resources; removing them from the root (--remove-gone, see %s)", dir, len(gone), filepath.Join(out, report.Dir, "report.md"))
+		return
+	}
 	logging.Warnf("%s: no longer in the cloud: %d of the root's resources; delete their blocks from the root, or plan to create them again (see %s) (--incremental)", dir, len(gone), filepath.Join(out, report.Dir, "report.md"))
+}
+
+// recordForgotten marks forgotten, resources of the root in dir that the
+// import took out of it, in the report (see report.Report.MarkRemoved), and
+// logs what of the root's resources it kept.
+func (c *callRecorder) recordForgotten(dir string, forgotten []rootfile.Import) {
+	if len(forgotten) == 0 {
+		return
+	}
+	c.run.report.MarkRemoved(relativePath(c.run.options.Out, dir), forgotten)
+	logging.Infof("%s: %d resources no longer in the cloud are removed blocks in %s now, without their resource and import blocks (--remove-gone)", dir, len(forgotten), rootfile.MovesFileName)
+}
+
+// removeGone reports whether the incremental import of the root in dir,
+// decided as d, takes out of it the resources it finds no longer in the
+// cloud (--remove-gone). A root its stack merged across environments
+// before isn't: the merged root can't carry removed blocks.
+func (c *listedCall) removeGone(dir string, d rootDecision) bool {
+	switch {
+	case !c.options.RemoveGone:
+		return false
+	case d.premerged:
+		logging.Warnf("%s: merged across environments before, so --remove-gone leaves what is no longer in the cloud in it", dir)
+		return false
+	}
+	return true
 }

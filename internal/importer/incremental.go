@@ -29,11 +29,14 @@ import (
 // It records the others as excluded, and what the root has that is no
 // longer in the cloud (see listedHere.notInCloud), and returns the
 // resources it added, the result, and what the root then holds for its
-// checkpoint, with its README, which names what is gone too. Neither
-// result is set if nothing is new. On an error, the resources returned
+// checkpoint, with its README, which names what is gone too. With
+// removeGone, it makes the root forget what is gone (see
+// incremental.Forget), once what is new is added. Neither
+// result is set if nothing is new, but for what the root holds where it
+// forgot what was gone. On an error, the resources returned
 // are those the error failed: every one of imports until it knows which
 // are new.
-func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []rootfile.Import, opts engine.Options, tr terraformRun) ([]rootfile.Import, *engine.Result, *engine.Result, error) {
+func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []rootfile.Import, opts engine.Options, tr terraformRun, removeGone bool) ([]rootfile.Import, *engine.Result, *engine.Result, error) {
 	r := c.run
 	out := r.options.Out
 	previous, err := checkpointResult(out, dir)
@@ -47,7 +50,7 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 	// What the root has that the listing didn't find, where it lists all
 	// there is, is gone: the root's next plan would create it again.
 	gone := c.here.notInCloud(existing)
-	c.recordNotInCloud(dir, gone)
+	c.recordNotInCloud(dir, gone, removeGone)
 	if len(existing) == 0 && len(r.options.ManagedState) == 0 {
 		return imports, nil, nil, fmt.Errorf("%s has configuration, but neither its import blocks nor a checkpoint of the import that generated it say which resources it has: pass --managed-state with its state, so that the import leaves them out", dir)
 	}
@@ -67,7 +70,8 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 	}
 	if len(added) == 0 {
 		logging.Infof("%s: nothing new to add (--incremental)", dir)
-		return nil, nil, nil, nil
+		holds, err := c.forgetGone(dir, previous, nil, gone, removeGone)
+		return nil, nil, holds, err
 	}
 	logging.Infof("adding %d new resources to %s (--incremental)", len(added), dir)
 	staging := stagingDir(out, dir)
@@ -98,15 +102,48 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 	if r.lock == nil {
 		r.lock, _ = os.ReadFile(filepath.Join(dir, tfrun.LockFileName))
 	}
-	holds := previous.With(result)
-	if previous != nil {
-		// Without the earlier result, the root's README stays as it is.
-		holds.NotInCloud = gone
-		if err := r.tools.writeReadme(dir, holds); err != nil {
-			return added, nil, nil, err
-		}
+	holds, err := c.forgetGone(dir, previous, result, gone, removeGone)
+	if err != nil {
+		return added, nil, nil, err
 	}
 	return added, result, holds, nil
+}
+
+// forgetGone returns what the root in dir holds, as previous, the result
+// of the import that generated it, with added, what this one added, if
+// any; nil if previous is nil and nothing was added. It first has the
+// root forget gone, the resources of the root no longer in the cloud, if
+// removeGone (see incremental.Forget), and rewrites the root's README,
+// which names what is gone, or forgotten, still, if there is an earlier
+// result: without it, the README stays as it is.
+func (c *callRecorder) forgetGone(dir string, previous, added *engine.Result, gone []rootfile.Import, removeGone bool) (*engine.Result, error) {
+	var forgotten []rootfile.Import
+	if removeGone && len(gone) > 0 {
+		var err error
+		if forgotten, gone, err = incremental.Forget(dir, gone); err != nil {
+			return nil, err
+		}
+		c.recordForgotten(dir, forgotten)
+	}
+	holds := previous
+	if added != nil {
+		holds = previous.With(added)
+	}
+	if holds == nil || previous == nil {
+		return holds, nil
+	}
+	if added == nil {
+		clone := *previous
+		holds = &clone
+	}
+	holds = holds.Without(forgotten)
+	holds.NotInCloud = gone
+	holds.Forgotten = forgotten
+	if added == nil && len(forgotten) == 0 {
+		// Nothing changed in the root.
+		return nil, nil
+	}
+	return holds, c.run.tools.writeReadme(dir, holds)
 }
 
 // previouslyOwned returns, by type and import ID, who manages each

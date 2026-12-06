@@ -246,7 +246,7 @@ func TestAddToRootReportsWhatIsNoLongerInTheCloud(t *testing.T) {
 	rec := &callRecorder{run: r, scope: "aws/123/eu-west-2", here: &listedHere{ids: map[string]bool{"q/orders": true}, types: map[string]bool{"aws_sqs_queue": true}}}
 	imports := []rootfile.Import{{Type: "aws_sqs_queue", Name: "orders", ID: "q/orders"}}
 
-	added, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{})
+	added, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{}, false)
 
 	if err != nil || added != nil || result != nil || holds != nil {
 		t.Fatalf("want nothing new, got added=%v result=%v holds=%v err=%v", added, result, holds, err)
@@ -262,6 +262,65 @@ func TestAddToRootReportsWhatIsNoLongerInTheCloud(t *testing.T) {
 	}
 	if len(r.failures) != 0 {
 		t.Errorf("what is gone is a failure: %v", r.failures)
+	}
+}
+
+// With --remove-gone, an incremental import that finds nothing new takes
+// what is gone out of the root: a removed block in moves.tf, no resource or
+// import block, the checkpoint without it, and the report saying so.
+func TestAddToRootRemovesWhatIsNoLongerInTheCloud(t *testing.T) {
+	out := t.TempDir()
+	dir := filepath.Join(out, "aws", "123", "eu-west-2")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"sqs.tf":                 "resource \"aws_sqs_queue\" \"orders\" {\n  name = \"orders\"\n}\n\nresource \"aws_sqs_queue\" \"jobs\" {\n  name = \"jobs\"\n}\n",
+		rootfile.ImportsFileName: "import {\n  to = aws_sqs_queue.orders\n  id = \"q/orders\"\n}\n\nimport {\n  to = aws_sqs_queue.jobs\n  id = \"q/jobs\"\n}\n",
+		rootfile.ReadmeFileName:  "# Imported resources\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previous := &engine.Result{Imported: []rootfile.Import{{Type: "aws_sqs_queue", Name: "orders", ID: "q/orders"}, {Type: "aws_sqs_queue", Name: "jobs", ID: "q/jobs"}}, Files: []string{"sqs.tf"}}
+	if err := saveCheckpoint(out, dir, "fp", previous); err != nil {
+		t.Fatal(err)
+	}
+	r := &Run{options: Options{Out: out}, tools: &callTools{}}
+	rec := &callRecorder{run: r, scope: "aws/123/eu-west-2", here: &listedHere{ids: map[string]bool{"q/orders": true}, types: map[string]bool{"aws_sqs_queue": true}}}
+	imports := []rootfile.Import{{Type: "aws_sqs_queue", Name: "orders", ID: "q/orders"}}
+
+	added, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{}, true)
+
+	if err != nil || added != nil || result != nil || holds == nil {
+		t.Fatalf("want nothing added, and what the root holds, got added=%v result=%v holds=%v err=%v", added, result, holds, err)
+	}
+	if want := []rootfile.Import{{Type: "aws_sqs_queue", Name: "orders", ID: "q/orders"}}; !reflect.DeepEqual(holds.Imported, want) {
+		t.Errorf("the root holds %+v, want %+v", holds.Imported, want)
+	}
+	if want := []rootfile.Import{{Type: "aws_sqs_queue", Name: "jobs", ID: "q/jobs"}}; !reflect.DeepEqual(holds.Forgotten, want) || len(holds.NotInCloud) != 0 {
+		t.Errorf("forgotten %+v, not in the cloud %+v", holds.Forgotten, holds.NotInCloud)
+	}
+	want := []report.NotInCloud{{Path: "aws/123/eu-west-2", Address: "aws_sqs_queue.jobs", ID: "q/jobs", Scope: "aws/123/eu-west-2", Removed: true}}
+	if !reflect.DeepEqual(r.report.NotInCloud, want) {
+		t.Errorf("not in the cloud:\ngot  %+v\nwant %+v", r.report.NotInCloud, want)
+	}
+	for name, absent := range map[string]string{"sqs.tf": "jobs", rootfile.ImportsFileName: "jobs"} {
+		if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || strings.Contains(string(got), absent) || !strings.Contains(string(got), "orders") {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+	moves, err := os.ReadFile(filepath.Join(dir, rootfile.MovesFileName))
+	if err != nil || !strings.Contains(strings.Join(strings.Fields(string(moves)), " "), "removed { from = aws_sqs_queue.jobs lifecycle { destroy = false } }") {
+		t.Errorf("moves.tf: %q, %v", moves, err)
+	}
+	if readme, _ := os.ReadFile(filepath.Join(dir, rootfile.ReadmeFileName)); !strings.Contains(string(readme), "`aws_sqs_queue.jobs` (`q/jobs`)") || !strings.Contains(string(readme), "no longer in the cloud") {
+		t.Errorf("README doesn't say what was removed:\n%s", readme)
+	}
+	if got := r.report.NotInCloudAt("aws/123/eu-west-2"); len(got) != 0 {
+		t.Errorf("a merge would keep %v, which the root forgot", got)
 	}
 }
 
