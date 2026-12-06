@@ -38,6 +38,8 @@ BASE ?=
 # The provider releases ci-schema-metadata reads, as name=release, such as
 # aws=6.70.0; empty means each provider's newest.
 VERSIONS ?=
+# The @arkwarden/nomenclature release make nomenclature vendors.
+VERSION ?=
 
 # The golden tests to rewrite: the catalogue's, unless PKG is given.
 GOLDEN_PKG := $(if $(filter command line environment,$(origin PKG)),$(PKG),./internal/catalogue)
@@ -51,7 +53,7 @@ CLOUD ?=
 GO_TAGS := $(if $(TAGS),-tags $(TAGS))
 LINT_TAGS := $(if $(TAGS),--build-tags $(TAGS))
 
-.PHONY: help hooks tools fast staged fmt lint vet test golden build build-all \
+.PHONY: help hooks tools fast staged fmt lint vet test golden build build-all nomenclature \
   ci-check ci-golden ci-tidy ci-bench ci-schema-metadata ci-lint ci-watch ci-download
 
 ##@ Fast checks (no build)
@@ -124,6 +126,9 @@ build: ## Build ./arkwarden-import with one cloud, as a release does: make build
 
 build-all: ## Build ./arkwarden-import with every cloud, for development and the e2e tests; never released
 	go build -o arkwarden-import .
+
+nomenclature: ## Vendor the naming rules of @arkwarden/nomenclature at VERSION into internal/nomenclature/data (needs curl; review the diff)
+	scripts/sync-nomenclature.sh "$(or $(VERSION),$(error set VERSION, such as make nomenclature VERSION=0.1.2))"
 
 ##@ On GitHub (push REF first; needs gh)
 

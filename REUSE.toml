@@ -77,3 +77,14 @@ path = ["conformance/**", "internal/cli/testdata/cli_contract.golden.json"]
 precedence = "override"
 SPDX-FileCopyrightText = "Copyright 2026 Gabriel Ignat"
 SPDX-License-Identifier = "Apache-2.0"
+
+# The naming rules of @arkwarden/nomenclature (internal/nomenclature/data),
+# copied unchanged by scripts/sync-nomenclature.sh from the release SOURCE
+# records. The package is Apache-2.0; the third-party material in its rule
+# sets, and its licences, are in NOTICE. The code that reads them stays
+# AGPL-3.0-only.
+[[annotations]]
+path = "internal/nomenclature/data/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2026 Gabriel Ignat"
+SPDX-License-Identifier = "Apache-2.0"
