@@ -42,9 +42,9 @@
 # kinds, types, clouds, accounts, regions, counts and times. The state
 # location is masked in the log.
 #
-# The build is arkwarden-graph at one commit (ARKWARDEN_GRAPH_COMMIT), built with the
+# The build is arkwarden-graph at one release (ARKWARDEN_GRAPH_VERSION), built with the
 # S3 store tag and with the query engine (DuckDB, which needs cgo
-# and the runner's C++ compiler), for the summary's queries. Move the commit
+# and the runner's C++ compiler), for the summary's queries. Move the version
 # by hand to try a newer one.
 name: Graph dogfood
 
@@ -59,9 +59,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The main commit of arkwarden-io/arkwarden-graph on 2026-12-04. Move it to
-  # the first commit that has cmd/arkwarden-graph before running the workflow.
-  ARKWARDEN_GRAPH_COMMIT: 05ec63af755ebaf719b13ad584c2de7d94fab42a14c7b0ee082f8eb04b842bcc
+  # The first release of arkwarden-io/arkwarden-graph.
+  ARKWARDEN_GRAPH_VERSION: v0.1.0
 
 jobs:
   snapshot:
@@ -121,7 +120,7 @@ jobs:
         CGO_ENABLED: "1"
         GOBIN: ${{ runner.temp }}/bin
       run: |
-        go install -tags s3 "github.com/arkwarden-io/arkwarden-graph/cmd/arkwarden-graph@${ARKWARDEN_GRAPH_COMMIT}"
+        go install -tags s3 "github.com/arkwarden-io/arkwarden-graph/cmd/arkwarden-graph@${ARKWARDEN_GRAPH_VERSION}"
         echo "$GOBIN" >> "$GITHUB_PATH"
     # Outside the snapshot's folder, which is what the artifact holds.
     - name: Make the run's hash key
@@ -183,7 +182,7 @@ jobs:
         {
           echo "## ArkWarden Graph snapshot"
           echo
-          echo "Built by arkwarden-graph at \`$ARKWARDEN_GRAPH_COMMIT\`, with hashed IDs (the key is not kept)."
+          echo "Built by arkwarden-graph at \`$ARKWARDEN_GRAPH_VERSION\`, with hashed IDs (the key is not kept)."
           echo
           echo "- manifest status: \`$(jq -r .status "$SNAPSHOT/manifest.json")\`"
           echo "- sources that failed: $(jq -r '.coverage.failed_sources | length' "$SNAPSHOT/manifest.json")"
