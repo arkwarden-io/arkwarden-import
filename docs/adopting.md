@@ -36,7 +36,7 @@ Every resource a state holds is left out of the selection file, with the state a
 Review `selection.yaml`, then import with the same flags and the same `--managed-state`:
 
 ```sh
-arkwarden-import import aws --services='*' --regions=eu-west-2 \
+arkwarden-import aws --services='*' --regions=eu-west-2 \
   --selection=selection.yaml --managed-state='s3://my-terraform-state/prod?region=eu-west-2'
 ```
 

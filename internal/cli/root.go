@@ -7,6 +7,7 @@ package cli
 
 import (
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -16,6 +17,13 @@ import (
 
 // verboseFlag is the name of the flag that makes the logs more detailed.
 const verboseFlag = "verbose"
+
+// The groups of the root's commands in its help: the providers, whose
+// command is the import itself, and the rest.
+const (
+	providerGroup = "providers"
+	commandGroup  = "commands"
+)
 
 // awsCommands make the root's commands only a build with AWS has, such
 // as cfn: each file that makes one carries the build constraint
@@ -31,8 +39,11 @@ func NewCmdRoot() *cobra.Command {
 		Short: "Import existing infrastructure into Terraform code",
 		Long: "arkwarden-import lists the resources that already exist in a cloud account and\n" +
 			"generates Terraform code for them: roots with import blocks, ready for\n" +
-			"Terraform or OpenTofu to plan and take over. Start with discover to review\n" +
-			"what would be imported, or import directly.",
+			"Terraform or OpenTofu to plan and take over. Name the provider to import from:\n" +
+			"\n" +
+			"  arkwarden-import aws --services=vpc,sg,s3 --regions=eu-west-2\n" +
+			"\n" +
+			"Or start with discover to review what would be imported.",
 		Version: version.Version,
 		// main logs the error, and the exit code says what kind it is, so
 		// cobra prints neither the error nor the usage.
@@ -48,7 +59,18 @@ func NewCmdRoot() *cobra.Command {
 		},
 	}
 	cmd.PersistentFlags().Bool(verboseFlag, false, "log more, such as the requests to the cloud's APIs")
-	cmd.AddCommand(
+	cmd.AddGroup(
+		&cobra.Group{ID: providerGroup, Title: "Providers (import from one):"},
+		&cobra.Group{ID: commandGroup, Title: "Commands:"},
+	)
+	cmd.SetHelpCommandGroupID(commandGroup)
+	cmd.SetCompletionCommandGroupID(commandGroup)
+	// The default usage line says [command] only; the root's first use is
+	// a provider.
+	cmd.SetUsageTemplate(strings.Replace(cmd.UsageTemplate(), "{{.CommandPath}} [command]",
+		"{{if .HasParent}}{{.CommandPath}} [command]{{else}}{{.CommandPath}} <provider> [flags]\n  {{.CommandPath}} <command> [flags]{{end}}", 1))
+	cmd.AddCommand(newProviderCmds()...)
+	others := []*cobra.Command{
 		newImportCmd(),
 		newDiscoverCmd(),
 		newPickCmd(),
@@ -61,10 +83,14 @@ func NewCmdRoot() *cobra.Command {
 		newBootstrapCmd(),
 		newFoldCmd(),
 		newVersionCmd(),
-	)
-	for _, newCmd := range awsCommands {
-		cmd.AddCommand(newCmd())
 	}
+	for _, newCmd := range awsCommands {
+		others = append(others, newCmd())
+	}
+	for _, c := range others {
+		c.GroupID = commandGroup
+	}
+	cmd.AddCommand(others...)
 	return cmd
 }
 

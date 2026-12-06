@@ -5,12 +5,15 @@ package cli
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
@@ -24,11 +27,15 @@ func TestRootsBuiltConcurrently(t *testing.T) {
 	// A build with -tags minimal checks only the providers it includes.
 	var checks [][]string
 	for _, check := range [][]string{
-		{"import", "aws", "--services=vpc", "--all", "--out=" + out},
+		{"aws", "--services=vpc", "--all", "--out=" + out},
 		{"discover", "azure", "--services=resource_graph", "--subscriptions=one", "--out=" + out},
 		{"import", "google", "--services=iam", "--all", "--projects=one", "--out=" + out},
 	} {
-		if slices.Contains(providers.Names(), check[1]) {
+		provider := check[1]
+		if check[0] != "import" && check[0] != "discover" {
+			provider = check[0]
+		}
+		if slices.Contains(providers.Names(), provider) {
 			checks = append(checks, check)
 		}
 	}
@@ -95,7 +102,7 @@ func TestAWSCommandsHaveBuildConstraint(t *testing.T) {
 func TestEngineFlagsAlike(t *testing.T) {
 	commands := [][]string{{"verify"}, {"drift"}}
 	for _, name := range providers.Names() {
-		commands = append(commands, []string{"import", name}, []string{"discover", name})
+		commands = append(commands, []string{name}, []string{"import", name}, []string{"discover", name})
 	}
 	first := map[string]string{}
 	for _, args := range commands {
@@ -114,6 +121,84 @@ func TestEngineFlagsAlike(t *testing.T) {
 				t.Errorf("%v --%s: got %q, want %q as the other commands have it", args, name, got, want)
 			}
 			first[name] = got
+		}
+	}
+}
+
+// A provider is a command of its own, such as arkwarden-import aws, which
+// takes what import aws takes: the same flags, and the same checks. import
+// stays, hidden, as the older way.
+func TestProviderIsACommand(t *testing.T) {
+	for _, name := range providers.Names() {
+		root := NewCmdRoot()
+		direct, _, err := root.Find([]string{name})
+		if err != nil || direct.Name() != name || direct.Parent() != root {
+			t.Fatalf("%s: found %v, %v; want the root's own command", name, direct, err)
+		}
+		alias, _, err := root.Find([]string{"import", name})
+		if err != nil || alias.Name() != name {
+			t.Fatalf("import %s: found %v, %v", name, alias, err)
+		}
+		if direct.Hidden {
+			t.Errorf("%s is hidden", name)
+		}
+		want := map[string]string{}
+		alias.Flags().VisitAll(func(f *pflag.Flag) { want[f.Name] = f.Value.Type() + " " + f.DefValue + " " + f.Usage })
+		got := map[string]string{}
+		direct.Flags().VisitAll(func(f *pflag.Flag) { got[f.Name] = f.Value.Type() + " " + f.DefValue + " " + f.Usage })
+		if !maps.Equal(got, want) {
+			t.Errorf("%s has other flags than import %s: got %v, want %v", name, name, slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+		}
+		if direct.Flag("config") == nil {
+			t.Errorf("%s has no --config", name)
+		}
+	}
+}
+
+// import is hidden: the help lists the providers, and says how to run one.
+func TestHelpListsProviders(t *testing.T) {
+	root := NewCmdRoot()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetArgs([]string{"--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	help := out.String()
+	for _, want := range []string{"arkwarden-import <provider> [flags]", "arkwarden-import <command> [flags]", "Providers"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("the help doesn't say %q:\n%s", want, help)
+		}
+	}
+	for _, name := range providers.Names() {
+		if !strings.Contains(help, "\n  "+name+" ") {
+			t.Errorf("the help doesn't list %s:\n%s", name, help)
+		}
+	}
+	if strings.Contains(help, "\n  import ") {
+		t.Errorf("the help lists import, which is hidden:\n%s", help)
+	}
+	// A command's own help keeps the usual usage line.
+	out.Reset()
+	root = NewCmdRoot()
+	root.SetOut(&out)
+	root.SetArgs([]string{"discover", "--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "arkwarden-import discover [command]") {
+		t.Errorf("discover's help lost its usage line:\n%s", out.String())
+	}
+}
+
+// Both ways to run a provider check the same: a flag the provider has no
+// service for fails alike.
+func TestProviderAndImportCheckAlike(t *testing.T) {
+	for _, name := range providers.Names() {
+		direct := CheckRun(t.Context(), []string{name, "--services=nothing-of-the-kind", "--all"})
+		alias := CheckRun(t.Context(), []string{"import", name, "--services=nothing-of-the-kind", "--all"})
+		if direct == nil || alias == nil || direct.Error() != alias.Error() {
+			t.Errorf("%s: got %v, want the error import %s gives, %v", name, direct, name, alias)
 		}
 	}
 }

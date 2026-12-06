@@ -141,7 +141,7 @@ Literal values have the type of the argument they set, as the provider's schema 
 
 Clusters of resources move into module calls: see [Modules](modules.md).
 
-S3 buckets are imported split, as the AWS provider recommends: each part of a bucket's configuration it has (versioning, encryption, lifecycle, CORS, website, logging, public access block, ownership controls, transfer acceleration, requester pays, object lock, replication, policy) is its own resource, and the bucket's deprecated inline arguments are left out. ACLs aren't imported yet.
+S3 buckets are imported split, as the AWS provider recommends: each part of a bucket's configuration it has (versioning, encryption, lifecycle, CORS, website, logging, public access block, ownership controls, ACL, transfer acceleration, requester pays, object lock, replication, policy) is its own resource, and the bucket's deprecated inline arguments are left out. A bucket's ACL is imported (as `aws_s3_bucket_acl`, by the bucket name) only when it isn't the default, full control for the bucket owner alone, and not for a bucket with `BucketOwnerEnforced` ownership, whose ACLs are disabled, which costs no call of its own: the ownership controls the other parts need are read once, and `s3:GetBucketAcl` is asked for only where ACLs are enabled.
 
 Security group rules are imported as `aws_vpc_security_group_ingress_rule` and `aws_vpc_security_group_egress_rule` resources of their own, by their `sgr-` IDs, as the AWS provider recommends; the groups leave out their inline `ingress` and `egress`.
 

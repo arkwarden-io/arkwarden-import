@@ -110,6 +110,11 @@ func (f *fakeDriftTerraform) StatePull(context.Context, ...tfexec.StatePullOptio
 	return f.state, nil
 }
 
+func (f *fakeDriftTerraform) WorkspaceSelect(_ context.Context, workspace string, _ ...tfexec.WorkspaceSelectOption) error {
+	f.record("workspace-select " + workspace)
+	return nil
+}
+
 func (f *fakeDriftTerraform) Apply(_ context.Context, opts ...tfexec.ApplyOption) error {
 	f.record("apply")
 	f.applyOpts = append(f.applyOpts, opts)
@@ -609,30 +614,96 @@ func TestDriftHoldsTheRootLock(t *testing.T) {
 // is built with keep state in, as the drift command gives them.
 var cloudBackends = []string{"s3", "gcs", "azurerm"}
 
-func TestDriftRefusesRemoteBackends(t *testing.T) {
+func TestDriftRefusesOtherBackends(t *testing.T) {
 	t.Parallel()
-	for name, backend := range map[string]string{
-		"remote": "terraform {\n  backend \"remote\" {\n    organization = \"o\"\n  }\n}\n",
-		"cloud":  "terraform {\n  cloud {\n    organization = \"o\"\n  }\n}\n",
-		"http":   "terraform {\n  backend \"http\" {}\n}\n",
+	dir, staging := driftRoot(t, map[string]string{"backend.tf": "terraform {\n  backend \"http\" {}\n}\n"})
+	var calls []string
+	root := &fakeDriftTerraform{name: "root", calls: &calls, state: driftState}
+	_, err := Check(context.Background(), root, dir, staging, func(string) (tfrun.DriftTerraform, error) { return root, nil }, Options{Backends: cloudBackends})
+	var unsupported *UnsupportedBackendError
+	if !errors.As(err, &unsupported) || unsupported.Backend != "http" {
+		t.Fatalf("got %v, want the http backend refused", err)
+	}
+	if !strings.Contains(err.Error(), "s3, gcs, azurerm, remote and cloud") {
+		t.Errorf("the error doesn't say what is supported: %v", err)
+	}
+	if len(calls) != 0 {
+		t.Errorf("Terraform ran: %v", calls)
+	}
+}
+
+// HCP Terraform and Terraform Enterprise's backends are read like the
+// others, whatever backends the build has: Terraform pulls the state with
+// the credentials it finds itself, and drift plans the local copy of it.
+// Only a root that names many workspaces needs one selected.
+func TestDriftReadsRemoteBackends(t *testing.T) {
+	t.Parallel()
+	const (
+		cloudName   = "terraform {\n  cloud {\n    organization = \"o\"\n    workspaces {\n      name = \"prod\"\n    }\n  }\n}\n"
+		cloudTags   = "terraform {\n  cloud {\n    organization = \"o\"\n    workspaces {\n      tags = [\"app\"]\n    }\n  }\n}\n"
+		cloudEnv    = "terraform {\n  cloud {}\n}\n"
+		remoteName  = "terraform {\n  backend \"remote\" {\n    organization = \"o\"\n    workspaces {\n      name = \"prod\"\n    }\n  }\n}\n"
+		remotePrefx = "terraform {\n  backend \"remote\" {\n    organization = \"o\"\n    workspaces {\n      prefix = \"app-\"\n    }\n  }\n}\n"
+	)
+	for _, c := range []struct {
+		name      string
+		config    string
+		workspace string
+		backend   string
+		want      []string // the calls, or nil for an error before Terraform runs
+	}{
+		{"cloud, one workspace", cloudName, "", "cloud", []string{"root:init", "root:state-pull"}},
+		{"cloud, one workspace ignores TF_WORKSPACE", cloudName, "other", "cloud", []string{"root:init", "root:state-pull"}},
+		{"cloud, set by variables", cloudEnv, "", "cloud", []string{"root:init", "root:state-pull"}},
+		{"cloud, tags", cloudTags, "app-prod", "cloud", []string{"root:init", "root:workspace-select app-prod", "root:state-pull"}},
+		{"cloud, tags without a workspace", cloudTags, "", "", nil},
+		{"remote, one workspace", remoteName, "", "remote", []string{"root:init", "root:state-pull"}},
+		{"remote, prefix", remotePrefx, "prod", "remote", []string{"root:init", "root:workspace-select prod", "root:state-pull"}},
+		{"remote, prefix without a workspace", remotePrefx, "", "", nil},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			dir, staging := driftRoot(t, map[string]string{"backend.tf": backend})
+			dir, staging := driftRoot(t, map[string]string{"backend.tf": c.config})
 			var calls []string
-			root := &fakeDriftTerraform{name: "root", calls: &calls, state: driftState}
-			_, err := Check(context.Background(), root, dir, staging, func(string) (tfrun.DriftTerraform, error) { return root, nil }, Options{Backends: cloudBackends})
-			var unsupported *UnsupportedBackendError
-			if !errors.As(err, &unsupported) || unsupported.Backend != name {
-				t.Fatalf("got %v, want the %s backend refused", err, name)
+			root := &fakeDriftTerraform{name: "root", calls: &calls}
+			result, err := Check(context.Background(), root, dir, staging, func(string) (tfrun.DriftTerraform, error) {
+				return nil, errors.New("staged a root without state")
+			}, Options{Backends: cloudBackends, Workspace: c.workspace})
+			if c.want == nil {
+				if err == nil || !strings.Contains(err.Error(), "TF_WORKSPACE") {
+					t.Fatalf("got %v, want an error naming TF_WORKSPACE", err)
+				}
+				if len(calls) != 0 {
+					t.Errorf("Terraform ran: %v", calls)
+				}
+				return
 			}
-			if !strings.Contains(err.Error(), "s3, gcs and azurerm") {
-				t.Errorf("the error doesn't say what is supported: %v", err)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if len(calls) != 0 {
-				t.Errorf("Terraform ran: %v", calls)
+			if result.Backend != c.backend {
+				t.Errorf("backend %q, want %q", result.Backend, c.backend)
+			}
+			if !reflect.DeepEqual(calls, c.want) {
+				t.Errorf("calls %v, want %v", calls, c.want)
 			}
 		})
+	}
+}
+
+// The copy drift plans has no cloud block or remote backend, so that its
+// plans run here, whatever the workspace's execution mode.
+func TestStageDriftRemovesCloudBlocks(t *testing.T) {
+	t.Parallel()
+	dir, staging := driftRoot(t, map[string]string{
+		"versions.tf": "terraform {\n  required_version = \">= 1.5\"\n  cloud {\n    organization = \"o\"\n  }\n}\n",
+	})
+	if err := stageDrift(dir, staging, []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	got := dirFiles(t, staging)["versions.tf"]
+	if strings.Contains(got, "cloud") || !strings.Contains(got, "required_version") {
+		t.Errorf("staged versions.tf:\n%s", got)
 	}
 }
 
@@ -649,8 +720,8 @@ func TestDriftReadsTheBackendsItIsGiven(t *testing.T) {
 	}{
 		{s3, []string{"s3"}, "s3"},
 		{"", nil, "local"},
-		{s3, []string{"gcs"}, "drift supports the gcs backend and local state"},
-		{s3, nil, "drift supports local state"},
+		{s3, []string{"gcs"}, "drift supports the gcs, remote and cloud backends and local state"},
+		{s3, nil, "drift supports the remote and cloud backends and local state"},
 	} {
 		files := map[string]string{}
 		if c.backend != "" {

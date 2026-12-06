@@ -150,7 +150,8 @@ func TestS3ProbesAreTheCataloguedChildren(t *testing.T) {
 	for _, child := range entry.Children {
 		_, isProbe := s3Probes[child]
 		_, isList := s3ListProbes[child]
-		if !isProbe && !isList {
+		_, isOwned := s3OwnershipProbes[child]
+		if !isProbe && !isList && !isOwned {
 			t.Errorf("%s has no probe", child)
 		}
 	}
@@ -160,6 +161,11 @@ func TestS3ProbesAreTheCataloguedChildren(t *testing.T) {
 		}
 	}
 	for child := range s3Probes {
+		if !slices.Contains(entry.Children, child) {
+			t.Errorf("%s isn't a catalogued child of aws_s3_bucket", child)
+		}
+	}
+	for child := range s3OwnershipProbes {
 		if !slices.Contains(entry.Children, child) {
 			t.Errorf("%s isn't a catalogued child of aws_s3_bucket", child)
 		}
@@ -204,5 +210,100 @@ func TestChildImportsListEveryPageAndHandleGoneBuckets(t *testing.T) {
 	want := []string{"aws_s3_bucket_notification artifacts", "aws_s3_bucket_metric artifacts:a", "aws_s3_bucket_metric artifacts:b"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// s3ACLAnswer is a bucket's ACL: owner owner1 with the grants given.
+func s3ACLAnswer(grants string) string {
+	return `<AccessControlPolicy><Owner><ID>owner1</ID></Owner><AccessControlList>` + grants + `</AccessControlList></AccessControlPolicy>`
+}
+
+const (
+	s3OwnerFullControl = `<Grant><Grantee xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CanonicalUser"><ID>owner1</ID></Grantee><Permission>FULL_CONTROL</Permission></Grant>`
+	s3AllUsersRead     = `<Grant><Grantee xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="Group"><URI>http://acs.amazonaws.com/groups/global/AllUsers</URI></Grantee><Permission>READ</Permission></Grant>`
+)
+
+// s3GroupGrant is a grant of permission to a group of S3's, by the path of
+// its URI after http://acs.amazonaws.com/groups/.
+func s3GroupGrant(group, permission string) string {
+	return `<Grant><Grantee xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="Group"><URI>http://acs.amazonaws.com/groups/` + group + `</URI></Grantee><Permission>` + permission + `</Permission></Grant>`
+}
+
+// A bucket's ACL is imported only where it isn't the default, the owner's
+// full control alone, and ACLs aren't disabled by BucketOwnerEnforced,
+// which it is not even asked for: by the grants, or by name when they are
+// those of a canned ACL. The ownership controls are asked for once,
+// however many children need them.
+func TestChildImportsACL(t *testing.T) {
+	t.Parallel()
+	enforced := `<OwnershipControls><Rule><ObjectOwnership>BucketOwnerEnforced</ObjectOwnership></Rule></OwnershipControls>`
+	preferred := `<OwnershipControls><Rule><ObjectOwnership>BucketOwnerPreferred</ObjectOwnership></Rule></OwnershipControls>`
+	none := `<Error><Code>OwnershipControlsNotFoundError</Code></Error>`
+	denied := `<Error><Code>AccessDenied</Code></Error>`
+	tests := []struct {
+		name      string
+		ownership string
+		acl       string
+		// wantID is the ID the ACL is imported by, "" if it isn't.
+		wantID      string
+		wantACLCall bool
+		wantErr     string
+	}{
+		{"ACLs disabled", enforced, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead), "", false, ""},
+		{"default ACL", preferred, s3ACLAnswer(s3OwnerFullControl), "", true, ""},
+		{"public read", preferred, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead), "artifacts,public-read", true, ""},
+		{"public read in another order", preferred, s3ACLAnswer(s3AllUsersRead + s3OwnerFullControl), "artifacts,public-read", true, ""},
+		{"public read and write", preferred, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead + s3GroupGrant("global/AllUsers", "WRITE")), "artifacts,public-read-write", true, ""},
+		{"authenticated read", preferred, s3ACLAnswer(s3OwnerFullControl + s3GroupGrant("global/AuthenticatedUsers", "READ")), "artifacts,authenticated-read", true, ""},
+		{"log delivery", preferred, s3ACLAnswer(s3OwnerFullControl + s3GroupGrant("s3/LogDelivery", "WRITE") + s3GroupGrant("s3/LogDelivery", "READ_ACP")), "artifacts,log-delivery-write", true, ""},
+		{"public read and more", preferred, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead + s3GroupGrant("global/AuthenticatedUsers", "READ")), "artifacts", true, ""},
+		{"public read without the owner", preferred, s3ACLAnswer(s3AllUsersRead), "artifacts", true, ""},
+		{"no ownership controls", none, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead), "artifacts,public-read", true, ""},
+		{"no ownership controls, default ACL", none, s3ACLAnswer(s3OwnerFullControl), "", true, ""},
+		{"ownership unreadable", denied, s3ACLAnswer(s3OwnerFullControl + s3AllUsersRead), "artifacts,public-read", true, "aws_s3_bucket_ownership_controls"},
+		{"another account's full control", preferred, s3ACLAnswer(strings.Replace(s3OwnerFullControl, "owner1", "owner2", 2)), "artifacts", true, ""},
+		{"no grants", preferred, s3ACLAnswer(""), "artifacts", true, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			calls := map[string]int{}
+			ctx := useFakeAPI(t, func(call apiCall) string {
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case call.Query.Has("ownershipControls"):
+					calls["ownershipControls"]++
+					return tt.ownership
+				case call.Query.Has("acl"):
+					calls["acl"]++
+					return tt.acl
+				}
+				return s3Answer(call)
+			})
+			p := &Provider{region: "us-east-1"}
+
+			children, err := p.ChildImports(ctx, harvest.RecordBare("artifacts", "artifacts", "aws_s3_bucket", "aws"))
+
+			if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Errorf("error %v, want one with %q", err, tt.wantErr)
+			}
+			gotID := ""
+			for _, c := range children {
+				if c.Address.Type == "aws_s3_bucket_acl" {
+					gotID = c.Observed.ID
+				}
+			}
+			if gotID != tt.wantID {
+				t.Errorf("the ACL is imported by %q, want %q", gotID, tt.wantID)
+			}
+			if calls["ownershipControls"] != 1 {
+				t.Errorf("%d calls for the ownership controls, want 1", calls["ownershipControls"])
+			}
+			if wantCalls := map[bool]int{false: 0, true: 1}[tt.wantACLCall]; calls["acl"] != wantCalls {
+				t.Errorf("%d calls for the ACL, want %d", calls["acl"], wantCalls)
+			}
+		})
 	}
 }

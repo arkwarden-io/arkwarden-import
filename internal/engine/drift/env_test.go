@@ -206,7 +206,7 @@ func TestPullDriftStateWithoutBackendSettings(t *testing.T) {
 	var calls []string
 	tf := &fakeDriftTerraform{name: "root", calls: &calls, state: driftState}
 
-	_, err := pullDriftState(context.Background(), tf, dir, "s3", "dev")
+	_, err := pullDriftState(context.Background(), tf, dir, "s3", "dev", "")
 
 	if err == nil || !strings.Contains(err.Error(), "the s3 backend's settings for dev") || !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("got %v, want dev's missing backend settings", err)

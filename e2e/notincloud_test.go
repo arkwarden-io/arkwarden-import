@@ -71,6 +71,28 @@ func checkNoLongerInCloud(ctx context.Context, t *testing.T, engineName, execPat
 	if md := after[report.Dir+"/report.md"]; !strings.Contains(md, "## No longer in the cloud") || !strings.Contains(md, "`"+gone.Address+"`") {
 		t.Errorf("report.md doesn't list %s as no longer in the cloud:\n%s", gone.Address, md)
 	}
+
+	// With --remove-gone, the root forgets the queue instead: no resource
+	// or import block for it, and a removed block that destroys nothing.
+	importAWS(ctx, t, engineName, execPath, "--selection="+selectionFile, "--incremental", "--remove-gone", "--out="+out)
+	removedFiles := outputFiles(t, out)
+	removed := coverageOf(t, out)
+	if len(removed.NotInCloud) != 1 || !removed.NotInCloud[0].Removed || removed.NotInCloud[0].Address != gone.Address {
+		t.Fatalf("--incremental --remove-gone: no longer in the cloud %+v, want %s removed", removed.NotInCloud, gone.Address)
+	}
+	_, name, _ := strings.Cut(gone.Address, ".")
+	for file, content := range removedFiles {
+		if path.Dir(file) != gone.Path || !strings.HasSuffix(file, ".tf") || path.Base(file) == rootfile.MovesFileName {
+			continue
+		}
+		if strings.Contains(content, `"`+name+`"`) || strings.Contains(content, gone.ID) {
+			t.Errorf("%s still has the queue %s after --remove-gone:\n%s", file, gone.Address, content)
+		}
+	}
+	moves := strings.Join(strings.Fields(removedFiles[path.Join(gone.Path, rootfile.MovesFileName)]), " ")
+	if want := "removed { from = " + gone.Address + " lifecycle { destroy = false } }"; !strings.Contains(moves, want) {
+		t.Errorf("%s lacks %q:\n%s", rootfile.MovesFileName, want, moves)
+	}
 }
 
 // createQueue creates the queue name in the emulator and returns its URL.
