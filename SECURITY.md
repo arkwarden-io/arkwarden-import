@@ -12,7 +12,7 @@ Include the affected version or commit, how to reproduce the issue, and its impa
 
 ## What happens next
 
-- **Acknowledgement** within 5 working days.
+- **Acknowledgement** within 3 working days.
 - **Assessment** within 10 working days of that: whether it is a vulnerability, how severe, and what a fix involves. You hear the outcome either way.
 - **A fix** in a new release, aimed at within 90 days of the report, sooner for a severe one. You're kept up to date until it ships.
 - **Disclosure**: a GitHub security advisory, with a CVE where one applies, once the fix is released. You can agree a different date with us. Reporters are credited in the advisory unless they ask not to be.
