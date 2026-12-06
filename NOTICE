@@ -37,3 +37,56 @@ and stays under Apache-2.0.
 internal/engine/gate/conftest_capabilities.json
   from OPA 1.21.1 (capabilities/v1.21.1.json), Copyright The OPA Authors
   source: https://github.com/open-policy-agent/opa/blob/v1.21.1/capabilities/v1.21.1.json
+
+It embeds the naming rules of @arkwarden/nomenclature, which are licensed
+under the Apache License, version 2.0 (Apache-2.0): see
+LICENSES/Apache-2.0.txt or https://www.apache.org/licenses/LICENSE-2.0.
+The files are unchanged, and the release and the sha256 of each are in
+internal/nomenclature/data/SOURCE; its generated rule sets contain
+material from the third parties named in its NOTICE, which applies to the
+files here:
+
+internal/nomenclature/data/{azure,google,aws}/rules.json
+  from @arkwarden/nomenclature, Copyright 2026 Gabriel Ignat
+  source: https://github.com/arkwarden-io/arkwarden-nomenclature
+
+  Microsoft Learn (CC BY 4.0), (c) Microsoft Corporation: the abbreviations,
+  name lengths, character rules and uniqueness scopes in azure/rules.json
+  come from "Abbreviation recommendations for Azure resources" and "Naming
+  rules and restrictions for Azure resources",
+  https://creativecommons.org/licenses/by/4.0/. They were parsed from the
+  pages' Markdown source, keyed by Terraform resource type, reduced to plain
+  text and, where the package says so, narrowed to one of the values a page
+  states.
+  Azure Verified Modules naming utility (MIT), (c) Microsoft Corporation:
+  the character patterns in azure/rules.json, from
+  https://github.com/Azure/terraform-azure-avm-utl-naming
+  aztft (MPL-2.0): the Terraform to Azure resource type mapping behind
+  azure/rules.json is read from https://github.com/magodo/aztft; none of its
+  source is included.
+  Google Cloud documentation (CC BY 4.0), (c) Google LLC: the abbreviations
+  in google/rules.json come from the enterprise foundations blueprint's
+  naming conventions and the Cloud Storage bucket naming page,
+  https://creativecommons.org/licenses/by/4.0/. The naming table was
+  transcribed and each row mapped to the Google API resources it names.
+  Google API discovery documents (BSD-3-Clause), (c) 2011 Google Inc.: the
+  name lengths, character rules and uniqueness scopes in google/rules.json
+  come from https://github.com/googleapis/google-api-go-client; its licence
+  text is in the NOTICE of @arkwarden/nomenclature.
+  terraform-provider-google (MPL-2.0): the Terraform to Google API resource
+  mapping behind google/rules.json is read from the *_meta.yaml files of
+  https://github.com/hashicorp/terraform-provider-google; none of its source
+  is included.
+  AWS API models (Apache-2.0), Copyright Amazon.com, Inc. or its
+  affiliates. All Rights Reserved.: the lengths and patterns in
+  aws/rules.json come from https://github.com/aws/api-models-aws.
+  Amazon S3 User Guide (CC BY-SA 4.0), (c) Amazon.com, Inc. or its
+  affiliates: the S3 bucket name rule in aws/rules.json quotes "General
+  purpose bucket naming rules" (three sentences, which remain under
+  CC BY-SA 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/):
+  https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucketnamingrules.html
+  tflint-ruleset-aws (MPL-2.0): the Terraform argument to AWS API shape
+  mapping behind aws/rules.json is read from
+  https://github.com/terraform-linters/tflint-ruleset-aws; none of its source
+  is included.
