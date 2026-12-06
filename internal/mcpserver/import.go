@@ -33,6 +33,8 @@ type ImportInput struct {
 	Incremental bool `json:"incremental,omitempty" flag:"incremental" jsonschema:"add what is new to the roots the output directory already has, after the blocks of the file of their type, without changing what they have; needed to import into an output directory again"`
 	// Regenerate generates the roots Out already has again (--regenerate).
 	Regenerate bool `json:"regenerate,omitempty" flag:"regenerate" jsonschema:"generate the roots the output directory already has again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed"`
+	// RemoveGone is --remove-gone, which only an incremental import takes.
+	RemoveGone bool `json:"remove_gone,omitempty" flag:"remove-gone" jsonschema:"with incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and their resource and import blocks deleted; a resource another block still refers to is kept and reported. It edits the roots the output directory has, so the user is told when asked to confirm"`
 }
 
 // ImportResult is what an import did.
@@ -77,6 +79,9 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	args, err := t.providers.commandArgs("import", in.Scope, in)
 	if err != nil {
 		return nil, nil, err
+	}
+	if in.RemoveGone && !in.Incremental {
+		return nil, nil, errors.New("remove_gone is for incremental: it removes from the roots the output directory has what is no longer in the cloud")
 	}
 	if err := t.importPaths(&in); err != nil {
 		return nil, nil, err
@@ -217,8 +222,12 @@ func importMessage(in ImportInput, summary *SelectionSummary, reads string) stri
 		return fmt.Sprintf("Generate the roots in %q again, from scratch, from the %d resources that %q includes (%d excluded)? Their files are written again, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Out, summary.Included, in.Selection, summary.Excluded, reads)
 	case in.Incremental:
-		return fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. This runs Terraform's init and validate on the roots, which run the providers and modules they name with the credentials this server has: they were checked to be those arkwarden-import generates roots with, but confirm only for roots you trust. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
+		text := fmt.Sprintf("Add the resources that %q includes (%d excluded) and that the roots in %q don't have yet to those roots, after the blocks of the file of their type? What the roots have stays as it is. This runs Terraform's init and validate on the roots, which run the providers and modules they name with the credentials this server has: they were checked to be those arkwarden-import generates roots with, but confirm only for roots you trust. arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 			in.Selection, summary.Excluded, in.Out, reads)
+		if in.RemoveGone {
+			text += " It also removes from those roots what it finds no longer in the cloud, where it listed every resource of their type: it deletes the resource and import blocks of each, and writes a removed block with destroy = false for each into moves.tf, so a plan makes state forget it without destroying anything."
+		}
+		return text
 	}
 	return fmt.Sprintf("Import the %d resources that %q includes (%d excluded) into Terraform configuration in %q? arkwarden-import reads %s and writes files; it never changes your cloud or your state.",
 		summary.Included, in.Selection, summary.Excluded, in.Out, reads)

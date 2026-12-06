@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -111,6 +112,11 @@ func TestMCPToolFlagsExist(t *testing.T) {
 		"decisions":      decisions,
 		"rules":          []string{"accept all", "keep type=x"},
 	}
+	// What a parameter needs set with it to run: remove_gone is for
+	// incremental.
+	companions := map[string]map[string]any{
+		"remove_gone": {"incremental": true},
+	}
 
 	listed, err := session.ListTools(t.Context(), nil)
 	if err != nil {
@@ -149,6 +155,7 @@ func TestMCPToolFlagsExist(t *testing.T) {
 						args[k] = v
 					}
 				}
+				maps.Copy(args, companions[property])
 				if name != "" {
 					args["provider"] = name
 				}

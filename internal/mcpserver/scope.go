@@ -35,6 +35,10 @@ type Scope struct {
 	// QueryTypes are the types the query service lists through Terraform's
 	// list resources, which every provider has.
 	QueryTypes []string `json:"query_types,omitempty" flag:"query-types" jsonschema:"resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), such as aws_flow_log, for types no other service lists; with query in services, and not with engine tofu"`
+	// OwnerKeys are the tag keys whose value says who owns a resource, for
+	// the report and the selection file's owner rules; discover and import
+	// both read them, from the tags the listing returned.
+	OwnerKeys []string `json:"owner_keys,omitempty" flag:"owner-keys" jsonschema:"tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules (default: owner, Owner, team, Team; labels on Google Cloud are lowercase); read from the tags the listing returned, with no request of their own"`
 	// Regions is for aws and google.
 	Regions []string `json:"regions,omitempty" flag:"regions" scope:"provider" jsonschema:"{providers} only: regions to list, such as eu-west-2 for aws or global and europe-west1 for google (default: the profile's region for aws, global for google)"`
 	// Profile and Accounts are for aws.
