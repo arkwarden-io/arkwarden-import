@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/iam"
@@ -321,6 +322,8 @@ func TestRecordIamSkipsUnwantedAccessKeys(t *testing.T) {
 // types out whatever is listed doesn't ask for their tags at all.
 func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
 	t.Parallel()
+	// The tags are read four at a time, so the fake is called concurrently.
+	var mu sync.Mutex
 	answer := func(asked *[]string, call apiCall) string {
 		form, _ := url.ParseQuery(call.Body)
 		switch call.Op {
@@ -331,13 +334,17 @@ func TestRecordIamTagsOfPoliciesAndProfiles(t *testing.T) {
 				`<member><InstanceProfileName>denied-profile</InstanceProfileName><InstanceProfileId>AIPA1</InstanceProfileId><Path>/</Path>
 					<Arn>arn:aws:iam::123456789012:instance-profile/denied-profile</Arn><Roles/></member>`, "")
 		case "ListPolicyTags":
+			mu.Lock()
 			*asked = append(*asked, form.Get("PolicyArn"))
+			mu.Unlock()
 			if form.Get("PolicyArn") == recordIamCustomer+"gone" {
 				return recordQueryError(recordIamNS, "NoSuchEntity")
 			}
 			return recordQueryError(recordIamNS, "AccessDenied")
 		case "ListInstanceProfileTags":
+			mu.Lock()
 			*asked = append(*asked, form.Get("InstanceProfileName"))
+			mu.Unlock()
 			return recordQueryError(recordIamNS, "AccessDenied")
 		}
 		return ""
