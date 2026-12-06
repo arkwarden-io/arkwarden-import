@@ -498,7 +498,7 @@ func publicValue(rc *tfjson.ResourceChange) (string, bool) {
 // meets the password rules providers check before planning (Redshift's,
 // RDS's, Azure's): upper and lower case letters, a digit and a symbol, 8
 // to 41 characters, and none of / @ " ' \ or a space.
-const PlaceholderValue = "Arkwarden-Import-Placeholder-0"
+const PlaceholderValue = "ArkWarden-Import-Placeholder-0"
 
 // Placeholders gives each secret variable without a known value (see
 // Values) a value of its type.
