@@ -342,6 +342,11 @@ type entry struct {
 	// owner is what manages it, one of the report package's Owner
 	// constants, or "".
 	owner string
+	// ownedBy is who owns it, as its tags said when the import read them
+	// (see report.TagOwner), or "": the report's, which honours the tag
+	// keys the import was told, and none for a resource only the saved
+	// inventories list (see ownedByOf).
+	ownedBy string
 	// address and dir are where the import wrote the resource's
 	// configuration: its address and the directory of its root, relative
 	// to the output directory. Empty for a resource it didn't import.
@@ -386,6 +391,9 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 			if e.cloudID == "" {
 				e.cloudID = res.CloudID
 			}
+			if e.ownedBy == "" {
+				e.ownedBy = res.Owner
+			}
 			e.outcome = importWritten
 		}
 		for _, res := range d.LeftOut {
@@ -393,10 +401,16 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 			if e.outcome == "" {
 				e.outcome = importLeftOut
 			}
+			if e.ownedBy == "" {
+				e.ownedBy = res.Owner
+			}
 		}
 	}
 	for _, x := range r.Excluded {
 		e := add(x.Scope, x.Type, x.ID, x.ManagedBy())
+		if e.ownedBy == "" {
+			e.ownedBy = x.OwnedBy
+		}
 		if e.outcome == "" {
 			e.outcome = importExcluded
 		}
@@ -420,6 +434,26 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 		return a.id < b.id
 	})
 	return order
+}
+
+// ownedByOf returns who owns e, for the export: the owner the report
+// recorded, if a tag that stays in the export (tags, after redaction) holds
+// it, so that dropping a tag drops the owner it gave too; and, for a
+// resource only the saved inventories list, the owner those tags name by
+// the default keys. "" when there is none.
+func ownedByOf(e *entry, tags map[string]string) string {
+	if e.ownedBy == "" {
+		if e.outcome == importNotImported {
+			return report.TagOwner(tags, nil)
+		}
+		return ""
+	}
+	for _, v := range tags {
+		if v == e.ownedBy {
+			return e.ownedBy
+		}
+	}
+	return ""
 }
 
 func buildInventory(r *report.Report, opts Options, runID string, now time.Time) (*inventoryDoc, error) {
@@ -466,6 +500,7 @@ func buildInventory(r *report.Report, opts Options, runID string, now time.Time)
 			account = "unknown"
 		}
 		status, basis := report.StatusOf(e.owner)
+		tags := red.tags(e.tags, e.id, e.cloudID, e.name)
 		res := resource{
 			Type:        e.typ,
 			ID:          red.hash(e.id),
@@ -473,7 +508,8 @@ func buildInventory(r *report.Report, opts Options, runID string, now time.Time)
 			Status:      status,
 			StatusBasis: basis,
 			Region:      region,
-			Tags:        red.tags(e.tags, e.id, e.cloudID, e.name),
+			Tags:        tags,
+			OwnedBy:     ownedByOf(e, tags),
 			Findings:    ofEntry(findings, e),
 		}
 		if e.name != "" && secret.CredentialFormat(e.name) == "" {

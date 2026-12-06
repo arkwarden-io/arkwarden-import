@@ -123,13 +123,20 @@ type ocsfResource struct {
 	// UID is what the cloud itself calls the resource where the import
 	// knew it, such as an ARN, and its import ID otherwise; UIDAlt is then
 	// the import ID.
-	UID    string     `json:"uid"`
-	UIDAlt string     `json:"uid_alt,omitempty"`
-	Name   string     `json:"name,omitempty"`
-	Region string     `json:"region,omitempty"`
-	Labels []string   `json:"labels,omitempty"`
-	Tags   []ocsfTag  `json:"tags,omitempty"`
-	IaC    *iacSource `json:"iac,omitempty"`
+	UID    string    `json:"uid"`
+	UIDAlt string    `json:"uid_alt,omitempty"`
+	Name   string    `json:"name,omitempty"`
+	Region string    `json:"region,omitempty"`
+	Labels []string  `json:"labels,omitempty"`
+	Tags   []ocsfTag `json:"tags,omitempty"`
+	// Owner is who owns the resource, as its tags say: OCSF's owner is a
+	// user, so it names the owner as a user's name.
+	Owner *ocsfOwner `json:"owner,omitempty"`
+	IaC   *iacSource `json:"iac,omitempty"`
+}
+
+type ocsfOwner struct {
+	Name string `json:"name"`
 }
 
 type ocsfEvent struct {
@@ -309,12 +316,16 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 		}
 		account, region := scopeParts(e.scope)
 		status, basis := report.StatusOf(e.owner)
+		tags := red.tags(e.tags, e.id, e.cloudID, e.name)
 		res := ocsfResource{
 			Type:   e.typ,
 			UID:    red.hash(e.id),
 			Region: region,
 			Labels: []string{"status:" + status, "status_basis:" + basis},
-			Tags:   ocsfTags(red.tags(e.tags, e.id, e.cloudID, e.name)),
+			Tags:   ocsfTags(tags),
+		}
+		if owned := ownedByOf(e, tags); owned != "" {
+			res.Owner = &ocsfOwner{Name: owned}
 		}
 		if e.cloudID != "" {
 			res.UID, res.UIDAlt = red.hash(e.cloudID), red.hash(e.id)
