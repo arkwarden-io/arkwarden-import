@@ -1,6 +1,6 @@
 # Google Cloud
 
-`arkwarden-import import google` and `arkwarden-import discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
+`arkwarden-import google` and `arkwarden-import discover google` list the resources of one or more Google Cloud projects, region by region, and generate configuration for the `hashicorp/google` provider. Most of a project is listed through [Cloud Asset Inventory](#cloud-asset-inventory); the [services reference](reference/services.md#google-cloud) lists the services `--services` takes and the Terraform types each one lists.
 
 ```sh
 gcloud auth application-default login
@@ -30,7 +30,7 @@ Every import names its projects; there is no default:
 Listing an organization's or a folder's projects needs `resourcemanager.projects.list` and `resourcemanager.folders.list`, which `roles/browser` and `roles/viewer` grant. Each project goes into roots of its own, so with several, a custom `--layout` must contain `{account}` (or `{provider}/{service}`, which gets the project and region put in). `--parallel` imports that many projects at once, each with its own Terraform (see [Running in parallel](usage.md#running-in-parallel)), and a project that fails is reported while the run goes on to the next.
 
 ```sh
-arkwarden-import import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
+arkwarden-import google --organization 123456789012 --services='*' --regions=global,europe-west2 --all --parallel 4
 ```
 
 ## Regions
@@ -43,7 +43,7 @@ arkwarden-import import google --organization 123456789012 --services='*' --regi
 
 | Service | What it lists | Imports |
 |---|---|---|
-| `cloud_asset` | every type the catalogue maps from [Cloud Asset Inventory](#cloud-asset-inventory): Compute Engine, GKE, Cloud Storage, Pub/Sub, Cloud SQL instances, Memorystore, BigQuery, Cloud Functions, Cloud Run services and jobs, App Engine applications, Cloud Tasks, Cloud Build triggers, Secret Manager, Artifact Registry, KMS, DNS zones, service accounts, custom roles, the project's organization policies, log-based metrics, Cloud Monitoring alert policies, notification channels and uptime checks, and the project itself | global and regions |
+| `cloud_asset` | every type the catalogue maps from [Cloud Asset Inventory](#cloud-asset-inventory): Compute Engine, GKE, Cloud Storage, Pub/Sub, Cloud SQL instances, Memorystore, BigQuery, Cloud Functions, Cloud Run services and jobs, App Engine applications, Cloud Tasks, Cloud Build triggers, Secret Manager, Artifact Registry, KMS, DNS zones, service accounts, custom roles, the project's organization policies, log-based metrics, the project's own log sinks, Cloud Monitoring alert policies, notification channels and uptime checks, and the project itself | global and regions |
 | `iam` | the project's IAM policy, one `google_project_iam_member` per member of each role, and the IAM policies of its buckets, service accounts, KMS key rings and crypto keys, Pub/Sub topics and subscriptions and Cloud Run services, one `*_iam_member` per member of each role (see [Resource IAM](#resource-iam)), conditional grants with their condition's title | global |
 | `dns` | the record sets of the project's Cloud DNS zones | global |
 | `cloudsql` | the databases of the Cloud SQL instances, except read replicas' | the instances' regions |
@@ -119,8 +119,8 @@ The labels all resources of a root share move to the provider's `default_labels`
 `--id` takes the type without `google_` and the ID the lister records: for what `cloud_asset` lists, the full name, or a bucket's name:
 
 ```sh
-arkwarden-import import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
-arkwarden-import import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
+arkwarden-import google --services=cloud_asset --projects=my-project --all --id=storage_bucket=my-logs
+arkwarden-import google --services=cloud_asset --projects=my-project --regions=global,europe-west2 --all \
   --id=compute_network=projects/my-project/global/networks/shared-vpc
 ```
 

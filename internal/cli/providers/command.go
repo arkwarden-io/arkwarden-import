@@ -257,6 +257,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	flags.StringVar(&options.DefaultEnv, "default-env", "", "environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/")
 	flags.BoolVar(&options.MergeEnvironments, "merge-environments", true, "with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see "+DocsURL+"configuration/#environments)")
 	flags.StringSliceVar(&options.ReportTags, "report-tags", nil, "tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary)")
+	flags.StringSliceVar(&options.OwnerKeys, "owner-keys", nil, "tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase)")
 	flags.StringVar(&options.Modules, "modules", importer.ModulesRegistry, "registry moves clusters of resources into curated public modules"+moduleFamilies()+", at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root")
 	flags.BoolVar(&options.ImportsInModules, "imports-in-modules", false, "experimental: write the import blocks of the resources in generated local modules in each module's own imports.tf, with the import IDs its calls pass, instead of in the root's imports.tf; needs Terraform 1.16.1 or later (OpenTofu allows import blocks in the root module only), else the roots keep their import blocks, with a warning (see "+DocsURL+"modules/#import-blocks-in-modules)")
 	flags.StringVar(&options.Fold, "fold", importer.FoldNone, "none keeps every resource as its own block; for_each writes three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names, as one resource with a for_each keyed by their labels, with import blocks, and moved blocks for what a root generated again has in state, following them, where the plan stays the same; what it can't prove alike stays as it is, with the reason in the report (see "+DocsURL+"output/#folding-similar-resources)")
@@ -279,6 +280,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	flags.BoolVar(&options.Resume, "resume", false, "skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way")
 	flags.BoolVar(&modes.regenerate, "regenerate", false, "generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed")
 	flags.BoolVar(&modes.incremental, "incremental", false, "add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have")
+	flags.BoolVar(&options.RemoveGone, "remove-gone", false, "with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported")
 	flags.BoolVar(&options.ReuseInventory, "reuse-inventory", false, "import from the resources arkwarden-import discover listed into the same --out, instead of listing them again")
 	return modes
 }
@@ -300,6 +302,9 @@ func (m *ModeFlags) Apply(options *importer.Options) error {
 		options.Roots = importer.RootsRegenerate
 	case m.incremental:
 		options.Roots = importer.RootsIncremental
+	}
+	if options.RemoveGone && !m.incremental {
+		return errors.New("--remove-gone is for --incremental")
 	}
 	if options.UntrustedRoots {
 		// Terraform installs the providers compiled in and no others,

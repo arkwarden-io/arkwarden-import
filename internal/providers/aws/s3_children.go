@@ -7,6 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -14,6 +17,7 @@ import (
 	"github.com/aws/smithy-go"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/providers/workers"
 )
 
@@ -69,10 +73,6 @@ var s3Probes = map[string]s3Probe{
 		out, err := svc.GetPublicAccessBlock(ctx, &s3.GetPublicAccessBlockInput{Bucket: bucket})
 		return err == nil && out.PublicAccessBlockConfiguration != nil, err
 	},
-	"aws_s3_bucket_ownership_controls": func(ctx context.Context, svc *s3.Client, bucket *string) (bool, error) {
-		out, err := svc.GetBucketOwnershipControls(ctx, &s3.GetBucketOwnershipControlsInput{Bucket: bucket})
-		return err == nil && out.OwnershipControls != nil && len(out.OwnershipControls.Rules) > 0, err
-	},
 	"aws_s3_bucket_accelerate_configuration": func(ctx context.Context, svc *s3.Client, bucket *string) (bool, error) {
 		out, err := svc.GetBucketAccelerateConfiguration(ctx, &s3.GetBucketAccelerateConfigurationInput{Bucket: bucket})
 		return err == nil && out.Status != "", err
@@ -95,6 +95,113 @@ var s3Probes = map[string]s3Probe{
 		return err == nil && (out.EventBridgeConfiguration != nil || len(out.LambdaFunctionConfigurations) > 0 ||
 			len(out.QueueConfigurations) > 0 || len(out.TopicConfigurations) > 0), err
 	},
+}
+
+// s3Ownership reads the object ownership of one bucket's ownership
+// controls, once for all the probes that need it: "" when it has none,
+// which leaves ACLs enabled as they were before ownership controls
+// existed (ObjectWriter).
+type s3Ownership func() (s3types.ObjectOwnership, error)
+
+// s3OwnershipProbe is a probe of a child that depends on the bucket's
+// object ownership, which it is given rather than asks for again. It
+// returns the ID the child is imported by, or "" when the bucket has none.
+type s3OwnershipProbe func(ctx context.Context, svc *s3.Client, bucket *string, ownership s3Ownership) (string, error)
+
+// s3OwnershipProbes are the probes of the children the catalogue names for
+// aws_s3_bucket that depend on its object ownership, by type: the
+// ownership controls themselves, and its ACL, which is only worth reading
+// where ACLs are enabled.
+var s3OwnershipProbes = map[string]s3OwnershipProbe{
+	"aws_s3_bucket_ownership_controls": func(_ context.Context, _ *s3.Client, bucket *string, ownership s3Ownership) (string, error) {
+		value, err := ownership()
+		if err != nil || value == "" {
+			return "", err
+		}
+		return aws.ToString(bucket), nil
+	},
+	"aws_s3_bucket_acl": func(ctx context.Context, svc *s3.Client, bucket *string, ownership s3Ownership) (string, error) {
+		// With BucketOwnerEnforced, ACLs are disabled: the bucket has the
+		// owner's full control alone, which nothing can change and the
+		// provider can't manage, so there is no call to make. With any other
+		// ownership, or if it couldn't be read (the ownership controls
+		// report that), the ACL is read.
+		if value, err := ownership(); err == nil && value == s3types.ObjectOwnershipBucketOwnerEnforced {
+			logging.Debugf("aws: s3: bucket %s has ACLs disabled (BucketOwnerEnforced): leaving out its ACL", aws.ToString(bucket))
+			return "", nil
+		}
+		out, err := svc.GetBucketAcl(ctx, &s3.GetBucketAclInput{Bucket: bucket})
+		if err != nil {
+			return "", err
+		}
+		if s3DefaultACL(out) {
+			logging.Debugf("aws: s3: bucket %s has the default ACL (full control for its owner alone): leaving it out", aws.ToString(bucket))
+			return "", nil
+		}
+		// A canned ACL is imported by name, as "bucket,public-read", so that
+		// it is written as acl = "public-read" and not as the grants it
+		// stands for; any other, by the bucket alone, as its grants.
+		if canned := s3CannedACL(out); canned != "" {
+			return aws.ToString(bucket) + "," + canned, nil
+		}
+		return aws.ToString(bucket), nil
+	},
+}
+
+// s3DefaultACL reports whether acl is the one a bucket has without any:
+// FULL_CONTROL for its owner alone, which importing a separate resource
+// would only restate.
+func s3DefaultACL(acl *s3.GetBucketAclOutput) bool {
+	if len(acl.Grants) != 1 || acl.Owner == nil {
+		return false
+	}
+	grant := acl.Grants[0]
+	return grant.Permission == s3types.PermissionFullControl && grant.Grantee != nil &&
+		grant.Grantee.Type == s3types.TypeCanonicalUser && aws.ToString(grant.Grantee.ID) == aws.ToString(acl.Owner.ID)
+}
+
+// s3CannedACLGrants are the grants of the canned ACLs that give a group
+// access to the bucket itself, besides the full control every canned ACL
+// gives the bucket's owner, as "group permission", the group by the path of
+// its URI after http://acs.amazonaws.com/groups/.
+var s3CannedACLGrants = map[string][]string{
+	"public-read":        {"global/AllUsers READ"},
+	"public-read-write":  {"global/AllUsers READ", "global/AllUsers WRITE"},
+	"authenticated-read": {"global/AuthenticatedUsers READ"},
+	"log-delivery-write": {"s3/LogDelivery WRITE", "s3/LogDelivery READ_ACP"},
+}
+
+// s3CannedACL returns the canned ACL (see s3CannedACLGrants) that has the
+// grants of acl and no others, or "" if there is none.
+func s3CannedACL(acl *s3.GetBucketAclOutput) string {
+	if acl.Owner == nil {
+		return ""
+	}
+	owner := false
+	var groups []string
+	for _, g := range acl.Grants {
+		if g.Grantee == nil {
+			return ""
+		}
+		switch g.Grantee.Type {
+		case s3types.TypeCanonicalUser:
+			if aws.ToString(g.Grantee.ID) != aws.ToString(acl.Owner.ID) || g.Permission != s3types.PermissionFullControl || owner {
+				return ""
+			}
+			owner = true
+		case s3types.TypeGroup:
+			groups = append(groups, strings.TrimPrefix(aws.ToString(g.Grantee.URI), "http://acs.amazonaws.com/groups/")+" "+string(g.Permission))
+		default:
+			return ""
+		}
+	}
+	slices.Sort(groups)
+	for canned, want := range s3CannedACLGrants {
+		if owner && slices.Equal(groups, slices.Sorted(slices.Values(want))) {
+			return canned
+		}
+	}
+	return ""
 }
 
 // s3ListProbe lists the names of the configurations of one kind a bucket
@@ -201,18 +308,32 @@ func (p *Provider) ChildImports(ctx context.Context, r harvest.Resource) ([]harv
 	// a time, as the importer asks about several buckets at once too, and
 	// their answers are read in the catalogue's order, which the output
 	// keeps.
+	ownership := sync.OnceValues(func() (s3types.ObjectOwnership, error) {
+		out, err := svc.GetBucketOwnershipControls(ctx, &s3.GetBucketOwnershipControlsInput{Bucket: &bucket})
+		if err != nil || out.OwnershipControls == nil || len(out.OwnershipControls.Rules) == 0 {
+			return "", err
+		}
+		return out.OwnershipControls.Rules[0].ObjectOwnership, nil
+	})
 	configured := make([]bool, len(entry.Children))
+	imports := make([]string, len(entry.Children))
 	named := make([][]string, len(entry.Children))
 	probeErrs := make([]error, len(entry.Children))
 	wg := workers.New(s3ProbeParallel)
 	for i, child := range entry.Children {
 		probe, isProbe := s3Probes[child]
 		list, isList := s3ListProbes[child]
+		owned, isOwned := s3OwnershipProbes[child]
 		switch {
 		case isProbe:
 			wg.Go(func() {
 				name := bucket
 				configured[i], probeErrs[i] = probe(ctx, svc, &name)
+			})
+		case isOwned:
+			wg.Go(func() {
+				name := bucket
+				imports[i], probeErrs[i] = owned(ctx, svc, &name, ownership)
 			})
 		case isList:
 			wg.Go(func() {
@@ -234,6 +355,8 @@ func (p *Provider) ChildImports(ctx context.Context, r harvest.Resource) ([]harv
 			errs = append(errs, fmt.Errorf("%s: %w", child, err))
 		case configured[i]:
 			children = append(children, harvest.RecordBare(bucket, bucket, child, "aws"))
+		case imports[i] != "":
+			children = append(children, harvest.RecordBare(imports[i], bucket, child, "aws"))
 		default:
 			for _, name := range named[i] {
 				children = append(children, harvest.RecordBare(bucket+":"+name, bucket+"_"+name, child, "aws"))

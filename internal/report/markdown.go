@@ -163,6 +163,9 @@ func (r *Report) notInCloudLines() []string {
 		if g.Environment != "" {
 			line += ", of " + g.Environment
 		}
+		if g.Removed {
+			line += ": removed from the root"
+		}
 		lines = append(lines, line)
 	}
 	return lines
@@ -342,4 +345,33 @@ func writeFindings(b *strings.Builder, findings []Finding, limit int) int {
 		fmt.Fprintf(b, "  - %s: %s\n", mdtext.Prose(f.Scanner), mdtext.Prose(f.String()))
 	}
 	return 0
+}
+
+// ownersMarkdown writes the counts by who owns the resources, as their
+// tags say (see TagOwner).
+func (r *Report) ownersMarkdown(b *strings.Builder) {
+	if len(r.Owners) == 0 {
+		return
+	}
+	b.WriteString("\n## By owner\n\nWhat was discovered by who owns it, as the tags named by --owner-keys say (owner, Owner, team and Team by default), and how much of it is under infrastructure as code.\n")
+	b.WriteString("\n| Owner | Discovered | Imported | Managed by Terraform | Managed by another tool | Managed by the cloud | Not managed |\n|---|---|---|---|---|---|---|\n")
+	for _, c := range r.Owners {
+		owner := "(no owner)"
+		if c.Owner != "" {
+			owner = mdtext.Cell(mdtext.Code(c.Owner))
+		}
+		fmt.Fprintf(b, "| %s | %d | %d | %d | %d | %d | %d |\n", owner, c.Discovered, c.Imported, c.Managed, c.OtherTool, c.Cloud, c.notManaged())
+	}
+}
+
+// notInCloudIntro says what to do about the resources the roots have that
+// the import didn't find: delete their blocks, or, for those the import
+// took out of the roots (see NotInCloud.Removed), plan and apply.
+func (r *Report) notInCloudIntro() string {
+	text := "The roots have these resources, but the import didn't find them, though it listed every resource of their type where they were: they have been deleted since, and the next plan of the root would create them again. Delete each one's import block, if the root's `imports.tf` still has it, then either delete its resource block, and anything that refers to it, and plan; or, if it should exist, plan to create it again."
+	removed := slices.ContainsFunc(r.NotInCloud, func(g NotInCloud) bool { return g.Removed })
+	if !removed {
+		return text + " The import changed nothing the roots have."
+	}
+	return text + " For those marked as removed, `--remove-gone` has done the first two: it deleted their resource and import blocks, and wrote a removed block with `destroy = false` for each into the root's `moves.tf`, so a plan forgets them from state, destroying nothing. Delete `moves.tf` once the root is applied. The import changed nothing else the roots have."
 }

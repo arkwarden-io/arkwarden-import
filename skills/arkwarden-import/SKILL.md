@@ -38,10 +38,10 @@ For a resource type no service lists, ArkWarden Import can list it through Terra
 
 ### 3. Import (the user confirms)
 
-Run `import` with the same flags as `discover` and the selection file:
+Run the provider command with the same flags as `discover` and the selection file:
 
 ```sh
-arkwarden-import import aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
+arkwarden-import aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
 ```
 
 Over MCP, the `import` tool asks the user to confirm; a client that can't ask returns the command for the user to run. Over the CLI, show the command and wait for the user's go-ahead. Later runs:

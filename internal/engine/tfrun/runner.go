@@ -168,6 +168,7 @@ func (t *freshEnvTerraform) PlanJSON(ctx context.Context, w io.Writer, opts ...t
 type DriftTerraform interface {
 	Terraform
 	StatePull(ctx context.Context, opts ...tfexec.StatePullOption) (string, error)
+	WorkspaceSelect(ctx context.Context, workspace string, opts ...tfexec.WorkspaceSelectOption) error
 	Apply(ctx context.Context, opts ...tfexec.ApplyOption) error
 	ShowStateFile(ctx context.Context, statePath string, opts ...tfexec.ShowOption) (*tfjson.State, error)
 }

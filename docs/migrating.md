@@ -17,7 +17,7 @@ Use this when the resources they imported are working under Terraform and you on
 
     Everything their state holds is left out of the selection file, with the state as the reason. What remains is what no state manages. `--managed-state` takes state files, directories of them, and buckets and containers (see [Choosing what to import](usage.md#choosing-what-to-import)).
 
-2. Review `selection.yaml`, then run `arkwarden-import import` with the same flags and `--selection=selection.yaml`. The new roots hold only what no state has yet.
+2. Review `selection.yaml`, then run `arkwarden-import <provider>` with the same flags and `--selection=selection.yaml`. The new roots hold only what no state has yet.
 3. Plan and apply each new root in its own directory (see [Applying the roots](output.md#applying-the-roots)).
 
 The state needs to be in format version 4, as Terraform 0.12 and later write it. Version 3 is refused with a hint to upgrade it with Terraform 0.12 or later first. ArkWarden Import reads each resource's type and ID, so the provider address in the state doesn't matter to it.
@@ -31,7 +31,7 @@ Use this when you want configuration written for the latest provider, with refer
 
     ```sh
     arkwarden-import discover aws --services='*' --regions=eu-west-2
-    arkwarden-import import aws --services='*' --regions=eu-west-2 --selection=selection.yaml
+    arkwarden-import aws --services='*' --regions=eu-west-2 --selection=selection.yaml
     ```
 
     Where you had reduced their output by hand, give the same limits as filters or in the selection file.
@@ -55,7 +55,7 @@ Run it once for each provider the state names (`-/azurerm`, `-/google`). ArkWard
 |---|---|
 | A file for each resource, or a compact file for each service | One file for each service in a root for each account (subscription, project) and region; see [Output](output.md) |
 | `--filter`, `--resources`, `--excludes`, or `--include` and `--exclude` | `--services`, `--skip`, `--id`, `--tag`, `--where`, and a reviewed selection file; see [Usage](usage.md) |
-| `terraformer plan`, then `terraformer import plan` | `arkwarden-import discover`, then `arkwarden-import import --selection` |
+| `terraformer plan`, then `terraformer import plan` | `arkwarden-import discover`, then `arkwarden-import <provider> --selection` |
 | `--connect`: references between folders through remote state | References within and between the roots of one import, and data sources for what another root owns; see [Tidying](output.md#tidying) |
 | A state written beside the code | `import` blocks, which you delete after the first apply |
 | Credentials as flags (terracognita) | The cloud's own sign-in: profiles, SSO, roles and OIDC; see [AWS](aws.md), [Azure](azure.md) and [Google Cloud](google.md) |

@@ -55,6 +55,9 @@ func (r *Report) Merge(other *Report) {
 	if len(r.tagKeys) == 0 {
 		r.tagKeys = other.tagKeys
 	}
+	if len(r.ownerKeys) == 0 {
+		r.ownerKeys = other.ownerKeys
+	}
 	for _, s := range other.Scopes {
 		r.AddDiscovered(s.Scope, s.Discovered)
 	}
@@ -72,6 +75,8 @@ func (r *Report) Finish(discovered, failed map[string]int, allowPartial bool) {
 	byType, byScope := r.countCoverage(discovered, failed)
 	r.setTotals(byType, byScope)
 	r.Tags = r.countByTag()
+	r.Owners = r.countByOwner()
+	r.setOwners()
 	if len(r.CloudFormationStacks) > 0 {
 		r.CloudFormationStacks.Finish(r.results())
 	}
@@ -262,27 +267,60 @@ func sortMoves(moves []Move) {
 	})
 }
 
-// countByTag counts the listed resources by the value of each of tagKeys:
-// imported or left out, as the directories say; excluded, and why, as the
-// exclusions say; failed otherwise, as in a directory that failed.
+// listedKey identifies a listed resource by where it was listed, its type
+// and import ID.
+func listedKey(scope, typ, id string) string { return scope + "\n" + typ + " " + id }
+
+// outcomes are what became of the listed resources, as the directories and
+// exclusions say, by listedKey.
+type outcomes struct {
+	imported, leftOut map[string]bool
+	excluded          map[string]string
+}
+
+// outcomes works out what became of the listed resources.
+func (r *Report) outcomes() outcomes {
+	o := outcomes{imported: map[string]bool{}, leftOut: map[string]bool{}, excluded: map[string]string{}}
+	for _, d := range r.Directories {
+		for _, res := range d.Imported {
+			o.imported[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)] = true
+		}
+		for _, res := range d.LeftOut {
+			o.leftOut[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)] = true
+		}
+	}
+	for _, e := range r.Excluded {
+		o.excluded[listedKey(e.Scope, e.Type, e.ID)] = e.ManagedBy()
+	}
+	return o
+}
+
+// count counts the listed resource l in c: imported or left out, as the
+// directories say; excluded, and why, as the exclusions say; failed
+// otherwise, as in a directory that failed.
+func (o outcomes) count(l Listed, c *CoverageTotal) {
+	c.Discovered++
+	k := listedKey(l.Scope, l.Type, l.ID)
+	owner, isExcluded := o.excluded[k]
+	switch {
+	case o.imported[k]:
+		c.Imported++
+	case o.leftOut[k]:
+		c.LeftOut++
+	case isExcluded:
+		c.exclude(owner)
+	default:
+		c.Failed++
+	}
+}
+
+// countByTag counts the listed resources by the value of each of tagKeys
+// (see outcomes.count).
 func (r *Report) countByTag() []TagCount {
 	if len(r.tagKeys) == 0 {
 		return nil
 	}
-	key := func(scope, typ, id string) string { return scope + "\n" + typ + " " + id }
-	imported, leftOut := map[string]bool{}, map[string]bool{}
-	for _, d := range r.Directories {
-		for _, res := range d.Imported {
-			imported[key(d.Scope, engine.AddressType(res.Address), res.ID)] = true
-		}
-		for _, res := range d.LeftOut {
-			leftOut[key(d.Scope, engine.AddressType(res.Address), res.ID)] = true
-		}
-	}
-	excluded := map[string]string{}
-	for _, e := range r.Excluded {
-		excluded[key(e.Scope, e.Type, e.ID)] = e.ManagedBy()
-	}
+	o := r.outcomes()
 	var counts []TagCount
 	for _, tagKey := range r.tagKeys {
 		byValue := map[string]*CoverageTotal{}
@@ -293,19 +331,7 @@ func (r *Report) countByTag() []TagCount {
 				c = &CoverageTotal{}
 				byValue[value] = c
 			}
-			c.Discovered++
-			k := key(l.Scope, l.Type, l.ID)
-			owner, isExcluded := excluded[k]
-			switch {
-			case imported[k]:
-				c.Imported++
-			case leftOut[k]:
-				c.LeftOut++
-			case isExcluded:
-				c.exclude(owner)
-			default:
-				c.Failed++
-			}
+			o.count(l, c)
 		}
 		values := make([]string, 0, len(byValue))
 		for v := range byValue {
@@ -317,6 +343,67 @@ func (r *Report) countByTag() []TagCount {
 		}
 	}
 	return counts
+}
+
+// countByOwner counts the listed resources by who owns them (see
+// TagOwner), the unowned as "" last. It counts nothing when no listed
+// resource has an owner, which a listing that read no tags gives.
+func (r *Report) countByOwner() []OwnerCount {
+	o := r.outcomes()
+	byOwner := map[string]*CoverageTotal{}
+	owned := false
+	for _, l := range r.listed {
+		owner := TagOwner(l.Tags, r.ownerKeys)
+		owned = owned || owner != ""
+		c := byOwner[owner]
+		if c == nil {
+			c = &CoverageTotal{}
+			byOwner[owner] = c
+		}
+		o.count(l, c)
+	}
+	if !owned {
+		return nil
+	}
+	owners := make([]string, 0, len(byOwner))
+	for owner := range byOwner {
+		owners = append(owners, owner)
+	}
+	sort.Strings(owners)
+	counts := make([]OwnerCount, 0, len(owners))
+	for _, owner := range owners {
+		counts = append(counts, OwnerCount{Owner: owner, CoverageTotal: *byOwner[owner]})
+	}
+	return counts
+}
+
+// setOwners sets the owner of each imported, left out and excluded
+// resource from the tags its listing returned.
+func (r *Report) setOwners() {
+	owners := map[string]string{}
+	for _, l := range r.listed {
+		if owner := TagOwner(l.Tags, r.ownerKeys); owner != "" {
+			owners[listedKey(l.Scope, l.Type, l.ID)] = owner
+		}
+	}
+	if len(owners) == 0 {
+		return
+	}
+	for i := range r.Directories {
+		d := &r.Directories[i]
+		for j := range d.Imported {
+			res := &d.Imported[j]
+			res.Owner = owners[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)]
+		}
+		for j := range d.LeftOut {
+			res := &d.LeftOut[j]
+			res.Owner = owners[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)]
+		}
+	}
+	for i := range r.Excluded {
+		e := &r.Excluded[i]
+		e.OwnedBy = owners[listedKey(e.Scope, e.Type, e.ID)]
+	}
 }
 
 // incomplete reports whether something listed wasn't imported, other than

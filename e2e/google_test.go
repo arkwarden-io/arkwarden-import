@@ -314,6 +314,8 @@ func assetSearch(t *testing.T, endpoint string, state []*tfjson.StateResource) *
 		case "google_kms_crypto_key":
 			id := v["id"].(string) // projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>
 			res["assetType"], res["name"], res["location"] = "cloudkms.googleapis.com/CryptoKey", "//cloudkms.googleapis.com/"+id, strings.Split(id, "/")[3]
+		case "google_logging_project_sink":
+			res["assetType"], res["name"] = "logging.googleapis.com/LogSink", "//logging.googleapis.com/projects/"+googleProject+"/sinks/"+v["name"].(string)
 		case "google_project_iam_member":
 			continue // a binding in the project's IAM policy, not a resource
 		default:
@@ -376,6 +378,7 @@ func isolateGoogleConfig(t *testing.T, endpoint string) {
 		"GOOGLE_SERVICE_USAGE_CUSTOM_ENDPOINT":    endpoint + "/v1/",
 		"GOOGLE_IAM_BETA_CUSTOM_ENDPOINT":         endpoint + "/v1/", // service accounts
 		"GOOGLE_KMS_CUSTOM_ENDPOINT":              endpoint + "/v1/",
+		"GOOGLE_LOGGING_CUSTOM_ENDPOINT":          endpoint + "/v2/",
 	} {
 		t.Setenv(k, v)
 	}

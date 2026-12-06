@@ -581,6 +581,7 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 func (r *Run) recordCall(c *callContext, l *callListing, resources callResources, t *toolchain, p *placement, failures []error) {
 	r.used = true
 	r.report.CountByTags(c.options.ReportTags)
+	r.report.SetOwnerKeys(c.options.OwnerKeys)
 	if p.kept != nil {
 		r.report.AddKeptRoots(p.kept.report(c.scope))
 	}

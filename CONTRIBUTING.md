@@ -137,7 +137,7 @@ The pages under `docs/reference/` are generated: change the code they come from 
 To see where a run spends time or memory, or which goroutines it leaks, name files for the profiles:
 
 ```sh
-ARKWARDEN_IMPORT_CPU_PROFILE=cpu.pprof ARKWARDEN_IMPORT_MEM_PROFILE=mem.pprof ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.pprof arkwarden-import import aws ...
+ARKWARDEN_IMPORT_CPU_PROFILE=cpu.pprof ARKWARDEN_IMPORT_MEM_PROFILE=mem.pprof ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.pprof arkwarden-import aws ...
 go tool pprof -top cpu.pprof
 go tool pprof -sample_index=inuse_space -top mem.pprof
 go tool pprof -traces leak.pprof

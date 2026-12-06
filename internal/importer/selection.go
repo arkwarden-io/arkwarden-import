@@ -60,6 +60,7 @@ func (r *Run) selectionFile(options Options) (*selection.File, error) {
 			return nil, err
 		}
 		f.IncludeOwned = options.IncludeOwned
+		f.OwnerKeys = options.OwnerKeys
 		r.selection = f
 	}
 	return r.selection, nil
@@ -277,6 +278,7 @@ func (r *Run) writeSelection(partial bool) error {
 	f, err := selection.Load(path)
 	if f != nil {
 		f.IncludeOwned = r.options.IncludeOwned
+		f.OwnerKeys = r.options.OwnerKeys
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

@@ -2,7 +2,132 @@
 
 <!-- Generated from the commands by TestGoldenCLIReference in internal/cli/clireference_test.go: don't edit. -->
 
-Every provider has the same `import` and `discover` flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `arkwarden-import import <provider> --help` lists any provider's.
+Every provider's command and its `discover` take the same flags, and flags of its own. This page lists AWS's, Azure's and Google Cloud's; `arkwarden-import <provider> --help` lists any provider's.
+
+## arkwarden-import aws
+
+Generate Terraform configuration for the resources of AWS accounts
+
+```
+arkwarden-import aws
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--accounts` |  | accounts to import, each through the role --assume-role names |
+| `--all` |  | import everything the default selection includes, without a selection file |
+| `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
+| `--assume-role` | `arn:aws:iam::{account}:role/arkwarden-import-readonly` | role to assume in each account of --accounts or --organization; {account} stands for the account ID. Without them, a role ARN assumes that role |
+| `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
+| `--cfn-ignore` |  | with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see https://arkwarden-io.github.io/arkwarden-import/aws/#custom-resources) |
+| `--cfn-stack` |  | import the resources of this CloudFormation stack, and of the stacks nested in it, and nothing else, by name or stack ID (ARN; a deleted stack's for 90 days); repeat for other stacks. The report says whether each stack can be deleted once its resources are in Terraform, and writes a copy of its template with Retain added (see https://arkwarden-io.github.io/arkwarden-import/aws/#migrating-a-cloudformation-stack) |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
+| `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
+| `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
+| `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
+| `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
+| `--env-tags` |  | tag or label keys, such as Environment, whose value names a resource's environment: roots per environment, under {out}/envs/{env}/, for {env} in --layout (default for {env}: Environment, environment, Env, env) |
+| `--external-id` |  | external ID to assume each role with, as a role's trust policy may require (sts:ExternalId); the generated roots' provider blocks assume the role with it too |
+| `--fold` | `none` | none keeps every resource as its own block; for_each writes three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names, as one resource with a for_each keyed by their labels, with import blocks, and moved blocks for what a root generated again has in state, following them, where the plan stays the same; what it can't prove alike stays as it is, with the reason in the report (see https://arkwarden-io.github.io/arkwarden-import/output/#folding-similar-resources) |
+| `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
+| `--format` | `text` | text, or json to also print the import report as JSON on stdout (discover: a summary of what it listed, by what manages it) |
+| `--id` |  | keep only the resources of a type with these IDs, as <type>=<id>[,<id>...] such as vpc=vpc-0a1b2c3d; repeat for other types (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--imports-in-modules` |  | experimental: write the import blocks of the resources in generated local modules in each module's own imports.tf, with the import IDs its calls pass, instead of in the root's imports.tf; needs Terraform 1.16.1 or later (OpenTofu allows import blocks in the root module only), else the roots keep their import blocks, with a warning (see https://arkwarden-io.github.io/arkwarden-import/modules/#import-blocks-in-modules) |
+| `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
+| `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
+| `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
+| `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
+| `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
+| `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
+| `--organization` |  | import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names |
+| `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
+| `--parallel` | `1` | how many accounts of --accounts or --organization and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
+| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--policy-style` | `jsonencode` | how the generated roots write IAM policy documents, such as a role's assume_role_policy and a bucket policy: jsonencode keeps the jsonencode({...}) call Terraform writes; document writes each as an aws_iam_policy_document data source, the argument reading its json, where the data source writes exactly the same policy, and keeps jsonencode, with the reason in the report, for one it can't (see https://arkwarden-io.github.io/arkwarden-import/aws/#policy-documents) |
+| `--profile` | `default` | AWS profile, from the shared configuration and credentials files, whose credentials the import uses |
+| `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
+| `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
+| `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
+| `--regions` |  | regions to import, each into roots of its own, such as eu-west-1,us-east-1 (default: the region of the profile or the environment) |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
+| `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
+| `--resource-explorer` |  | don't list the services that AWS Resource Explorer's index shows have nothing in a region (needs an index and a default view; the index can miss resources created in the last hours, see https://arkwarden-io.github.io/arkwarden-import/aws/#resource-explorer) |
+| `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
+| `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
+| `--role-session-name` |  | session name to assume each role with, as CloudTrail shows it (default "arkwarden-import" for the listing, and Terraform's own for the generated roots' plans) |
+| `--selection` |  | selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml) |
+| `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (arkwarden-import services <provider> lists them) |
+| `--skip` |  | services to leave out of --services, such as vpc,s3 |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
+| `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
+| `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--with-dependencies` |  | also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule names and what was not listed (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
+
+## arkwarden-import azure
+
+Generate Terraform configuration for the resources of Azure subscriptions
+
+```
+arkwarden-import azure
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--all` |  | import everything the default selection includes, without a selection file |
+| `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
+| `--azapi` |  | import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out |
+| `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
+| `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
+| `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
+| `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
+| `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
+| `--env-tags` |  | tag or label keys, such as Environment, whose value names a resource's environment: roots per environment, under {out}/envs/{env}/, for {env} in --layout (default for {env}: Environment, environment, Env, env) |
+| `--fold` | `none` | none keeps every resource as its own block; for_each writes three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names, as one resource with a for_each keyed by their labels, with import blocks, and moved blocks for what a root generated again has in state, following them, where the plan stays the same; what it can't prove alike stays as it is, with the reason in the report (see https://arkwarden-io.github.io/arkwarden-import/output/#folding-similar-resources) |
+| `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
+| `--format` | `text` | text, or json to also print the import report as JSON on stdout (discover: a summary of what it listed, by what manages it) |
+| `--id` |  | keep only the resources of a type with these IDs, as <type>=<id>[,<id>...] such as management_lock=LOCK_ID; repeat for other types (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--imports-in-modules` |  | experimental: write the import blocks of the resources in generated local modules in each module's own imports.tf, with the import IDs its calls pass, instead of in the root's imports.tf; needs Terraform 1.16.1 or later (OpenTofu allows import blocks in the root module only), else the roots keep their import blocks, with a warning (see https://arkwarden-io.github.io/arkwarden-import/modules/#import-blocks-in-modules) |
+| `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
+| `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
+| `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
+| `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
+| `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
+| `--management-group` |  | import every enabled subscription under this management group ID, in its child groups too (needs Reader on the group) |
+| `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
+| `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
+| `--parallel` | `1` | how many subscriptions of --subscriptions or --management-group to import at once, in all; each runs its own Terraform, so memory use grows with it |
+| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
+| `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
+| `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
+| `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
+| `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
+| `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
+| `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
+| `--selection` |  | selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml) |
+| `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (arkwarden-import services <provider> lists them) |
+| `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
+| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
+| `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
+| `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
+| `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
+| `--with-dependencies` |  | also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule names and what was not listed (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
 
 ## arkwarden-import bootstrap
 
@@ -100,6 +225,7 @@ arkwarden-import discover aws
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many accounts of --accounts or --organization and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
@@ -109,6 +235,7 @@ arkwarden-import discover aws
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--regions` |  | regions to import, each into roots of its own, such as eu-west-1,us-east-1 (default: the region of the profile or the environment) |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `--resource-explorer` |  | don't list the services that AWS Resource Explorer's index shows have nothing in a region (needs an index and a default view; the index can miss resources created in the last hours, see https://arkwarden-io.github.io/arkwarden-import/aws/#resource-explorer) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
@@ -161,12 +288,14 @@ arkwarden-import discover azure
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many subscriptions of --subscriptions or --management-group to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
 | `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
@@ -220,6 +349,7 @@ arkwarden-import discover google
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active project of this organization ID, in its folders too (needs resourcemanager.projects.list and folders.list, as roles/browser grants) |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many projects of --projects, --organization or --folders and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
@@ -228,6 +358,7 @@ arkwarden-import discover google
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--regions` | `[global]` | regions to import, each into roots of its own, such as global,europe-west1; global holds the resources that belong to no region |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
 | `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
@@ -320,146 +451,12 @@ arkwarden-import fold <directory> [flags]
 | `--only` |  | fold only the groups at these addresses, as a dry run prints them, such as aws_sqs_queue.sqs_queues (default: every group) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
-## arkwarden-import import
-
-Generate Terraform configuration for existing cloud resources
-
-```
-arkwarden-import import
-```
-
-| Flag | Default | Description |
-|---|---|---|
-| `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
-| `--verbose` |  | log more, such as the requests to the cloud's APIs |
-
-## arkwarden-import import aws
-
-Generate Terraform configuration for the resources of AWS accounts
-
-```
-arkwarden-import import aws
-```
-
-| Flag | Default | Description |
-|---|---|---|
-| `--accounts` |  | accounts to import, each through the role --assume-role names |
-| `--all` |  | import everything the default selection includes, without a selection file |
-| `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
-| `--assume-role` | `arn:aws:iam::{account}:role/arkwarden-import-readonly` | role to assume in each account of --accounts or --organization; {account} stands for the account ID. Without them, a role ARN assumes that role |
-| `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--cfn-ignore` |  | with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see https://arkwarden-io.github.io/arkwarden-import/aws/#custom-resources) |
-| `--cfn-stack` |  | import the resources of this CloudFormation stack, and of the stacks nested in it, and nothing else, by name or stack ID (ARN; a deleted stack's for 90 days); repeat for other stacks. The report says whether each stack can be deleted once its resources are in Terraform, and writes a copy of its template with Retain added (see https://arkwarden-io.github.io/arkwarden-import/aws/#migrating-a-cloudformation-stack) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
-| `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
-| `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
-| `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
-| `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
-| `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
-| `--env-tags` |  | tag or label keys, such as Environment, whose value names a resource's environment: roots per environment, under {out}/envs/{env}/, for {env} in --layout (default for {env}: Environment, environment, Env, env) |
-| `--external-id` |  | external ID to assume each role with, as a role's trust policy may require (sts:ExternalId); the generated roots' provider blocks assume the role with it too |
-| `--fold` | `none` | none keeps every resource as its own block; for_each writes three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names, as one resource with a for_each keyed by their labels, with import blocks, and moved blocks for what a root generated again has in state, following them, where the plan stays the same; what it can't prove alike stays as it is, with the reason in the report (see https://arkwarden-io.github.io/arkwarden-import/output/#folding-similar-resources) |
-| `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
-| `--format` | `text` | text, or json to also print the import report as JSON on stdout (discover: a summary of what it listed, by what manages it) |
-| `--id` |  | keep only the resources of a type with these IDs, as <type>=<id>[,<id>...] such as vpc=vpc-0a1b2c3d; repeat for other types (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--imports-in-modules` |  | experimental: write the import blocks of the resources in generated local modules in each module's own imports.tf, with the import IDs its calls pass, instead of in the root's imports.tf; needs Terraform 1.16.1 or later (OpenTofu allows import blocks in the root module only), else the roots keep their import blocks, with a warning (see https://arkwarden-io.github.io/arkwarden-import/modules/#import-blocks-in-modules) |
-| `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
-| `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
-| `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
-| `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
-| `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
-| `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
-| `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
-| `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
-| `--organization` |  | import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names |
-| `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
-| `--parallel` | `1` | how many accounts of --accounts or --organization and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
-| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
-| `--policy-style` | `jsonencode` | how the generated roots write IAM policy documents, such as a role's assume_role_policy and a bucket policy: jsonencode keeps the jsonencode({...}) call Terraform writes; document writes each as an aws_iam_policy_document data source, the argument reading its json, where the data source writes exactly the same policy, and keeps jsonencode, with the reason in the report, for one it can't (see https://arkwarden-io.github.io/arkwarden-import/aws/#policy-documents) |
-| `--profile` | `default` | AWS profile, from the shared configuration and credentials files, whose credentials the import uses |
-| `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
-| `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
-| `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
-| `--regions` |  | regions to import, each into roots of its own, such as eu-west-1,us-east-1 (default: the region of the profile or the environment) |
-| `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
-| `--resource-explorer` |  | don't list the services that AWS Resource Explorer's index shows have nothing in a region (needs an index and a default view; the index can miss resources created in the last hours, see https://arkwarden-io.github.io/arkwarden-import/aws/#resource-explorer) |
-| `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
-| `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
-| `--role-session-name` |  | session name to assume each role with, as CloudTrail shows it (default "arkwarden-import" for the listing, and Terraform's own for the generated roots' plans) |
-| `--selection` |  | selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml) |
-| `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (arkwarden-import services <provider> lists them) |
-| `--skip` |  | services to leave out of --services, such as vpc,s3 |
-| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
-| `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
-| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
-| `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
-| `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--with-dependencies` |  | also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule names and what was not listed (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
-
-## arkwarden-import import azure
-
-Generate Terraform configuration for the resources of Azure subscriptions
-
-```
-arkwarden-import import azure
-```
-
-| Flag | Default | Description |
-|---|---|---|
-| `--all` |  | import everything the default selection includes, without a selection file |
-| `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
-| `--azapi` |  | import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out |
-| `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
-| `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
-| `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
-| `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
-| `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
-| `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
-| `--env-tags` |  | tag or label keys, such as Environment, whose value names a resource's environment: roots per environment, under {out}/envs/{env}/, for {env} in --layout (default for {env}: Environment, environment, Env, env) |
-| `--fold` | `none` | none keeps every resource as its own block; for_each writes three or more resources of one type, in one file, whose blocks differ only in literal values, such as queues that have other names, as one resource with a for_each keyed by their labels, with import blocks, and moved blocks for what a root generated again has in state, following them, where the plan stays the same; what it can't prove alike stays as it is, with the reason in the report (see https://arkwarden-io.github.io/arkwarden-import/output/#folding-similar-resources) |
-| `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
-| `--format` | `text` | text, or json to also print the import report as JSON on stdout (discover: a summary of what it listed, by what manages it) |
-| `--id` |  | keep only the resources of a type with these IDs, as <type>=<id>[,<id>...] such as management_lock=LOCK_ID; repeat for other types (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--imports-in-modules` |  | experimental: write the import blocks of the resources in generated local modules in each module's own imports.tf, with the import IDs its calls pass, instead of in the root's imports.tf; needs Terraform 1.16.1 or later (OpenTofu allows import blocks in the root module only), else the roots keep their import blocks, with a warning (see https://arkwarden-io.github.io/arkwarden-import/modules/#import-blocks-in-modules) |
-| `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
-| `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
-| `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
-| `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
-| `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
-| `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
-| `--management-group` |  | import every enabled subscription under this management group ID, in its child groups too (needs Reader on the group) |
-| `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
-| `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
-| `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
-| `--parallel` | `1` | how many subscriptions of --subscriptions or --management-group to import at once, in all; each runs its own Terraform, so memory use grows with it |
-| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
-| `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
-| `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
-| `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
-| `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
-| `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
-| `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
-| `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
-| `--selection` |  | selection file from arkwarden-import discover, saying which resources to import (discover: the file to write, default selection.yaml) |
-| `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (arkwarden-import services <provider> lists them) |
-| `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
-| `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
-| `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
-| `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
-| `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
-| `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
-| `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--with-dependencies` |  | also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule names and what was not listed (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
-
-## arkwarden-import import google
+## arkwarden-import google
 
 Generate Terraform configuration for the resources of Google Cloud projects
 
 ```
-arkwarden-import import google
+arkwarden-import google
 ```
 
 | Flag | Default | Description |
@@ -491,6 +488,7 @@ arkwarden-import import google
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active project of this organization ID, in its folders too (needs resourcemanager.projects.list and folders.list, as roles/browser grants) |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
+| `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many projects of --projects, --organization or --folders and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
 | `--projects` |  | projects to import |
@@ -498,6 +496,7 @@ arkwarden-import import google
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--regions` | `[global]` | regions to import, each into roots of its own, such as global,europe-west1; global holds the resources that belong to no region |
+| `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
 | `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
