@@ -662,3 +662,46 @@ func TestKeepChangedFollowsNestedPaths(t *testing.T) {
 		}
 	}
 }
+
+// A null goes whatever is kept at its path: grantees repeat the path
+// access_control_policy.grant.grantee.id, so the id of one that a plan put
+// back must not keep the id = null of the others.
+func TestRemoveDefaultsLeavesOutNullsOfRepeatedBlocks(t *testing.T) {
+	t.Parallel()
+	f := writeConfig(t, t.TempDir(), rootfile.GeneratedFileName, `resource "aws_s3_bucket_acl" "logs" {
+  bucket = "logs"
+  access_control_policy {
+    grant {
+      permission = "READ"
+      grantee {
+        id   = "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"
+        type = "CanonicalUser"
+        uri  = null
+      }
+    }
+    grant {
+      permission = "WRITE"
+      grantee {
+        id   = null
+        type = "Group"
+        uri  = "http://acs.amazonaws.com/groups/s3/LogDelivery"
+      }
+    }
+  }
+}
+`)
+	keep := map[string]bool{}
+	for _, path := range []string{"id", "type", "uri"} {
+		keep["aws_s3_bucket_acl.logs\x00access_control_policy.grant.grantee."+path] = true
+	}
+	removeDefaults(f, nil, defaultRules{}, keep)
+	got := string(f.Edit().Bytes())
+	if strings.Contains(got, "null") {
+		t.Errorf("a null is left:\n%s", got)
+	}
+	for _, kept := range []string{`id   = "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"`, `type = "Group"`, `uri  = "http://acs.amazonaws.com/groups/s3/LogDelivery"`} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("%s is gone:\n%s", kept, got)
+		}
+	}
+}

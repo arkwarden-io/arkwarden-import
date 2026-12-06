@@ -246,6 +246,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/workspaces v1.86.2
 	github.com/aws/aws-sdk-go-v2/service/xray v1.46.9
 	github.com/aws/smithy-go v1.28.11
+	github.com/cloud-copilot/iam-data-go v0.2.202612021
 	github.com/google/jsonschema-go v0.4.3
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hc-install v0.10.0

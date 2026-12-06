@@ -258,7 +258,8 @@
         "address": {"type": "string"},
         "id": {"type": "string"},
         "scope": {"type": "string"},
-        "environment": {"type": "string"}
+        "environment": {"type": "string"},
+        "removed": {"type": "boolean"}
       }
     },
     "move": {

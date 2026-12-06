@@ -267,6 +267,13 @@
         "persistent": true
       },
       {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -560,6 +567,13 @@
       },
       {
         "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "remove-gone",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",
@@ -997,6 +1011,13 @@
         "persistent": true
       },
       {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -1284,6 +1305,13 @@
       },
       {
         "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "remove-gone",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",
@@ -1598,6 +1626,13 @@
         "name": "regions",
         "type": "stringSlice",
         "default": "[global]",
+        "persistent": true
+      },
+      {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {
@@ -2211,6 +2246,13 @@
         "persistent": true
       },
       {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -2551,6 +2593,13 @@
         "persistent": true
       },
       {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -2838,6 +2887,13 @@
       },
       {
         "name": "regenerate",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "remove-gone",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",
@@ -3152,6 +3208,13 @@
         "name": "regions",
         "type": "stringSlice",
         "default": "[global]",
+        "persistent": true
+      },
+      {
+        "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": true
       },
       {

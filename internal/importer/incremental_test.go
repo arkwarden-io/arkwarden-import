@@ -58,7 +58,7 @@ func TestAddToRootFailsEveryImportOnACheckpointError(t *testing.T) {
 	rec := &callRecorder{run: r}
 	imports := []rootfile.Import{{Type: "aws_vpc", Name: "main", ID: "vpc-1"}, {Type: "aws_subnet", Name: "a", ID: "subnet-1"}}
 
-	failed, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{})
+	failed, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{}, false)
 
 	if err == nil || result != nil || holds != nil {
 		t.Fatalf("want the checkpoint error, got result=%v holds=%v err=%v", result, holds, err)
@@ -97,7 +97,7 @@ func TestAddToRootLeavesOutWhatTheRootLeftOutAsOwned(t *testing.T) {
 	rec := &callRecorder{run: r, scope: "aws/123/global"}
 	imports := []rootfile.Import{{Type: "aws_iam_role", Name: "app", ID: "app"}, {Type: "aws_iam_role", Name: "ci", ID: "ci"}}
 
-	added, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{})
+	added, result, holds, err := rec.addToRoot(context.Background(), dir, imports, engine.Options{}, terraformRun{}, false)
 
 	if err != nil || added != nil || result != nil || holds != nil {
 		t.Fatalf("want nothing new, got added=%v result=%v holds=%v err=%v", added, result, holds, err)

@@ -168,3 +168,12 @@ resource "google_cloud_run_v2_service_iam_member" "web_public" {
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
+
+# A log sink in the project, which routes its audit logs to the bucket.
+# floci-gcp 0.14.0 serves Cloud Tasks over gRPC only, which Terraform doesn't
+# use, so there is no queue here.
+resource "google_logging_project_sink" "audit" {
+  name        = "${local.name}-audit"
+  destination = "storage.googleapis.com/${google_storage_bucket.assets.name}"
+  filter      = "logName:\"cloudaudit.googleapis.com\""
+}
