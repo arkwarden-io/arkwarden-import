@@ -174,6 +174,7 @@ func TestConfigRefused(t *testing.T) {
 		"the organisation modules":  {content: "version: 1\nmodules:\n  - source: " + outside + "\n", want: "modules"},
 		"regenerate":                {content: "version: 1\nsettings:\n  regenerate: true\n", want: "settings: regenerate isn't a setting the"},
 		"incremental":               {content: "version: 1\nproviders:\n  aws:\n    incremental: true\n", want: "providers: aws: incremental isn't a setting the"},
+		"remove-gone":               {content: "version: 1\nproviders:\n  aws:\n    remove-gone: true\n", want: "providers: aws: remove-gone isn't a setting the"},
 		"force-unlock":              {content: "version: 1\nsettings:\n  force-unlock: true\n", want: "settings: force-unlock isn't a setting the"},
 		"outside the root": {place: func(*testing.T, string) string {
 			return outsideConfig

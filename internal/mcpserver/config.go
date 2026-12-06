@@ -67,7 +67,7 @@ func (u configUse) settings(section string) []string {
 // confirmation the user is shown describes from the tool's own inputs:
 // only those set them, so a configuration file can't make the run differ
 // from what the user confirmed.
-var modeSettings = []string{"incremental", "regenerate", "force-unlock"}
+var modeSettings = []string{"incremental", "regenerate", "remove-gone", "force-unlock"}
 
 // flagNames returns the flags the flag tags of in, a tool's input, name,
 // with those of the structs it embeds, for provider: a field for others
