@@ -27,6 +27,9 @@ services:
     profiles: [google]
     ports:
       - "127.0.0.1:4588:4588"
+    environment:
+      # Cloud Run services as metadata only: no Docker socket to run them on.
+      FLOCI_GCP_SERVICES_CLOUDRUN_MOCK: "true"
   # floci-az, the Azure emulator, for TestAzureRoundTrip: docker compose
   # --profile azure up -d floci-az. The azurerm provider reads the cloud's
   # endpoints over HTTPS only: TLS on, with a CA served at /_floci/tls-cert
