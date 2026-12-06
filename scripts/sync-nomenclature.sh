@@ -6,11 +6,13 @@
 # https://github.com/arkwarden-io/arkwarden-nomenclature) at one release into
 # internal/nomenclature/data: data/{azure,google,aws}/rules.json from the
 # package's tarball on the npm registry, and SOURCE, which records the
-# release, the tarball's sha256 and each file's, as the nomenclature package's
-# test checks them. The generated Terraform and the runtime make no network
-# call: the files are embedded in the binary.
+# release, the tarball's sha256 and its sha512 integrity, which must equal the
+# registry's dist.integrity before anything is unpacked, and each file's sha256,
+# as the nomenclature package's test checks them. The generated Terraform and
+# the runtime make no network call: the files are embedded in the binary.
 #
 # Usage: scripts/sync-nomenclature.sh <version>     (make nomenclature VERSION=<version>)
+# NPM_REGISTRY names another registry, for a test.
 set -euo pipefail
 
 version=${1:?usage: $0 <version>, such as 0.1.2}
@@ -24,8 +26,22 @@ dest=$root/internal/nomenclature/data
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-url=https://registry.npmjs.org/@arkwarden/nomenclature/-/nomenclature-$version.tgz
+registry=${NPM_REGISTRY:-https://registry.npmjs.org}
+url=$registry/@arkwarden/nomenclature/-/nomenclature-$version.tgz
 curl -fsSL -o "$work/package.tgz" "$url"
+
+# The tarball must be the one the registry says it published: its dist.integrity
+# (sha512, base64), which the registry serves apart from the tarball.
+integrity=$(curl -fsSL "$registry/@arkwarden/nomenclature/$version" | grep -o '"integrity":"sha512-[^"]*"' | head -n 1 | cut -d'"' -f4)
+if [ -z "$integrity" ]; then
+  echo "the registry gives no sha512 integrity for @arkwarden/nomenclature $version" >&2
+  exit 1
+fi
+actual=sha512-$(openssl dgst -sha512 -binary "$work/package.tgz" | base64 | tr -d '\n')
+if [ "$actual" != "$integrity" ]; then
+  echo "$url does not match the registry's integrity: got $actual, want $integrity" >&2
+  exit 1
+fi
 mkdir "$work/package"
 tar -xzf "$work/package.tgz" -C "$work/package"
 
@@ -36,6 +52,7 @@ tar -xzf "$work/package.tgz" -C "$work/package"
   echo "version=$version"
   echo "source=$url"
   echo "tarball=$(sha256sum "$work/package.tgz" | cut -d' ' -f1)"
+  echo "integrity=$integrity"
 } > "$work/SOURCE"
 
 for cloud in azure google aws; do
