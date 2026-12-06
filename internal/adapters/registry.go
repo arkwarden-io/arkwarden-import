@@ -31,7 +31,7 @@ type Registry struct {
 var builtin = map[string][]Adapter{
 	"aws":    {awsS3Bucket, awsIAMRole, awsVPC, awsSecurityGroup},
 	"azure":  {azureUserAssignedIdentity, azureRedisCache, azureServiceBusNamespace},
-	"google": {googleNetwork, googleStorageBucket, googleServiceAccount, googleProjectIAM, googleKMS},
+	"google": {googleNetwork, googleStorageBucket, googleServiceAccount, googleProjectIAM, googleKMS, googleCloudRun},
 }
 
 // NewRegistry returns a registry with no adapters, for a caller that
@@ -146,6 +146,10 @@ func GoogleProjectIAM() Adapter { return googleProjectIAM.clone() }
 
 // GoogleKMS returns a copy of the adapter of terraform-google-modules/kms/google.
 func GoogleKMS() Adapter { return googleKMS.clone() }
+
+// GoogleCloudRun returns a copy of the adapter of the v2 module of
+// GoogleCloudPlatform/cloud-run/google.
+func GoogleCloudRun() Adapter { return googleCloudRun.clone() }
 
 // clone returns a copy of a whose slices and maps are its own, so that
 // changing them leaves a as it is. Its funcs are shared, which nothing can

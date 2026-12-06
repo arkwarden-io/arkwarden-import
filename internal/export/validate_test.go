@@ -157,6 +157,8 @@ func TestCheckIsTheWholeSchemas(t *testing.T) {
 		"no type":                func(_, res map[string]any) { delete(res, "type") },
 		"other status":           func(_, res map[string]any) { res["status"] = "mine" },
 		"other owner":            func(_, res map[string]any) { res["owner"] = "me" },
+		"empty owned_by":         func(_, res map[string]any) { res["owned_by"] = "" },
+		"owned_by not a string":  func(_, res map[string]any) { res["owned_by"] = 1.0 },
 		"empty region":           func(_, res map[string]any) { res["region"] = "" },
 		"tag not a string":       func(_, res map[string]any) { res["tags"] = map[string]any{"a": 1.0} },
 		"extra field":            func(_, res map[string]any) { res["attributes"] = map[string]any{} },
