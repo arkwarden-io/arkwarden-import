@@ -70,8 +70,8 @@ func fullReport() *Report {
 			Directories: []Directory{
 				{
 					Path: "aws/1/eu-west-2", Scope: "aws/1/eu-west-2",
-					Imported: []Resource{{Address: "aws_s3_bucket.logs", ID: "logs", CloudID: "arn:aws:s3:::logs"}, {Address: "module.web.aws_instance.this", ID: "i-1"}},
-					LeftOut:  []LeftOut{{Address: "aws_lb.web", ID: "arn:lb", Errors: []string{"Invalid combination of arguments"}}},
+					Imported: []Resource{{Address: "aws_s3_bucket.logs", ID: "logs", CloudID: "arn:aws:s3:::logs", Owner: "web"}, {Address: "module.web.aws_instance.this", ID: "i-1"}},
+					LeftOut:  []LeftOut{{Address: "aws_lb.web", ID: "arn:lb", Errors: []string{"Invalid combination of arguments"}, Owner: "web"}},
 					Secrets:  []Secret{{Variable: "aws_ssm_parameter_token_value", Address: "aws_ssm_parameter.token", Attribute: "value"}},
 					Warnings: []string{"a tag is named after an access key ID"},
 					Modules: []Module{
@@ -85,7 +85,7 @@ func fullReport() *Report {
 				{Path: "aws/1/us-east-1", Error: "terraform init: no network"},
 			},
 			Skipped:  []Skipped{{Type: "aws_main_route_table_association", Count: 1, Reason: "Terraform can't import this resource type"}},
-			Excluded: []Excluded{{Type: "aws_vpc", ID: "vpc-default", Reason: "default VPC", Scope: "aws/1/eu-west-2", Owner: OwnerCloud}, {Type: "aws_s3_bucket", ID: "old", Reason: "in the selection file"}},
+			Excluded: []Excluded{{Type: "aws_vpc", ID: "vpc-default", Reason: "default VPC", Scope: "aws/1/eu-west-2", Owner: OwnerCloud, OwnedBy: "web"}, {Type: "aws_s3_bucket", ID: "old", Reason: "in the selection file"}},
 			Failures: []string{"s3 in aws/1/eu-west-2: access denied"},
 			Warnings: []string{"environment prod couldn't apply"},
 			NotInCloud: []NotInCloud{
@@ -124,6 +124,7 @@ func fullReport() *Report {
 	}
 	r.Finish(map[string]int{"aws_s3_bucket": 3, "aws_iam_role": 1}, map[string]int{"aws_lb": 1}, true)
 	r.Tags = []TagCount{{Key: "Project", Value: "app", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1}}}
+	r.Owners = []OwnerCount{{Owner: "web", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1}}}
 	r.Scopes = append(r.Scopes, ScopeCount{Scope: "aws/1/eu-west-2", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
 	r.Types = append(r.Types, TypeCount{Type: "aws_x", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
 	r.Totals.Managed, r.Totals.OtherTool, r.Totals.Cloud = 1, 1, 1

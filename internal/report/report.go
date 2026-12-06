@@ -71,6 +71,9 @@ type Report struct {
 	ExitCode int `json:"exit_code"`
 	// tagKeys are the tag keys Finish counts by (see CountByTags).
 	tagKeys []string
+	// ownerKeys are the tag keys that say who owns a resource (see
+	// SetOwnerKeys); none: DefaultOwnerKeys.
+	ownerKeys []string
 	// listed are the resources the listers found, with their tags, for
 	// the counts by tag (see AddListed).
 	listed []Listed
@@ -200,6 +203,10 @@ type Coverage struct {
 	// Tags count by the value of each of the tag keys asked for (see
 	// Report.CountByTags), "" for resources without the tag.
 	Tags []TagCount `json:"tags,omitempty"`
+	// Owners count by who owns the resources, as their tags say (see
+	// TagOwner), "" for those with no owner; omitted when no listed
+	// resource has one.
+	Owners []OwnerCount `json:"owners,omitempty"`
 	// CloudFormationStacks are the CloudFormation stacks the import is
 	// scoped to, and those nested in them, with what became of their
 	// resources and whether each is safe to delete (AWS --cfn-stack).
@@ -268,6 +275,12 @@ func sortFindings(findings []Finding) {
 type TagCount struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
+	CoverageTotal
+}
+
+// OwnerCount counts the resources of one owner.
+type OwnerCount struct {
+	Owner string `json:"owner"`
 	CoverageTotal
 }
 
@@ -368,6 +381,9 @@ type Resource struct {
 	// import gate's plan knows it: an AWS ARN or an Azure Resource Manager
 	// ID. Empty otherwise, and for an ID equal to the import ID.
 	CloudID string `json:"cloud_id,omitempty"`
+	// Owner is who owns it, as its tags say (see TagOwner); empty when
+	// they say none or weren't read.
+	Owner string `json:"owner,omitempty"`
 }
 
 // LeftOut is a resource Terraform couldn't import or generate valid
@@ -376,6 +392,8 @@ type LeftOut struct {
 	Address string   `json:"address"`
 	ID      string   `json:"id"`
 	Errors  []string `json:"errors"`
+	// Owner is who owns it (see Resource.Owner).
+	Owner string `json:"owner,omitempty"`
 }
 
 // Plans counts the plans a step of generating a directory ran, failed
@@ -432,6 +450,9 @@ type Excluded struct {
 	// that left it out knows it. Reports older than it have none (see
 	// ManagedBy).
 	Owner string `json:"owner,omitempty"`
+	// OwnedBy is who owns it, as its tags say (see TagOwner), which is not
+	// what manages it (Owner); empty when they say none or weren't read.
+	OwnedBy string `json:"owned_by,omitempty"`
 }
 
 // ManagedBy returns what manages e, one of the Owner constants: its Owner,

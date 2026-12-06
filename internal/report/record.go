@@ -105,6 +105,12 @@ func (r *Report) CountByTags(keys []string) {
 	r.tagKeys = keys
 }
 
+// SetOwnerKeys sets the tag keys that say who owns a resource, tried in
+// order (see TagOwner); none: DefaultOwnerKeys.
+func (r *Report) SetOwnerKeys(keys []string) {
+	r.ownerKeys = keys
+}
+
 // AddKeptRoots records roots earlier imports generated that keep their
 // directories (see KeptRoot).
 func (r *Report) AddKeptRoots(kept []KeptRoot) {

@@ -43,6 +43,7 @@
         "type": {"$ref": "#/$defs/patterns"},
         "id": {"$ref": "#/$defs/patterns"},
         "name": {"$ref": "#/$defs/patterns"},
+        "owner": {"description": "Who owns the resource: the value of the first tag the import's --owner-keys name (owner, Owner, team, Team by default) that it has. An owner of \"\" matches the resources with none.", "$ref": "#/$defs/patterns"},
         "tags": {
           "type": "object",
           "additionalProperties": {"$ref": "#/$defs/patterns"}

@@ -91,6 +91,10 @@ type Options struct {
 	MergeEnvironmentsChosen bool
 	// ReportTags are the tag keys the report counts resources by.
 	ReportTags []string
+	// OwnerKeys are the tag keys, tried in order, that say who owns a
+	// resource, for the report and the selection's owner rules; none:
+	// report.DefaultOwnerKeys.
+	OwnerKeys []string
 	// Modules says which modules hold clusters of resources (see
 	// ModulesRegistry and the other Modules values).
 	Modules string
