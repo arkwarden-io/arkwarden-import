@@ -13,6 +13,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 )
 
 // relabelled returns imports with Name turned into a label (see Label),
@@ -31,7 +32,7 @@ func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Pre
 	for i, imp := range imports {
 		imp.Name = hclfile.Label(imp.Name)
 		if tidy {
-			bases[ResourceKey(imp.Type, imp.ID)] = withoutTypeWords(imp.Type, imp.Name)
+			bases[ResourceKey(imp.Type, imp.ID)] = withoutAbbreviation(imp.Type, withoutTypeWords(imp.Type, imp.Name))
 		} else {
 			bases[ResourceKey(imp.Type, imp.ID)] = imp.Name
 		}
@@ -124,6 +125,10 @@ func keepsLabel(old, base string, tidy bool) bool {
 //   - without the words of the resource type at either end:
 //     aws_sqs_queue.orders rather than aws_sqs_queue.orders_queue (see
 //     withoutTypeWords);
+//   - without the abbreviation the cloud's own naming guidance has for the
+//     type, where the name holds it as a word: app_prod rather than
+//     kv_app_prod for the azurerm_key_vault kv-app-prod (see
+//     withoutAbbreviation);
 //   - without a prefix most of the labels share, such as a project's name,
 //     where that leaves a label unique within its type (see stripPrefix);
 //   - main for a resource whose type the root has no other of, among
@@ -132,7 +137,7 @@ func keepsLabel(old, base string, tidy bool) bool {
 // The labels depend on the imports and taken alone, not on their order.
 func tidyLabels(imports []rootfile.Import, taken Names) {
 	for i := range imports {
-		imports[i].Name = withoutTypeWords(imports[i].Type, imports[i].Name)
+		imports[i].Name = withoutAbbreviation(imports[i].Type, withoutTypeWords(imports[i].Type, imports[i].Name))
 	}
 	stripPrefix(imports, taken)
 	perType := map[string]int{}
@@ -221,4 +226,17 @@ func sharedPrefix(imports []rootfile.Import) string {
 		}
 	}
 	return best
+}
+
+// withoutAbbreviation returns label without the word that is the
+// abbreviation the vendor's naming guidance gives resourceType (see
+// nomenclature.Abbreviations), as a word of it: app_prod for the kv_app_prod
+// of an azurerm_key_vault. A label that is nothing else, or would then
+// start with a digit, is kept.
+func withoutAbbreviation(resourceType, label string) string {
+	words := strings.Split(label, "_")
+	if kept := nomenclature.WithoutAbbreviation(resourceType, words); len(kept) < len(words) && !hclfile.StartsWithDigit(kept[0]) {
+		return strings.Join(kept, "_")
+	}
+	return label
 }

@@ -154,3 +154,42 @@ func TestLabelledTidyKeepsTaken(t *testing.T) {
 		t.Errorf("got %+v,\nwant %+v", got, want)
 	}
 }
+
+func TestWithoutAbbreviation(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ resourceType, label, want string }{
+		{"azurerm_key_vault", "kv_app_prod", "app_prod"},
+		{"azurerm_resource_group", "rg_app_prod_uks_001", "app_prod_uks_001"},
+		{"google_compute_firewall_policy", "allow_ssh_fw", "allow_ssh"},
+		// Only a whole word is the abbreviation.
+		{"azurerm_key_vault", "akv_app", "akv_app"},
+		// Nothing else would be left, or the label would start with a digit.
+		{"azurerm_key_vault", "kv", "kv"},
+		{"azurerm_key_vault", "kv_2024", "kv_2024"},
+		// AWS has none, and another provider isn't covered.
+		{"aws_s3_bucket", "s3_logs", "s3_logs"},
+		{"azapi_resource", "kv_app", "kv_app"},
+	} {
+		if got := withoutAbbreviation(tc.resourceType, tc.label); got != tc.want {
+			t.Errorf("withoutAbbreviation(%q, %q): got %q, want %q", tc.resourceType, tc.label, got, tc.want)
+		}
+	}
+}
+
+func TestLabelledDropsTheVendorAbbreviation(t *testing.T) {
+	t.Parallel()
+	imports := []rootfile.Import{
+		{Type: "azurerm_key_vault", Name: "kv-app-prod", ID: "/kv/1"},
+		{Type: "azurerm_key_vault", Name: "app-prod", ID: "/kv/2"},
+		{Type: "azurerm_key_vault", Name: "kv-shop-test", ID: "/kv/3"},
+	}
+	var got []string
+	for _, imp := range labelled(imports, nil, true) {
+		got = append(got, imp.Name)
+	}
+	// kv-app-prod and app-prod give the same label, which the import ID
+	// order tells apart; kv-shop-test gives shop_test.
+	if want := []string{"app_prod", "app_prod_2", "shop_test"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
