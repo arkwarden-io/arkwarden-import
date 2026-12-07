@@ -187,7 +187,7 @@ The schema also takes what [ArkWarden Graph](https://github.com/arkwarden-io/ark
 - **Principal nodes.** `kind: "principal"`, with `principal` saying what it is: `account` (a whole account or project, such as another AWS account a trust policy names), `role`, `user`, `group`, `service_account`, `domain`, `public` (anyone) or `other`. It may have an `id` and an `account`, and nothing else: no type, address, root or environment. A role or service account the import took over stays a resource node, and its edges start there.
 - **Access edges.** An edge may have a `kind`: `reference`, the edge described above, which is what an edge without one is; or `can_assume`, `can_read` or `can_write`, from the principal to what it may assume, read or write. An access edge has a `basis`, the code of what grants it (such as `trust_policy_cross_account`, `iam_lens_public` or `gcp_iam_binding_inherited`, from a closed list in the schema), and a `confidence`: `observed`, `computed` or `inferred`. A reference has neither.
 
-A consumer needs the schema that lists them first (see [Closed schemas](#closed-schemas)). [`conformance/documents/graph/access.json`](../conformance/documents/graph/access.json) is an example.
+A consumer needs the schema that lists them first (see [Closed schemas](#closed-schemas)). [`conformance/documents/graph/access.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/conformance/documents/graph/access.json) is an example.
 
 ## Control plane API
 
