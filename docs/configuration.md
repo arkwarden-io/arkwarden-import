@@ -7,7 +7,7 @@ version: 1
 settings:                # flags of every provider command
   selection: selection.yaml
   policy: [policies]     # your own OPA policies, checked in G5 (see Output)
-  match: ../platform     # an existing Terraform repository the roots match (see Usage)
+  match: ../platform     # an existing Terraform repository the roots match; its module versions too with modules: latest-untested (see Usage)
 providers:               # flags of one provider command
   aws:
     profile: prod

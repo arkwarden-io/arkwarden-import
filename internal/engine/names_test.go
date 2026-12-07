@@ -226,6 +226,12 @@ func TestRelabelledSoleLabel(t *testing.T) {
 	if kept[0].Name != "main" {
 		t.Errorf("an earlier root's main: got %+v", kept)
 	}
+	// A root generated with a repository to match, then without, keeps its
+	// this: nothing moves.
+	previous = &Previous{Addresses: []Managed{{Type: "aws_vpc", ID: "vpc-1", Address: "aws_vpc.this"}}}
+	if kept := relabelled(imports[:1], nil, true, previous, ""); kept[0].Name != "this" {
+		t.Errorf("an earlier root's this, regenerated without a sole label: got %+v", kept)
+	}
 	for _, tt := range []struct {
 		old, base string
 		want      bool

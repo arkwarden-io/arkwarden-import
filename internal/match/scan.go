@@ -23,7 +23,11 @@ const (
 	// with more is not one Terraform repository's root modules.
 	maxFiles = 20000
 	// maxFileSize is the largest .tf file read; a larger one is skipped.
-	maxFileSize = 2 << 20
+	maxFileSize = 256 << 10
+	// maxNesting is the deepest nesting of brackets, braces and
+	// parentheses a file may have: the parser recurses with it, and a
+	// hostile file could overflow its stack, which nothing recovers from.
+	maxNesting = 512
 )
 
 // notRoots are the directory names, anywhere under the repository, whose
@@ -62,22 +66,32 @@ type providerReq struct {
 // nothing is evaluated, run or fetched, and files that may hold values
 // (.tfvars, .tfstate, .tf.json, anything that isn't a plain .tf file) are
 // never opened.
-func scan(dir string) (map[string]*dirData, error) {
+//
+// It also returns the files it didn't read, as "path: why", in the order
+// met.
+func scan(dir string) (map[string]*dirData, []string, error) {
+	// A link to the repository is followed here, once; the walk itself
+	// never follows one.
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, nil, err
+	}
 	info, err := os.Stat(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !info.IsDir() {
-		return nil, fmt.Errorf("%s isn't a directory", dir)
+		return nil, nil, fmt.Errorf("%s isn't a directory", dir)
 	}
 	// Files are read through the root, which refuses any path that leaves
 	// the repository, as through a link.
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer root.Close()
 	dirs := map[string]*dirData{}
+	var skipped []string
 	files := 0
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -103,16 +117,31 @@ func scan(dir string) (map[string]*dirData, error) {
 		if files++; files > maxFiles {
 			return fmt.Errorf("has more than %d .tf files: point it at a repository's root modules", maxFiles)
 		}
-		if fi, err := d.Info(); err != nil || fi.Size() > maxFileSize {
-			return nil //nolint:nilerr // a file that can't be read says nothing
-		}
 		within, err := filepath.Rel(dir, path)
 		if err != nil {
 			return nil //nolint:nilerr // not under dir: skipped
 		}
+		within = filepath.ToSlash(within)
+		fi, err := d.Info()
+		if err != nil {
+			return nil //nolint:nilerr // a file that can't be read says nothing
+		}
+		if fi.Size() > maxFileSize {
+			skipped = append(skipped, fmt.Sprintf("%s: larger than %d KiB, so not read", within, maxFileSize>>10))
+			return nil
+		}
 		src, err := root.ReadFile(within)
 		if err != nil {
 			return nil //nolint:nilerr // a file that can't be read says nothing
+		}
+		if nestsTooDeep(src) {
+			skipped = append(skipped, fmt.Sprintf("%s: nested deeper than %d levels, so not read", within, maxNesting))
+			return nil
+		}
+		blocks, diags := parse(name, src)
+		if diags.HasErrors() {
+			skipped = append(skipped, fmt.Sprintf("%s: has syntax errors, so not read", within))
+			return nil
 		}
 		rel := filepath.Dir(within)
 		data, ok := dirs[rel]
@@ -121,13 +150,47 @@ func scan(dir string) (map[string]*dirData, error) {
 			dirs[rel] = data
 		}
 		data.files++
-		data.add(name, src)
+		data.add(name, blocks)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return dirs, nil
+	return dirs, skipped, nil
+}
+
+// nestsTooDeep reports whether src nests brackets, braces or parentheses
+// deeper than maxNesting. It counts every one, in strings and comments
+// too, which can only make it say yes where a parse would have passed:
+// a cheap guard that errs towards not reading.
+func nestsTooDeep(src []byte) bool {
+	depth := 0
+	for _, c := range src {
+		switch c {
+		case '(', '[', '{':
+			if depth++; depth > maxNesting {
+				return true
+			}
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return false
+}
+
+// parse parses one file's text, and returns its blocks.
+func parse(name string, src []byte) ([]*hclsyntax.Block, hcl.Diagnostics) {
+	f, diags := hclsyntax.ParseConfig(src, name, hcl.InitialPos)
+	if f == nil {
+		return nil, diags
+	}
+	body, ok := f.Body.(*hclsyntax.Body)
+	if !ok {
+		return nil, diags
+	}
+	return body.Blocks, diags
 }
 
 // skippedDir reports whether a directory of this name isn't read: hidden
@@ -136,18 +199,9 @@ func skippedDir(name string) bool {
 	return strings.HasPrefix(name, ".") || name == "node_modules"
 }
 
-// add reads one file's blocks into d. A file that doesn't parse adds what
-// did.
-func (d *dirData) add(name string, src []byte) {
-	f, _ := hclsyntax.ParseConfig(src, name, hcl.InitialPos)
-	if f == nil {
-		return
-	}
-	body, ok := f.Body.(*hclsyntax.Body)
-	if !ok {
-		return
-	}
-	for _, b := range body.Blocks {
+// add reads one file's blocks into d.
+func (d *dirData) add(name string, blocks []*hclsyntax.Block) {
+	for _, b := range blocks {
 		switch b.Type {
 		case "terraform":
 			d.addTerraform(b)

@@ -83,6 +83,14 @@ func TestRootFilesMatched(t *testing.T) {
 			t.Errorf("provider constraint %q, want ours", f.provider.Version)
 		}
 	})
+	t.Run("a provider a module holds back", func(t *testing.T) {
+		f := rootFilesFor(t)
+		f.heldBack = "terraform-aws-modules/vpc/aws 5.0.0 (< 6)"
+		f.matched(matchRepo(t, map[string]string{"main.tf": repoVersions}))
+		if f.provider.Version != "~> 6.67" {
+			t.Errorf("provider constraint %q, want ours: a wider one lets the first init install what the module rules out", f.provider.Version)
+		}
+	})
 	t.Run("a repository whose versions the roots can't take", func(t *testing.T) {
 		f := rootFilesFor(t)
 		before := string(f.files[rootfile.VersionsFileName])
@@ -112,7 +120,16 @@ func TestResolveAdaptersMatchesTheRepository(t *testing.T) {
 	list := []adapters.Adapter{{Source: "terraform-aws-modules/vpc/aws", Version: "6.0.0"}}
 	m := matchRepo(t, map[string]string{"main.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"~> 5.0\"\n}\n"})
 
-	used, newer, _ := resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", false, m)
+	// An untested version is called only with --modules latest-untested.
+	used, _, _ := resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", false, m)
+	if used[0].Version != "6.0.0" {
+		t.Errorf("called %s, want the tested 6.0.0: --match alone doesn't call an untested version", used[0].Version)
+	}
+	if _, unmatched := m.Findings(); len(unmatched) != 1 || !strings.Contains(unmatched[0].Detail, "needs --modules latest-untested") {
+		t.Errorf("unmatched %+v, want the untested module version said", unmatched)
+	}
+	m = matchRepo(t, map[string]string{"main.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"~> 5.0\"\n}\n"})
+	used, newer, _ := resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", true, m)
 	if used[0].Version != "5.19.0" {
 		t.Errorf("called %s, want 5.19.0, the newest within the repository's ~> 5.0", used[0].Version)
 	}
@@ -121,10 +138,6 @@ func TestResolveAdaptersMatchesTheRepository(t *testing.T) {
 	}
 	if list[0].Version != "6.0.0" {
 		t.Error("the adapter's tested version changed")
-	}
-	// The repository's version wins over --modules latest-untested too.
-	if used, _, _ = resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", true, m); used[0].Version != "5.19.0" {
-		t.Errorf("latest-untested called %s", used[0].Version)
 	}
 	// Within the tested version: nothing changes.
 	m = matchRepo(t, map[string]string{"main.tf": "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \">= 5.0\"\n}\n"})

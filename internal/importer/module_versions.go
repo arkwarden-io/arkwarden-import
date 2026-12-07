@@ -36,8 +36,8 @@ type moduleConstraint struct {
 // provider at providerSource. An adapter whose module can't be looked up
 // keeps its tested version. A module the repository --match reads calls
 // too is called at the newest release within the version the repository
-// calls it at, instead, where its tested version isn't (see
-// match.Match.Module): the plan then decides whether the call stays.
+// calls it at, instead, where its tested version isn't and untested is set
+// (see match.Match.Module): the plan then decides whether the call stays.
 func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, source string) ([]versions.ModuleRelease, error), list []adapters.Adapter, providerSource string, untested bool, matched *match.Match) ([]adapters.Adapter, []report.ModuleVersion, []moduleConstraint) {
 	used := make([]adapters.Adapter, 0, len(list))
 	var newer []report.ModuleVersion
@@ -50,7 +50,7 @@ func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, s
 			continue
 		}
 		pinned := false
-		if v, ok := matched.Module(a.Source, a.Version, releaseVersions(releases)); ok {
+		if v, ok := matched.Module(a.Source, a.Version, releaseVersions(releases), untested); ok {
 			logging.Infof("%s: calling %s, within the version the repository calls it at (--match), not the tested %s", a.Source, v, a.Version)
 			a.Version, pinned = v, true
 		}

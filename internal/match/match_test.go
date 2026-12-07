@@ -169,7 +169,7 @@ func TestProvider(t *testing.T) {
 		{"registry host in the source", map[string]string{"main.tf": terraformBlock("", `    aws = { source = "registry.terraform.io/hashicorp/aws", version = "~> 6.0" }`)}, "registry.terraform.io/hashicorp/aws", "6.67.0", false, "~> 6.0", ""},
 		{"older major", map[string]string{"main.tf": terraformBlock("", `    aws = { source = "hashicorp/aws", version = "~> 5.0" }`)}, "hashicorp/aws", "6.67.0", false, "", "excludes 6.67.0"},
 		{"open ended", map[string]string{"main.tf": terraformBlock("", `    aws = { source = "hashicorp/aws", version = ">= 5.0" }`)}, "hashicorp/aws", "6.67.0", false, "", "pin a provider with ~>"},
-		{"held below a cap", map[string]string{"main.tf": terraformBlock("", awsProvider)}, "hashicorp/aws", "6.73.0", true, "", "can't import yet"},
+		{"held below a cap", map[string]string{"main.tf": terraformBlock("", awsProvider)}, "hashicorp/aws", "6.73.0", true, "", "holds the provider below its newest release"},
 		{"another provider", map[string]string{"main.tf": terraformBlock("", `    azurerm = { source = "hashicorp/azurerm", version = "~> 4.0" }`)}, "hashicorp/aws", "6.67.0", false, "", "no root of the repository requires hashicorp/aws"},
 		{"no version", map[string]string{"main.tf": terraformBlock("", `    aws = { source = "hashicorp/aws" }`)}, "hashicorp/aws", "6.67.0", false, "", "no root of the repository requires"},
 		{"roots disagree", map[string]string{
@@ -227,7 +227,7 @@ func TestModule(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := read(t, tt.files)
-			got, ok := m.Module(tt.source, tt.tested, releases)
+			got, ok := m.Module(tt.source, tt.tested, releases, true)
 			if got != tt.want || ok != (tt.want != "") {
 				t.Errorf("Module = %q, %v, want %q", got, ok, tt.want)
 			}
@@ -243,6 +243,18 @@ func TestModule(t *testing.T) {
 				t.Errorf("findings %+v, want one, matched %v, with %q", all, tt.matched, tt.finding)
 			}
 		})
+	}
+}
+
+func TestModuleUntestedNeedsTheFlag(t *testing.T) {
+	m := read(t, map[string]string{"main.tf": "module \"vpc\" {\n  source = \"terraform-aws-modules/vpc/aws\"\n  version = \"5.8.1\"\n}\n"})
+	releases := []*version.Version{v("6.0.0"), v("5.8.1")}
+	if got, ok := m.Module("terraform-aws-modules/vpc/aws", "6.0.0", releases, false); ok || got != "" {
+		t.Errorf("Module = %q, %v, want the tested version kept", got, ok)
+	}
+	_, unmatched := m.Findings()
+	if len(unmatched) != 1 || !strings.Contains(unmatched[0].Detail, "untested module version, needs --modules latest-untested") {
+		t.Errorf("findings %+v", unmatched)
 	}
 }
 
@@ -386,7 +398,7 @@ func TestNilMatch(t *testing.T) {
 	if _, ok := m.Provider("hashicorp/aws", v("6.0.0"), false, ""); ok {
 		t.Error("a nil Match matched a provider")
 	}
-	if _, ok := m.Module("a/b/c", "1.0.0", nil); ok {
+	if _, ok := m.Module("a/b/c", "1.0.0", nil, true); ok {
 		t.Error("a nil Match matched a module")
 	}
 	if got := m.FileOf("aws_vpc", "ec2.tf", func(string) bool { return false }); got != "ec2.tf" {
@@ -397,5 +409,76 @@ func TestNilMatch(t *testing.T) {
 	}
 	if a, b := m.Findings(); a != nil || b != nil {
 		t.Error("a nil Match has findings")
+	}
+}
+
+// A file that nests deeper than the parser can safely take, or is larger
+// than is read, is reported as not read, and a hostile one doesn't crash.
+func TestHostileFilesAreNotRead(t *testing.T) {
+	deep := strings.Repeat("(", 200000)
+	big := "# " + strings.Repeat("x", maxFileSize) + "\n"
+	m := read(t, map[string]string{
+		"main.tf":  terraformBlock("", awsProvider),
+		"deep.tf":  deep,
+		"big.tf":   big,
+		"bad.tf":   "resource \"aws_s3_bucket\" \"a\" {\n",
+		"deep2.tf": "locals { a = " + strings.Repeat("[", maxNesting+1) + strings.Repeat("]", maxNesting+1) + " }\n",
+	})
+	_, unmatched := m.Findings()
+	var got []string
+	for _, f := range unmatched {
+		if f.Aspect == AspectFiles {
+			got = append(got, f.Detail)
+		}
+	}
+	for _, want := range []string{"bad.tf: has syntax errors", "big.tf: larger than 256 KiB", "deep.tf: nested deeper than 512", "deep2.tf: nested deeper than 512"} {
+		if !slices.ContainsFunc(got, func(d string) bool { return strings.HasPrefix(d, want) }) {
+			t.Errorf("no finding %q in %v", want, got)
+		}
+	}
+	// What a file with errors holds isn't used.
+	if m.roots != 1 || len(m.providers["hashicorp/aws"]) != 1 {
+		t.Errorf("roots %d, providers %v", m.roots, m.providers)
+	}
+}
+
+func TestFileWithErrorsAddsNothing(t *testing.T) {
+	dirs, skipped, err := scan(repo(t, map[string]string{
+		"main.tf": terraformBlock("", awsProvider),
+		"bad.tf":  "resource \"aws_s3_bucket\" \"a\" {}\nresource \"aws_vpc\" \"b\" {\n  x = (\n",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := dirs["."]; d == nil || len(d.resources) != 0 || d.files != 1 || len(skipped) != 1 {
+		t.Errorf("resources of a file with errors were used: %+v, skipped %v", dirs["."], skipped)
+	}
+}
+
+// A link to the repository is followed once, at its root.
+func TestReadsALinkedRepository(t *testing.T) {
+	dir := repo(t, map[string]string{"main.tf": terraformBlock("~> 1.9", awsProvider)})
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skip(err)
+	}
+	m, err := Read(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Dir != link || m.roots != 1 {
+		t.Errorf("Dir %q, roots %d", m.Dir, m.roots)
+	}
+}
+
+// Findings are in one order however the goroutines found them.
+func TestFindingsOrder(t *testing.T) {
+	m := &Match{seen: map[Finding]bool{}}
+	m.record(AspectModule, false, "b")
+	m.record(AspectModule, false, "a")
+	m.record(AspectProvider, false, "z")
+	_, unmatched := m.Findings()
+	if len(unmatched) != 3 || unmatched[0].Detail != "z" || unmatched[1].Detail != "a" || unmatched[2].Detail != "b" {
+		t.Errorf("findings %+v", unmatched)
 	}
 }

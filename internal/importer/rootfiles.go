@@ -141,7 +141,7 @@ func (f *rootFiles) matched(m *match.Match) {
 	if m == nil {
 		return
 	}
-	if c, ok := m.Provider(f.provider.Source, f.version, f.capped, f.provider.Version); ok {
+	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.heldBack != "", f.provider.Version); ok {
 		f.provider.Version = c
 	}
 	minimum := rootfile.MinimumVersion()

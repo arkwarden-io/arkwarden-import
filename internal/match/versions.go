@@ -129,9 +129,11 @@ func (m *Match) RequiredVersion(engine, minimum *version.Version, ourBound strin
 // the provider at source with, to write in place of ours, where it is one
 // the output standard allows (pinned with ~>), admits the release the
 // roots are generated for (chosen), and the importer holds nothing back
-// from it (capped). The release in the dependency lock file stays the one
+// from it (held: by a cap, or by a module that accepts only older
+// releases, which a wider constraint would let the first terraform init
+// pass). The release in the dependency lock file stays the one
 // generated for.
-func (m *Match) Provider(source string, chosen *version.Version, capped bool, ours string) (string, bool) {
+func (m *Match) Provider(source string, chosen *version.Version, held bool, ours string) (string, bool) {
 	if m == nil {
 		return "", false
 	}
@@ -146,8 +148,8 @@ func (m *Match) Provider(source string, chosen *version.Version, capped bool, ou
 	case !agreed:
 		m.record(AspectProvider, false, "the repository's roots require %s at %s: no one constraint; kept %s", source, have.list(), ours)
 		return "", false
-	case capped:
-		m.record(AspectProvider, false, "the repository requires %s at %q; kept %s, as the newest releases can't import yet (see the report's provider note)", source, c, ours)
+	case held:
+		m.record(AspectProvider, false, "the repository requires %s at %q; kept %s, as the importer holds the provider below its newest release and the constraint would let the first terraform init install it (see the report's provider note)", source, c, ours)
 		return "", false
 	case !strings.HasPrefix(c, "~>"):
 		m.record(AspectProvider, false, "the repository requires %s at %q; generated roots pin a provider with ~> (the output standard), so kept %s", source, c, ours)
@@ -169,9 +171,12 @@ func (m *Match) Provider(source string, chosen *version.Version, capped bool, ou
 // Module returns the version of the registry module at source to call, an
 // exact release from releases (newest first) within the constraint the
 // repository's roots call it with, where that isn't the tested version
-// the importer would call, which is kept when it is within it. It returns
-// false to leave the tested one.
-func (m *Match) Module(source, tested string, releases []*version.Version) (string, bool) {
+// the importer would call, which is kept when it is within it. A version
+// the adapter isn't tested with runs in the plan, so it is called only
+// where the command allows untested modules (untested: --modules
+// latest-untested); otherwise the finding says so. It returns false to
+// leave the tested one.
+func (m *Match) Module(source, tested string, releases []*version.Version, untested bool) (string, bool) {
 	if m == nil {
 		return "", false
 	}
@@ -199,6 +204,10 @@ func (m *Match) Module(source, tested string, releases []*version.Version) (stri
 	}
 	for _, r := range releases {
 		if r.Prerelease() == "" && cs.Check(r) {
+			if !untested {
+				m.record(AspectModule, false, "not matched: untested module version, needs --modules latest-untested: the repository calls %s at %q, and the newest release within it is %s, which the module's adapter isn't tested with; kept %s", source, c, r.Original(), tested)
+				return "", false
+			}
 			m.record(AspectModule, true, "%s at %s, the newest release within the repository's %q, instead of %s, the version its adapter is tested with: the plan decides whether the call stays", source, r.Original(), c, tested)
 			return r.Original(), true
 		}

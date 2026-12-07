@@ -42,6 +42,8 @@ const (
 	AspectLayout          = "layout"
 	AspectLabels          = "labels"
 	AspectModule          = "module"
+	// AspectFiles is the files of the repository that weren't read.
+	AspectFiles = "files"
 )
 
 // Finding is one thing the importer matched to the repository, or kept as
@@ -92,7 +94,7 @@ type Match struct {
 // Read reads the Terraform repository in dir. It fails when dir isn't a
 // directory or has no .tf files.
 func Read(dir string) (*Match, error) {
-	dirs, err := scan(dir)
+	dirs, skipped, err := scan(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +121,9 @@ func Read(dir string) (*Match, error) {
 			}
 			m.modules[c.source][c.version]++
 		}
+	}
+	for _, s := range skipped {
+		m.record(AspectFiles, false, "%s", s)
 	}
 	m.readLayout(rootDirs)
 	m.readLabels(rootDirs)
@@ -176,7 +181,8 @@ func (m *Match) record(aspect string, matched bool, format string, args ...any) 
 }
 
 // Findings returns what the importer matched and what it kept as it was,
-// in the order the aspects are above, each in the order it was found.
+// in the order the aspects are above, each by its detail, so that the
+// report doesn't depend on the order goroutines found them in.
 func (m *Match) Findings() (matched, unmatched []Finding) {
 	if m == nil {
 		return nil, nil
@@ -184,7 +190,7 @@ func (m *Match) Findings() (matched, unmatched []Finding) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	all := append([]Finding(nil), m.findings...)
-	order := []string{AspectRequiredVersion, AspectProvider, AspectModule, AspectLayout, AspectLabels}
+	order := []string{AspectRequiredVersion, AspectProvider, AspectModule, AspectLayout, AspectLabels, AspectFiles}
 	rank := func(f Finding) int {
 		for i, a := range order {
 			if a == f.Aspect {
@@ -193,7 +199,12 @@ func (m *Match) Findings() (matched, unmatched []Finding) {
 		}
 		return len(order)
 	}
-	sort.SliceStable(all, func(i, j int) bool { return rank(all[i]) < rank(all[j]) })
+	sort.SliceStable(all, func(i, j int) bool {
+		if ri, rj := rank(all[i]), rank(all[j]); ri != rj {
+			return ri < rj
+		}
+		return all[i].Detail < all[j].Detail
+	})
 	for _, f := range all {
 		if f.Matched {
 			matched = append(matched, f)

@@ -103,11 +103,12 @@ func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Pre
 // keepsLabel reports whether old, the label an earlier import gave a
 // resource, still fits it now that its name gives base (see relabelled):
 // old is base, or base without words a prefix took (see stripPrefix),
-// either with _2, _3, ... after it, or, with tidy, main, which says only
-// that the root had no other resource of the type. A label that doesn't
+// either with _2, _3, ... after it, or, with tidy, main or this, which say
+// only that the root had no other resource of the type: a root generated
+// again, with or without a repository to match, keeps the one it had. A label that doesn't
 // fit says the resource's name has changed, such as in the cloud.
 func keepsLabel(old, base string, tidy bool, sole string) bool {
-	if tidy && (old == hclfile.MainLabel || old == sole) {
+	if tidy && (old == hclfile.MainLabel || old == hclfile.ThisLabel || old == sole) {
 		return true
 	}
 	fits := func(label string) bool {
