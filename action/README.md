@@ -137,7 +137,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
           selection: selection.yaml
 ```
 
-`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs. The roots must be in the repository the job checked out: it fails if `out` isn't there. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
+`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs. The roots must be in the repository the job checked out: it fails if `out` isn't there, and exits 0, saying there is nothing to check, if `out` holds no roots. With `environment`, a root environments share is planned as those environments only, as drift's is, for a job that has the credentials of some of them. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
 
 ```yaml
       - uses: arkwarden-io/arkwarden-import/action@<sha>
@@ -380,6 +380,8 @@ jobs:
           pull-request: "true"
 ```
 
+This example takes the changes to tags, and keeps the rest. `provider` chooses the build of the release to install. With `drift: accept`, `drift-decisions` must name a file that exists, which `drift: report` writes, so a first run uses `drift-accept` alone, as here.
+
 Set the roots' secret variables as `TF_VAR_<name>` in the job's `env`, from your secret store: a variable without a value gets a placeholder, and what it sets is reported as not assessable.
 
 ### Roots environments share
@@ -409,6 +411,7 @@ jobs:
       - uses: arkwarden-io/arkwarden-import/action@<sha>
         with:
           version: v0.1.0
+          provider: aws
           import: "false"
           drift: report
           environment: ${{ matrix.environment }}
@@ -520,7 +523,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `drift` | `off` | `off`, `report` or `accept`: check the roots in `out` for changes in the cloud before importing (see [Drift](#drift)) |
 | `drift-decisions` | | The decisions file. With `drift: report`, the file to write this run's changes into, without applying it (`--write-decisions=<file>`); with `drift: accept`, the file to decide the changes by (`--decisions`), written again with this run's changes. Without one, the decisions file is `drift.yaml` in `out` |
 | `drift-accept` | | With `drift: accept`, rules for the changes to accept, one a line, such as `attribute=tags.*`; `keep <rule>` keeps what it matches, and the last rule that matches a change decides |
-| `environment` | | For roots environments share, the environment to check drift as (`--environment`), with the job's credentials, which must be that environment's; several, comma-separated, share them, and `all` checks every one. Required when `out` has roots more than one environment shares; with `import: "true"`, only `all` (see [Roots environments share](#roots-environments-share)) |
+| `environment` | | For roots environments share, the environment to check drift or verify as (`--environment`), with the job's credentials, which must be that environment's; several, comma-separated, share them, and `all` checks every one (verify checks every one without it). Required when `out` has roots more than one environment shares; with `import: "true"`, only `all` (see [Roots environments share](#roots-environments-share)) |
 | `pull-request` | `false` | Open or update a pull request with the output (with `discover`, the selection file only) |
 | `pull-request-branch` | `arkwarden-import/import`, or `arkwarden-import/drift` with `import: "false"` (`arkwarden-import/drift-<env>` with `environment`; `arkwarden-import/discover` with `discover`) | The pull request's branch |
 | `pull-request-token` | `github.token` | Token to push the branch and open the pull request with, and to push with `commit`: see [Checks on the pull request](#checks-on-the-pull-request) |

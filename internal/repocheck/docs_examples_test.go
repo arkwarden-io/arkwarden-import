@@ -93,3 +93,20 @@ func TestActionREADMEDriftExamplesRun(t *testing.T) {
 		t.Errorf("found %d drift examples in the README, want the daily check and the matrix", checked)
 	}
 }
+
+// The action's verify step passes environment on, and the Check step takes
+// it with verify, so that a job with the credentials of some environments
+// checks only those.
+func TestActionVerifyTakesEnvironment(t *testing.T) {
+	action := readRepoFile(t, "action/action.yml")
+	_, step, _ := strings.Cut(action, "- name: Verify\n")
+	step, _, _ = strings.Cut(step, "- name: Sign the evidence")
+	for _, want := range []string{"ENVIRONMENT: ${{ inputs.environment }}", `args+=("--environment=$ENVIRONMENT")`} {
+		if !strings.Contains(step, want) {
+			t.Errorf("the verify step lacks %s", want)
+		}
+	}
+	if !strings.Contains(action, `"$DRIFT" == off && "$VERIFY" != true`) {
+		t.Error("the Check step refuses environment with verify")
+	}
+}
