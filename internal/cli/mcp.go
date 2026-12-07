@@ -33,8 +33,9 @@ func newMCPCmd() *cobra.Command {
 			"stdout. The tools run this binary: discover lists resources into a selection file,\n" +
 			"import generates configuration from one after the user confirms it, report\n" +
 			"reads an import's report or the drift report, drift reports what changed in\n" +
-			"the cloud since the roots were applied, and drift_accept takes such changes\n" +
-			"into the code after the user confirms it. The files they read and write stay under --root.\n" +
+			"the cloud since the roots were applied, drift_accept takes such changes\n" +
+			"into the code after the user confirms it, and verify checks after the user\n" +
+			"confirms it that an edit to the roots still plans clean. The files they read and write stay under --root.\n" +
 			"Nothing is ever applied, and the state is never changed.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -103,6 +103,7 @@ func TestMCPToolFlagsExist(t *testing.T) {
 		"import":       {"selection": selectionFile, "out": "generated"},
 		"drift":        {"out": "generated"},
 		"drift_accept": {"out": "generated", "rules": []string{"keep all"}},
+		"verify":       {"out": "generated"},
 	}
 	values := map[string]any{
 		"engine":         importer.EngineTofu,
@@ -132,7 +133,7 @@ func TestMCPToolFlagsExist(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tool.Name, err)
 		}
-		// The provider command each call runs: none for drift.
+		// The provider command each call runs: none for drift and verify.
 		names := []string{""}
 		if _, ok := properties["provider"]; ok {
 			names = providers.Names()

@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -43,6 +44,10 @@ type verifiedRoot struct {
 	// was planned as.
 	Environment string         `json:"environment,omitempty"`
 	Checks      []report.Check `json:"checks"`
+	// Changes are what its plan had besides importing the resources, when
+	// the plan check failed on them: the address of each resource, what the
+	// plan does to it and, for an update, the arguments it changes.
+	Changes []report.VerifyChange `json:"changes,omitempty"`
 	// Findings are what its scanners found, each about the resource it
 	// imports at the address the finding names, as report.md lists them.
 	Findings []report.Finding `json:"findings,omitempty"`
@@ -85,12 +90,14 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	roots, err := generatedRoots(out)
+	for _, p := range options.Roots {
+		if _, err := path.Match(p, ""); err != nil {
+			return fmt.Errorf("--root %q: %w", p, err)
+		}
+	}
+	roots, err := selectVerifyRoots(out, out, options.Roots)
 	if err != nil {
 		return err
-	}
-	if len(roots) == 0 {
-		return fmt.Errorf("no generated roots in %s", out)
 	}
 	// Its inits and plans write into the roots, as an import does.
 	lock, err := lockOutput(out, options.ForceUnlock)
@@ -100,6 +107,21 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	if lock != nil {
 		defer func() { _ = lock.Unlock() }()
 	}
+	// run is the directory the roots are checked in: with a roots digest,
+	// a copy of them as the user confirmed them, as for drift; verify.json
+	// is written into out all the same.
+	run := out
+	if options.RootsDigest != "" {
+		confirmed, err := copyConfirmedRoots(out, options.RootsDigest, confirmedCopy{readmes: true})
+		if err != nil {
+			return err
+		}
+		defer confirmed.remove()
+		run = confirmed.copy
+		if roots, err = selectVerifyRoots(run, out, options.Roots); err != nil {
+			return err
+		}
+	}
 	binary := engineBinary(engineName)
 	cacheDir, err := arkwardenImportCacheDir()
 	if err != nil {
@@ -108,6 +130,19 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	execPath, err := binary.Find(ctx, terraformPath, filepath.Join(cacheDir, binary.Name))
 	if err != nil {
 		return err
+	}
+	// Terraform runs on roots that may come from someone else as it does
+	// for drift (see untrustedTerraform).
+	var env map[string]string
+	if options.UntrustedRoots {
+		private, err := tfrun.MkdirTempHeld(tfrun.DriftPattern)
+		if err != nil {
+			return err
+		}
+		defer tfrun.RemoveHeld(private)
+		if env, err = untrustedTerraform(private, options.ProviderSources); err != nil {
+			return err
+		}
 	}
 	scanners := gate.DefaultScanners(policies)
 	// The roots' checks share the providers' schemas they read.
@@ -119,7 +154,7 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 			return root
 		}
 		var opts engine.Options
-		if provider := rootProvider(out, t.dir, options); provider != nil {
+		if provider := rootProvider(run, t.dir, options); provider != nil {
 			cat, err := providerCatalogue(provider, catalogueDir)
 			if err != nil {
 				root.Error = err.Error()
@@ -130,9 +165,16 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		opts.Scanners, opts.CommandTimeout = scanners, options.EngineTimeout
 		// Each check runs in a private copy of the root (see engine.Verify).
 		newTF := func(d string) (tfrun.Terraform, error) {
-			tf, err := tfrun.New(d, execPath, filepath.Join(cacheDir, "plugins"), nil, schemas, tfrun.Parallelism(options.EngineParallelism))
+			tf, err := tfrun.New(d, execPath, filepath.Join(cacheDir, "plugins"), env, schemas, tfrun.Parallelism(options.EngineParallelism))
 			if err != nil {
 				return nil, err
+			}
+			if options.UntrustedRoots {
+				// A root from someone else could name a variable after any
+				// TF_VAR_ secret of this process and send its value out:
+				// such roots get none, only the values of their own var
+				// files.
+				return tf, nil
 			}
 			// Plans read the TF_VAR_ values the help promises.
 			return tfrun.WithEnvVars(tf, d), nil
@@ -145,10 +187,13 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		root.Findings = report.GateFindings(root.Path, root.Environment, managed, checks)
 		for _, c := range checks {
 			root.Checks = append(root.Checks, report.Check{Name: c.Name, Passed: c.Passed, Skipped: c.Skipped, Reason: c.Reason, Details: c.Details})
+			for _, ch := range c.Changes {
+				root.Changes = append(root.Changes, report.VerifyChange{Address: ch.Address, Actions: ch.Actions, Attributes: ch.Attributes})
+			}
 		}
 		return root
 	}
-	results := verifyTargets(ctx, options.Parallel, verifyTargetsOf(out, roots, options.Environments), check)
+	results := verifyTargets(ctx, options.Parallel, verifyTargetsOf(run, roots, options.Environments), check)
 	if err := writeVerified(w, results, format); err != nil {
 		return err
 	}
@@ -188,6 +233,29 @@ func verifyRoot(ctx context.Context, newTF func(string) (tfrun.Terraform, error)
 		return nil, nil, err
 	}
 	return checks, engine.MergedManaged(ids), nil
+}
+
+// selectVerifyRoots returns the generated roots under dir, a copy of the
+// output directory out or out itself, which patterns match: none matches
+// every root.
+func selectVerifyRoots(dir, out string, patterns []string) ([]string, error) {
+	all, err := generatedRoots(dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(all) == 0 {
+		return nil, fmt.Errorf("no generated roots in %s", out)
+	}
+	var roots []string
+	for _, root := range all {
+		if matchesRoot(patterns, relativePath(dir, root)) {
+			roots = append(roots, root)
+		}
+	}
+	if len(roots) == 0 {
+		return nil, fmt.Errorf("no root in %s matches --root %s", out, strings.Join(patterns, ", "))
+	}
+	return roots, nil
 }
 
 // verifyTarget is a root verify checks, as the environment env for a root
@@ -407,6 +475,26 @@ type VerifyOptions struct {
 	Policies          []string      // directories of OPA policies conftest checks the roots against, if any
 	ForceUnlock       bool          // verify even when another run holds the output directory's lock
 	Parallel          int           // how many roots to check at once; at least 1
+	// Roots are patterns of the roots' paths in Out, as path.Match takes
+	// them, such as aws/*/eu-west-2: a root is checked if one matches its
+	// path or a directory it is in. None checks every root.
+	Roots []string
+	// UntrustedRoots says the roots may come from someone else, as the MCP
+	// server's runs take them: Terraform installs providers from their
+	// registries alone, never from a filesystem mirror, and only those of
+	// ProviderSources, and a plan reads no TF_VAR_ environment variable
+	// (see untrustedTerraform).
+	UntrustedRoots bool
+	// ProviderSources are, with UntrustedRoots, the source addresses of the
+	// providers Terraform may install, such as hashicorp/aws. Without any,
+	// none installs.
+	ProviderSources []string
+	// RootsDigest, if set, is the driftpolicy.ReadRoots digest of Out the
+	// roots must still have once the output directory is locked: the MCP
+	// server's, for the roots the user confirmed. The roots are then
+	// checked in a copy of what the digest covers, never in Out, whose
+	// files could change while they are (see copyConfirmedRoots).
+	RootsDigest string
 	// Provider returns a new provider of the given name, or nil when it
 	// isn't compiled in: each root's catalogue comes from its provider.
 	Provider func(name string) harvest.Provider

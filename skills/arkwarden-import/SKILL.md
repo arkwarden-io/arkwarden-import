@@ -11,9 +11,11 @@ ArkWarden Import lists cloud resources, imports the ones a selection file includ
 
 - Never run `terraform apply`, `tofu apply`, `terraform import` or any command that changes state or the cloud. Applying is the user's step.
 - Never write a secret value into a file, a prompt or a command. Generated roots take secrets as `sensitive` variables without defaults; the user sets them from their secret store or with `TF_VAR_<name>`.
-- Never start an import, a drift run or a drift accept the user hasn't agreed to. Show what it will read or change first.
-- Use the ArkWarden Import MCP tools when they are available (`discover`, `import`, `report`, `drift`, `drift_accept`): `import`, `drift` and `drift_accept` ask the user to confirm themselves. Otherwise use the CLI, and ask the user before each of those commands.
+- Never start an import, a drift run, a drift accept or a verify run the user hasn't agreed to. Show what it will read or change first.
+- Use the ArkWarden Import MCP tools when they are available (`discover`, `import`, `report`, `drift`, `drift_accept`, `verify`): `import`, `drift`, `drift_accept` and `verify` ask the user to confirm themselves. Otherwise use the CLI, and ask the user before each of those commands.
 - Never edit `selection.yaml` or a drift decisions file after the user has confirmed a run on it: the MCP server then refuses the run.
+- After any edit to a generated root, call `verify` (or `arkwarden-import verify`) on it. If it isn't clean, revert the edit and say what it changed; never apply an edit that doesn't verify.
+- After editing a shared module, verify every root that calls it, not only the root you edited. `verify` can't catch a resource removed together with its import block (there is no state to compare with), so never delete resources to make a plan clean.
 - Don't pass `--force-unlock`, `--include-owned` or `--allow-partial` unless the user asks for them.
 
 ## Workflow
@@ -52,7 +54,12 @@ Over MCP, the `import` tool asks the user to confirm; a client that can't ask re
 
 ### 4. Verify and read the report
 
-Each root goes through the verification gate (format, validate, a plan with no changes, the output standard, scanners, secrets, determinism). Read `infrastructure/_reports/report.md` (or the `report` tool, or `arkwarden-import report`) and tell the user what was imported, what was left out and why, and which secret variables each root needs. After any edit to a root, run `arkwarden-import verify [output-directory]`, before `imports.tf` is deleted.
+Each root goes through the verification gate (format, validate, a plan with no changes, the output standard, scanners, secrets, determinism). Read `infrastructure/_reports/report.md` (or the `report` tool, or `arkwarden-import report`) and tell the user what was imported, what was left out and why, and which secret variables each root needs. After any edit to a root, check it again before `imports.tf` is deleted: the `verify` tool (it asks the user to confirm, and returns `clean`), or `arkwarden-import verify [output-directory]`, with `roots` or `--root` to check only the roots you edited.
+
+- `clean: true`: every check passed and the plan imports the resources and changes nothing else. The edit is accepted.
+- `clean: false`: revert the edit now. Each failing root lists its failed checks and, for a plan, its `changes`: the first resources the plan would update, replace or delete besides the imports, with the arguments an update changes, which tells what the edit did. Fix the edit and verify again, or leave the code as it was; never apply it. A root that couldn't be checked (exit code 2) proves nothing either way: report why.
+- `verify` runs Terraform on a private copy of each root with the server's credentials, so it refuses roots that use providers or modules ArkWarden Import doesn't generate; tell the user to run `arkwarden-import verify` on such roots themselves.
+- Secret variables need values from a `.auto.tfvars` file in the root, as the tool doesn't read `TF_VAR_` variables; never write a secret value into one yourself.
 
 ### 5. Apply: the user's step
 
@@ -87,15 +94,15 @@ Over MCP, `drift_accept` takes the same rules in `rules` (`accept attribute=tags
 
 ## Exit codes
 
-| Code | Import | Drift with `--detailed-exitcode` |
-|---|---|---|
-| 0 | Everything was imported | No drift left to revert |
-| 1 | Something couldn't be imported | |
-| 2 | The run couldn't start (credentials, Terraform, state) | A root couldn't be checked |
-| 3 | Partial, with `--allow-partial` | |
-| 4 | | Drift is left that the next apply reverts |
-| 5 | | An accepted change failed verification and wasn't written |
-| 130, 143 | Interrupted or terminated | Interrupted or terminated |
+| Code | Import | Drift with `--detailed-exitcode` | Verify |
+|---|---|---|---|
+| 0 | Everything was imported | No drift left to revert | Every check passed |
+| 1 | Something couldn't be imported | | A check failed |
+| 2 | The run couldn't start (credentials, Terraform, state) | A root couldn't be checked | A root couldn't be checked |
+| 3 | Partial, with `--allow-partial` | | |
+| 4 | | Drift is left that the next apply reverts | |
+| 5 | | An accepted change failed verification and wasn't written | |
+| 130, 143 | Interrupted or terminated | Interrupted or terminated | Interrupted or terminated |
 
 On 1 or 3, read `infrastructure/_reports/report.json` (`failures`, `directories[].left_out`, `directories[].checks`); on 2, the last line of the log.
 

@@ -3565,9 +3565,29 @@
         "persistent": false
       },
       {
+        "name": "root",
+        "type": "stringArray",
+        "default": "[]",
+        "persistent": false
+      },
+      {
+        "name": "roots-digest",
+        "type": "string",
+        "default": "",
+        "persistent": false,
+        "hidden": true
+      },
+      {
         "name": "terraform-path",
         "type": "string",
         "default": "",
+        "persistent": false
+      },
+      {
+        "name": "untrusted-roots",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
         "persistent": false
       }
     ]
