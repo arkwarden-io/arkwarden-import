@@ -585,7 +585,9 @@ arkwarden-import verify [output-directory] [flags]
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--untrusted-roots` |  | Terraform installs providers from their registries alone, never from a filesystem mirror, such as a terraform.d directory, and only those the roots are generated with, and a plan reads no TF_VAR_ environment variable, as the MCP server runs verify; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import version

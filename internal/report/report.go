@@ -439,6 +439,17 @@ type Check struct {
 	Reason gate.Reason `json:"reason,omitempty"`
 }
 
+// VerifyChange is a change the plan of a root has besides importing its
+// resources, as verify.json lists it (see schemas/verify-v1.schema.json).
+type VerifyChange struct {
+	Address string `json:"address"`
+	// Actions are what the plan does to the resource: update, delete or
+	// create, which with delete means replace.
+	Actions []string `json:"actions"`
+	// Attributes are the top-level arguments an update changes.
+	Attributes []string `json:"attributes,omitempty"`
+}
+
 // Excluded is a listed resource the selection left out.
 type Excluded struct {
 	Type string `json:"type"`

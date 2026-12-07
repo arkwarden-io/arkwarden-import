@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
@@ -31,13 +32,25 @@ type confirmedRoots struct {
 	hashes map[string][sha256.Size]byte
 }
 
+// confirmedCopy says what copyConfirmedRoots copies besides the files
+// Terraform reads.
+type confirmedCopy struct {
+	// states copies the roots' local state, for drift to pull.
+	states bool
+	// readmes copies each README.md, which the output standard's check of
+	// a local module wants to find, as verify checks it. A README isn't
+	// read by Terraform, so the digest doesn't cover it, but only its
+	// being there is checked.
+	readmes bool
+}
+
 // copyConfirmedRoots copies into a private directory each file Terraform
 // reads under out, as driftpolicy.ReadRoots reads it, once, and fails
 // unless the digest of those bytes is digest: the copy is then exactly
 // what the user confirmed. The roots' local state, which the digest
 // doesn't cover, is copied too, for drift to pull. The checkpoints aren't
 // copied, as drift stages each root's plans there, in the copy.
-func copyConfirmedRoots(out, digest string) (_ *confirmedRoots, err error) {
+func copyConfirmedRoots(out, digest string, what confirmedCopy) (_ *confirmedRoots, err error) {
 	dir, err := tfrun.MkdirTempHeld(tfrun.DriftRootsPattern)
 	if err != nil {
 		return nil, err
@@ -62,10 +75,43 @@ func copyConfirmedRoots(out, digest string) (_ *confirmedRoots, err error) {
 	if got != digest {
 		return nil, fmt.Errorf("the roots in %s changed since they were checked: a file Terraform reads under it isn't as it was", out)
 	}
-	if err := c.copyStates(); err != nil {
-		return nil, err
+	if what.states {
+		if err := c.copyStates(); err != nil {
+			return nil, err
+		}
+	}
+	if what.readmes {
+		if err := c.copyReadmes(); err != nil {
+			return nil, err
+		}
 	}
 	return c, nil
+}
+
+// copyReadmes copies the README.md files under the output directory into
+// the copy, each a regular file: a link is left out, as a README that
+// isn't there fails the check that wants it.
+func (c *confirmedRoots) copyReadmes() error {
+	return filepath.WalkDir(c.out, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(c.out, path)
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".terraform" || d.Name() == ".git" || inCheckpoints(rel)) {
+			return filepath.SkipDir
+		}
+		if !d.Type().IsRegular() || d.Name() != rootfile.ReadmeFileName {
+			return nil
+		}
+		content, err := os.ReadFile(path) //nolint:gosec // G122: walks the user's own directory and reads regular files; no untrusted concurrent writer
+		if err != nil {
+			return err
+		}
+		return writePrivate(filepath.Join(c.copy, rel), content)
+	})
 }
 
 // copyStates copies the local state of the roots under out, each

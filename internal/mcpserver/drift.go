@@ -99,12 +99,13 @@ const driftConfirmation = "confirm_drift"
 
 // driftArgs checks the paths of in and the configuration under its
 // output directory (see checkDriftRoots), and returns the arguments of
-// drift without the flags of a tool's input (see flagArgs), nor the
-// output directory, which goes last, with the configuration file in, if
-// any, which the caller removes (see loadConfig), checked for tool, the
-// drift tool calling it, and the digest of the roots checked, which the
-// user's confirmation covers. in.Out is set to the path to use.
-func (t *tools) driftArgs(tool string, in *DriftInput) ([]string, *toolConfig, []byte, error) {
+// command, drift or verify, which run Terraform on the roots alike,
+// without the flags of a tool's input (see flagArgs), nor the output
+// directory, which goes last, with the configuration file in, if any,
+// which the caller removes (see loadConfig), checked for tool, the tool
+// calling it, and the digest of the roots checked, which the user's
+// confirmation covers. in.Out is set to the path to use.
+func (t *tools) driftArgs(command, tool string, in *DriftInput) ([]string, *toolConfig, []byte, error) {
 	if in.Out == "" {
 		return nil, nil, nil, errors.New("out is required")
 	}
@@ -125,11 +126,14 @@ func (t *tools) driftArgs(tool string, in *DriftInput) ([]string, *toolConfig, [
 	// output directory (see withRootsDigest).
 	digest, err := checkDriftRoots(in.Out, newDriftAllowed(t.providers))
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("drift runs Terraform on the roots in %s, which runs their providers and modules with this server's credentials, so it checks only roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import drift on them yourself from a terminal", in.Out, err)
+		return nil, nil, nil, fmt.Errorf("%s runs Terraform on the roots in %s, which runs their providers and modules with this server's credentials, so it checks only roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import %s on them yourself from a terminal", command, in.Out, err, command)
 	}
 	// Terraform ignores the roots' .terraform directories, which the check
 	// doesn't read, and installs providers from their registries alone.
-	args := []string{"drift", "--format=json", "--detailed-exitcode", "--untrusted-roots"}
+	args := []string{command, "--format=json", "--untrusted-roots"}
+	if command == "drift" {
+		args = slices.Insert(args, 2, "--detailed-exitcode")
+	}
 	if in.Catalogue != "" {
 		catalogue, err := t.within("catalogue", in.Catalogue)
 		if err != nil {
@@ -149,7 +153,7 @@ func (t *tools) driftArgs(tool string, in *DriftInput) ([]string, *toolConfig, [
 }
 
 func (t *tools) drift(ctx context.Context, req *mcp.CallToolRequest, in DriftInput) (*mcp.CallToolResult, *DriftResult, error) {
-	args, config, roots, err := t.driftArgs("drift", &in)
+	args, config, roots, err := t.driftArgs("drift", "drift", &in)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -180,7 +184,7 @@ func (t *tools) drift(ctx context.Context, req *mcp.CallToolRequest, in DriftInp
 }
 
 func (t *tools) driftAccept(ctx context.Context, req *mcp.CallToolRequest, in DriftAcceptInput) (*mcp.CallToolResult, *DriftResult, error) {
-	args, config, roots, err := t.driftArgs("drift_accept", &in.DriftInput)
+	args, config, roots, err := t.driftArgs("drift", "drift_accept", &in.DriftInput)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -309,12 +313,19 @@ func driftCheckQuestion(in DriftInput) string {
 // changes what counts as drift. The user confirms the run as described,
 // so every parameter a confirmation doesn't otherwise name is here.
 func driftSettings(in DriftInput) string {
+	return runSettings(in, "drift")
+}
+
+// runSettings is driftSettings for a run that Terraform's plans decide
+// and counts says what the catalogue changes: what is drift, or a clean
+// plan.
+func runSettings(in DriftInput, counts string) string {
 	var set []string
 	if in.Engine != "" {
 		set = append(set, fmt.Sprintf("the engine %q", in.Engine))
 	}
 	if in.Catalogue != "" {
-		set = append(set, fmt.Sprintf("the catalogue files in %q, which change what counts as drift", in.Catalogue))
+		set = append(set, fmt.Sprintf("the catalogue files in %q, which change what counts as %s", in.Catalogue, counts))
 	}
 	if in.EngineTimeout != "" {
 		set = append(set, fmt.Sprintf("an engine timeout of %q per command", in.EngineTimeout))

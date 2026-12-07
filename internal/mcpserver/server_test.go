@@ -52,9 +52,15 @@ type fakeRunner struct {
 	// configs are the contents of the configuration files each run and
 	// check read.
 	configs []string
-	// rootsDigests are the --roots-digest of each drift run, which runs
-	// records without it.
+	// rootsDigests are the --roots-digest of each drift or verify run,
+	// which runs records without it.
 	rootsDigests []string
+	// verified is what verify prints, by default one root that passed
+	// (see fakeVerify); verifyExit and verifyStderr make it fail with
+	// them, printing nothing, when verifyExit is set.
+	verified     []verifiedRoot
+	verifyExit   int
+	verifyStderr string
 }
 
 func (f *fakeRunner) check(_ context.Context, args []string) error {
@@ -129,6 +135,8 @@ func (f *fakeRunner) run(_ context.Context, args []string, _ func(string)) ([]by
 		return out, []byte("imported 2 of 3 resources\n"), 0, err
 	case "drift":
 		return f.fakeDrift(args)
+	case "verify":
+		return f.fakeVerify()
 	}
 	return nil, nil, 2, nil
 }
@@ -766,8 +774,8 @@ func TestToolAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 5 {
-		t.Fatalf("got %d tools, want 5", len(res.Tools))
+	if len(res.Tools) != 6 {
+		t.Fatalf("got %d tools, want 6", len(res.Tools))
 	}
 	for _, tool := range res.Tools {
 		a := tool.Annotations

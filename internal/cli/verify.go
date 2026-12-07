@@ -32,6 +32,9 @@ func newVerifyCmd() *cobra.Command {
 			"variables or a .auto.tfvars file. A root environments share is planned once\n" +
 			"per environment, with its var files (--environment names which). A root that\n" +
 			"can't be checked is reported as such, and the others are still checked.\n" +
+			"--root checks only the roots whose path matches a pattern. A plan that\n" +
+			"changes more than imports lists each resource it would change, with the\n" +
+			"actions, under changes in --format json.\n" +
 			"--config takes the import's configuration file: its settings verify has,\n" +
 			"engine, terraform-path, engine-timeout, engine-parallelism, catalogue and policy, apply where the\n" +
 			"command line doesn't give them.\n" +
@@ -56,6 +59,11 @@ func newVerifyCmd() *cobra.Command {
 			if options.Out, err = outDir(cmd, args, options.Out); err != nil {
 				return err
 			}
+			if options.UntrustedRoots {
+				// Terraform installs the providers compiled in and no
+				// others, whatever the roots' files or states name.
+				options.ProviderSources = providers.SourceList(providers.Sources())
+			}
 			ctx, stop := interruptContext(cmd.Context())
 			defer stop()
 			return importer.Interrupted(ctx, importer.Verify(ctx, options, cmd.OutOrStdout()))
@@ -71,5 +79,9 @@ func newVerifyCmd() *cobra.Command {
 		EnvironmentHelp: "for a root environments share, the environments to plan it as, each with its var files, with the credentials verify runs with (default: every environment under its vars/)",
 	})
 	cmd.Flags().IntVar(&options.Parallel, "parallel", 1, "how many roots to check at once; each runs its own Terraform, so memory use grows with it")
+	cmd.Flags().StringArrayVar(&options.Roots, "root", nil, "check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable)")
+	cmd.Flags().BoolVar(&options.UntrustedRoots, "untrusted-roots", false, "Terraform installs providers from their registries alone, never from a filesystem mirror, such as a terraform.d directory, and only those the roots are generated with, and a plan reads no TF_VAR_ environment variable, as the MCP server runs verify; the roots' providers and modules still run, so check what they use first")
+	cmd.Flags().StringVar(&options.RootsDigest, "roots-digest", "", "run only if the files Terraform reads under the output directory still have this digest, as the MCP server checked them, and check a copy of them")
+	_ = cmd.Flags().MarkHidden("roots-digest")
 	return cmd
 }

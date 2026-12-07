@@ -171,7 +171,7 @@ func Drift(ctx context.Context, options DriftOptions, w io.Writer) error {
 	run := options
 	var confirmed *confirmedRoots
 	if options.RootsDigest != "" {
-		if confirmed, err = copyConfirmedRoots(options.Out, options.RootsDigest); err != nil {
+		if confirmed, err = copyConfirmedRoots(options.Out, options.RootsDigest, confirmedCopy{states: true}); err != nil {
 			return err
 		}
 		defer confirmed.remove()
