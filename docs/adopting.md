@@ -60,6 +60,32 @@ The new roots hold only resources no state has. Plan and apply each root (see [A
 
 Once adopted, `arkwarden-import drift` shows what changed in the cloud since you applied, and can write it into the code, so the next apply doesn't revert it. Schedule it with the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md), or [GitLab CI and Azure Pipelines](ci.md). See [Drift](drift.md).
 
+## Hand off to ArkWarden Refactor (opt-in)
+
+If you also run [ArkWarden Refactor](https://github.com/arkwarden-io/arkwarden-refactor), the Action can start its workflow when it opens the import pull request. Import and Refactor stay separate: the import is as deterministic as without it, and the hand-off only dispatches a workflow of your repository.
+
+Set `refactor-workflow` to the file name of that workflow, and keep `pull-request: "true"`:
+
+```yaml
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write  # dispatch the Refactor workflow
+steps:
+  - uses: arkwarden-io/arkwarden-import/action@<sha>
+    with:
+      # ...
+      pull-request: "true"
+      refactor-workflow: arkwarden-refactor.yml
+```
+
+When the run creates or updates the pull request, the Action dispatches the workflow on the default branch with the import branch, the pull request's number and the stage (`arkwarden_import_branch`, `arkwarden_import_pr` and `arkwarden_stage`). With the only stage, `tidy`, Refactor opens a pull request stacked on the import branch that tidies the generated code, and proves that it is equivalent: the plan has no changes. Any fixes come later, as pull requests from Refactor's own runs after the import is merged.
+
+- Nothing is dispatched when the run changed nothing, so it left no pull request to hand off. The `refactor-dispatched` output says whether it dispatched.
+- The token is `pull-request-token`, which needs `actions: write` to dispatch a workflow. The default `github.token` has it when the job's `permissions` do. The workflow must exist on the default branch and have a `workflow_dispatch` trigger with those three inputs.
+- A dispatch that fails, such as for a missing permission, is a warning: the import and its pull request are kept.
+- `refactor-workflow` must be a plain file name ending in `.yml` or `.yaml`, in the same repository, and needs `pull-request: "true"`; the Action refuses anything else before it installs anything. See the [Action's inputs](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#inputs).
+
 ## Governed adoption without HCP Terraform
 
 You can review, check and keep a record of what is adopted without running the state in HCP Terraform. Each step is a file in your repository or a check in your pipeline. `discover` writes the selection file, which lists every resource and says whether it is included and why, and the [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) imports only what the file in your repository includes, so a change to what is imported is a commit that can be reviewed. The import arrives as a pull request, and nothing changes on the default branch until someone reviews and merges it; your branch protection, required reviews and required checks decide who may. Every root in the pull request has passed the [verification gate](output.md#verification-gate), including a plan with no changes, the scanners and a check that no secret is written, and the report says what was imported, left out and failed. `drift` then checks the roots against the cloud on a schedule: it reports the changes, writes a decisions file with an entry for each that you review and commit, and writes the cloud's values into the code only for the changes accepted there, in a pull request again. With `sign-evidence`, the run's report and [export documents](export.md) are signed as the workflow, with [Sigstore](https://docs.sigstore.dev/), and committed with the configuration, so the repository alone shows which workflow, at which commit, produced them. The state stays in the backend you choose (S3, Azure Blob Storage or Google Cloud Storage; see [Configuration](configuration.md)). What this does not do: it doesn't run `terraform apply`, hold the state's lock, approve applies or enforce policy on them, which stay with your own pipeline.
