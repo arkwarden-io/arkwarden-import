@@ -311,7 +311,7 @@ Once the roots are applied, people still change things in the cloud. With `drift
 
 Drift runs Terraform's init and plan on the roots in `out`, which install and run the providers and modules they name with the job's cloud credentials: a provider is a program, and the `external` data source runs any program the configuration names. Run drift only on code you trust, such as the default branch on a schedule (see [Run it on code you trust](#run-it-on-code-you-trust)). Running it on a pull request's content, from a fork or from anyone who can open one, runs that content's providers and modules with your credentials; the action, unlike the [MCP server](../docs/mcp.md), doesn't check which providers the roots use, and `--untrusted-roots`, which makes Terraform ignore their `.terraform` directories and filesystem mirrors, still runs the providers they name.
 
-The drift check runs first, on the code the repository has, so that what the import adds isn't taken for drift; then the import adds the new resources (`incremental` must be `true`). One pull request carries both. A run with `import: "false"` only checks drift, and needs no `services`; it still needs `provider`, which chooses the build of the release to install (a release has one build per cloud). On a first run, before `out` exists, there is nothing to check, and the check is skipped.
+The drift check runs first, on the code the repository has, so that what the import adds isn't taken for drift; then the import adds the new resources (`incremental` must be `true`). One pull request carries both. A run with `import: "false"` only checks drift, and needs no `services`; it still needs `provider`, which chooses the build of the release to install (a release has one build per cloud). On a first run, before `out` exists or holds any root, there is nothing to check, and the check is skipped: `drift-found` is `false`, and the run doesn't fail.
 
 `arkwarden-import drift` exits 4 when drift is left: that doesn't fail the step, and `drift-found` is `true`. Exit code 5 (an accepted change failed verification, so it wasn't written) and 2 (a root couldn't be checked, such as one without access to its state) fail the step, after adding the report to the job summary, and the import doesn't run. To fail the job on drift, as a check would, add a step after the action:
 
@@ -372,9 +372,9 @@ jobs:
         id: arkwarden-import
         with:
           version: v0.1.0
+          provider: aws
           import: "false"
           drift: accept
-          drift-decisions: infrastructure/drift.yaml
           drift-accept: |
             attribute=tags.*
           pull-request: "true"
