@@ -99,7 +99,7 @@ inputs:
     description: With commit, the branch to push to. Default the branch checked out; a detached checkout, such as a pull request's, needs one. The push never forces, so it fails when the branch has commits the checkout doesn't have.
     required: false
   refactor-workflow:
-    description: "Opt-in hand-off to ArkWarden Refactor: the file name of a workflow in this repository that Refactor runs from, such as arkwarden-refactor.yml. When the run opens or updates a pull request, the action dispatches it (workflow_dispatch, on the default branch) with the pull request's branch and number, for a tidy pull request stacked on it. Import stays deterministic and a failed dispatch is a warning, never a failure. Needs pull-request true, and actions: write permission for the token. Empty, nothing is dispatched."
+    description: "Opt-in hand-off to ArkWarden Refactor: a workflow file name in this repository, such as arkwarden-refactor.yml. When the run opens or updates a pull request, the action dispatches it with the pull request branch and number. A failed dispatch is a warning. Needs pull-request true and actions: write. Empty: off."
     default: ""
   refactor-stage:
     description: With refactor-workflow, the stage Refactor runs, passed as arkwarden_stage. Only tidy.
@@ -827,7 +827,7 @@ runs:
     # dispatch a workflow.
     - name: Hand off to ArkWarden Refactor
       id: refactor
-      if: ${{ inputs.refactor-workflow != '' && inputs.pull-request == 'true' && (steps.pull-request.outputs.pull-request-operation == 'created' || steps.pull-request.outputs.pull-request-operation == 'updated') }}
+      if: ${{ inputs.refactor-workflow != '' && inputs.pull-request == 'true' && steps.pull-request.outcome == 'success' && (steps.pull-request.outputs.pull-request-operation == 'created' || steps.pull-request.outputs.pull-request-operation == 'updated') }}
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.pull-request-token }}

@@ -84,7 +84,7 @@ When the run creates or updates the pull request, the Action dispatches the work
 - Nothing is dispatched when the run changed nothing, so it left no pull request to hand off. The `refactor-dispatched` output says whether it dispatched.
 - The token is `pull-request-token`, which needs `actions: write` to dispatch a workflow. The default `github.token` has it when the job's `permissions` do. The workflow must exist on the default branch and have a `workflow_dispatch` trigger with those three inputs.
 - A dispatch that fails, such as for a missing permission, is a warning: the import and its pull request are kept.
-- `refactor-workflow` must be a plain file name ending in `.yml` or `.yaml`, in the same repository, and needs `pull-request: "true"`; the Action refuses anything else before it installs anything. See the [Action's inputs](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#inputs).
+- `refactor-workflow` must be a plain file name ending in `.yml` or `.yaml`, in the same repository, and needs `pull-request: "true"` (not `discover: true`, whose pull request holds only the selection file); the Action refuses anything else before it installs anything. See the [Action's inputs](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#inputs).
 
 ## Governed adoption without HCP Terraform
 
