@@ -249,11 +249,16 @@ Anyone can then check, from the repository alone, which workflow, at which commi
 
 ```sh
 cd infrastructure/_reports/evidence
+# The commit the workflow ran at, as the manifest says; the signature has to name the same one.
+COMMIT=$(jq -r .commit manifest.json)
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/<owner>/<repository>/\.github/workflows/' \
+  --certificate-identity https://github.com/<owner>/<repository>/.github/workflows/arkwarden-import.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository <owner>/<repository> \
+  --certificate-github-workflow-sha "$COMMIT" \
   SHA256SUMS
-sha256sum --check SHA256SUMS
+# --strict: a line that isn't a checksum fails, and a file with no checksum lines checks nothing, so it fails too.
+sha256sum --check --strict SHA256SUMS
 ```
 
 The identity is the workflow file that imports, on the branch it runs from: change `arkwarden-import.yml` and `main` to yours. A signature from any other workflow, or from the same one on another branch, doesn't verify. Check that `COMMIT` is a commit you expect, such as the one a release or the pull request's merge names; it is only as good as that. Don't loosen the identity to `--certificate-identity-regexp` over every workflow of the repository: whoever can add a workflow on any branch could then sign evidence. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.

@@ -8,12 +8,24 @@ A release has one build for each cloud: `aws`, `azure` and `google`. Each has on
 
 ```sh
 VERSION=0.1.0
+ARCHIVE="arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz"
+SUMS="arkwarden-import_${VERSION}_SHA256SUMS"
+# The commit the release's tag names. The release workflow runs from main, so
+# its certificate names main, and this commit too: a checksum file that
+# another run of the workflow signed doesn't verify for this release.
+COMMIT=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/v${VERSION}")
 cosign verify-blob \
   --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --bundle "arkwarden-import_${VERSION}_SHA256SUMS.sigstore.json" "arkwarden-import_${VERSION}_SHA256SUMS"
-sha256sum --check --ignore-missing "arkwarden-import_${VERSION}_SHA256SUMS"
+  --certificate-github-workflow-sha "$COMMIT" \
+  --bundle "${SUMS}.sigstore.json" "$SUMS"
+# Only the archive's own line, so that a name that isn't in the file fails,
+# where --ignore-missing would check nothing and pass. On macOS, use
+# shasum -a 256 in place of sha256sum.
+grep -F " ${ARCHIVE}" "$SUMS" | sha256sum --check -
 ```
+
+`gh` is the [GitHub CLI](https://cli.github.com/). The last command must print `<archive>: OK`; with no output, or an error, the archive's name isn't in the checksum file, and the archive isn't verified. `install.sh` and the GitHub Action make the same checks.
 
 The archives' build provenance is attested on GitHub; with the [GitHub CLI](https://cli.github.com/), `gh attestation verify "arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz" --repo arkwarden-io/arkwarden-import` checks it. The images' build provenance is attested too, in the registry beside each image: `gh attestation verify "oci://ghcr.io/arkwarden-io/arkwarden-import:v${VERSION}-aws" --repo arkwarden-io/arkwarden-import` checks it.
 
