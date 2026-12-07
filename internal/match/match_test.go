@@ -482,3 +482,56 @@ func TestFindingsOrder(t *testing.T) {
 		t.Errorf("findings %+v", unmatched)
 	}
 }
+
+// Nesting is measured from HCL's own tokens, so closers inside strings,
+// heredocs and comments don't hide it, and recursion through unary
+// operators and conditional chains is bounded too; files that are large
+// or deep but well formed are read.
+func TestUnsafeToParse(t *testing.T) {
+	deep := maxNesting + 1
+	many := strings.Repeat
+	statements := many(`{ Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = ["arn:aws:s3:::b/*"] },`+"\n", 1500)
+	dynamic := "dynamic \"a\" {\n for_each = var.a\n content {\n"
+	for range 6 {
+		dynamic += "dynamic \"b\" {\n for_each = a.value.b\n content {\n x = (a.value.x ? [1, [2]] : {k = (1)})\n"
+	}
+	dynamic += many("}\n}\n", 7)
+	var ternaries strings.Builder
+	ternaries.WriteString("locals {\n")
+	for i := range 3 * maxNesting {
+		fmt.Fprintf(&ternaries, "  v%d = var.a ? var.b : var.c\n", i)
+	}
+	ternaries.WriteString("}\n")
+	tests := []struct {
+		name string
+		src  string
+		bad  bool
+	}{
+		{"open parens", many("(", deep), true},
+		{"balanced brackets", "x = " + many("[", deep) + many("]", deep), true},
+		{"closers in strings", "x = " + many(`( "#)" `, deep), true},
+		{"closers in templates", "x = " + many(`( "}])" `, deep), true},
+		{"closers in a line comment", "x = " + many("( # )\n", deep), true},
+		{"closers in a block comment", "x = " + many("( /* ) */ ", deep), true},
+		{"closers in a heredoc", "x = " + many("( <<EOT\n)))\nEOT\n", deep), true},
+		{"nested interpolations", `x = "` + many("${", deep) + `"`, true},
+		{"unary bang", "x = " + many("!", 200000) + "a\n", true},
+		{"unary minus", "x = " + many("- ", deep) + "a\n", true},
+		{"conditional chain", "x = " + many("a ? b : ", deep) + "c\n", true},
+		{"conditional chain over lines", "x = (\n" + many("a ?\n b :\n", deep) + "c)\n", true},
+		{"unterminated string", "x = \"abc\n", true},
+		{"policy as jsonencode", "resource \"aws_iam_policy\" \"p\" {\n policy = jsonencode({ Version = \"2012-10-17\", Statement = [\n" + statements + "]})\n}\n", false},
+		{"policy as heredoc", "resource \"aws_iam_policy\" \"p\" {\n policy = <<-EOT\n{\"Statement\": [{\"Resource\": [\"${aws_s3_bucket.b.arn}/*\"]}]}\n" + many("{\"a\": [{\"b\": [\"c\"]}]}\n", 3000) + "EOT\n}\n", false},
+		{"nested dynamic blocks", "resource \"aws_x\" \"y\" {\n" + dynamic + "}\n", false},
+		{"many conditionals", ternaries.String(), false},
+		{"double negation", "x = !!!!a\ny = - - -1\nz = a - -b\n", false},
+		{"deep but allowed", "x = " + many("(", maxNesting) + "1" + many(")", maxNesting) + "\n", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := unsafeToParse([]byte(tt.src)); (got != "") != tt.bad {
+				t.Errorf("unsafeToParse = %q, want bad %v", got, tt.bad)
+			}
+		})
+	}
+}

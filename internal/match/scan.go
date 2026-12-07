@@ -24,8 +24,8 @@ const (
 	maxFiles = 20000
 	// maxFileSize is the largest .tf file read; a larger one is skipped.
 	maxFileSize = 256 << 10
-	// maxNesting is the deepest nesting of brackets, braces and
-	// parentheses a file may have: the parser recurses with it, and a
+	// maxNesting is the deepest nesting a file may have, and the longest
+	// run of unary operators: the parser recurses with both, and a
 	// hostile file could overflow its stack, which nothing recovers from.
 	maxNesting = 512
 )
@@ -134,8 +134,8 @@ func scan(dir string) (map[string]*dirData, []string, error) {
 		if err != nil {
 			return nil //nolint:nilerr // a file that can't be read says nothing
 		}
-		if nestsTooDeep(src) {
-			skipped = append(skipped, fmt.Sprintf("%s: nested deeper than %d levels, so not read", within, maxNesting))
+		if why := unsafeToParse(src); why != "" {
+			skipped = append(skipped, fmt.Sprintf("%s: %s, so not read", within, why))
 			return nil
 		}
 		blocks, diags := parse(name, src)
@@ -159,25 +159,70 @@ func scan(dir string) (map[string]*dirData, []string, error) {
 	return dirs, skipped, nil
 }
 
-// nestsTooDeep reports whether src nests brackets, braces or parentheses
-// deeper than maxNesting. It counts every one, in strings and comments
-// too, which can only make it say yes where a parse would have passed:
-// a cheap guard that errs towards not reading.
-func nestsTooDeep(src []byte) bool {
-	depth := 0
-	for _, c := range src {
-		switch c {
-		case '(', '[', '{':
-			if depth++; depth > maxNesting {
-				return true
+// unsafeToParse reports why src must not be handed to the parser, or "":
+// the parser recurses with nesting, a hostile file could overflow its
+// stack, and nothing recovers from that. The depth comes from HCL's own
+// lexer, which is linear and doesn't recurse, so a bracket inside a
+// string, heredoc or comment is not counted as it would be in the bytes.
+// Depth grows with every opener, template interpolation and template
+// directive, and with every "?", which nests the rest of a conditional
+// chain; a closer returns to the depth its opener had, and a new line
+// in a brace or at the top level starts a new expression. A run of unary
+// operators recurses too, so it is bounded as well. A file the lexer
+// rejects is not parsed either.
+func unsafeToParse(src []byte) string {
+	tokens, diags := hclsyntax.LexConfig(src, "", hcl.InitialPos)
+	if diags.HasErrors() {
+		return "has syntax errors"
+	}
+	tooDeep := fmt.Sprintf("nested deeper than %d levels", maxNesting)
+	// frame is one open bracket: the depth to return to when it closes,
+	// the depth its content starts at, and whether a new line in it ends
+	// an expression.
+	type frame struct {
+		outer, base int
+		lines       bool
+	}
+	var (
+		stack []frame
+		cur   = frame{lines: true}
+		depth int
+		unary int
+	)
+	open := func(lines bool) {
+		stack = append(stack, cur)
+		cur = frame{outer: depth, base: depth + 1, lines: lines}
+		depth++
+	}
+	for _, tok := range tokens {
+		switch tok.Type {
+		case hclsyntax.TokenBang, hclsyntax.TokenMinus:
+			if unary++; unary > maxNesting {
+				return tooDeep
 			}
-		case ')', ']', '}':
-			if depth > 0 {
-				depth--
+			continue
+		case hclsyntax.TokenOParen, hclsyntax.TokenOBrack, hclsyntax.TokenTemplateInterp, hclsyntax.TokenTemplateControl:
+			open(false)
+		case hclsyntax.TokenOBrace:
+			open(true)
+		case hclsyntax.TokenCParen, hclsyntax.TokenCBrack, hclsyntax.TokenCBrace, hclsyntax.TokenTemplateSeqEnd:
+			if len(stack) > 0 {
+				depth = cur.outer
+				cur, stack = stack[len(stack)-1], stack[:len(stack)-1]
+			}
+		case hclsyntax.TokenQuestion:
+			depth++
+		case hclsyntax.TokenNewline:
+			if cur.lines {
+				depth = cur.base
 			}
 		}
+		unary = 0
+		if depth > maxNesting {
+			return tooDeep
+		}
 	}
-	return false
+	return ""
 }
 
 // parse parses one file's text, and returns its blocks.
