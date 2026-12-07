@@ -49,21 +49,29 @@ adopt() {
     terraform import -input=false "${vars[@]}" "$addr" "$id"
   fi
 }
+# The Azure CLI prints IDs with "resourcegroups" in lower case, which the
+# provider's import refuses: what follows prints the IDs it builds, in the
+# provider's case, and compares Azure's scopes without case.
+#
 # exists prints id when Azure has the resource.
-exists() { az resource show --ids "$1" --query id -o tsv 2>/dev/null || true; }
+exists() { if az resource show --ids "$1" -o none 2>/dev/null; then echo "$1"; fi; }
 group() { [ "$(az group exists --subscription "$sub" -n "${1##*/}")" = true ] && echo "$1" || true; }
 principal() { az identity show --ids "$1" --query principalId -o tsv 2>/dev/null || true; }
 # assignment prints the ID of principal's assignment of role at scope.
 assignment() {
   [ -n "$1" ] || return 0
-  az role assignment list --subscription "$sub" --assignee "$1" --scope "$2" --role "$3" \
-    --query "[?scope=='$2'].id | [0]" -o tsv 2>/dev/null || true
+  local name
+  name=$(az role assignment list --subscription "$sub" --assignee "$1" --scope "$2" --role "$3" \
+    --query '[].[scope, name]' -o tsv 2>/dev/null |
+    awk -F '\t' -v scope="$2" 'tolower($1) == tolower(scope) { print $2; exit }' || true)
+  if [ -n "$name" ]; then echo "$2/providers/Microsoft.Authorization/roleAssignments/$name"; fi
 }
 
 fixture_principal=$(principal "$fixture")
 readonly_principal=$(principal "$readonly_id")
-lock_role_id=$(az role definition list --subscription "$sub" --custom-role-only true \
-  --name "$lock_role" --scope "$estate" --query '[0].id' -o tsv 2>/dev/null || true)
+lock_role_name=$(az role definition list --subscription "$sub" --custom-role-only true \
+  --name "$lock_role" --scope "$estate" --query '[0].name' -o tsv 2>/dev/null || true)
+lock_role_id=${lock_role_name:+$s/providers/Microsoft.Authorization/roleDefinitions/$lock_role_name}
 
 adopt azurerm_resource_group.identities "$(group "$identities")"
 adopt azurerm_resource_group.estate "$(group "$estate")"
