@@ -243,14 +243,55 @@ func (a *appScope) reason() string {
 	return report.OutsideAppPrefix + "not " + named + " or what they need (--app)"
 }
 
-// addDiscoveredIn is addDiscovered, with the resources outside app, nil
-// for none, left out, unless the default selection leaves them out for a
-// reason of its own, which says more. Which resources are outside is
-// worked out from the listing alone, whatever the default selection
-// leaves out: what an application's resource refers to is its own too.
+// appListing is what discover lists for --app, across every call of the run
+// (see Run.scopeToApp): an application's resources are in more than one
+// call's scope, such as an AWS role, which is global, and the instance in
+// a region that refers to it, so which are outside the application is
+// worked out once, over all of them, after the last call listed.
+type appListing struct {
+	scope *appScope
+	// nodes are the listed resources, and at the index in discoverState.listed
+	// of each.
+	nodes []selection.AppNode
+	at    []int
+	// unread are the types of resources listed by their identity, whose
+	// tags aren't read (see harvest.ListedByIdentity).
+	unread map[string]bool
+}
+
+// add adds what a call listed to l, where its resources start at offset
+// in discoverState.listed.
+func (l *appListing) add(child *appListing, offset int) {
+	if child.scope == nil {
+		return
+	}
+	l.join(child.scope)
+	l.nodes = append(l.nodes, child.nodes...)
+	for _, i := range child.at {
+		l.at = append(l.at, i+offset)
+	}
+	if l.unread == nil {
+		l.unread = map[string]bool{}
+	}
+	maps.Copy(l.unread, child.unread)
+}
+
+// join keeps app as the application of l, with the case folding of both.
+func (l *appListing) join(app *appScope) {
+	if l.scope == nil {
+		l.scope = &appScope{seeds: app.seeds, dependents: app.dependents}
+	}
+	for _, p := range app.foldCase {
+		if !slices.Contains(l.scope.foldCase, p) {
+			l.scope.foldCase = append(l.scope.foldCase, p)
+		}
+	}
+}
+
+// addDiscoveredIn is addDiscovered, which keeps the listed resources for
+// scopeToApp where app, nil for none, scopes the selection file to an
+// application.
 func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope string, importID func(harvest.Resource) (string, bool), app *appScope) {
-	var nodes []selection.AppNode
-	var at []int // the index in r.listed of each node
 	for service, resources := range listed.resources {
 		for _, res := range resources {
 			id, importable := importID(res)
@@ -269,26 +310,72 @@ func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope
 				Reason:  reason,
 			})
 			if app != nil {
-				nodes = append(nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res)})
-				at = append(at, len(r.listed)-1)
+				r.app.join(app)
+				r.app.nodes = append(r.app.nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res)})
+				r.app.at = append(r.app.at, len(r.listed)-1)
+				if harvest.ListedByIdentity(res) {
+					if r.app.unread == nil {
+						r.app.unread = map[string]bool{}
+					}
+					r.app.unread[res.Address.Type] = true
+				}
 			}
 		}
 	}
+}
+
+// scopeToApp leaves out of the selection file what is outside the
+// application --app names, over what every call of the run listed, unless the
+// default selection leaves it out for a reason of its own, which says more.
+// Which resources are outside is worked out from the listing alone,
+// whatever the default selection leaves out: what an application's resource
+// refers to is its own too. It is called once the run listed everything,
+// and again does no harm.
+func (r *Run) scopeToApp() {
+	app := r.app.scope
 	if app == nil {
 		return
 	}
-	in, found := selection.AppScope(nodes, app.seeds, app.foldCase, app.dependents)
+	in, found := selection.AppScope(r.app.nodes, app.seeds, app.foldCase, app.dependents)
 	for i, ok := range found {
 		if ok {
 			r.appFound[app.seeds[i].Raw] = true
 		}
 	}
 	reason := app.reason()
-	for i, j := range at {
+	for i, j := range r.app.at {
 		if !in[i] && r.listed[j].Reason == "" {
 			r.listed[j].Include, r.listed[j].Reason = false, reason
 		}
 	}
+	if warning := r.unreadTagsWarning(); warning != "" {
+		logging.Warnf("%s", warning)
+	}
+}
+
+// unreadTagsWarning is the warning that the tag seeds of --app can't match the
+// resources listed by their identity, which have no tags to read: what
+// refers to such a resource is still the application's, but the resource
+// itself is only if an ID seed or what it refers to brings it in.
+func (r *Run) unreadTagsWarning() string {
+	var types []string
+	for typ := range r.app.unread {
+		types = append(types, typ)
+	}
+	if len(types) == 0 {
+		return ""
+	}
+	var tags []string
+	for _, s := range r.app.scope.seeds {
+		if strings.HasPrefix(s.Raw, selection.TagSeedPrefix) {
+			tags = append(tags, s.Raw)
+		}
+	}
+	if len(tags) == 0 {
+		return ""
+	}
+	slices.Sort(types)
+	return fmt.Sprintf("--app %s can't match the resources of these types, which Terraform's list resources return without tags: %s; name them by ID or ARN, or through what refers to them", strings.Join(tags, ", "), strings.Join(types, ", "))
 }
 
 // unknownSeeds fails a discover whose --app seeds named no listed

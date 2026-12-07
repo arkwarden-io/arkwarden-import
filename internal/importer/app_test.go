@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
@@ -24,6 +25,7 @@ func discoverApp(t *testing.T, listed listing, defaults map[string]string, optio
 	run := NewRun()
 	run.options = options
 	run.addDiscoveredIn(listed, sourcesOf(t, listed, defaults), "aws/1/eu-west-2", importIDForSelection, appScopeOf(options, nil))
+	run.scopeToApp()
 	byID := map[string]selection.Resource{}
 	for _, l := range run.listed {
 		byID[l.ID] = l
@@ -316,5 +318,99 @@ func TestDiscoverAppAgain(t *testing.T) {
 	last := write(Options{})
 	if got := len(scope(last)); got != 7 {
 		t.Errorf("without --app: %v included, want all 7", scope(last))
+	}
+}
+
+// The application's resources are listed in more than one call's scope, such
+// as an instance in a region and the global resource (an AWS IAM role, a GCP
+// network) it refers to (see
+// Run.scopeToApp): discover scopes over all of them, whether the calls ran in
+// one run or in child runs merged into it.
+func TestDiscoverAppAcrossScopes(t *testing.T) {
+	regional := listing{resources: map[string][]harvest.Resource{
+		"ec2": {harvest.Record("i-1", "web", "aws_instance", "aws", map[string]string{"vpc_id": "vpc-shop"})},
+	}}
+	global := listing{resources: map[string][]harvest.Resource{
+		"vpc": {
+			harvest.RecordBare("vpc-shop", "shop", "aws_vpc", "aws"),
+			harvest.RecordBare("vpc-idle", "idle", "aws_vpc", "aws"),
+		},
+	}}
+	options := Options{Mode: ModeDiscover, App: []string{"i-1"}}
+	call := func(run *Run, l listing, scope string) {
+		run.addDiscoveredIn(l, sourcesOf(t, l, nil), scope, importIDForSelection, appScopeOf(options, nil))
+	}
+	for _, tc := range []struct {
+		name string
+		list func() *Run
+	}{
+		{"one run", func() *Run {
+			run := NewRun()
+			run.options = options
+			call(run, regional, "aws/1/eu-west-2")
+			call(run, global, "aws/1/global")
+			return run
+		}},
+		{"child runs", func() *Run {
+			run := NewRun()
+			run.options = options
+			// An earlier call's resources shift the later ones' indexes.
+			for _, c := range []struct {
+				l     listing
+				scope string
+			}{{listing{resources: map[string][]harvest.Resource{"vpc": {harvest.RecordBare("vpc-other", "other", "aws_vpc", "aws")}}}, "aws/2/global"}, {regional, "aws/1/eu-west-2"}, {global, "aws/1/global"}} {
+				child := NewRun()
+				child.options, child.used = options, true
+				call(child, c.l, c.scope)
+				run.merge(child)
+			}
+			return run
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := tc.list()
+			run.scopeToApp()
+			if err := run.unknownSeeds(); err != nil {
+				t.Fatal(err)
+			}
+			for _, l := range run.listed {
+				in := l.ID == "i-1" || l.ID == "vpc-shop" && l.Scope == "aws/1/global"
+				if l.Include != in {
+					t.Errorf("%s in %s: include %v, want %v (reason %q)", l.ID, l.Scope, l.Include, in, l.Reason)
+				}
+				if !in && !strings.HasPrefix(l.Reason, report.OutsideAppPrefix) {
+					t.Errorf("%s in %s: reason %q", l.ID, l.Scope, l.Reason)
+				}
+			}
+		})
+	}
+}
+
+// A tag seed can't match what is listed by its identity, which has no tags:
+// discover warns, naming the types, only for a tag seed and only where
+// such resources are listed.
+func TestUnreadTagsWarning(t *testing.T) {
+	identified := harvest.RecordIdentity(map[string]string{"id": "b-1"}, "b", "aws_s3_bucket", "aws")
+	listed := listing{resources: map[string][]harvest.Resource{
+		"query": {identified},
+		"ec2":   {harvest.RecordBare("i-1", "web", "aws_instance", "aws")},
+	}}
+	for _, tc := range []struct {
+		app  []string
+		want string
+	}{
+		{[]string{"tag:app=shop"}, "tag:app=shop can't match the resources of these types, which Terraform's list resources return without tags: aws_s3_bucket"},
+		{[]string{"i-1", "tag:app"}, "tag:app can't match"},
+		{[]string{"i-1"}, ""},
+	} {
+		run, _ := discoverApp(t, listed, nil, Options{App: tc.app})
+		got := run.unreadTagsWarning()
+		if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+			t.Errorf("--app %v: warning %q, want %q", tc.app, got, tc.want)
+		}
+	}
+	run, _ := discoverApp(t, taggedListing(), nil, Options{App: []string{"tag:app=shop"}})
+	if got := run.unreadTagsWarning(); got != "" {
+		t.Errorf("without such resources: %q", got)
 	}
 }

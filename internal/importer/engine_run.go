@@ -91,6 +91,8 @@ type discoverState struct {
 	// listed in full (see covers).
 	covered  map[string]bool
 	filtered bool
+	// app is what was listed for --app, across the calls (see Run.scopeToApp).
+	app appListing
 	// appFound are the seeds of --app that named a listed resource, by the
 	// seed as given (see Run.checkApp).
 	appFound map[string]bool
@@ -105,6 +107,7 @@ type discoverState struct {
 
 // add adds what a child run listed (see Run.merge) to d.
 func (d *discoverState) add(child *discoverState) {
+	d.app.add(&child.app, len(d.listed))
 	d.listed = append(d.listed, child.listed...)
 	maps.Copy(d.covered, child.covered)
 	maps.Copy(d.appFound, child.appFound)
@@ -312,6 +315,9 @@ func (r *Run) recordFailure(options Options, err error) {
 func (r *Run) finish(err error) error {
 	defer r.unlockOut()
 	defer r.shared.removeIsolation()
+	if r.options.discovers() {
+		r.scopeToApp()
+	}
 	if err == nil && r.options.discovers() {
 		// Before anything is written: a selection file that leaves out
 		// everything is no scope the user asked for.

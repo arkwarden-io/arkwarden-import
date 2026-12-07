@@ -720,3 +720,38 @@ func TestMayIncludeFollowsMerge(t *testing.T) {
 		t.Error("mayInclude doesn't follow the entries Merge kept")
 	}
 }
+
+// A rule doesn't include a resource the application discover --app names
+// leaves out, new or listed already, as it doesn't include one another state
+// manages: the entry does, and the exclude rule excludes it all the same.
+func TestMergeRulesKeepOutsideAppOut(t *testing.T) {
+	t.Parallel()
+	outside := report.OutsideAppPrefix + "not i-1 or what they need (--app)"
+	prod := map[string]string{"Environment": "prod"}
+	listed := []Resource{
+		{Type: "aws_s3_bucket", ID: "new-bucket", Tags: prod, Reason: outside},
+		{Type: "aws_s3_bucket", ID: "listed-bucket", Tags: prod, Reason: outside},
+		{Type: "aws_s3_bucket", ID: "inside", Tags: prod, Include: true},
+	}
+	newFile := func(app bool) *File {
+		return &File{
+			Version:   Version,
+			Rules:     []Rule{{Include: &Match{Tags: map[string]Patterns{"Environment": {"prod"}}}}},
+			Refresh:   Refresh{App: app},
+			Resources: []Resource{{Type: "aws_s3_bucket", ID: "listed-bucket", Reason: outside}},
+		}
+	}
+	for _, app := range []bool{true, false} {
+		f := newFile(app)
+		f.Merge(listed, nil)
+		for _, r := range f.Resources {
+			want := r.ID == "inside"
+			if r.Include != want {
+				t.Errorf("app refresh %v: %s: %+v, want include %v", app, r.ID, r, want)
+			}
+			if !want && r.Reason != outside {
+				t.Errorf("app refresh %v: %s: reason %q, want the application's", app, r.ID, r.Reason)
+			}
+		}
+	}
+}

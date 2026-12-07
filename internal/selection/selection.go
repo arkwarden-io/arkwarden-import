@@ -291,10 +291,14 @@ func (f *File) byRule(resourceType, id, name string, tags map[string]string, tag
 // or includes if reason is "", and whether a rule decides it. A rule
 // doesn't include what another Terraform state or tool manages (see
 // owned): that stays excluded with reason, unless IncludeOwned is set.
-// Only its entry includes it then. tagsUnread is byRule's.
+// Only its entry includes it then. Nor does a rule include what the
+// application discover --app names leaves out (see outsideApp), whether the
+// resource is new or listed: the application's scope is the run's own, which
+// the file's rules don't override, and a person includes such a resource by
+// its entry. tagsUnread is byRule's.
 func (f *File) byRuleFor(resourceType, id, name string, tags map[string]string, tagsUnread bool, reason string) (Decision, bool) {
 	d, ok := f.byRule(resourceType, id, name, tags, tagsUnread)
-	if ok && d.Include && !f.IncludeOwned && owned(reason) {
+	if ok && d.Include && (!f.IncludeOwned && owned(reason) || outsideApp(reason)) {
 		return Decision{Reason: reason}, true
 	}
 	return d, ok
