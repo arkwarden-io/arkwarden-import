@@ -205,6 +205,52 @@ func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []left
 // selection file discover writes, in scope (see discoveryScope), included
 // unless the defaults exclude them.
 func (r *Run) addDiscovered(listed listing, defaults *selection.Sources, scope string, importID func(harvest.Resource) (string, bool)) {
+	r.addDiscoveredIn(listed, defaults, scope, importID, nil)
+}
+
+// appScope is the application discover --app scopes the selection file to:
+// its seeds, whether it takes what refers to them too, and the ID prefixes
+// whose case doesn't count.
+type appScope struct {
+	seeds      []selection.Seed
+	dependents bool
+	foldCase   []string
+}
+
+// appScopeOf returns the application options names, nil for none. The
+// seeds were checked before anything was listed (see checkApp).
+func appScopeOf(options Options, foldCase []string) *appScope {
+	seeds, _ := selection.ParseSeeds(options.App)
+	if len(seeds) == 0 {
+		return nil
+	}
+	return &appScope{seeds: seeds, dependents: options.AppDependents, foldCase: foldCase}
+}
+
+// reason is why discover leaves out a resource outside the application.
+func (a *appScope) reason() string {
+	var seeds []string
+	for _, s := range a.seeds {
+		seeds = append(seeds, s.Raw)
+	}
+	named := strings.Join(seeds, ", ")
+	if len(seeds) > 3 {
+		named = fmt.Sprintf("%s and %d more", strings.Join(seeds[:3], ", "), len(seeds)-3)
+	}
+	if a.dependents {
+		return report.OutsideAppPrefix + "not " + named + ", what they need or what refers to them (--app, --app-dependents)"
+	}
+	return report.OutsideAppPrefix + "not " + named + " or what they need (--app)"
+}
+
+// addDiscoveredIn is addDiscovered, with the resources outside app, nil
+// for none, left out, unless the default selection leaves them out for a
+// reason of its own, which says more. Which resources are outside is
+// worked out from the listing alone, whatever the default selection
+// leaves out: what an application's resource refers to is its own too.
+func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope string, importID func(harvest.Resource) (string, bool), app *appScope) {
+	var nodes []selection.AppNode
+	var at []int // the index in r.listed of each node
 	for service, resources := range listed.resources {
 		for _, res := range resources {
 			id, importable := importID(res)
@@ -222,8 +268,48 @@ func (r *Run) addDiscovered(listed listing, defaults *selection.Sources, scope s
 				Include: reason == "",
 				Reason:  reason,
 			})
+			if app != nil {
+				nodes = append(nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res)})
+				at = append(at, len(r.listed)-1)
+			}
 		}
 	}
+	if app == nil {
+		return
+	}
+	in, found := selection.AppScope(nodes, app.seeds, app.foldCase, app.dependents)
+	for i, ok := range found {
+		if ok {
+			r.appFound[app.seeds[i].Raw] = true
+		}
+	}
+	reason := app.reason()
+	for i, j := range at {
+		if !in[i] && r.listed[j].Reason == "" {
+			r.listed[j].Include, r.listed[j].Reason = false, reason
+		}
+	}
+}
+
+// unknownSeeds fails a discover whose --app seeds named no listed
+// resource, which would write a selection file that includes nothing of
+// them.
+func (r *Run) unknownSeeds() error {
+	seeds, _ := selection.ParseSeeds(r.options.App)
+	var unknown []string
+	for _, s := range seeds {
+		if !r.appFound[s.Raw] {
+			unknown = append(unknown, s.Raw)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	why := "check the ID or ARN, the tag, and that --services, --regions and the other scope flags list it"
+	if len(r.failures) > 0 {
+		why = "some services failed to list, which may be why; " + why
+	}
+	return fmt.Errorf("--app: no listed resource is %s (%s); no selection file was written", strings.Join(unknown, ", "), why)
 }
 
 // selectionPath is the selection file discover writes.
@@ -290,7 +376,7 @@ func (r *Run) writeSelection(partial bool) error {
 		// those discover made up to date, where it worked them out again in
 		// full: not after a listing that failed in part, such as on tags.
 		if !partial {
-			f.Refresh = selection.Refresh{State: len(r.options.ManagedState) > 0, Tags: !r.options.IncludeOwned, Defaults: true}
+			f.Refresh = selection.Refresh{State: len(r.options.ManagedState) > 0, Tags: !r.options.IncludeOwned, Defaults: true, App: true}
 		}
 		added, dropped := f.Merge(r.listed, r.covers(partial))
 		switch {
@@ -309,6 +395,9 @@ func (r *Run) writeSelection(partial bool) error {
 	c := d.DiscoveryCount
 	logging.Infof("listed %d resources into %s: %d not managed, %d excluded by default (%d in a Terraform state, %d by Terraform tags, %d by CloudFormation, %d by other tools, %d by the cloud or other defaults); review it, then import with --selection %s",
 		c.Listed, path, c.Included, c.Excluded, c.TerraformState, c.TerraformTag, c.CloudFormation, c.OtherTool, c.Cloud, path)
+	if len(r.options.App) > 0 {
+		logging.Infof("--app: %d of the %d resources listed are in the application and not excluded by default; the others say in their reasons what they are outside of", c.Included, c.Listed)
+	}
 	if r.options.Format != FormatJSON {
 		// JSON has them, by type, scope and owner too.
 		for _, line := range tagLines(d) {

@@ -5,7 +5,9 @@ package importer
 
 import (
 	"errors"
+	"fmt"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -80,6 +82,9 @@ func (o Options) discovers() bool { return o.Mode == ModeDiscover }
 // import without any could bring a whole account under Terraform by
 // accident. Discover takes none of them: --selection is the file it writes.
 func checkModes(options Options) error {
+	if err := checkApp(options); err != nil {
+		return err
+	}
 	switch {
 	case options.discovers():
 		return nil
@@ -87,6 +92,26 @@ func checkModes(options Options) error {
 		return errors.New("use either --selection or --all")
 	case options.Selection == "" && options.Mode != ModeAll && !options.stackScoped():
 		return selection.ErrNoSelection
+	}
+	return nil
+}
+
+// checkApp refuses --app and --app-dependents where they don't apply, and
+// seeds that don't parse: they scope what discover writes to an application,
+// which an import has no use for, as its selection file says which resources
+// to import.
+func checkApp(options Options) error {
+	switch {
+	case !options.discovers() && (len(options.App) > 0 || options.AppDependents):
+		return errors.New("--app and --app-dependents are for discover: they scope the selection file it writes; import what it includes with --selection")
+	case options.AppDependents && len(options.App) == 0:
+		return errors.New("--app-dependents needs --app")
+	}
+	if _, err := selection.ParseSeeds(options.App); err != nil {
+		return fmt.Errorf("--app: %w", err)
+	}
+	if len(options.App) > 0 && len(options.filterArgs()) > 0 {
+		logging.Warnf("--app with --id, --tag or --where: the filters leave out of the listing what the application may need, which the application can't include then")
 	}
 	return nil
 }

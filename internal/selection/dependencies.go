@@ -126,15 +126,7 @@ func (ref Ref) fits(typ string) bool {
 // asks the cloud: the nodes are what the run listed. Each node is added
 // once, so that a cycle ends.
 func Dependencies(chosen, left []Node, foldCase []string, limit int) (found []int, more bool) {
-	index := map[string][]int{}
-	for i, n := range left {
-		for _, id := range n.IDs {
-			if id != "" {
-				k := foldKey(id, foldCase)
-				index[k] = append(index[k], i)
-			}
-		}
-	}
+	index := newRefIndex(left, foldCase)
 	type queued struct {
 		node Node
 		at   int // its index in left, -1 for a chosen node
@@ -147,36 +139,68 @@ func Dependencies(chosen, left []Node, foldCase []string, limit int) (found []in
 	for len(queue) > 0 {
 		q := queue[0]
 		queue = queue[1:]
-		type key struct {
-			k   string
-			ref *Ref // what it came from, nil for an Inside ID
-		}
-		var keys []key
-		for _, ref := range q.node.Refs {
-			for _, k := range keysOf(ref.Value, foldCase, false) {
-				keys = append(keys, key{k, &ref})
+		for _, j := range index.referred(q.node, q.at) {
+			if added[j] {
+				continue
 			}
-		}
-		for _, id := range q.node.Inside {
-			for _, k := range keysOf(id, foldCase, true) {
-				keys = append(keys, key{k, nil})
+			if len(found) >= limit {
+				return found, true
 			}
-		}
-		for _, k := range keys {
-			for _, j := range index[k.k] {
-				if j == q.at || added[j] || (k.ref != nil && !k.ref.fits(left[j].Type)) {
-					continue
-				}
-				if len(found) >= limit {
-					return found, true
-				}
-				added[j] = true
-				found = append(found, j)
-				queue = append(queue, queued{left[j], j})
-			}
+			added[j] = true
+			found = append(found, j)
+			queue = append(queue, queued{left[j], j})
 		}
 	}
 	return found, false
+}
+
+// refIndex finds the nodes of a list that another node refers to, by the
+// IDs that name them.
+type refIndex struct {
+	nodes    []Node
+	byID     map[string][]int
+	foldCase []string
+}
+
+// newRefIndex indexes nodes by their IDs.
+func newRefIndex(nodes []Node, foldCase []string) *refIndex {
+	x := &refIndex{nodes: nodes, byID: map[string][]int{}, foldCase: foldCase}
+	for i, n := range nodes {
+		for _, id := range n.IDs {
+			if id != "" {
+				k := foldKey(id, foldCase)
+				x.byID[k] = append(x.byID[k], i)
+			}
+		}
+	}
+	return x
+}
+
+// referred returns the indexes of the nodes that n, which is the node at
+// index at (-1 if it isn't one of them), refers to directly (see
+// Dependencies), in the order it finds them, a node more than once if
+// several of n's values name it.
+func (x *refIndex) referred(n Node, at int) []int {
+	var found []int
+	for _, ref := range n.Refs {
+		for _, k := range keysOf(ref.Value, x.foldCase, false) {
+			for _, j := range x.byID[k] {
+				if j != at && ref.fits(x.nodes[j].Type) {
+					found = append(found, j)
+				}
+			}
+		}
+	}
+	for _, id := range n.Inside {
+		for _, k := range keysOf(id, x.foldCase, true) {
+			for _, j := range x.byID[k] {
+				if j != at {
+					found = append(found, j)
+				}
+			}
+		}
+	}
+	return found
 }
 
 // keysOf returns the keys, as foldKey makes them, of the paths the value v is
