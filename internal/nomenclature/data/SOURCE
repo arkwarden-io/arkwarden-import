@@ -1,10 +1,10 @@
 # The release of @arkwarden/nomenclature the rules.json files here were copied from,
 # unchanged, by scripts/sync-nomenclature.sh, and the sha256 of each.
 package=@arkwarden/nomenclature
-version=0.1.4
-source=https://registry.npmjs.org/@arkwarden/nomenclature/-/nomenclature-0.1.4.tgz
-tarball=151c5d1ed9af0e98594c5336bf6b28fa8929be1b70e4b2306517bad4556edbe6
-integrity=sha512-H0PKlpFEHAgk+CFlYw5FKLTms0iTFtqqSkWgwHsJHOVpzJ3YBa8mZkuvxZyheu6e708PhzEl4WF4slLuTQe9Gg==
-azure=c54eac1554e9748df09b1022e81977e7e5a4b9dada45e12368fc6b44d9695561
+version=0.1.5
+source=https://registry.npmjs.org/@arkwarden/nomenclature/-/nomenclature-0.1.5.tgz
+tarball=e44df1c5875f910acb00a7d8f92eebb91c271bf28f99051ddddd01f3c308fcb7
+integrity=sha512-BAcdMGhnTfC6MMuxuuYSgARsG6vEk99MPabHHNnXNZqKkFgwP5+h2l1OOm2exCofNbQMOMuM2p9PwWgobkAXgQ==
+azure=855811af87e8e1c08229d6647cad2aa60ebd0149aaaf2272aaf8f6f98da13bbe
 google=7dcf1d4f7c6ddaef5ec53117d7c5fdc6a21a95a2baec9ceef8352e26ceb085e4
-aws=6dc44351b15eeb2918a4dd1bebbd709e6ac26ceb1a4decb288d99c755f86f3bf
+aws=076ad411b8cfd09dd54be8eeeb4954e11cec083858f81d80615da3d26dc0c8ed

@@ -1485,10 +1485,11 @@
                 "max_length": 32,
                 "length_text": "2-32",
                 "pattern": "^(?:[a-z]|[a-z][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "nLowercase letters, numbers, and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with a letter and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
-            }
+            },
+            "curation": "Microsoft's table row for containerApps has a stray n in front of the characters (`|nLowercase letters`, a typed line break); the words are otherwise Microsoft's."
         },
         "azurerm_container_app_custom_domain": {
             "vendor_type": "Microsoft.App/containerApps/customDomainName",
