@@ -1,24 +1,350 @@
 {
   "schema_version": 1,
-  "tool": {"name": "arkwarden-import", "version": "0.0.0-test"},
-  "engine": {"name": "terraform", "version": "1.0.0"},
-  "provider": {"source": "hashicorp/example", "constraint": "~> 1.0", "version": "1.2.3"},
+  "tool": {
+    "name": "arkwarden-import",
+    "version": "0.0.0-test"
+  },
+  "engine": {
+    "name": "terraform",
+    "version": "1.0.0"
+  },
+  "provider": {
+    "source": "hashicorp/example",
+    "constraint": "~> 1.0",
+    "version": "1.2.3"
+  },
   "types": [],
   "directories": [
-    {"path": "clean", "imported": [{"address": "example.a", "id": "a"}, {"address": "example.b", "id": "b"}, {"address": "example.c", "id": "c"}],
-     "checks": [{"name": "G1 format", "passed": true}, {"name": "G3 plan", "passed": true}]},
-    {"path": "changes", "imported": [{"address": "example.d", "id": "d"}, {"address": "example.e", "id": "e"}],
-     "checks": [{"name": "G3 plan", "passed": false, "details": ["example.d would change"]}]},
-    {"path": "skipped", "imported": [{"address": "example.f", "id": "f"}],
-     "checks": [{"name": "G3 plan", "passed": true, "skipped": true}]},
-    {"path": "failed", "imported": [], "error": "listing failed"},
-    {"path": "envs/dev", "imported": [{"address": "example.g", "id": "g"}], "merged_into": "shared", "checks": [{"name": "G3 plan", "passed": false}]},
-    {"path": "envs/prod", "imported": [{"address": "example.h", "id": "h"}], "merged_into": "shared", "checks": [{"name": "G3 plan", "passed": false}]}
+    {
+      "path": "clean",
+      "imported": [
+        {
+          "address": "example.a",
+          "id": "a"
+        },
+        {
+          "address": "example.b",
+          "id": "b"
+        },
+        {
+          "address": "example.c",
+          "id": "c"
+        }
+      ],
+      "checks": [
+        {
+          "name": "G1 format",
+          "passed": true
+        },
+        {
+          "name": "G3 plan",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "path": "changes",
+      "imported": [
+        {
+          "address": "example.d",
+          "id": "d"
+        },
+        {
+          "address": "example.e",
+          "id": "e"
+        }
+      ],
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false,
+          "details": [
+            "example.d would change"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "skipped",
+      "imported": [
+        {
+          "address": "example.f",
+          "id": "f"
+        }
+      ],
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "skipped": true
+        }
+      ]
+    },
+    {
+      "path": "failed",
+      "imported": [],
+      "error": "listing failed"
+    },
+    {
+      "path": "envs/dev",
+      "imported": [
+        {
+          "address": "example.g",
+          "id": "g"
+        }
+      ],
+      "merged_into": "shared",
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "path": "envs/prod",
+      "imported": [
+        {
+          "address": "example.h",
+          "id": "h"
+        }
+      ],
+      "merged_into": "shared",
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "path": "partial/prod",
+      "imported": [
+        {
+          "address": "example.partial_prod_0",
+          "id": "0"
+        },
+        {
+          "address": "example.partial_prod_1",
+          "id": "1"
+        }
+      ],
+      "merged_into": "partial",
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "path": "ownskip/prod",
+      "imported": [
+        {
+          "address": "example.ownskip_prod_0",
+          "id": "0"
+        }
+      ],
+      "merged_into": "ownskip",
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "path": "allunplanned/dev",
+      "imported": [
+        {
+          "address": "example.allunplanned_dev_0",
+          "id": "0"
+        }
+      ],
+      "merged_into": "allunplanned",
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": false
+        }
+      ]
+    }
   ],
   "merges": [
-    {"path": "shared", "environments": ["dev", "prod"], "roots": [], "merged": true,
-     "checks": [{"name": "G3 plan (dev)", "passed": true}, {"name": "G3 plan (prod)", "passed": true}]}
+    {
+      "path": "shared",
+      "environments": [
+        "dev",
+        "prod"
+      ],
+      "roots": [
+        {
+          "env": "dev",
+          "path": "envs/dev"
+        },
+        {
+          "env": "prod",
+          "path": "envs/prod"
+        }
+      ],
+      "merged": true,
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "details": [
+            "dev",
+            "environment dev"
+          ]
+        },
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "details": [
+            "prod",
+            "environment prod"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "partial",
+      "environments": [
+        "dev",
+        "prod"
+      ],
+      "roots": [
+        {
+          "env": "dev",
+          "path": "partial/dev"
+        },
+        {
+          "env": "prod",
+          "path": "partial/prod"
+        }
+      ],
+      "merged": true,
+      "unplanned": [
+        "dev"
+      ],
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "skipped": true,
+          "details": [
+            "dev",
+            "environment dev",
+            "not planned: the import didn't have it"
+          ],
+          "reason": "not_run"
+        },
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "details": [
+            "prod",
+            "environment prod"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "ownskip",
+      "environments": [
+        "dev",
+        "prod"
+      ],
+      "roots": [
+        {
+          "env": "dev",
+          "path": "ownskip/dev"
+        },
+        {
+          "env": "prod",
+          "path": "ownskip/prod"
+        }
+      ],
+      "merged": true,
+      "unplanned": [
+        "prod"
+      ],
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "details": [
+            "dev",
+            "environment dev"
+          ]
+        },
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "skipped": true,
+          "details": [
+            "prod",
+            "environment prod",
+            "not planned: the import didn't have it"
+          ],
+          "reason": "not_run"
+        }
+      ]
+    },
+    {
+      "path": "allunplanned",
+      "environments": [
+        "dev",
+        "prod"
+      ],
+      "roots": [
+        {
+          "env": "dev",
+          "path": "allunplanned/dev"
+        },
+        {
+          "env": "prod",
+          "path": "allunplanned/prod"
+        }
+      ],
+      "merged": true,
+      "unplanned": [
+        "dev",
+        "prod"
+      ],
+      "checks": [
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "skipped": true,
+          "details": [
+            "dev",
+            "environment dev",
+            "not planned: the import didn't have it"
+          ],
+          "reason": "not_run"
+        },
+        {
+          "name": "G3 plan",
+          "passed": true,
+          "skipped": true,
+          "details": [
+            "prod",
+            "environment prod",
+            "not planned: the import didn't have it"
+          ],
+          "reason": "not_run"
+        }
+      ]
+    }
   ],
-  "totals": {"discovered": 12, "imported": 8, "left_out": 1, "skipped": 0, "excluded": 2, "failed": 1},
+  "totals": {
+    "discovered": 12,
+    "imported": 12,
+    "left_out": 1,
+    "skipped": 0,
+    "excluded": 2,
+    "failed": 1
+  },
   "exit_code": 3
 }

@@ -9,9 +9,9 @@
         "terraform 1.0.0"
       ],
       "runs": 1,
-      "resources_imported": 8,
-      "resources_clean": 5,
-      "clean_plan_rate": 62.5,
+      "resources_imported": 12,
+      "resources_clean": 7,
+      "clean_plan_rate": 58.3,
       "date": "2026-01-02",
       "commit": "abc123"
     }

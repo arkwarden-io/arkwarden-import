@@ -21,21 +21,32 @@ set -euo pipefail
 
 # What a resource counts as, per root. A root is clean if its G3 plan check
 # ran, passed and wasn't skipped. A root merged into one its environments
-# share is judged by the merged root's G3 checks, one per environment; a
-# merge that has none, or whose root isn't in the report, is not clean.
+# share is judged by the merged root's G3 checks of its own environment (the
+# one whose root in the merge's roots has its path), or, if the report
+# doesn't say which that is, of every environment the import planned: the
+# G3 check an environment the import didn't have gets, skipped by design
+# and listed in the merge's unplanned, is not held against the others. A
+# merge with no such check, or whose root isn't in the report, is not clean.
 # Resources of a root that failed (no "imported") count as nothing: they
 # are in the left-out and failed numbers instead.
 # shellcheck disable=SC2016 # a jq program, not shell
 readonly record_filter='
   def g3: [(. // [])[] | select(.name | startswith("G3 plan"))];
-  def clean: g3 as $c | ($c | length) > 0 and all($c[]; .passed and ((.skipped // false) | not));
+  def clean: (g3 | length) > 0 and all(g3[]; .passed and ((.skipped // false) | not));
+  def envof: .details[0]?;
+  def mergeclean($d): . as $m
+    | ([$m.roots[]? | select(.path == $d.path) | .env][0]) as $own
+    | ($m.unplanned // []) as $unplanned
+    | [ $m.checks | g3[]
+        | select(if $own then envof == $own else (envof | IN($unplanned[])) | not end) ]
+    | clean;
   . as $r
   | [ $r.directories[]
       | select((.imported | length) > 0)
       | . as $d
       | { imported: (.imported | length),
           clean: (if $d.merged_into
-                  then any($r.merges[]?; .merged and .path == $d.merged_into and (.checks | clean))
+                  then any($r.merges[]?; .merged and .path == $d.merged_into and mergeclean($d))
                   else (.checks | clean) end) } ] as $roots
   | { provider: $r.provider, engine: $r.engine,
       imported: ([$roots[].imported] | add // 0),
