@@ -118,6 +118,14 @@ listings[].complete boolean
 listings[].complete_types array of string omitempty
 listings[].filters array of string omitempty
 listings[].scope string
+match object omitempty
+match.dir string
+match.matched array of object omitempty
+match.matched[].aspect string
+match.matched[].detail string
+match.unmatched array of object omitempty
+match.unmatched[].aspect string
+match.unmatched[].detail string
 merges array of object omitempty
 merges[].apart array of object omitempty
 merges[].apart[].env string

@@ -21,6 +21,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -331,6 +332,9 @@ type toolchain struct {
 	// provider, for the report.
 	newer  []report.ModuleVersion
 	unused []report.UnusedModule
+	// match is the repository --match reads, if any: what the roots are
+	// to match of it.
+	match *match.Match
 }
 
 // toolchain finds or installs the engine binary of the call c, resolves
@@ -341,7 +345,7 @@ type toolchain struct {
 // listing with them already (see Run.callRoot).
 func (r *Run) toolchain(ctx context.Context, provider harvest.Provider, c *callContext, selected map[string][]harvest.Resource) (*toolchain, error) {
 	options := c.options
-	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism}
+	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism, match: r.shared.match}
 	var err error
 	if t.untrusted, err = r.shared.isolationOf(options); err != nil {
 		return nil, err
@@ -395,7 +399,7 @@ func (r *Run) registryModules(ctx context.Context, provider harvest.Provider, mo
 	if !modulesFromRegistry(mode) {
 		return nil, nil, nil
 	}
-	return resolveAdapters(ctx, r.moduleReleases, applicableAdapters(r.curated().For(provider.Profile().Modules), byService), engineProvider(provider).Source, mode == ModulesLatestUntested)
+	return resolveAdapters(ctx, r.moduleReleases, applicableAdapters(r.curated().For(provider.Profile().Modules), byService), engineProvider(provider).Source, mode == ModulesLatestUntested, r.shared.match)
 }
 
 // moduleReleases returns the releases of the registry module at source,
@@ -416,6 +420,9 @@ func (r *Run) moduleReleases(ctx context.Context, source string) ([]versions.Mod
 func (r *Run) callRoot(ctx context.Context, c *callContext, registry, execPath string, p rootfile.Provider, constraints []moduleConstraint) (*rootFiles, error) {
 	c.root.once.Do(func() {
 		c.root.files, c.root.err = r.tools.root(ctx, registry, execPath, p, constraints)
+		if c.root.err == nil {
+			c.root.files.matched(r.shared.match)
+		}
 	})
 	return c.root.files, c.root.err
 }
@@ -432,6 +439,7 @@ func engineOptions(provider harvest.Provider, c *callContext, l *callListing, t 
 	opts := catalogueEngineOptions(c.cat, t.root.version)
 	opts.Config, opts.Scanners, opts.SplitFiles, opts.TidyLabels = t.root.files, gate.DefaultScanners(c.options.Policies), true, true
 	opts.Adapters, opts.ModulesDir, opts.ModuleImports = t.adapters, t.modulesDir, t.moduleImports
+	opts.RequiredStyle, opts.SoleLabel = t.root.required, t.match.SoleLabel()
 	opts.IncludeOwned, opts.CommandTimeout = c.options.IncludeOwned, c.options.EngineTimeout
 	profile := provider.Profile()
 	opts.Traits = engineTraits(profile.Traits)
@@ -554,7 +562,7 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 		importID:   c.importID,
 		nameOf:     resourceNames(profile.NameTag, listed, resources.byService),
 		fileOf: func(service string, res harvest.Resource) string {
-			return configFile(profile, service, res.Address.Type, c.cat)
+			return r.shared.match.FileOf(res.Address.Type, configFile(profile, service, res.Address.Type, c.cat), rootfile.IsReserved)
 		},
 	}
 	dirOf, p.split = splitDirs(options, layout, provider, c.scope, resources.byService, dirOf, envOf)

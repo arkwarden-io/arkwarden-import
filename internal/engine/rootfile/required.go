@@ -151,6 +151,39 @@ func setsWriteOnly(body *hclsyntax.Body) bool {
 // Terraform installed them, requires. It stays within that release's
 // major version.
 func RequireMinimumVersion(dir string) error {
+	return RequireMinimumVersionLike(dir, nil)
+}
+
+// VersionStyle is how an existing repository bounds the Terraform
+// releases its roots require (see match.Match.RequiredVersion): the
+// required_version RequireMinimumVersionLike writes is at least Lower,
+// where that is later than what the configuration needs, and below Upper,
+// where what it needs is lower than that.
+type VersionStyle struct {
+	Lower, Upper *version.Version
+}
+
+// Constraint returns the required_version for configuration that needs
+// Terraform need or later: ">= need, < the next major release", or, with a
+// style, the later of need and its lower bound, below its upper bound,
+// where that stays above it. A nil style is the first.
+func (s *VersionStyle) Constraint(need *version.Version) string {
+	lower := need
+	upper := fmt.Sprintf("%d.0", need.Segments()[0]+1)
+	if s != nil {
+		if s.Lower != nil && s.Lower.GreaterThan(lower) {
+			lower = s.Lower
+		}
+		if s.Upper != nil && lower.LessThan(s.Upper) {
+			upper = ShortVersion(s.Upper)
+		}
+	}
+	return fmt.Sprintf(">= %s, < %s", ShortVersion(lower), upper)
+}
+
+// RequireMinimumVersionLike is RequireMinimumVersion, with the bounds
+// written as style says (nil for none).
+func RequireMinimumVersionLike(dir string, style *VersionStyle) error {
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
 		return err
@@ -177,7 +210,7 @@ func RequireMinimumVersion(dir string) error {
 			}
 		}
 	}
-	return requireVersion(files, need, true)
+	return requireVersion(files, need, true, style)
 }
 
 // RaiseRequiredVersion raises the required_version of the root in dir to
@@ -190,15 +223,15 @@ func RaiseRequiredVersion(dir string) error {
 	if err != nil {
 		return err
 	}
-	return requireVersion(files, FeaturesNeed(files), false)
+	return requireVersion(files, FeaturesNeed(files), false, nil)
 }
 
 // requireVersion sets each required_version of files, in whichever of
 // them has it, such as versions.tf or a merged root's providers.tf, to
 // need, within its major version: where it requires less, or, if lower,
 // anything else.
-func requireVersion(files []*hclfile.File, need *version.Version, lower bool) error {
-	want := fmt.Sprintf(">= %s, < %d.0", ShortVersion(need), need.Segments()[0]+1)
+func requireVersion(files []*hclfile.File, need *version.Version, lower bool, style *VersionStyle) error {
+	want := style.Constraint(need)
 	for _, f := range files {
 		changed := false
 		for i, b := range f.Syntax.Blocks {

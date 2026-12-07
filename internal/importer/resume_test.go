@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	goversion "github.com/hashicorp/go-version"
+
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
@@ -645,7 +647,7 @@ func TestFingerprintCoversOptions(t *testing.T) {
 	fingerprinted := []string{
 		"Config", "Omit", "Defaults", "StateOnly", "KeepEmpty", "DefaultTags", "EffectiveTags",
 		"Inherited", "ModulesDir", "Adapters", "External", "DataSources", "Placeholders",
-		"Lifecycles", "PolicyDocuments", "FoldForEach", "ModuleImports", "IncludeOwned", "KeepOwned", "MayBeGone", "OtherRoots", "ARNs", "RefineKey", "Scope",
+		"Lifecycles", "PolicyDocuments", "FoldForEach", "ModuleImports", "IncludeOwned", "KeepOwned", "MayBeGone", "OtherRoots", "ARNs", "RefineKey", "Scope", "SoleLabel", "RequiredStyle",
 	}
 	excluded := map[string]string{
 		"SchemaMetadata":  "embedded in the build, which the fingerprint's version covers",
@@ -746,5 +748,30 @@ func TestFingerprintPolicies(t *testing.T) {
 	}
 	if with == without {
 		t.Error("policies left the fingerprint as it was")
+	}
+}
+
+// What --match gives a root changes its fingerprint, so --resume generates
+// it again; a root without it keeps the fingerprint it had before.
+func TestFingerprintMatch(t *testing.T) {
+	t.Parallel()
+	imports := []rootfile.Import{{Type: "aws_vpc", Name: "main", ID: "vpc-0abc1234"}}
+	plain, err := fingerprintContent("1.16.5", imports, engine.Options{}, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "SoleLabel") || strings.Contains(string(plain), "Required") {
+		t.Errorf("a root without --match has it in its fingerprint: %s", plain)
+	}
+	style := &rootfile.VersionStyle{Lower: goversion.Must(goversion.NewVersion("1.9")), Upper: goversion.Must(goversion.NewVersion("2.0"))}
+	for name, opts := range map[string]engine.Options{
+		"a label":      {SoleLabel: "this"},
+		"a Terraform":  {RequiredStyle: style},
+		"both of them": {SoleLabel: "this", RequiredStyle: style},
+	} {
+		got, err := fingerprintContent("1.16.5", imports, opts, "", "")
+		if err != nil || string(got) == string(plain) {
+			t.Errorf("%s: fingerprint %s, %v, want it to change", name, got, err)
+		}
 	}
 }

@@ -346,6 +346,8 @@ func TestCheckOptions(t *testing.T) {
 	badSelection := write("old.yaml", "version: 99\n")
 	missing := filepath.Join(dir, "missing")
 	write("catalogue/broken.yaml", "types: [\n")
+	write("repo/main.tf", "terraform {\n  required_version = \">= 1.9\"\n}\n")
+	write("empty/README.md", "no Terraform here\n")
 	state := write("state/a.tfstate", `{"version": 4}`)
 	for _, tc := range []struct {
 		options Options
@@ -364,6 +366,10 @@ func TestCheckOptions(t *testing.T) {
 		{Options{Services: []string{"vpc"}, Selection: missing}, "--selection"},
 		{Options{Services: []string{"vpc"}, Mode: ModeDiscover, Selection: missing}, ""},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, Catalogue: filepath.Join(dir, "catalogue")}, "--catalogue"},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, Match: filepath.Join(dir, "repo")}, ""},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, Match: missing}, "--match"},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, Match: filepath.Join(dir, "empty")}, "--match: " + filepath.Join(dir, "empty") + " has no .tf files"},
+		{Options{Services: []string{"vpc"}, Mode: ModeDiscover, Match: missing}, ""},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{state, filepath.Dir(state), "backend", "s3://bucket/prefix", "tfc://org/app-*"}}, ""},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{"s3:///prefix"}}, "--managed-state: state s3:///prefix: name a bucket"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{"tfc://org"}}, "name an organization and a workspace"},

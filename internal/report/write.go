@@ -128,6 +128,7 @@ func (r *Report) Markdown() string {
 	writeSection(&b, "Secrets to set", "Set these variables before planning, from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`: arkwarden-import never writes secret values into its output.", d.secrets)
 	writeSection(&b, "Warnings", "Look at these before using the configuration.", d.warnings)
 	r.findingsMarkdown(&b)
+	r.matchMarkdown(&b)
 	writeSection(&b, "No longer in the cloud", r.notInCloudIntro(), r.notInCloudLines())
 	writeSection(&b, "Moved", "Generated again, these roots have these resources at other addresses: their moved blocks, in `moves.tf`, move them in state, so their next plans destroy nothing.", r.movedLines())
 	writeSection(&b, "Handed over", "These resources go to other roots now. The removed blocks in `moves.tf` of the roots they were in make those roots' states forget them, without destroying them, and the roots they go to import them. Apply the root each was in first, then the root it goes to.", r.departedLines())

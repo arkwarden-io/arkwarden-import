@@ -14,6 +14,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 )
 
 // Command is what one provider command imports: its options, as its
@@ -104,6 +105,15 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 		if _, err := r.selectionFile(options); err != nil {
 			return fmt.Errorf("--selection: %w", err)
 		}
+	}
+	// A repository to --match that can't be read is rejected before anything
+	// is listed. The run keeps what it read, so the repository is read once.
+	if options.Match != "" && !options.discovers() {
+		m, err := match.Read(options.Match)
+		if err != nil {
+			return fmt.Errorf("--match: %w", err)
+		}
+		r.shared.match = m
 	}
 	if cmd.Check != nil {
 		if err := cmd.Check(options); err != nil {

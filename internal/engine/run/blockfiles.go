@@ -15,7 +15,7 @@ import (
 func BlockFiles(imports []rootfile.Import, calls []ModuleCall) map[string]string {
 	fileOf := map[string]string{}
 	for _, imp := range imports {
-		if imp.File != "" && strings.HasSuffix(imp.File, ".tf") && !rootfile.IsReserved(imp.File) {
+		if imp.File != "" && strings.HasSuffix(imp.File, ".tf") && (!rootfile.IsReserved(imp.File) || imp.File == rootfile.MainFileName) {
 			fileOf[imp.Type+"."+imp.Name] = imp.File
 		}
 	}

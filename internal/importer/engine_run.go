@@ -25,6 +25,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
@@ -192,6 +193,10 @@ type shared struct {
 	// Import calls may call, each looked up once (see Run.moduleReleases).
 	releases moduleReleases
 
+	// match is the repository --match reads, once for the command; nil
+	// without it.
+	match *match.Match
+
 	// scanners are the slots the scanners of the command's roots run in,
 	// which they share (see engine.Options.ScannerSlots).
 	scanners gate.ScannerSlots
@@ -342,6 +347,7 @@ func (r *Run) finish(err error) error {
 		// What ended the run, such as an interrupt, is a failure too.
 		r.report.AddFailure(err)
 	}
+	r.report.SetMatch(matchReport(r.shared.match))
 	r.report.Finish(r.discovered, r.failed, r.options.AllowPartial)
 	if err != nil {
 		// The report says what the process exits with.

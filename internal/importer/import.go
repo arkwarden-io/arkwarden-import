@@ -113,6 +113,12 @@ type Options struct {
 	// ModulesChosen says Modules was set, by --modules or a configuration
 	// file, rather than left at its default.
 	ModulesChosen bool
+	// Match is the directory of an existing Terraform repository, which
+	// the roots match where it settles how its team writes Terraform: the
+	// versions it requires, how it spreads resources over files, what it
+	// labels the only resource of a type, and the versions of the modules
+	// it calls (see package match). Only discover ignores it.
+	Match string
 	// Catalogue is a directory of catalogue files that extend the
 	// built-in catalogue.
 	Catalogue string
