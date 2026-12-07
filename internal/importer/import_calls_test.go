@@ -524,6 +524,9 @@ func TestImportChecksTheOptionsOnce(t *testing.T) {
 // checkOnly checks options as a provider command's --check does, with
 // provider (see Run.Import).
 func checkOnly(provider harvest.Provider, options Options) error {
+	if options.Out == "" {
+		options.Out = "out"
+	}
 	return NewRun().Import(context.Background(), Command{Options: options, Provider: provider, CheckOnly: true})
 }
 
