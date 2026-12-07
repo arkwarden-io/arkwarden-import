@@ -10,8 +10,8 @@
     "name": "terraform",
     "version": "1.0.0"
   },
-  "resources_imported": 8,
-  "resources_clean": 5,
+  "resources_imported": 12,
+  "resources_clean": 7,
   "resources_left_out": 2,
   "date": "2026-01-02",
   "commit": "abc123"

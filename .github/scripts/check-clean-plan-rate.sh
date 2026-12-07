@@ -6,7 +6,9 @@
 # its numbers are not results): the record it prints, and the rate of that
 # record, must be the committed ones. The fixture covers a root that plans
 # clean, one with changes, one whose plan check was skipped, one that failed,
-# and two environments merged into one root.
+# two environments merged into one root, and merged roots where an
+# environment wasn't planned: its skipped check is ignored by the others,
+# but not by itself, and a merge of nothing but unplanned ones isn't clean.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

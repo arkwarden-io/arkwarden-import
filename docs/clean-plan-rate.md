@@ -12,7 +12,8 @@ The rate is the clean resources divided by the imported ones, added up over the 
 
 - The plan is the one a team would run: the generated root, planned against the real account with the credentials the import used.
 - A root is judged as a whole. If its plan shows a change to one resource, none of the root's resources counts as clean, as the report doesn't say which resource changed. The rate can therefore only be lower than the per-resource truth, never higher.
-- For environments [merged into one root](configuration.md#merging-environments), the merged root's G3 checks, one for each environment, judge the resources of each environment's root. An environment whose stack was kept apart is judged by its own root, as any other. A merged root with no such check counts as not clean.
+- For environments [merged into one root](configuration.md#merging-environments), the merged root's G3 check of an environment judges the resources of that environment's root. An environment whose stack was kept apart is judged by its own root, as any other. A merged root with no such check counts as not clean.
+- A skipped G3 check of an environment the import didn't have, which the merged root records as not planned, is ignored: it says nothing about the environments the import did plan, so their resources are judged by their own check. The resources of the environment that wasn't planned, if the import wrote any, count as not clean, as does a merged root none of whose environments was planned.
 - A root whose plan check didn't run, or was skipped, counts as not clean: no plan was read.
 
 ## What is excluded, and why
