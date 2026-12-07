@@ -167,9 +167,12 @@ func scan(dir string) (map[string]*dirData, []string, error) {
 // Depth grows with every opener, template interpolation and template
 // directive, and with every "?", which nests the rest of a conditional
 // chain; a closer returns to the depth its opener had, and a new line
-// in a brace or at the top level starts a new expression. A run of unary
-// operators recurses too, so it is bounded as well. A file the lexer
-// rejects is not parsed either.
+// in a brace or at the top level starts a new expression, except in the
+// braces of a "for" expression, which spans lines. A template "if" or
+// "for" directive nests everything up to its "endif" or "endfor", past the
+// directive's own closing brace. A run of unary operators recurses too,
+// so it is bounded as well, and neither a comment nor a new line ends it.
+// A file the lexer rejects is not parsed either.
 func unsafeToParse(src []byte) string {
 	tokens, diags := hclsyntax.LexConfig(src, "", hcl.InitialPos)
 	if diags.HasErrors() {
@@ -178,10 +181,15 @@ func unsafeToParse(src []byte) string {
 	tooDeep := fmt.Sprintf("nested deeper than %d levels", maxNesting)
 	// frame is one open bracket: the depth to return to when it closes,
 	// the depth its content starts at, and whether a new line in it ends
-	// an expression.
+	// an expression. A template directive's frame also has the directive's
+	// name, and any frame counts the "if" and "for" directives still open
+	// in it.
 	type frame struct {
 		outer, base int
 		lines       bool
+		directive   bool
+		name        string
+		nested      int
 	}
 	var (
 		stack []frame
@@ -189,33 +197,77 @@ func unsafeToParse(src []byte) string {
 		depth int
 		unary int
 	)
-	open := func(lines bool) {
+	open := func(f frame) {
 		stack = append(stack, cur)
-		cur = frame{outer: depth, base: depth + 1, lines: lines}
+		f.outer, f.base = depth, depth+1
+		cur = f
 		depth++
 	}
-	for _, tok := range tokens {
+	// forExpr reports whether the "{" at tokens[i] opens a "for"
+	// expression: its first token, past new lines and comments, is the
+	// identifier "for" followed by another, not an attribute named for.
+	forExpr := func(i int) bool {
+		var idents int
+		for _, tok := range tokens[i+1:] {
+			switch tok.Type {
+			case hclsyntax.TokenNewline, hclsyntax.TokenComment:
+				if idents == 0 {
+					continue
+				}
+				return false
+			case hclsyntax.TokenIdent:
+				if idents++; idents == 1 && string(tok.Bytes) != "for" {
+					return false
+				}
+				if idents == 2 {
+					return true
+				}
+			default:
+				return false
+			}
+		}
+		return false
+	}
+	for i, tok := range tokens {
+		if cur.directive && cur.name == "" && tok.Type == hclsyntax.TokenIdent {
+			cur.name = string(tok.Bytes)
+		}
 		switch tok.Type {
 		case hclsyntax.TokenBang, hclsyntax.TokenMinus:
 			if unary++; unary > maxNesting {
 				return tooDeep
 			}
 			continue
-		case hclsyntax.TokenOParen, hclsyntax.TokenOBrack, hclsyntax.TokenTemplateInterp, hclsyntax.TokenTemplateControl:
-			open(false)
+		case hclsyntax.TokenComment:
+			continue
+		case hclsyntax.TokenNewline:
+			if cur.lines {
+				depth, cur.nested = cur.base, 0
+			}
+			continue
+		case hclsyntax.TokenOParen, hclsyntax.TokenOBrack, hclsyntax.TokenTemplateInterp:
+			open(frame{})
+		case hclsyntax.TokenTemplateControl:
+			open(frame{directive: true})
 		case hclsyntax.TokenOBrace:
-			open(true)
+			open(frame{lines: !forExpr(i)})
 		case hclsyntax.TokenCParen, hclsyntax.TokenCBrack, hclsyntax.TokenCBrace, hclsyntax.TokenTemplateSeqEnd:
 			if len(stack) > 0 {
-				depth = cur.outer
+				closed := cur
+				depth = closed.outer
 				cur, stack = stack[len(stack)-1], stack[:len(stack)-1]
+				switch {
+				case !closed.directive:
+				case closed.name == "if" || closed.name == "for":
+					cur.nested++
+					depth++
+				case (closed.name == "endif" || closed.name == "endfor") && cur.nested > 0:
+					cur.nested--
+					depth--
+				}
 			}
 		case hclsyntax.TokenQuestion:
 			depth++
-		case hclsyntax.TokenNewline:
-			if cur.lines {
-				depth = cur.base
-			}
 		}
 		unary = 0
 		if depth > maxNesting {

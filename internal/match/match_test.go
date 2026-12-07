@@ -10,8 +10,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/go-version"
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 )
 
 // repo writes the files, by path, into a new directory and returns it.
@@ -519,6 +522,19 @@ func TestUnsafeToParse(t *testing.T) {
 		{"unary minus", "x = " + many("- ", deep) + "a\n", true},
 		{"conditional chain", "x = " + many("a ? b : ", deep) + "c\n", true},
 		{"conditional chain over lines", "x = (\n" + many("a ?\n b :\n", deep) + "c)\n", true},
+		{"unary run over lines in parens", "x = (\n" + many("!\n", 120000) + "a)\n", true},
+		{"unary minus run over lines in parens", "x = (\n" + many("-\n", 120000) + "a)\n", true},
+		{"unary run over lines in a for", "x = {for a in b : a =>\n" + many("!\n", 120000) + "a}\n", true},
+		{"unary run through block comments", "x = " + many("!/*c*/", 40000) + "a\n", true},
+		{"unary run through line comments", "x = (\n" + many("!#c\n", 60000) + "a)\n", true},
+		{"conditional chain in a for over lines", "x = {for a in b : a => c ?\n" + many("c ?\n", 65000) + "}\n", true},
+		{"conditional chain in an unclosed for", "x = {for a in b : a => c ?\n" + many("c ?\n", 100000), true},
+		{"conditional chain in a for after comments", "x = {\n# c\nfor a in b : a => c ?\n" + many("c ?\n", 65000) + "}\n", true},
+		{"if directives in a string", "x = \"" + many("%{if a}", 40000) + "x" + many("%{endif}", 5000) + "\"\n", true},
+		{"unclosed if directives in a string", "x = \"" + many("%{if a}", 40000) + "\"\n", true},
+		{"if directives in a heredoc", "x = <<EOT\n" + many("%{ if a }", 30000) + "x\n" + many("%{ endif }", 30000) + "\nEOT\n", true},
+		{"unclosed if directives in a heredoc", "x = <<EOT\n" + many("%{ if a }", 30000) + "\nEOT\n", true},
+		{"for directives in a string", "x = \"" + many("%{for a in b}", 20000) + "\"\n", true},
 		{"unterminated string", "x = \"abc\n", true},
 		{"policy as jsonencode", "resource \"aws_iam_policy\" \"p\" {\n policy = jsonencode({ Version = \"2012-10-17\", Statement = [\n" + statements + "]})\n}\n", false},
 		{"policy as heredoc", "resource \"aws_iam_policy\" \"p\" {\n policy = <<-EOT\n{\"Statement\": [{\"Resource\": [\"${aws_s3_bucket.b.arn}/*\"]}]}\n" + many("{\"a\": [{\"b\": [\"c\"]}]}\n", 3000) + "EOT\n}\n", false},
@@ -526,11 +542,25 @@ func TestUnsafeToParse(t *testing.T) {
 		{"many conditionals", ternaries.String(), false},
 		{"double negation", "x = !!!!a\ny = - - -1\nz = a - -b\n", false},
 		{"deep but allowed", "x = " + many("(", maxNesting) + "1" + many(")", maxNesting) + "\n", false},
+		{"template directives", "x = <<-EOT\n%{ if a }\n%{ for k in b }${k}\n%{ endfor }\n%{ else }\nno\n%{ endif }\nEOT\ny = \"%{if a}x%{else}y%{endif}\"\n", false},
+		{"many sequential directives", "x = <<-EOT\n" + many("%{ if a }x%{ endif }\n", 3000) + "EOT\n", false},
+		{"for over lines", "x = {for k, v in var.m :\n k => (v.a ?\n v.b :\n v.c)\n if v.d != null\n}\ny = {\n a = 1\n b = !c\n}\n", false},
+		{"attribute named for", "x {\n for = 1\n}\n" + ternaries.String(), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := unsafeToParse([]byte(tt.src)); (got != "") != tt.bad {
+			got := unsafeToParse([]byte(tt.src))
+			if (got != "") != tt.bad {
 				t.Errorf("unsafeToParse = %q, want bad %v", got, tt.bad)
+			}
+			if tt.bad {
+				return
+			}
+			// What the guard lets through must also parse quickly.
+			start := time.Now()
+			_, _ = hclsyntax.ParseConfig([]byte(tt.src), "x.tf", hcl.InitialPos)
+			if d := time.Since(start); d > time.Second {
+				t.Errorf("accepted file took %v to parse", d)
 			}
 		})
 	}
