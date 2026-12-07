@@ -2230,8 +2230,8 @@
                 "min_length": 1,
                 "max_length": 128,
                 "length_text": "1-128",
-                "pattern": "^[\\w\\s+=,.@-]+$",
-                "allowed_characters": "Must match the regular expression `^[\\w\\s+=,.@-]+$` (AWS API model).",
+                "pattern": "^[\\w \\t\\n\\r\\f+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w \\t\\n\\r\\f+=,.@-]+$` (AWS API model). The model writes it `^[\\w\\s+=,.@-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -2258,8 +2258,8 @@
                 "min_length": 1,
                 "max_length": 256,
                 "length_text": "1-256",
-                "pattern": "^[\\w\\s+=,.@-]+$",
-                "allowed_characters": "Must match the regular expression `^[\\w\\s+=,.@-]+$` (AWS API model).",
+                "pattern": "^[\\w \\t\\n\\r\\f+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w \\t\\n\\r\\f+=,.@-]+$` (AWS API model). The model writes it `^[\\w\\s+=,.@-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -2286,8 +2286,8 @@
                 "min_length": 1,
                 "max_length": 128,
                 "length_text": "1-128",
-                "pattern": "^[\\w\\s+=,.@-]+$",
-                "allowed_characters": "Must match the regular expression `^[\\w\\s+=,.@-]+$` (AWS API model).",
+                "pattern": "^[\\w \\t\\n\\r\\f+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w \\t\\n\\r\\f+=,.@-]+$` (AWS API model). The model writes it `^[\\w\\s+=,.@-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -2300,8 +2300,8 @@
                 "min_length": 1,
                 "max_length": 128,
                 "length_text": "1-128",
-                "pattern": "^[\\w\\s+=,.@-]+$",
-                "allowed_characters": "Must match the regular expression `^[\\w\\s+=,.@-]+$` (AWS API model).",
+                "pattern": "^[\\w \\t\\n\\r\\f+=,.@-]+$",
+                "allowed_characters": "Must match the regular expression `^[\\w \\t\\n\\r\\f+=,.@-]+$` (AWS API model). The model writes it `^[\\w\\s+=,.@-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -2353,20 +2353,6 @@
             }
         },
         "aws_config_configuration_recorder": {
-            "vendor_type": "Config Service:RecorderName",
-            "name_attribute": "name",
-            "abbreviation": null,
-            "rules": {
-                "min_length": 1,
-                "max_length": 256,
-                "length_text": "1-256",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
-        },
-        "aws_config_configuration_recorder_status": {
             "vendor_type": "Config Service:RecorderName",
             "name_attribute": "name",
             "abbreviation": null,
@@ -2713,8 +2699,8 @@
                 "min_length": null,
                 "max_length": 256,
                 "length_text": "up to 256",
-                "pattern": "^[a-zA-Z0-9\\s+=._:@/-]+$",
-                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9\\s+=._:@/-]+$` (AWS API model).",
+                "pattern": "^[a-zA-Z0-9 \\t\\n\\r\\f+=._:@/-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9 \\t\\n\\r\\f+=._:@/-]+$` (AWS API model). The model writes it `^[a-zA-Z0-9\\s+=._:@/-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -2793,8 +2779,8 @@
                 "min_length": null,
                 "max_length": 256,
                 "length_text": "up to 256",
-                "pattern": "^[a-zA-Z0-9\\s+=._:@/-]+$",
-                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9\\s+=._:@/-]+$` (AWS API model).",
+                "pattern": "^[a-zA-Z0-9 \\t\\n\\r\\f+=._:@/-]+$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9 \\t\\n\\r\\f+=._:@/-]+$` (AWS API model). The model writes it `^[a-zA-Z0-9\\s+=._:@/-]+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -4348,8 +4334,8 @@
                 "min_length": 1,
                 "max_length": 1024,
                 "length_text": "1-1024",
-                "pattern": "^.*\\S.*$",
-                "allowed_characters": "Must match the regular expression `^.*\\S.*$` (AWS API model).",
+                "pattern": "^[ \\t\\f\\r]*[^ \\t\\n\\r\\f][^\\n]*$",
+                "allowed_characters": "Must match the regular expression `^[ \\t\\f\\r]*[^ \\t\\n\\r\\f][^\\n]*$` (AWS API model). The model writes it `^.*\\S.*$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -7278,15 +7264,7 @@
             "vendor_type": null,
             "name_attribute": "cluster_identifier",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_cluster_snapshot": {
             "vendor_type": null,
@@ -7298,15 +7276,7 @@
             "vendor_type": null,
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_hsm_client_certificate": {
             "vendor_type": null,
@@ -7354,15 +7324,7 @@
             "vendor_type": null,
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_partner": {
             "vendor_type": null,
@@ -7380,43 +7342,19 @@
             "vendor_type": null,
             "name_attribute": "snapshot_copy_grant_name",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_snapshot_schedule": {
             "vendor_type": null,
             "name_attribute": "identifier",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_subnet_group": {
             "vendor_type": null,
             "name_attribute": "name",
             "abbreviation": null,
-            "rules": {
-                "min_length": null,
-                "max_length": 2147483647,
-                "length_text": "up to 2147483647",
-                "pattern": null,
-                "allowed_characters": "",
-                "scope": "other",
-                "scope_text": ""
-            }
+            "rules": null
         },
         "aws_redshift_usage_limit": {
             "vendor_type": null,
@@ -7771,8 +7709,8 @@
                 "min_length": 1,
                 "max_length": 64,
                 "length_text": "1-64",
-                "pattern": "^\\S+$",
-                "allowed_characters": "Must match the regular expression `^\\S+$` (AWS API model).",
+                "pattern": "^[^ \\t\\n\\r\\f]+$",
+                "allowed_characters": "Must match the regular expression `^[^ \\t\\n\\r\\f]+$` (AWS API model). The model writes it `^\\S+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -7785,8 +7723,8 @@
                 "min_length": 1,
                 "max_length": 64,
                 "length_text": "1-64",
-                "pattern": "^\\S+$",
-                "allowed_characters": "Must match the regular expression `^\\S+$` (AWS API model).",
+                "pattern": "^[^ \\t\\n\\r\\f]+$",
+                "allowed_characters": "Must match the regular expression `^[^ \\t\\n\\r\\f]+$` (AWS API model). The model writes it `^\\S+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -7799,8 +7737,8 @@
                 "min_length": 1,
                 "max_length": 64,
                 "length_text": "1-64",
-                "pattern": "^\\S+$",
-                "allowed_characters": "Must match the regular expression `^\\S+$` (AWS API model).",
+                "pattern": "^[^ \\t\\n\\r\\f]+$",
+                "allowed_characters": "Must match the regular expression `^[^ \\t\\n\\r\\f]+$` (AWS API model). The model writes it `^\\S+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -7813,8 +7751,8 @@
                 "min_length": 1,
                 "max_length": 64,
                 "length_text": "1-64",
-                "pattern": "^\\S+$",
-                "allowed_characters": "Must match the regular expression `^\\S+$` (AWS API model).",
+                "pattern": "^[^ \\t\\n\\r\\f]+$",
+                "allowed_characters": "Must match the regular expression `^[^ \\t\\n\\r\\f]+$` (AWS API model). The model writes it `^\\S+$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -7965,20 +7903,6 @@
             "rules": null
         },
         "aws_s3control_object_lambda_access_point": {
-            "vendor_type": "S3 Control:ObjectLambdaAccessPointName",
-            "name_attribute": "name",
-            "abbreviation": null,
-            "rules": {
-                "min_length": 3,
-                "max_length": 45,
-                "length_text": "3-45",
-                "pattern": "^[a-z0-9]([a-z0-9\\-]*[a-z0-9])?$",
-                "allowed_characters": "Must match the regular expression `^[a-z0-9]([a-z0-9\\-]*[a-z0-9])?$` (AWS API model).",
-                "scope": "other",
-                "scope_text": ""
-            }
-        },
-        "aws_s3control_object_lambda_access_point_policy": {
             "vendor_type": "S3 Control:ObjectLambdaAccessPointName",
             "name_attribute": "name",
             "abbreviation": null,
@@ -8627,11 +8551,11 @@
             "rules": {
                 "min_length": null,
                 "max_length": 255,
-                "length_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$",
+                "length_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$*",
                 "pattern": "^[a-zA-Z0-9 ._:/()#,@\\[\\]+=&;{}!$*-]+$",
-                "allowed_characters": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$",
+                "allowed_characters": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$*",
                 "scope": "parent",
-                "scope_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$",
+                "scope_text": "Names are case-insensitive and must be unique within the VPC. Constraints: Up to 255 characters in length. Can't start with sg-. Valid characters: a-z, A-Z, 0-9, spaces, and ._-:/()#,@[]+=&;{}!$*",
                 "forbidden_prefixes": ["sg-"],
                 "affixes_case_insensitive": true
             },
@@ -9097,15 +9021,15 @@
             }
         },
         "aws_ssm_association": {
-            "vendor_type": "SSM:DocumentARN",
-            "name_attribute": "name",
+            "vendor_type": "SSM:AssociationName",
+            "name_attribute": "association_name",
             "abbreviation": null,
             "rules": {
                 "min_length": null,
                 "max_length": null,
                 "length_text": "",
-                "pattern": "^[a-zA-Z0-9_\\-.:/]{3,128}$",
-                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9_\\-.:/]{3,128}$` (AWS API model).",
+                "pattern": "^[a-zA-Z0-9_\\-.]{3,128}$",
+                "allowed_characters": "Must match the regular expression `^[a-zA-Z0-9_\\-.]{3,128}$` (AWS API model).",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -9308,8 +9232,8 @@
                 "min_length": 2,
                 "max_length": 255,
                 "length_text": "2-255",
-                "pattern": "^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$",
-                "allowed_characters": "Must match the regular expression `^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$` (AWS API model).",
+                "pattern": "^[ ]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$",
+                "allowed_characters": "Must match the regular expression `^[ ]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$` (AWS API model). The model writes it `^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
@@ -9358,8 +9282,8 @@
                 "min_length": 1,
                 "max_length": 100,
                 "length_text": "1-100",
-                "pattern": "^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$",
-                "allowed_characters": "Must match the regular expression `^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$` (AWS API model).",
+                "pattern": "^[ ]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$",
+                "allowed_characters": "Must match the regular expression `^[ ]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$` (AWS API model). The model writes it `^[ -\\.0-\\[\\]-~]*[!-\\.0-\\[\\]-~][ -\\.0-\\[\\]-~]*$`; this matches the same names and reads the same in JavaScript and Go.",
                 "scope": "other",
                 "scope_text": ""
             }
