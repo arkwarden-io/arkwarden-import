@@ -17,6 +17,8 @@ exclude_docs: |
 
 theme:
   name: material
+  logo: assets/brand/arkwarden-mark-192.png
+  favicon: assets/brand/arkwarden-mark-32.png
   features:
     - content.code.copy
     - content.tabs.link
