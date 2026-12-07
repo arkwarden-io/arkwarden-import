@@ -116,6 +116,16 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 			return rootDecision{}, err
 		}
 		if has {
+			// Terraform runs in it to add to it, so what it reads there that no
+			// import wrote refuses it, as it refuses any import.
+			foreign, err := foreignContent(files, dir)
+			if err != nil {
+				return rootDecision{}, err
+			}
+			if len(foreign) > 0 {
+				d.restore = false
+				return d.refused(foreignRefusal(dir, foreign)), nil
+			}
 			// A root whose import didn't finish isn't one to add to: what
 			// it has was never checked, and may be only part of it. With
 			// --resume, it is generated again; without, it is left as it
@@ -190,6 +200,27 @@ type rootOnDisk struct {
 	readable bool
 }
 
+// foreignContent returns what Terraform reads in files or dir, a root's
+// directory and where its files are until an import brings it back, that no
+// import wrote (see driftpolicy.ForeignContent).
+func foreignContent(files, dir string) ([]string, error) {
+	var names []string
+	for _, d := range []string{files, dir} {
+		foreign, err := driftpolicy.ForeignContent(d)
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, foreign...)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(names))), nil
+}
+
+// foreignRefusal is why the root in dir, which holds names of that kind, is
+// refused.
+func foreignRefusal(dir string, names []string) error {
+	return fmt.Errorf("%s holds %s, which Terraform and OpenTofu read and no import by arkwarden-import wrote, and an import runs Terraform there: remove them, or use an empty output directory", dir, strings.Join(names, ", "))
+}
+
 // inspectRoot returns what earlier imports left of the root in dir, under
 // out, whose files are in files: dir, or where its stack's merge set them
 // aside, for a root the import is to bring back.
@@ -199,12 +230,8 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 	if e.names, err = tfFiles(files); err != nil {
 		return e, err
 	}
-	for _, d := range []string{files, dir} {
-		foreign, err := driftpolicy.ForeignContent(d)
-		if err != nil {
-			return e, err
-		}
-		e.foreign = append(e.foreign, foreign...)
+	if e.foreign, err = foreignContent(files, dir); err != nil {
+		return e, err
 	}
 	stored, err := rootCheckpoints.stored(out, dir)
 	if err != nil || stored == nil {
@@ -225,7 +252,7 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 // finish, with resume, unless no .tf file of it is left.
 func (e rootOnDisk) refusal(dir string, resume, regenerate bool) error {
 	if len(e.foreign) > 0 {
-		return fmt.Errorf("%s holds %s, which Terraform and OpenTofu read and no import by arkwarden-import wrote, and an import runs Terraform there: remove them, or use an empty output directory", dir, strings.Join(slices.Compact(slices.Sorted(slices.Values(e.foreign))), ", "))
+		return foreignRefusal(dir, e.foreign)
 	}
 	if !e.checkpointed {
 		if len(e.names) > 0 {

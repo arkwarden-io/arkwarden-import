@@ -136,7 +136,10 @@ func ForeignContent(dir string) ([]string, error) {
 	var names []string
 	for _, e := range entries {
 		name := e.Name()
-		if name == MirrorDir || strings.HasSuffix(name, ".tf.json") || strings.HasSuffix(name, ".tofu") || strings.HasSuffix(name, ".tofu.json") {
+		// Folded, as a case-insensitive file system (macOS, Windows) finds
+		// Terraform.D and reads MAIN.TF.JSON as Terraform asks for them.
+		lower := strings.ToLower(name)
+		if lower == MirrorDir || strings.HasSuffix(lower, ".tf.json") || strings.HasSuffix(lower, ".tofu") || strings.HasSuffix(lower, ".tofu.json") {
 			names = append(names, name)
 		}
 	}
