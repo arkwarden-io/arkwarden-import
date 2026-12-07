@@ -236,7 +236,8 @@
             "dev",
             "environment dev",
             "not planned: the import didn't have it"
-          ]
+          ],
+          "reason": "not_run"
         },
         {
           "name": "G3 plan",
@@ -285,7 +286,8 @@
             "prod",
             "environment prod",
             "not planned: the import didn't have it"
-          ]
+          ],
+          "reason": "not_run"
         }
       ]
     },
@@ -319,7 +321,8 @@
             "dev",
             "environment dev",
             "not planned: the import didn't have it"
-          ]
+          ],
+          "reason": "not_run"
         },
         {
           "name": "G3 plan",
@@ -329,7 +332,8 @@
             "prod",
             "environment prod",
             "not planned: the import didn't have it"
-          ]
+          ],
+          "reason": "not_run"
         }
       ]
     }
