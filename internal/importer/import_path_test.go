@@ -60,6 +60,11 @@ type fakeEngine struct {
 	// returns, if set, once it has written the root's files, as the
 	// engine does; leak the root whose secrets check fails.
 	fail, leak string
+	// interrupt is the root whose generation is interrupted once it has
+	// written its files: interrupted is called, and the engine returns the
+	// context's error, as it does when Ctrl-C stops it.
+	interrupt   string
+	interrupted func()
 	// snapshotFails is the root whose first generation, with import-once
 	// state, fails its gate's plan check, as the engine reports it;
 	// withSnapshot records, per generation, whether it had the option.
@@ -120,6 +125,10 @@ func (f *fakeEngine) tools() *callTools {
 			}
 			if f.fail != "" && filepath.Base(dir) == f.fail {
 				return nil, errors.New("plan failed")
+			}
+			if f.interrupt != "" && filepath.Base(dir) == f.interrupt {
+				f.interrupted()
+				return nil, context.Canceled
 			}
 			f.withSnapshot = append(f.withSnapshot, opts.ImportOnce != nil)
 			if opts.ImportOnce != nil && f.snapshotFails != "" && filepath.Base(dir) == f.snapshotFails {
@@ -498,6 +507,31 @@ func TestListCallRegenerateLeavesARootAsItWasWhenItFails(t *testing.T) {
 	importPath(t, options)
 	if previous := f.opts["alpha"].Previous; previous == nil || len(previous.Addresses) != 1 || len(previous.Moved) != 1 {
 		t.Errorf("generated again, alpha moves on from %+v, want its address and moved block", previous)
+	}
+}
+
+// Ctrl-C while a root is generated leaves none of what the import wrote
+// into it, as a failure doesn't: its configuration may still hold secret
+// values in the clear, which the step that moves them out hadn't run for.
+func TestInterruptedGenerationDiscardsTheRootsFiles(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f := &fakeEngine{interrupt: "alpha", interrupted: cancel}
+	options := pathOptions(out, f, "alpha", "beta")
+	run := options.run()
+	defer run.unlockOut()
+
+	err := run.importScope(ctx, options.Options, "", []Call{{Provider: &rootsProvider{}, Options: options.Options}}, engineSteps)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want the interrupt", err)
+	}
+	alpha := filepath.Join(out, "fake", "alpha")
+	for _, name := range []string{rootfile.GeneratedFileName, rootfile.ImportsFileName, rootfile.VersionsFileName} {
+		if _, err := os.Stat(filepath.Join(alpha, name)); err == nil {
+			t.Errorf("the interrupted root keeps %s", name)
+		}
 	}
 }
 
