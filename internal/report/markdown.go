@@ -375,3 +375,25 @@ func (r *Report) notInCloudIntro() string {
 	}
 	return text + " For those marked as removed, `--remove-gone` has done the first two: it deleted their resource and import blocks, and wrote a removed block with `destroy = false` for each into the root's `moves.tf`, so a plan forgets them from state, destroying nothing. Delete `moves.tf` once the root is applied. The import changed nothing else the roots have."
 }
+
+// matchMarkdown writes what the roots took from the repository --match
+// read, and what they kept as arkwarden-import writes it.
+func (r *Report) matchMarkdown(b *strings.Builder) {
+	m := r.Match
+	if m == nil {
+		return
+	}
+	items := func(list []MatchItem) []string {
+		lines := make([]string, len(list))
+		for i, it := range list {
+			lines[i] = fmt.Sprintf("- **%s**: %s", it.Aspect, mdtext.Prose(it.Detail))
+		}
+		return lines
+	}
+	where := mdtext.Code(m.Dir)
+	writeSection(b, "Matched to your repository", "These roots match what the existing repository in "+where+" (`--match`) does. The verification gate checks each root as it checks any other.", items(m.Matched))
+	writeSection(b, "Not matched to your repository", "These stay as arkwarden-import writes them, because the repository in "+where+" (`--match`) doesn't settle them, or what it has would break what the verification gate checks.", items(m.Unmatched))
+	if len(m.Matched) == 0 && len(m.Unmatched) == 0 {
+		fmt.Fprintf(b, "\n## Matched to your repository\n\nThe repository in %s (`--match`) was read, and nothing in it applied to what this import generated.\n", where)
+	}
+}

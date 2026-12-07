@@ -220,7 +220,7 @@ func TestModuleReleasesLookedUpOncePerCommand(t *testing.T) {
 		harvest.RecordBare("logs", "logs", "aws_s3_bucket", "aws"),
 	}
 	selected := map[string][]harvest.Resource{"vpc": listed}
-	_, wantNewer, wantConstraints := resolveAdapters(t.Context(), lookUpIn(reference), applicableAdapters(adapters.Builtin().For("aws"), selected), "hashicorp/aws", false)
+	_, wantNewer, wantConstraints := resolveAdapters(t.Context(), lookUpIn(reference), applicableAdapters(adapters.Builtin().For("aws"), selected), "hashicorp/aws", false, nil)
 	if len(wantConstraints) != 1 || len(wantNewer) != 1 {
 		t.Fatalf("looking up without the memo: %+v, %+v", wantNewer, wantConstraints)
 	}

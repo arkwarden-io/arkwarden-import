@@ -177,3 +177,52 @@ func readFile(t *testing.T, path string) string {
 	}
 	return string(content)
 }
+
+func TestVersionStyleConstraint(t *testing.T) {
+	t.Parallel()
+	v := func(s string) *version.Version { return version.Must(version.NewVersion(s)) }
+	for name, tt := range map[string]struct {
+		style *VersionStyle
+		need  string
+		want  string
+	}{
+		"none":                                  {nil, "1.5", ">= 1.5, < 2.0"},
+		"a later lower bound":                   {&VersionStyle{Lower: v("1.9"), Upper: v("2.0")}, "1.5", ">= 1.9, < 2.0"},
+		"what the configuration needs is later": {&VersionStyle{Lower: v("1.9"), Upper: v("2.0")}, "1.11", ">= 1.11, < 2.0"},
+		"an upper bound":                        {&VersionStyle{Lower: v("1.5"), Upper: v("1.12")}, "1.9", ">= 1.9, < 1.12"},
+		"need at the upper bound":               {&VersionStyle{Lower: v("1.5"), Upper: v("1.12")}, "1.12", ">= 1.12, < 2.0"},
+		"need beyond the upper":                 {&VersionStyle{Lower: v("1.5"), Upper: v("1.12")}, "1.16.1", ">= 1.16.1, < 2.0"},
+		"a lower bound with a patch":            {&VersionStyle{Lower: v("1.9.2"), Upper: v("1.10")}, "1.5", ">= 1.9.2, < 1.10"},
+	} {
+		if got := tt.style.Constraint(v(tt.need)); got != tt.want {
+			t.Errorf("%s: got %q, want %q", name, got, tt.want)
+		}
+	}
+}
+
+// A style gives the required_version of a root the repository it matches
+// has, raised to what the configuration needs, the same way as without.
+func TestRequireMinimumVersionLike(t *testing.T) {
+	t.Parallel()
+	v := func(s string) *version.Version { return version.Must(version.NewVersion(s)) }
+	style := &VersionStyle{Lower: v("1.9"), Upper: v("2.0")}
+	for name, tt := range map[string]struct {
+		files map[string]string
+		want  string
+	}{
+		"import blocks":  {map[string]string{ImportsFileName: "import {\n  to = aws_sqs_queue.a\n  id = \"a\"\n}\n"}, `">= 1.9, < 2.0"`},
+		"later features": {map[string]string{"ssm.tf": "resource \"aws_ssm_parameter\" \"a\" {\n  value_wo = var.a\n}\n"}, `">= 1.11, < 2.0"`},
+	} {
+		dir := t.TempDir()
+		writeFile(t, dir, VersionsFileName, "terraform {\n  required_version = \">= 1.5, < 2.0\"\n}\n")
+		for file, content := range tt.files {
+			writeFile(t, dir, file, content)
+		}
+		if err := RequireMinimumVersionLike(dir, style); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := readFile(t, filepath.Join(dir, VersionsFileName)); !strings.Contains(got, "required_version = "+tt.want) {
+			t.Errorf("%s: got\n%s\nwant required_version = %s", name, got, tt.want)
+		}
+	}
+}

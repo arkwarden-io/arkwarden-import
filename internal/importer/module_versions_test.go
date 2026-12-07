@@ -37,7 +37,7 @@ func TestResolveAdapters(t *testing.T) {
 	releasesOf := func(ctx context.Context, source string) ([]versions.ModuleRelease, error) {
 		return versions.ModuleReleases(ctx, registry.Client(), registry.URL, source)
 	}
-	used, newer, constraints := resolveAdapters(t.Context(), releasesOf, list, "registry.terraform.io/hashicorp/aws", false)
+	used, newer, constraints := resolveAdapters(t.Context(), releasesOf, list, "registry.terraform.io/hashicorp/aws", false, nil)
 	if used[0].Version != "1.0.0" || used[1].Version != "3.0.0" {
 		t.Errorf("tested versions: %+v", used)
 	}
@@ -48,7 +48,7 @@ func TestResolveAdapters(t *testing.T) {
 		t.Errorf("constraints of the tested versions: %+v", constraints)
 	}
 
-	used, newer, constraints = resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", true)
+	used, newer, constraints = resolveAdapters(t.Context(), releasesOf, list, "hashicorp/aws", true, nil)
 	if used[0].Version != "2.0.0" || len(newer) != 0 {
 		t.Errorf("latest-untested: %+v, %+v", used, newer)
 	}

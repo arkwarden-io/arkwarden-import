@@ -80,13 +80,18 @@ func StartsWithDigit(s string) bool {
 // HashiCorp style guide suggests.
 const MainLabel = "main"
 
+// ThisLabel is what the only resource of a type is labelled in a root that
+// matches an existing repository whose roots do, as the registry's
+// community modules do (see MainLabel).
+const ThisLabel = "this"
+
 // CallName is the name of a module call built around the resource at
-// address: the resource's label, or, for main, which says only that the
-// root has one resource of the type, the type without its provider, as in
-// module "vpc" for aws_vpc.main.
+// address: the resource's label, or, for main or this, which say only that
+// the root has one resource of the type, the type without its provider, as
+// in module "vpc" for aws_vpc.main.
 func CallName(address string) string {
 	resourceType, label, _ := strings.Cut(address, ".")
-	if _, rest, ok := strings.Cut(resourceType, "_"); ok && label == MainLabel {
+	if _, rest, ok := strings.Cut(resourceType, "_"); ok && (label == MainLabel || label == ThisLabel) {
 		return rest
 	}
 	return label

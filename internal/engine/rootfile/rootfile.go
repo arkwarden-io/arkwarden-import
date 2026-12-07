@@ -48,11 +48,16 @@ const DataFileHeader = "# What this configuration refers to but doesn't manage: 
 // configuration.
 const LocalsFileName = "locals.tf"
 
+// MainFileName is the file a root of one file for everything keeps its
+// resources in, which an Import.File may name, though a root's other
+// writers, such as a merged root's, use it too.
+const MainFileName = "main.tf"
+
 // reservedFiles are the files of a root that hold something else than its
-// resources, which no Import.File may name.
+// resources, which no Import.File may name, but for MainFileName.
 var reservedFiles = []string{
 	GeneratedFileName, ImportsFileName, VersionsFileName, ProvidersFileName, hclfile.VariablesFileName,
-	LocalsFileName, DataFileName, MovesFileName, "backend.tf", "outputs.tf", "main.tf",
+	LocalsFileName, DataFileName, MovesFileName, "backend.tf", "outputs.tf", MainFileName,
 }
 
 // IsReserved reports whether name is that of a file of a root that holds
@@ -84,7 +89,8 @@ type Import struct {
 	// retryFallbacks).
 	Fallback string `json:",omitempty"`
 	// File, if set, is the file of the root the resource's configuration
-	// goes in, such as network.tf (see engine.Options.SplitFiles).
+	// goes in, such as network.tf, or main.tf for a root that matches a
+	// repository of one file (see engine.Options.SplitFiles).
 	File string `json:",omitempty"`
 	// Omit, if set, are arguments to leave out of this resource's
 	// generated configuration besides those Options.Omit names for its

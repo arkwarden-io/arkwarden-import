@@ -59,6 +59,11 @@ func fullReport() *Report {
 		{Name: gate.CheckPlan, Passed: false, Details: []string{"1 to add"}},
 	}
 	r := &Report{
+		Match: &Match{
+			Dir:       "../terraform",
+			Matched:   []MatchItem{{Aspect: "required_version", Detail: "required_version >= 1.9, < 2.0, from the repository's \"~> 1.9\""}},
+			Unmatched: []MatchItem{{Aspect: "provider", Detail: "the repository requires hashicorp/aws at \"~> 5.0\", which excludes 6.67.0; kept ~> 6.67"}},
+		},
 		Manifest: Manifest{
 			Tool:     Component{Name: "arkwarden-import", Version: "v0.1.0"},
 			Engine:   Component{Name: "terraform", Version: "1.17.0"},

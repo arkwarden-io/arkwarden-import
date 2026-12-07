@@ -20,6 +20,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 )
 
 // rootFiles are the files every output directory starts with, and the
@@ -37,6 +38,12 @@ type rootFiles struct {
 	// refused are the module versions that accept only an older major
 	// release of the provider: their adapters aren't used.
 	refused []moduleConstraint
+	// capped says the provider is held below its newest release by a cap
+	// (see capOf), rather than by what the modules accept.
+	capped bool
+	// required, if set, is how the repository --match reads bounds the
+	// Terraform releases the roots require (see matched).
+	required *rootfile.VersionStyle
 }
 
 // rootConfig renders versions.tf and providers.tf for every output
@@ -120,7 +127,31 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		heldBack:      held,
 		refused:       refused,
 		version:       chosen,
+		capped:        capped,
 	}, nil
+}
+
+// matched makes the root files those of the repository m read, where it
+// settles them (see match.Match.Provider and match.Match.RequiredVersion):
+// the provider's version constraint and the Terraform releases the roots
+// require, which the engine raises to what a root's configuration needs.
+// It writes versions.tf again, and keeps what it matched of the required
+// releases for the engine. A nil m leaves them as they are.
+func (f *rootFiles) matched(m *match.Match) {
+	if m == nil {
+		return
+	}
+	if c, ok := m.Provider(f.provider.Source, f.version, f.capped, f.provider.Version); ok {
+		f.provider.Version = c
+	}
+	minimum := rootfile.MinimumVersion()
+	required := rootfile.RequiredVersion(minimum)
+	engineVersion, _ := goversion.NewVersion(f.engineVersion)
+	if lower, upper, ok := m.RequiredVersion(engineVersion, minimum, required); ok {
+		f.required = &rootfile.VersionStyle{Lower: lower, Upper: upper}
+		required = f.required.Constraint(minimum)
+	}
+	f.files[rootfile.VersionsFileName] = rootfile.VersionsFile(required, f.provider)
 }
 
 // writeGitignore writes a .gitignore for Terraform into the output

@@ -12,7 +12,7 @@ import (
 
 // labelled is relabelled for a root generated for the first time.
 func labelled(imports []rootfile.Import, taken Names, tidy bool) []rootfile.Import {
-	return relabelled(imports, taken, tidy, nil)
+	return relabelled(imports, taken, tidy, nil, "")
 }
 
 func TestLabelledIsUniqueAndStable(t *testing.T) {
@@ -191,5 +191,47 @@ func TestLabelledDropsTheVendorAbbreviation(t *testing.T) {
 	// order tells apart; kv-shop-test gives shop_test.
 	if want := []string{"app_prod", "app_prod_2", "shop_test"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A root that matches a repository labels the only resource of a type
+// this, as its roots do: the resources that share their type keep their
+// own names, and an earlier import's main stays where it was.
+func TestRelabelledSoleLabel(t *testing.T) {
+	t.Parallel()
+	imports := []rootfile.Import{
+		{Type: "aws_vpc", Name: "core", ID: "vpc-1"},
+		{Type: "aws_sqs_queue", Name: "orders", ID: "q-1"},
+		{Type: "aws_sqs_queue", Name: "billing", ID: "q-2"},
+	}
+	got := relabelled(imports, nil, true, nil, "this")
+	var labels []string
+	for _, imp := range got {
+		labels = append(labels, imp.Type+"."+imp.Name)
+	}
+	want := []string{"aws_sqs_queue.billing", "aws_sqs_queue.orders", "aws_vpc.this"}
+	if !reflect.DeepEqual(labels, want) {
+		t.Errorf("got %v, want %v", labels, want)
+	}
+
+	// Without the style, main.
+	if got := relabelled(imports, nil, true, nil, ""); got[2].Name != "main" {
+		t.Errorf("without a sole label: %+v", got)
+	}
+
+	// An earlier import's main stays, so that nothing moves; a new root's
+	// only resource of a type is this.
+	previous := &Previous{Addresses: []Managed{{Type: "aws_vpc", ID: "vpc-1", Address: "aws_vpc.main"}}}
+	kept := relabelled(imports[:1], nil, true, previous, "this")
+	if kept[0].Name != "main" {
+		t.Errorf("an earlier root's main: got %+v", kept)
+	}
+	for _, tt := range []struct {
+		old, base string
+		want      bool
+	}{{"this", "core", true}, {"main", "core", true}, {"other", "core", false}} {
+		if got := keepsLabel(tt.old, tt.base, true, "this"); got != tt.want {
+			t.Errorf("keepsLabel(%q, %q) = %v", tt.old, tt.base, got)
+		}
 	}
 }

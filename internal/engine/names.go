@@ -26,7 +26,8 @@ import (
 // removing others doesn't move it, and no other resource takes an address
 // previous reserves (see Previous.reserved), which another resource had
 // or a moved block names.
-func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Previous) []rootfile.Import {
+func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Previous, sole string) []rootfile.Import {
+	sole = cmp.Or(sole, hclfile.MainLabel)
 	sorted := make([]rootfile.Import, len(imports))
 	bases := map[External]string{}
 	for i, imp := range imports {
@@ -39,7 +40,7 @@ func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Pre
 		sorted[i] = imp
 	}
 	if tidy {
-		tidyLabels(sorted, taken)
+		tidyLabels(sorted, taken, sole)
 	}
 	reserved := previous.Reserved()
 	free := func(imp rootfile.Import, name string) bool {
@@ -50,7 +51,7 @@ func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Pre
 	kept := map[External]bool{}
 	for i, imp := range sorted {
 		key := ResourceKey(imp.Type, imp.ID)
-		if old, ok := labels[key]; ok && keepsLabel(old, bases[key], tidy) && !taken[imp.Type+"."+old] && free(imp, old) {
+		if old, ok := labels[key]; ok && keepsLabel(old, bases[key], tidy, sole) && !taken[imp.Type+"."+old] && free(imp, old) {
 			sorted[i].Name = old
 			kept[key] = true
 		}
@@ -105,8 +106,8 @@ func relabelled(imports []rootfile.Import, taken Names, tidy bool, previous *Pre
 // either with _2, _3, ... after it, or, with tidy, main, which says only
 // that the root had no other resource of the type. A label that doesn't
 // fit says the resource's name has changed, such as in the cloud.
-func keepsLabel(old, base string, tidy bool) bool {
-	if tidy && old == hclfile.MainLabel {
+func keepsLabel(old, base string, tidy bool, sole string) bool {
+	if tidy && (old == hclfile.MainLabel || old == sole) {
 		return true
 	}
 	fits := func(label string) bool {
@@ -131,11 +132,12 @@ func keepsLabel(old, base string, tidy bool) bool {
 //     withoutAbbreviation);
 //   - without a prefix most of the labels share, such as a project's name,
 //     where that leaves a label unique within its type (see stripPrefix);
-//   - main for a resource whose type the root has no other of, among
-//     imports or in taken.
+//   - main (or sole, where the root is to match an existing repository's
+//     habit, such as this) for a resource whose type the root has no other
+//     of, among imports or in taken.
 //
 // The labels depend on the imports and taken alone, not on their order.
-func tidyLabels(imports []rootfile.Import, taken Names) {
+func tidyLabels(imports []rootfile.Import, taken Names, sole string) {
 	for i := range imports {
 		imports[i].Name = withoutAbbreviation(imports[i].Type, withoutTypeWords(imports[i].Type, imports[i].Name))
 	}
@@ -146,7 +148,7 @@ func tidyLabels(imports []rootfile.Import, taken Names) {
 	}
 	for i, imp := range imports {
 		if perType[imp.Type] == 1 && !taken.HasType(imp.Type) {
-			imports[i].Name = hclfile.MainLabel
+			imports[i].Name = sole
 		}
 	}
 }

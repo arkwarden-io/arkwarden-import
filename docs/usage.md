@@ -153,6 +153,30 @@ A rule matches by `type`, `id`, `name`, `owner` and `tags`, each a pattern or a 
 
 A REST API left out by a filter takes its stages, resources, methods and the rest with it. On every other service, filter by tag with the selection file's rules, as above.
 
+## Matching an existing repository
+
+`--match <dir>` points at a Terraform repository your team already has, and the roots follow how it writes Terraform where it says so, instead of only ArkWarden Import's own style. The verification gate checks every root as it checks any other: a root that matches still has to plan with no changes, and what the gate's output standards don't allow stays as ArkWarden Import writes it.
+
+```sh
+arkwarden-import aws --services '*' --all --match ../platform-terraform
+```
+
+In the [configuration file](configuration.md), it is a setting like the other flags (`settings: { match: ../platform-terraform }`), relative to the directory you run from. `discover` ignores it, and the MCP server doesn't take it.
+
+The repository is read locally, from its `.tf` files, as text: nothing is run, fetched or evaluated, and `.tfvars`, `.tfstate` and `.tf.json` files, which can hold secrets, are never opened. Hidden directories and `node_modules` are skipped. Directories called `modules`, `examples` or `tests`, and the ones another directory calls as a local module, aren't roots, so what they require counts for nothing; a repository of nothing but modules counts them all. Where the repository's roots disagree, the rule is the same everywhere: a value one more than half of them have is the repository's, and anything less clear falls back to what ArkWarden Import does without `--match`.
+
+| Matched | From the repository | Kept as it is when |
+|---|---|---|
+| `required_version` | The Terraform releases its roots require: `>= 1.9, < 2.0`, `~> 1.9` and `>= 1.9` give a root that requires 1.9 or later, or later still where its configuration needs it (see [Files](output.md#files)), and below the repository's upper bound, or the next major release where it has none | The constraint is an exact version, excludes a release, or admits none of what the generated configuration works with; or it excludes the Terraform or OpenTofu that runs the import |
+| Provider version | Its `~>` constraint on the provider, such as `~> 6.0`, in place of `~> 6.67`; the dependency lock file still pins the release the roots are generated for | It isn't a `~>` constraint (the output standard pins providers with `~>`), it excludes the release the roots are generated for, or a cap holds the provider back (see [Files](output.md#files)) |
+| Layout | Every resource in `main.tf`, or a file for each resource type named after it, with the provider's prefix (`aws_s3_bucket.tf`) or without (`s3_bucket.tf`), as the repository's roots with three or more resources have it | The roots lay resources out in different ways, or by concern in files of their own, in which case the files are those of each service, as without `--match` |
+| Labels | `this` or `main` for the only resource of a type in a root, in the repository's roots where most such resources have it; an earlier import's `main` stays, so nothing moves | The repository uses another label, or several; a label that isn't snake_case is reported, and the roots keep snake_case |
+| Registry modules | The version of a module the repository calls that `--modules` would call too: the newest release within the repository's version constraint, where the version its adapter is tested with isn't within it | The repository calls it at several versions, or without one, or no release is within its constraint |
+
+A module version the adapter isn't tested with is downloaded by `terraform init`, and its code runs in the plan with the credentials of the import, as with `--modules latest-untested`: these are versions the repository already runs, but review them. The module call stays only where the plan shows no change, as it does for the tested version; otherwise its resources stay in the root, or in a generated module.
+
+The report says what matched and what didn't, each with why: in the `Matched to your repository` and `Not matched to your repository` sections of `report.md`, and as `match` in `report.json`. `--incremental` adds to roots as they are, with the labels and files `--match` gives its new resources. Adding resources into the repository's own files and modules, instead of into roots of their own, isn't something `--match` does.
+
 ## Day to day
 
 Once the roots are applied (see [Applying the roots](output.md#applying-the-roots)), an import is something you run again:
@@ -179,6 +203,7 @@ Once the roots are applied (see [Applying the roots](output.md#applying-the-root
 | Share one root between environments in different regions | `stack_regions:` in the configuration file names the regions that are one stack, such as `aws: { eu-west-2: { dev: eu-west-1 } }`, and the region becomes a value of each environment's `vars/<env>/terraform.tfvars` (see [Environments in different regions](configuration.md#environments-in-different-regions)) |
 | Check a root environments share | `arkwarden-import verify [output-directory]` plans it once per environment, with its var files; `--environment=prod` plans one, with that environment's credentials. `arkwarden-import drift --environment=prod` checks it for drift likewise |
 | Choose what becomes a module call | `--modules`: `registry` (the default), `latest-untested`, `local` or `none`; your own modules go in the [configuration file](configuration.md) (see [Modules](modules.md)) |
+| Follow your existing repository's versions, layout and labels | `--match <dir>`: the roots take the Terraform and provider versions, the file layout, `this` or `main` labels and module versions your repository uses, where it settles them, and the report says what matched (see [Matching an existing repository](#matching-an-existing-repository)) |
 | Fold similar resources into `for_each` | `--fold for_each`: resources of one type, in one file, that differ only in literal values become one resource with a `for_each`, where the plan stays the same (see [Folding similar resources](output.md#folding-similar-resources)) |
 | Write IAM policies as policy documents | `--policy-style document` (AWS): `aws_iam_policy_document` data sources instead of `jsonencode` calls, where they write the same policy (see [Policy documents](aws.md#policy-documents)) |
 | Import less | `--services` and `--skip`, then `--id`, `--tag` and `--where` (see [Filtering](#filtering)) |

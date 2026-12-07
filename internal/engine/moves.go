@@ -363,7 +363,7 @@ func Vacate(dir string, opts Options) (*Result, error) {
 	if err := rootfile.WriteMoves(dir, nil, result.Removed, nil); err != nil {
 		return nil, err
 	}
-	if err := rootfile.RequireMinimumVersion(dir); err != nil {
+	if err := rootfile.RequireMinimumVersionLike(dir, opts.RequiredStyle); err != nil {
 		return nil, err
 	}
 	check, err := gate.MovesCheck(dir)

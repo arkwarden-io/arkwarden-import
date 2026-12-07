@@ -44,6 +44,15 @@ func fingerprint(engineVersion string, imports []rootfile.Import, opts engine.Op
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// requiredKey returns the Terraform releases a style bounds, as a string
+// for the fingerprint, "" for none.
+func requiredKey(style *rootfile.VersionStyle) string {
+	if style == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s..%s", style.Lower, style.Upper)
+}
+
 // fingerprintContent returns what fingerprint hashes.
 func fingerprintContent(engineVersion string, imports []rootfile.Import, opts engine.Options, others, policies string) ([]byte, error) {
 	if others != "" {
@@ -104,7 +113,13 @@ func fingerprintContent(engineVersion string, imports []rootfile.Import, opts en
 		// ModuleImports is whether local modules import their own
 		// resources; false, it leaves the fingerprint as it was.
 		ModuleImports bool `json:",omitempty"`
-	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.MayBeGone, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments, opts.FoldForEach, opts.ModuleImports})
+		// SoleLabel and Required are what --match gives the root: the
+		// label of the only resource of a type, and the Terraform
+		// releases it bounds; empty, they leave the fingerprint of a root
+		// without --match as it was.
+		SoleLabel string `json:",omitempty"`
+		Required  string `json:",omitempty"`
+	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.MayBeGone, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments, opts.FoldForEach, opts.ModuleImports, opts.SoleLabel, requiredKey(opts.RequiredStyle)})
 }
 
 // policyDigest returns a digest of the files in dirs, the --policy

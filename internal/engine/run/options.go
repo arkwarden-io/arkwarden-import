@@ -155,6 +155,14 @@ type Options struct {
 	// whose import finds no object is gone, not wrongly identified, and
 	// goes in Result.Gone rather than rejected.hcl.
 	MayBeGone map[string]bool
+	// RequiredStyle, if set, bounds the required_version Generate writes as
+	// a repository the roots are to match does (see
+	// rootfile.VersionStyle). nil gives the oldest release the
+	// configuration needs, below the next major release.
+	RequiredStyle *rootfile.VersionStyle `json:"-"`
+	// SoleLabel, if set, labels the only resource of a type in a root, with
+	// TidyLabels, instead of main: this, as a repository's own roots do.
+	SoleLabel string
 	// TidyLabels has Generate label resources the way a person names those
 	// of one root (see tidyLabels): without the words of their type, without
 	// a prefix most of their names share, and main for the only resource of

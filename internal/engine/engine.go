@@ -138,7 +138,7 @@ func generate(ctx context.Context, tf tfrun.Terraform, dir string, imports []roo
 		cache:     cache,
 		dir:       dir,
 		generated: generated,
-		imports:   relabelled(imports, r.Taken, r.Opts.TidyLabels, r.Opts.Previous),
+		imports:   relabelled(imports, r.Taken, r.Opts.TidyLabels, r.Opts.Previous, r.Opts.SoleLabel),
 		r:         r,
 		opts:      r.Opts,
 		result:    &Result{},
@@ -655,7 +655,7 @@ func (g *generation) finish(ctx context.Context) error {
 	if err := rootfile.WriteMoves(dir, result.Moves, result.Removed, result.Retyped); err != nil {
 		return err
 	}
-	return rootfile.RequireMinimumVersion(dir)
+	return rootfile.RequireMinimumVersionLike(dir, opts.RequiredStyle)
 }
 
 // gate refines the finished root if opts.Refine is set, then gates it
