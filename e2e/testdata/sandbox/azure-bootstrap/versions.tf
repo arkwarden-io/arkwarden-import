@@ -7,4 +7,10 @@ terraform {
       version = "~> 5.0"
     }
   }
+
+  # The state lives in a storage account in the first sandbox
+  # subscription, which state.sh creates and passes to terraform init:
+  # Cloud Shell's home directory doesn't last. Both subscriptions'
+  # workspaces share it.
+  backend "azurerm" {}
 }

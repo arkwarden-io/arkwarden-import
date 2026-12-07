@@ -280,12 +280,12 @@ Only one run, of either engine or estate, runs at a time. The network, the appli
 git clone https://github.com/arkwarden-io/arkwarden-import.git
 cd arkwarden-import/e2e/testdata/sandbox/azure-bootstrap
 az account set --subscription <subscription-id>
-terraform init
+./state.sh "$(az account show --query id -o tsv)"
 terraform apply -var "subscription_id=$(az account show --query id -o tsv)"
 terraform output -raw gh_commands
 ```
 
-`-var location=<region>` places the groups elsewhere than `uksouth` (some regions, such as `westeurope`, refuse new subscriptions). The identities trust tokens whose subject is `repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox`, the repository's immutable subject for the environment; `-var github_subject=...` sets another. Keep the state, which Cloud Shell keeps in your home directory, to change or destroy it later.
+`-var location=<region>` places the groups elsewhere than `uksouth` (some regions, such as `westeurope`, refuse new subscriptions). The identities trust tokens whose subject is `repo:arkwarden-io@364751523/arkwarden-import@1483232484:environment:sandbox`, the repository's immutable subject for the environment; `-var github_subject=...` sets another. The state is not kept in Cloud Shell, whose home directory doesn't last: [`state.sh`](testdata/sandbox/azure-bootstrap/state.sh) creates a storage account for it in the subscription (in the `arkwarden-import-tfstate` resource group, which the bootstrap doesn't manage; versioning on, shared keys off), gives you Storage Blob Data Contributor on it, and runs `terraform init` with it. In a new Cloud Shell session, run `./state.sh <first-subscription-id>` again before any other terraform command. A bootstrap applied while the state was kept in Cloud Shell, and lost with it, is taken into the new state by [`adopt.sh`](testdata/sandbox/azure-bootstrap/adopt.sh): run it with the `-var` arguments of the apply (`./adopt.sh -var subscription_id=<id>`), then `terraform plan` with the same arguments, which should change nothing.
 
 The last command prints the `gh variable set` commands that set the environment's variables. Run them where `gh` is signed in as an administrator of the repository (in Cloud Shell, `gh auth login` first, then `terraform output -raw gh_commands | bash`), then start a run:
 
@@ -312,17 +312,18 @@ The test destroys the estate, as does the workflow, which also looks for leftove
 
 ### Setting up the second Azure subscription
 
-The same bootstrap sets up the second subscription, with `-var slot=second`: its own identities and estate resource group, the `gh variable set` commands it prints naming `AZURE_SECOND_SUBSCRIPTION_ID`, `AZURE_SECOND_FIXTURE_CLIENT_ID`, `AZURE_SECOND_READONLY_CLIENT_ID` and `AZURE_SECOND_RESOURCE_GROUP` (it shares `AZURE_TENANT_ID`), and its custom role for locks named after the slot, as custom role names are unique in the tenant. `-var first_readonly_principal_id=...` gives the first subscription's read-only identity Reader on the second too, for the first merge alone; the first bootstrap's `readonly_principal_id` output prints its object ID. Its state goes in a workspace of its own, beside the first's, in the same directory. In Azure Cloud Shell, as an Owner of both subscriptions:
+The same bootstrap sets up the second subscription, with `-var slot=second`: its own identities and estate resource group, the `gh variable set` commands it prints naming `AZURE_SECOND_SUBSCRIPTION_ID`, `AZURE_SECOND_FIXTURE_CLIENT_ID`, `AZURE_SECOND_READONLY_CLIENT_ID` and `AZURE_SECOND_RESOURCE_GROUP` (it shares `AZURE_TENANT_ID`), and its custom role for locks named after the slot, as custom role names are unique in the tenant. `-var first_readonly_principal_id=...` gives the first subscription's read-only identity Reader on the second too, for the first merge alone; the first bootstrap's `readonly_principal_id` output prints its object ID. Its state goes in a workspace of its own, beside the first's, in the same storage account. In Azure Cloud Shell, as an Owner of both subscriptions:
 
 ```sh
 cd arkwarden-import/e2e/testdata/sandbox/azure-bootstrap
 git pull
 # The first subscription: applied again, it only adds the readonly_principal_id output.
 az account set --subscription <first-subscription-id>
+./state.sh "$(az account show --query id -o tsv)"
 terraform apply -var "subscription_id=$(az account show --query id -o tsv)"
 first=$(terraform output -raw readonly_principal_id)
-# The second subscription, in a workspace of its own.
-terraform workspace new second
+# The second subscription, in a workspace of its own, in the same storage account.
+terraform workspace select -or-create second
 az account set --subscription <second-subscription-id>
 terraform apply -var "subscription_id=$(az account show --query id -o tsv)" -var slot=second -var "first_readonly_principal_id=$first"
 terraform output -raw gh_commands
