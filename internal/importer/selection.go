@@ -311,7 +311,7 @@ func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope
 			})
 			if app != nil {
 				r.app.join(app)
-				r.app.nodes = append(r.app.nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res)})
+				r.app.nodes = append(r.app.nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res), Account: appAccount(scope)})
 				r.app.at = append(r.app.at, len(r.listed)-1)
 				if harvest.ListedByIdentity(res) {
 					if r.app.unread == nil {
@@ -722,4 +722,15 @@ func discoveryScope(ctx context.Context, provider harvest.Provider) (string, err
 		return "", fmt.Errorf("%s: which account and region the resources are in: %w", provider.Name(), err)
 	}
 	return providerDir(provider) + "/" + account + "/" + region, nil
+}
+
+// appAccount returns the provider and account, subscription or project of a
+// scope as discoveryScope names it (aws/123456789012/eu-west-2), which is
+// what --app follows a reference within; a scope that names no account is
+// its own.
+func appAccount(scope string) string {
+	if parts := strings.SplitN(scope, "/", 3); len(parts) == 3 {
+		return parts[0] + "/" + parts[1]
+	}
+	return scope
 }

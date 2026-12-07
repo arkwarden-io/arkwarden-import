@@ -386,6 +386,56 @@ func TestDiscoverAppAcrossScopes(t *testing.T) {
 	}
 }
 
+// An ID names one resource only in its account: a reference is followed within
+// the account of the resource that holds it, across its regions and global
+// services, never to a resource of the same ID in another account. A seed
+// names the resource in whichever account lists it.
+func TestDiscoverAppTwoAccounts(t *testing.T) {
+	instance := listing{resources: map[string][]harvest.Resource{
+		"ec2": {harvest.Record("i-1", "web", "aws_instance", "aws", map[string]string{"vpc_id": "vpc-shop"})},
+		"vpc": {harvest.RecordBare("vpc-shop", "shop", "aws_vpc", "aws")},
+	}}
+	other := listing{resources: map[string][]harvest.Resource{
+		"vpc": {harvest.RecordBare("vpc-shop", "other", "aws_vpc", "aws")},
+	}}
+	global := listing{resources: map[string][]harvest.Resource{
+		"iam": {harvest.RecordBare("vpc-shop", "global", "aws_vpc", "aws")},
+	}}
+	scoped := func(seeds ...string) *Run {
+		options := Options{Mode: ModeDiscover, App: seeds}
+		run := NewRun()
+		run.options = options
+		for _, c := range []struct {
+			l     listing
+			scope string
+		}{{instance, "aws/1/eu-west-2"}, {other, "aws/2/eu-west-2"}, {global, "aws/1/global"}, {global, "aws/2/global"}} {
+			child := NewRun()
+			child.options, child.used = options, true
+			child.addDiscoveredIn(c.l, sourcesOf(t, c.l, nil), c.scope, importIDForSelection, appScopeOf(options, nil))
+			run.merge(child)
+		}
+		run.scopeToApp()
+		if err := run.unknownSeeds(); err != nil {
+			t.Fatal(err)
+		}
+		return run
+	}
+	for _, l := range scoped("i-1").listed {
+		in := l.ID == "i-1" || l.ID == "vpc-shop" && strings.HasPrefix(l.Scope, "aws/1/")
+		if l.Include != in {
+			t.Errorf("%s in %s: include %v, want %v (reason %q)", l.ID, l.Scope, l.Include, in, l.Reason)
+		}
+	}
+	// A seed names the resource in every account that lists it, and what
+	// refers to it stays in the account of each.
+	for _, l := range scoped("vpc-shop").listed {
+		in := l.ID == "vpc-shop"
+		if l.Include != in {
+			t.Errorf("seed vpc-shop: %s in %s: include %v, want %v (reason %q)", l.ID, l.Scope, l.Include, in, l.Reason)
+		}
+	}
+}
+
 // A tag seed can't match what is listed by its identity, which has no tags:
 // discover warns, naming the types, only for a tag seed and only where
 // such resources are listed.

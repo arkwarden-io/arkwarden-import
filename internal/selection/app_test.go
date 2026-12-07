@@ -5,6 +5,7 @@ package selection
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -273,5 +274,25 @@ func TestRefreshWithApp(t *testing.T) {
 				t.Errorf("entry = %+v, want %+v", m, tc.want)
 			}
 		})
+	}
+}
+
+// A reference is followed within an account only, across its regions: the
+// same ID in another account is another resource. A seed names the ID in
+// every account.
+func TestAppScopeKeepsReferencesInTheirAccount(t *testing.T) {
+	in := func(account string, n AppNode) AppNode { n.Account = account; return n }
+	nodes := []AppNode{
+		in("aws/1", appNode("aws_instance", "i-1", nil, "vpc_id=vpc-shop")),
+		in("aws/1", appNode("aws_vpc", "vpc-shop", nil)),
+		in("aws/2", appNode("aws_vpc", "vpc-shop", nil)),
+	}
+	got, _ := AppScope(nodes, []Seed{{Raw: "i-1", ID: "i-1"}}, nil, false)
+	if want := []bool{true, true, false}; !slices.Equal(got, want) {
+		t.Errorf("in = %v, want %v", got, want)
+	}
+	got, _ = AppScope(nodes, []Seed{{Raw: "vpc-shop", ID: "vpc-shop"}}, nil, true)
+	if want := []bool{true, true, true}; !slices.Equal(got, want) {
+		t.Errorf("seed vpc-shop, with dependents: in = %v, want %v", got, want)
 	}
 }

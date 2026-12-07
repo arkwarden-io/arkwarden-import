@@ -73,6 +73,11 @@ func ParseSeeds(raw []string) ([]Seed, error) {
 type AppNode struct {
 	Node
 	Tags map[string]string
+	// Account is the account, subscription or project the resource was
+	// listed in, with its provider: what AppScope keeps a reference within,
+	// as an ID names one resource only in its own account. Resources listed
+	// without one all share the empty account.
+	Account string
 }
 
 // matches reports whether the seed names n, an ID by the IDs of its node,
@@ -98,8 +103,11 @@ func (s Seed) matches(n AppNode, foldCase []string) bool {
 // it asks the cloud for nothing, and follows references through every node,
 // whether or not it will be imported: the caller decides that, so that a
 // resource the cloud manages stays left out, as its dependencies are still
-// the application's. found says which seeds named a node. Each node is
-// reached once, so that a cycle ends.
+// the application's. A reference is followed only to a node of the same account,
+// across its regions and global services, as an ID names one resource only
+// in its account; a seed names a node in whichever account lists it. found
+// says which seeds named a node. Each node is reached once, so that a cycle
+// ends.
 func AppScope(nodes []AppNode, seeds []Seed, foldCase []string, dependents bool) (in []bool, found []bool) {
 	in, found = make([]bool, len(nodes)), make([]bool, len(seeds))
 	seeded := make([]bool, len(nodes))
@@ -113,6 +121,18 @@ func AppScope(nodes []AppNode, seeds []Seed, foldCase []string, dependents bool)
 		}
 	}
 	index := newRefIndex(plain, foldCase)
+	// referred is what node i refers to, within its own account: across its
+	// regions and its global services, but not in another account, where the
+	// same ID names another resource.
+	referred := func(i int) []int {
+		var same []int
+		for _, j := range index.referred(plain[i], i) {
+			if nodes[j].Account == nodes[i].Account {
+				same = append(same, j)
+			}
+		}
+		return same
+	}
 	var reverse [][]int
 	if dependents {
 		reverse = make([][]int, len(nodes))
@@ -127,7 +147,7 @@ func AppScope(nodes []AppNode, seeds []Seed, foldCase []string, dependents bool)
 	for len(queue) > 0 {
 		i := queue[0]
 		queue = queue[1:]
-		for _, j := range index.referred(plain[i], i) {
+		for _, j := range referred(i) {
 			if !in[j] {
 				in[j] = true
 				queue = append(queue, j)
@@ -140,7 +160,7 @@ func AppScope(nodes []AppNode, seeds []Seed, foldCase []string, dependents bool)
 	// What refers to the seeds, through each other: the references the
 	// other way round, from the seeds only, not from what they refer to.
 	for i := range nodes {
-		for _, j := range index.referred(plain[i], i) {
+		for _, j := range referred(i) {
 			reverse[j] = append(reverse[j], i)
 		}
 	}
