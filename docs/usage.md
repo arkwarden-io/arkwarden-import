@@ -234,7 +234,7 @@ Once the roots are applied (see [Applying the roots](output.md#applying-the-root
 | `--incremental` with `--managed-state` | A root's import blocks, or the checkpoint in `<out>/.arkwarden-import` of the import that generated it, say what it has; with neither, `--managed-state` is required. The states of the environments of a root environments share, from their `vars/<env>/backend.hcl` or workspaces, are that root's own: what they have isn't left out as managed elsewhere, with `--resume` and `--regenerate` too |
 | `--incremental` with `--reuse-inventory`, `--id`, `--tag`, `--where` or `--resource-explorer` | What the roots have that the listing doesn't find isn't reported as no longer in the cloud: such a listing can leave out what is still there |
 | `--managed-state=backend` | Needs a configuration file with an `s3`, `gcs` or `azurerm` backend |
-| `--reuse-inventory` | For `import`: takes what `discover` saved into the same `--out`, if it lists the services with the same `--id`, `--tag` and `--where`, for the same account and region; otherwise it lists again |
+| `--reuse-inventory` | For `import`: takes what `discover` saved into the same `--out`, if it lists the services with the same `--id`, `--tag`, `--where` and `--query-types`, for the same account and region; otherwise it lists again |
 | `--layout` | Starts with `{out}/`, and uses only `{out}`, `{provider}`, `{account}`, `{region}`, `{service}` and `{env}` |
 | `--split-threshold` | Not negative; applies only to the default `--layout`, and `0` never splits |
 | `--layout` with several scopes | Must contain `{account}`: on AWS with `--accounts` or `--organization`, on Azure with more than one subscription, on Google Cloud with more than one project (or `{provider}/{service}` there) |
