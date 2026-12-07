@@ -376,3 +376,49 @@ func TestExportOCSFFindings(t *testing.T) {
 		t.Errorf("--print-schema: %v\n%s", err, stdout)
 	}
 }
+
+// A discover-only export reads selection.yaml from the output directory, or
+// the file --selection names, and says who manages what the file's reasons
+// say.
+func TestExportDiscoverReadsTheSelection(t *testing.T) {
+	out := t.TempDir()
+	dir := filepath.Join(out, ".arkwarden-import", "inventory")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const inventory = `{"version":2,"provider":"aws","scope":"aws/123456789012/eu-west-2","services":["vpc"],"records":[` +
+		`{"service":"vpc","provider":"aws","type":"aws_vpc","id":"vpc-1"},{"service":"vpc","provider":"aws","type":"aws_vpc","id":"vpc-2"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "aws-0123456789abcdef.json"), []byte(inventory), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const selection = "version: 1\ndefaults:\n  include: true\nresources:\n" +
+		"  - {type: aws_vpc, id: vpc-1, scope: aws/123456789012/eu-west-2, include: false, reason: already managed by Terraform (prod.tfstate)}\n" +
+		"  - {type: aws_vpc, id: vpc-2, scope: aws/123456789012/eu-west-2, include: true}\n"
+	args := []string{out, "--schema", "ocsf-inventory", "--command", "discover"}
+
+	stdout, err := runExport(t, args...)
+	if err != nil || strings.Contains(stdout, "status:managed") {
+		t.Fatalf("no selection file: %v\n%s", err, stdout)
+	}
+	if err := os.WriteFile(filepath.Join(out, "selection.yaml"), []byte(selection), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, err = runExport(t, args...)
+	if err != nil || strings.Count(stdout, "status:managed") != 1 || !strings.Contains(stdout, "owner:terraform_state") || strings.Count(stdout, "status:unmanaged") != 1 {
+		t.Errorf("the output directory's selection file: %v\n%s", err, stdout)
+	}
+	other := filepath.Join(t.TempDir(), "other.yaml")
+	if err := os.WriteFile(other, []byte(strings.Replace(selection, "already managed by Terraform (prod.tfstate)", "default VPC", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, err = runExport(t, append(args, "--selection", other)...)
+	if err != nil || strings.Contains(stdout, "status:managed") || !strings.Contains(stdout, "owner:cloud") {
+		t.Errorf("--selection: %v\n%s", err, stdout)
+	}
+	if _, err = runExport(t, append(args, "--selection", filepath.Join(out, "missing.yaml"))...); err == nil {
+		t.Error("a --selection that isn't there was taken for none")
+	}
+	if _, err = runExport(t, out, "--schema", "run", "--command", "discover", "--selection", other); err == nil {
+		t.Error("--selection with the run document was accepted")
+	}
+}

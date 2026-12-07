@@ -1,0 +1,443 @@
+{
+  "schema": "arkwarden-import/ocsf-inventory/v1",
+  "run_id": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+  "ocsf_version": "1.9.0",
+  "redaction": {
+    "tag_keys_dropped": [],
+    "ids_hashed": false,
+    "hash_alg": "hmac-sha256",
+    "addresses_dropped": false
+  },
+  "events": [
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_s3_bucket",
+          "uid": "new-bucket",
+          "name": "new",
+          "region": "eu-west-2",
+          "labels": [
+            "status:unmanaged",
+            "status_basis:none"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_s3_bucket",
+          "uid": "pulumi-bucket",
+          "name": "pulumi",
+          "region": "eu-west-2",
+          "labels": [
+            "status:other_iac",
+            "status_basis:tag",
+            "owner:other_tool"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-default",
+          "name": "default",
+          "region": "eu-west-2",
+          "labels": [
+            "status:unmanaged",
+            "status_basis:none",
+            "owner:cloud"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-hand",
+          "name": "hand",
+          "region": "eu-west-2",
+          "labels": [
+            "status:unmanaged",
+            "status_basis:none",
+            "owner:selection"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-neglected",
+          "name": "neglected",
+          "region": "eu-west-2",
+          "labels": [
+            "status:unmanaged",
+            "status_basis:none"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-stack",
+          "name": "stack",
+          "region": "eu-west-2",
+          "labels": [
+            "status:other_iac",
+            "status_basis:tag",
+            "owner:cloudformation"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-state",
+          "name": "state",
+          "region": "eu-west-2",
+          "labels": [
+            "status:managed",
+            "status_basis:state",
+            "owner:terraform_state"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    },
+    {
+      "activity_id": 2,
+      "activity_name": "Collect",
+      "category_name": "Discovery",
+      "category_uid": 5,
+      "class_name": "Cloud Resources Inventory Info",
+      "class_uid": 5023,
+      "severity_id": 1,
+      "time": 1793613600000,
+      "type_uid": 502302,
+      "metadata": {
+        "version": "1.9.0",
+        "correlation_uid": "b3710651-ff9d-5a56-8cf7-f7e224b4bb68",
+        "product": {
+          "name": "arkwarden-import",
+          "version": "TOOL"
+        },
+        "profiles": [
+          "cloud",
+          "iac/iac_source"
+        ],
+        "extensions": [
+          {
+            "name": "iac",
+            "uid": "999",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "cloud": {
+        "provider": "AWS",
+        "account": {
+          "uid": "123456789012"
+        },
+        "region": "eu-west-2"
+      },
+      "resources": [
+        {
+          "type": "aws_vpc",
+          "uid": "vpc-tag",
+          "name": "tag",
+          "region": "eu-west-2",
+          "labels": [
+            "status:managed",
+            "status_basis:tag",
+            "owner:terraform_tag"
+          ],
+          "iac": {
+            "outcome_id": 4,
+            "outcome": "Not Imported"
+          }
+        }
+      ]
+    }
+  ]
+}

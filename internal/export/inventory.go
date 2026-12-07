@@ -51,6 +51,10 @@ type listed struct {
 type listedResource struct {
 	Scope, Type, ID, Name string
 	Tags                  map[string]string
+	// Owner is what manages the resource, one of the report package's Owner
+	// constants, as the selection file's reason for it says (see
+	// selectionOwners); "" for a resource the inventories alone list.
+	Owner string
 }
 
 // readInventories reads the inventories discover saved in the output

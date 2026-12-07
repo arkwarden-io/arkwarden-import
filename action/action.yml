@@ -836,6 +836,7 @@ runs:
         EVIDENCE_DIR: ${{ steps.evidence.outputs.evidence-dir }}
         DISCOVER: ${{ inputs.discover }}
         DISCOVER_OUTCOME: ${{ steps.discover.outcome }}
+        SELECTION_FILE: ${{ steps.discover.outputs.selection-file }}
         VERIFY: ${{ inputs.verify }}
         VERIFY_OUTCOME: ${{ steps.verify.outcome }}
         DRIFT: ${{ inputs.drift }}
