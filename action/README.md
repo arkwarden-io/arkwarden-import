@@ -256,7 +256,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 sha256sum --check SHA256SUMS
 ```
 
-Narrow the identity to the workflow file and branch that import, such as `--certificate-identity https://github.com/<owner>/<repository>/.github/workflows/arkwarden-import.yml@refs/heads/main`. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.
+The identity is the workflow file that imports, on the branch it runs from: change `arkwarden-import.yml` and `main` to yours. A signature from any other workflow, or from the same one on another branch, doesn't verify. Check that `COMMIT` is a commit you expect, such as the one a release or the pull request's merge names; it is only as good as that. Don't loosen the identity to `--certificate-identity-regexp` over every workflow of the repository: whoever can add a workflow on any branch could then sign evidence. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.
 
 ### Signed evidence upload
 

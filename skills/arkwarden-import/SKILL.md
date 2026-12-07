@@ -104,6 +104,8 @@ Over MCP, `drift_accept` takes the same rules in `rules` (`accept attribute=tags
 | 5 | | An accepted change failed verification and wasn't written | |
 | 130, 143 | Interrupted or terminated | Interrupted or terminated | Interrupted or terminated |
 
+`verify` exits 0 when every check passed, 1 when one failed and 2 when a root couldn't be checked. Drift and verify exit 0, saying there is nothing to check, for an output directory with no roots.
+
 On 1 or 3, read `infrastructure/_reports/report.json` (`failures`, `directories[].left_out`, `directories[].checks`); on 2, the last line of the log.
 
 ## More

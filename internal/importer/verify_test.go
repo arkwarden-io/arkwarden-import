@@ -54,9 +54,20 @@ func TestGeneratedRoots(t *testing.T) {
 }
 
 func TestVerifyOutputWithoutRoots(t *testing.T) {
-	err := Verify(context.Background(), VerifyOptions{Out: t.TempDir(), Engine: EngineTerraform, Format: FormatText}, &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "no generated roots") {
-		t.Errorf("want an error, got %v", err)
+	dir := t.TempDir()
+	var w bytes.Buffer
+	if err := Verify(context.Background(), VerifyOptions{Out: dir, Engine: EngineTerraform, Format: FormatText}, &w); err != nil || !strings.Contains(w.String(), "nothing to check") {
+		t.Errorf("got %v, %q, want no error, and nothing to check", err, w.String())
+	}
+	w.Reset()
+	if err := Verify(context.Background(), VerifyOptions{Out: dir, Engine: EngineTerraform, Format: FormatJSON}, &w); err != nil || strings.TrimSpace(w.String()) != "[]" {
+		t.Errorf("got %v, %q, want no error, and []", err, w.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, report.Dir)); err == nil {
+		t.Errorf("wrote a report for no roots")
+	}
+	if err := Verify(context.Background(), VerifyOptions{Out: filepath.Join(dir, "missing"), Engine: EngineTerraform, Format: FormatText}, &bytes.Buffer{}); err == nil {
+		t.Errorf("a missing output directory was accepted")
 	}
 }
 

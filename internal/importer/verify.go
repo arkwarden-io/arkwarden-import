@@ -99,6 +99,19 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if len(roots) == 0 && len(options.Roots) == 0 {
+		// Nothing to check is not a root that couldn't be checked: a scheduled
+		// run reaches it before the first import is merged. No file, no lock.
+		if err := writeVerified(w, nil, format); err != nil {
+			return err
+		}
+		if format == FormatText {
+			_, err := fmt.Fprintf(w, "no generated roots in %s: nothing to check\n", out)
+			return err
+		}
+		logging.Warnf("no generated roots in %s: nothing to check", out)
+		return nil
+	}
 	// Its inits and plans write into the roots, as an import does.
 	lock, err := lockOutput(out, options.ForceUnlock)
 	if err != nil {
