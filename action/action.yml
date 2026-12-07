@@ -6,7 +6,7 @@ description: Generate Terraform configuration that plans with no changes for exi
 author: Gabriel Ignat
 branding:
   icon: download-cloud
-  color: green
+  color: orange
 
 # The action installs a release of arkwarden-import, verifies its signature and
 # checksum, and runs a drift check, an import, or both: drift first, on the
