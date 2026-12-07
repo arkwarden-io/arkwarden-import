@@ -37,10 +37,10 @@ type confirmedRoots struct {
 type confirmedCopy struct {
 	// states copies the roots' local state, for drift to pull.
 	states bool
-	// readmes copies each README.md, which the output standard's check of
+	// readmes puts an empty README.md in place of each one, which the output standard's check of
 	// a local module wants to find, as verify checks it. A README isn't
-	// read by Terraform, so the digest doesn't cover it, but only its
-	// being there is checked.
+	// read by Terraform, so the digest doesn't cover it, and only its
+	// being there is checked, so its content is never read.
 	readmes bool
 }
 
@@ -88,9 +88,11 @@ func copyConfirmedRoots(out, digest string, what confirmedCopy) (_ *confirmedRoo
 	return c, nil
 }
 
-// copyReadmes copies the README.md files under the output directory into
-// the copy, each a regular file: a link is left out, as a README that
-// isn't there fails the check that wants it.
+// copyReadmes puts an empty README.md in the copy for each README.md
+// under the output directory that is a regular file: the checks that want
+// one only look for it, so its content isn't read, and a link put in its
+// place after the walk saw it is never followed. A link is left out, as a
+// README that isn't there fails the check that wants it.
 func (c *confirmedRoots) copyReadmes() error {
 	return filepath.WalkDir(c.out, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -106,11 +108,7 @@ func (c *confirmedRoots) copyReadmes() error {
 		if !d.Type().IsRegular() || d.Name() != rootfile.ReadmeFileName {
 			return nil
 		}
-		content, err := os.ReadFile(path) //nolint:gosec // G122: walks the user's own directory and reads regular files; no untrusted concurrent writer
-		if err != nil {
-			return err
-		}
-		return writePrivate(filepath.Join(c.copy, rel), content)
+		return writePrivate(filepath.Join(c.copy, rel), nil)
 	})
 }
 

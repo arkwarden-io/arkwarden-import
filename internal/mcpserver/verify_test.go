@@ -237,6 +237,27 @@ func TestVerifyResultBounds(t *testing.T) {
 	}
 }
 
+// The plan of a root the result leaves out, as it lists only so many, still
+// counts: the result is clean only if every root planned clean.
+func TestVerifyCleanCoversRootsLeftOut(t *testing.T) {
+	var roots []verifiedRoot
+	for i := range maxVerifyRoots + 10 {
+		roots = append(roots, verifiedRoot{Path: fmt.Sprintf("aws/1/r%03d", i), Checks: passedChecks()})
+	}
+	if r := verifyResult(roots, report.ExitOK, "out"); !r.Clean {
+		t.Fatalf("every root planned clean, yet %+v", r.Totals)
+	}
+	last := &roots[len(roots)-1]
+	i := slices.IndexFunc(last.Checks, func(c report.Check) bool { return c.Name == gate.CheckPlan })
+	last.Checks[i] = report.Check{Name: gate.CheckPlan, Passed: true, Skipped: true, Reason: gate.ReasonNotRun}
+
+	r := verifyResult(roots, report.ExitOK, "out")
+
+	if r.Clean || r.MoreRoots != 10 || slices.ContainsFunc(r.Roots, func(v VerifyRoot) bool { return !v.PlanClean }) {
+		t.Errorf("a root left out didn't plan clean, yet clean %v, %d more", r.Clean, r.MoreRoots)
+	}
+}
+
 // When verify couldn't run, it printed no results to read.
 func TestVerifyCouldNotRun(t *testing.T) {
 	runner := &fakeRunner{verifyExit: report.ExitCouldNotRun, verifyStderr: "no generated roots in generated\n"}

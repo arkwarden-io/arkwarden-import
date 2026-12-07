@@ -138,6 +138,46 @@ func TestConfirmedRootsCopyReadmesForVerify(t *testing.T) {
 	}
 }
 
+// A README is copied as an empty file whatever it holds, and one that is a
+// link is not copied: its content, or a file it leads to, never reaches the
+// copy.
+func TestCopyConfirmedRootsDoesNotReadReadmes(t *testing.T) {
+	t.Parallel()
+	out := driftOutput(t, "aws/1/eu-west-2")
+	secret := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(secret, []byte("token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"modules/a/main.tf": "# module\n", "modules/a/README.md": "api_key = hunter2\n", "modules/b/main.tf": "# module\n"} {
+		path := filepath.Join(out, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(secret, filepath.Join(out, "modules", "b", "README.md")); err != nil {
+		t.Skipf("no symbolic links: %v", err)
+	}
+	digest, err := driftpolicy.ReadRoots(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := copyConfirmedRoots(out, digest, confirmedCopy{readmes: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer confirmed.remove()
+	got, err := os.ReadFile(filepath.Join(confirmed.copy, "modules", "a", "README.md"))
+	if err != nil || len(got) != 0 {
+		t.Errorf("README of a in the copy: %q (%v), want an empty file", got, err)
+	}
+	if _, err := os.Lstat(filepath.Join(confirmed.copy, "modules", "b", "README.md")); err == nil {
+		t.Error("a README that is a link was copied")
+	}
+}
+
 // verify.json and --format json list the changes a failing plan has, with
 // what it does to each, beside the checks.
 func TestVerifiedRootListsThePlanChanges(t *testing.T) {

@@ -199,6 +199,9 @@ func verifyResult(roots []verifiedRoot, code int, out string) *VerifyResult {
 	}
 	result.Totals.Roots = len(roots)
 	var failing, passing []VerifyRoot
+	// allPlanClean is whether every root planned clean, those the result
+	// leaves out as well as those it lists.
+	allPlanClean := true
 	for _, r := range roots {
 		root := verifyRoot(r)
 		switch {
@@ -208,6 +211,9 @@ func verifyResult(roots []verifiedRoot, code int, out string) *VerifyResult {
 			result.Totals.Failed++
 		default:
 			result.Totals.Passed++
+		}
+		if !root.PlanClean {
+			allPlanClean = false
 		}
 		if root.Passed {
 			passing = append(passing, root)
@@ -223,7 +229,7 @@ func verifyResult(roots []verifiedRoot, code int, out string) *VerifyResult {
 		}
 		result.Roots = append(result.Roots, root)
 	}
-	result.Clean = code == report.ExitOK && result.Totals.Roots > 0 && result.Totals.Passed == result.Totals.Roots && !slices.ContainsFunc(result.Roots, func(r VerifyRoot) bool { return !r.PlanClean })
+	result.Clean = code == report.ExitOK && result.Totals.Roots > 0 && result.Totals.Passed == result.Totals.Roots && allPlanClean
 	return result
 }
 

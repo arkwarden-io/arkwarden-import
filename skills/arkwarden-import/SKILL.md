@@ -15,6 +15,7 @@ ArkWarden Import lists cloud resources, imports the ones a selection file includ
 - Use the ArkWarden Import MCP tools when they are available (`discover`, `import`, `report`, `drift`, `drift_accept`, `verify`): `import`, `drift`, `drift_accept` and `verify` ask the user to confirm themselves. Otherwise use the CLI, and ask the user before each of those commands.
 - Never edit `selection.yaml` or a drift decisions file after the user has confirmed a run on it: the MCP server then refuses the run.
 - After any edit to a generated root, call `verify` (or `arkwarden-import verify`) on it. If it isn't clean, revert the edit and say what it changed; never apply an edit that doesn't verify.
+- After editing a shared module, verify every root that calls it, not only the root you edited. `verify` can't catch a resource removed together with its import block (there is no state to compare with), so never delete resources to make a plan clean.
 - Don't pass `--force-unlock`, `--include-owned` or `--allow-partial` unless the user asks for them.
 
 ## Workflow
