@@ -11,4 +11,10 @@ terraform {
       version = "~> 0.13"
     }
   }
+
+  # The state lives in a Cloud Storage bucket in the first sandbox
+  # project, which state.sh creates and passes to terraform init: Cloud
+  # Shell's home directory doesn't last. Both projects' workspaces share
+  # it.
+  backend "gcs" {}
 }

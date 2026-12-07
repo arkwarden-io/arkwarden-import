@@ -28,13 +28,23 @@ output "readonly_service_account" {
   value       = google_service_account.readonly.email
 }
 
+output "graph_service_account" {
+  description = "The email of arkwarden-import-ci-graph, which the graph-dogfood workflow signs in as to read the bootstrap's state: ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT. Empty for the second project."
+  value       = one(google_service_account.graph[*].email)
+}
+
+output "graph_state" {
+  description = "Where the first project's bootstrap keeps its state, as arkwarden-graph reads it: ARKWARDEN_GRAPH_GOOGLE_STATE (both projects' workspaces are under it). Empty for the second project."
+  value       = var.slot == "" ? "gs://${local.state_bucket}/${local.state_prefix}" : ""
+}
+
 output "readonly_roles" {
   description = "What permissions/google grants arkwarden-import-ci-readonly on the project."
   value       = module.readonly.granted_roles
 }
 
 output "gh_commands" {
-  description = "Set the variables of the repository's sandbox environment that the sandbox-google workflow reads. Run them where gh is signed in to GitHub."
+  description = "Set the variables of the repository's sandbox environment that the sandbox-google and graph-dogfood workflows read. Run them where gh is signed in to GitHub."
   # The second project shares the first's GOOGLE_REGION.
   value = var.slot == "" ? join("\n", [
     "gh variable set GOOGLE_PROJECT_ID --env sandbox --repo ${var.github_repository} --body ${var.project_id}",
@@ -42,6 +52,8 @@ output "gh_commands" {
     "gh variable set GOOGLE_WORKLOAD_IDENTITY_PROVIDER --env sandbox --repo ${var.github_repository} --body ${google_iam_workload_identity_pool_provider.github.name}",
     "gh variable set GOOGLE_FIXTURE_SERVICE_ACCOUNT --env sandbox --repo ${var.github_repository} --body ${google_service_account.fixture.email}",
     "gh variable set GOOGLE_READONLY_SERVICE_ACCOUNT --env sandbox --repo ${var.github_repository} --body ${google_service_account.readonly.email}",
+    "gh variable set ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT --env sandbox --repo ${var.github_repository} --body ${google_service_account.graph[0].email}",
+    "gh variable set ARKWARDEN_GRAPH_GOOGLE_STATE --env sandbox --repo ${var.github_repository} --body gs://${local.state_bucket}/${local.state_prefix}",
     "",
     ]) : join("\n", [
     "gh variable set GOOGLE_SECOND_PROJECT_ID --env sandbox --repo ${var.github_repository} --body ${var.project_id}",

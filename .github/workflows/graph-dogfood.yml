@@ -1,31 +1,54 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# The ArkWarden Graph trial: builds a snapshot of the ArkWarden proxy's
-# Terraform state with arkwarden-graph
-# (https://github.com/arkwarden-io/arkwarden-graph), checks it, summarises it
-# and keeps it as an artifact. AWS only for now: the Azure and Google Cloud
-# readers are not wired in. Runs only when started by hand, from main (the role
-# it signs in to accepts no other ref), once the repository admin approves its
-# job: it uses the sandbox environment, as the sandbox runs do.
+# The ArkWarden Graph trial: builds a snapshot of real Terraform state with
+# arkwarden-graph (https://github.com/arkwarden-io/arkwarden-graph), checks
+# it, summarises it and keeps it as an artifact. One job for each store the
+# snapshot can read the state from, so that each reader is proved on real
+# storage: AWS (the ArkWarden proxy's state in S3, `--state s3://...`),
+# Azure (the Azure sandbox bootstrap's state in Blob Storage, `--state
+# azblob://...`) and Google Cloud (the Google Cloud sandbox bootstrap's state
+# in Cloud Storage, `--state gs://...`). Runs only when started by hand, from
+# main (the AWS role it signs in to accepts no other ref), once the
+# repository admin approves each job: they use the sandbox environment, as
+# the sandbox runs do. The jobs are independent: one that fails does not
+# stop the others.
 #
 # It only reads. The one command that touches a cloud is `snapshot build`,
-# which lists and reads the state object it is given, takes no lock, and
+# which lists and reads the state objects it is given, takes no lock, and
 # creates, changes and deletes nothing (docs/permissions.md of
 # arkwarden-graph). No plan, apply or init runs, and arkwarden-import's own
 # inventory export is not run. The calls it makes are s3:ListBucket and
 # s3:GetObject on the state's bucket and key (and kms:Decrypt if the bucket's
-# key encrypts it).
+# key encrypts it); listing and reading the blobs of the state's container
+# (Storage Blob Data Reader); and storage.objects.list and
+# storage.objects.get on the state's bucket (roles/storage.objectViewer).
 #
 # The sandbox estates keep no state between runs, and the sandbox roles
-# cannot read a state store (the AWS read-only role denies s3:GetObject). The
-# run signs in to a role of its own: the read-only state role of the proxy's
-# bootstrap stack (its graph_read_role_arn output), which trusts only this
-# repository's sandbox environment, and only this workflow on main (its
-# job_workflow_ref) run from refs/heads/main (its ref), and can read the one
-# state object and nothing else. So the workflow must be dispatched from main:
-# a run from another branch fails to sign in to the role. These variables of
-# the sandbox environment hold what the run needs:
+# cannot read a state store (the AWS read-only role denies s3:GetObject; the
+# Google Cloud one is denied storage.objects.get by its deny policy), so each
+# job signs in to an identity of its own that can read one state store and
+# nothing else:
+#
+# - AWS: the read-only state role of the proxy's bootstrap stack (its
+#   graph_read_role_arn output), which trusts only this repository's sandbox
+#   environment, and only this workflow on main (its job_workflow_ref) run
+#   from refs/heads/main (its ref), and can read the one state object. So
+#   the workflow must be dispatched from main: a run from another branch
+#   fails to sign in to the role.
+# - Azure: arkwarden-import-ci-readonly, the managed identity of the Azure
+#   sandbox bootstrap, through azure/login with GitHub's OpenID Connect. The
+#   bootstrap (e2e/testdata/sandbox/azure-bootstrap) gives it Storage Blob
+#   Data Reader on the container that state.sh creates for its own state;
+#   its federated credential trusts the sandbox environment.
+# - Google Cloud: arkwarden-import-ci-graph, a service account of the Google
+#   Cloud sandbox bootstrap (e2e/testdata/sandbox/google-bootstrap) with
+#   roles/storage.objectViewer on the bucket that state.sh creates for its
+#   own state, and no role in the project, through workload identity
+#   federation. It trusts the sandbox environment.
+#
+# These variables of the sandbox environment hold what the runs need (the
+# bootstraps' gh_commands outputs print the Azure and Google Cloud ones):
 #
 #   ARKWARDEN_GRAPH_AWS_ROLE_ARN  the role's ARN
 #   ARKWARDEN_GRAPH_AWS_STATE     s3://<bucket>/<key>?workspace_key_prefix=<first
@@ -34,18 +57,32 @@
 #                          none of and whose listing the role does not allow
 #   ARKWARDEN_GRAPH_AWS_REGION    the region of the proxy and its state bucket
 #
-# The repository is public, so the artifact is too: anyone signed in to
-# GitHub can download it. The snapshot holds no attribute values, but it does
-# hold the names, IDs and ARNs of the estate, so it is built with --hash-ids,
-# under a key made for the run and never written to the artifact, the log or
-# the summary. What stays readable is what the manifest says is not hidden:
-# kinds, types, clouds, accounts, regions, counts and times. The state
-# location is masked in the log.
+#   ARKWARDEN_GRAPH_AZURE_STATE   azblob://<storage account>/bootstrap/azure-bootstrap.tfstate.
+#                          The prefix reads the default workspace's state and
+#                          the second subscription's (the azurerm backend's
+#                          azure-bootstrap.tfstateenv:second)
+#   AZURE_READONLY_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID, which
+#                          sandbox-azure.yml signs in with, name the identity
 #
-# The build is arkwarden-graph at one release (ARKWARDEN_GRAPH_VERSION), built with the
-# S3 store tag and with the query engine (DuckDB, which needs cgo
-# and the runner's C++ compiler), for the summary's queries. Move the version
-# by hand to try a newer one.
+#   ARKWARDEN_GRAPH_GOOGLE_STATE  gs://<bucket>/google-bootstrap, which reads
+#                          the default workspace's state and the second
+#                          project's (the gcs backend's <prefix>/<workspace>.tfstate)
+#   ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT  the service account's email
+#   GOOGLE_WORKLOAD_IDENTITY_PROVIDER  which sandbox-google.yml signs in through
+#
+# The repository is public, so the artifacts are too: anyone signed in to
+# GitHub can download them. A snapshot holds no attribute values, but it does
+# hold the names, IDs and ARNs of the estate, so it is built with --hash-ids,
+# under a key made for the run and never written to an artifact, the log or
+# the summary. What stays readable is what the manifest says is not hidden:
+# kinds, types, clouds, accounts (an AWS account, an Azure subscription or a
+# Google Cloud project), regions, counts and times. The state locations are
+# masked in the log.
+#
+# The build is arkwarden-graph at one release (ARKWARDEN_GRAPH_VERSION), built
+# with the store's tag (s3, azblob or gcs) and with the query engine (DuckDB,
+# which needs cgo and the runner's C++ compiler), for the summary's queries.
+# Move the version by hand to try a newer one.
 name: Graph dogfood
 
 on:
@@ -64,35 +101,96 @@ env:
 
 jobs:
   snapshot:
-    name: snapshot (aws)
+    name: snapshot (${{ matrix.cloud }})
     runs-on: ubuntu-latest
     environment: sandbox
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - cloud: aws
+          tags: s3
+          state_variable: ARKWARDEN_GRAPH_AWS_STATE
+        - cloud: azure
+          tags: azblob
+          state_variable: ARKWARDEN_GRAPH_AZURE_STATE
+        - cloud: google
+          tags: gcs
+          state_variable: ARKWARDEN_GRAPH_GOOGLE_STATE
     permissions:
       contents: read
       id-token: write # OpenID Connect, for the role
     timeout-minutes: 45
     env:
-      STATE_AWS: ${{ vars.ARKWARDEN_GRAPH_AWS_STATE }}
+      CLOUD: ${{ matrix.cloud }}
+      STATE: ${{ vars[matrix.state_variable] }}
     steps:
     # Fails at once, rather than at the build, on an unset variable, and
     # keeps the location out of the log, which is public.
-    - name: Check the variables
+    - name: Check the variables (aws)
+      if: matrix.cloud == 'aws'
       env:
         AWS_ROLE: ${{ vars.ARKWARDEN_GRAPH_AWS_ROLE_ARN }}
         AWS_REGION_VAR: ${{ vars.ARKWARDEN_GRAPH_AWS_REGION }}
       run: |
         missing=()
-        if [ -z "$STATE_AWS" ]; then
+        if [ -z "$STATE" ]; then
           missing+=(ARKWARDEN_GRAPH_AWS_STATE)
         else
-          echo "::add-mask::$STATE_AWS"
-          case "$STATE_AWS" in
+          echo "::add-mask::$STATE"
+          case "$STATE" in
             s3://*) ;;
             *) echo "::error::ARKWARDEN_GRAPH_AWS_STATE is not an s3:// location."; exit 1 ;;
           esac
         fi
         if [ -z "$AWS_ROLE" ]; then missing+=(ARKWARDEN_GRAPH_AWS_ROLE_ARN); fi
         if [ -z "$AWS_REGION_VAR" ]; then missing+=(ARKWARDEN_GRAPH_AWS_REGION); fi
+        if [ "${#missing[@]}" -gt 0 ]; then
+          echo "::error::The sandbox environment lacks the variables ${missing[*]}. See the header of .github/workflows/graph-dogfood.yml."
+          exit 1
+        fi
+    - name: Check the variables (azure)
+      if: matrix.cloud == 'azure'
+      env:
+        AZURE_CLIENT: ${{ vars.AZURE_READONLY_CLIENT_ID }}
+        AZURE_TENANT: ${{ vars.AZURE_TENANT_ID }}
+        AZURE_SUBSCRIPTION: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      run: |
+        missing=()
+        if [ -z "$STATE" ]; then
+          missing+=(ARKWARDEN_GRAPH_AZURE_STATE)
+        else
+          echo "::add-mask::$STATE"
+          case "$STATE" in
+            azblob://*) ;;
+            *) echo "::error::ARKWARDEN_GRAPH_AZURE_STATE is not an azblob:// location."; exit 1 ;;
+          esac
+        fi
+        if [ -z "$AZURE_CLIENT" ]; then missing+=(AZURE_READONLY_CLIENT_ID); fi
+        if [ -z "$AZURE_TENANT" ]; then missing+=(AZURE_TENANT_ID); fi
+        if [ -z "$AZURE_SUBSCRIPTION" ]; then missing+=(AZURE_SUBSCRIPTION_ID); fi
+        if [ "${#missing[@]}" -gt 0 ]; then
+          echo "::error::The sandbox environment lacks the variables ${missing[*]}. See the header of .github/workflows/graph-dogfood.yml."
+          exit 1
+        fi
+    - name: Check the variables (google)
+      if: matrix.cloud == 'google'
+      env:
+        GOOGLE_PROVIDER: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+        GOOGLE_ACCOUNT: ${{ vars.ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT }}
+      run: |
+        missing=()
+        if [ -z "$STATE" ]; then
+          missing+=(ARKWARDEN_GRAPH_GOOGLE_STATE)
+        else
+          echo "::add-mask::$STATE"
+          case "$STATE" in
+            gs://*) ;;
+            *) echo "::error::ARKWARDEN_GRAPH_GOOGLE_STATE is not a gs:// location."; exit 1 ;;
+          esac
+        fi
+        if [ -z "$GOOGLE_PROVIDER" ]; then missing+=(GOOGLE_WORKLOAD_IDENTITY_PROVIDER); fi
+        if [ -z "$GOOGLE_ACCOUNT" ]; then missing+=(ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT); fi
         if [ "${#missing[@]}" -gt 0 ]; then
           echo "::error::The sandbox environment lacks the variables ${missing[*]}. See the header of .github/workflows/graph-dogfood.yml."
           exit 1
@@ -119,8 +217,9 @@ jobs:
       env:
         CGO_ENABLED: "1"
         GOBIN: ${{ runner.temp }}/bin
+        GRAPH_TAGS: ${{ matrix.tags }}
       run: |
-        go install -tags s3 "github.com/arkwarden-io/arkwarden-graph/cmd/arkwarden-graph@${ARKWARDEN_GRAPH_VERSION}"
+        go install -tags "$GRAPH_TAGS" "github.com/arkwarden-io/arkwarden-graph/cmd/arkwarden-graph@${ARKWARDEN_GRAPH_VERSION}"
         echo "$GOBIN" >> "$GITHUB_PATH"
     # Outside the snapshot's folder, which is what the artifact holds.
     - name: Make the run's hash key
@@ -129,22 +228,48 @@ jobs:
         echo "::add-mask::$key"
         (umask 077 && printf '%s' "$key" > "$HASH_KEY_FILE")
     - name: Credentials to read the AWS state
+      if: matrix.cloud == 'aws'
       uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
       with:
         role-to-assume: ${{ vars.ARKWARDEN_GRAPH_AWS_ROLE_ARN }}
         role-session-name: arkwarden-import-graph-${{ github.run_id }}
         role-duration-seconds: 3600
         aws-region: ${{ vars.ARKWARDEN_GRAPH_AWS_REGION }}
+    # The Azure CLI's sign-in, which the build reads the state with (Azure's
+    # default credential chain, narrowed to the CLI's by the build step).
+    - name: Credentials to read the Azure state
+      if: matrix.cloud == 'azure'
+      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      with:
+        client-id: ${{ vars.AZURE_READONLY_CLIENT_ID }}
+        tenant-id: ${{ vars.AZURE_TENANT_ID }}
+        subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    # Writes a credentials file and names it in GOOGLE_APPLICATION_CREDENTIALS
+    # for the rest of the job, which the build reads the state with.
+    - name: Credentials to read the Google Cloud state
+      if: matrix.cloud == 'google'
+      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      with:
+        workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT }}
+        create_credentials_file: true
+        export_environment_variables: true
     # Exit 3 is a partial snapshot, which a state that could not be read
     # gives: kept, summarised, and failed at the end.
     - name: Build the snapshot
       id: build
       timeout-minutes: 15
+      env:
+        # Without it Azure's default credential chain asks the instance
+        # metadata service and the environment first, of which the runner
+        # has neither; the CLI's sign-in is the one this job made. An empty
+        # value is no setting.
+        AZURE_TOKEN_CREDENTIALS: ${{ matrix.cloud == 'azure' && 'AzureCLICredential' || '' }}
       run: |
         rc=0
-        arkwarden-graph snapshot build --state "$STATE_AWS" \
+        arkwarden-graph snapshot build --state "$STATE" \
           --hash-ids --hash-key-file "$HASH_KEY_FILE" \
-          --label "graph-dogfood-$GITHUB_RUN_ID" --out "$SNAPSHOT_DIR" || rc=$?
+          --label "graph-dogfood-$CLOUD-$GITHUB_RUN_ID" --out "$SNAPSHOT_DIR" || rc=$?
         if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
           echo "::error::snapshot build exited $rc"
           exit "$rc"
@@ -180,7 +305,7 @@ jobs:
           echo
         }
         {
-          echo "## ArkWarden Graph snapshot"
+          echo "## ArkWarden Graph snapshot ($CLOUD)"
           echo
           echo "Built by arkwarden-graph at \`$ARKWARDEN_GRAPH_VERSION\`, with hashed IDs (the key is not kept)."
           echo
@@ -200,7 +325,7 @@ jobs:
       if: always() && steps.build.outputs.dir != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: graph-snapshot-${{ github.run_id }}
+        name: graph-snapshot-${{ github.run_id }}-${{ matrix.cloud }}
         path: ${{ steps.build.outputs.dir }}
         if-no-files-found: error
         retention-days: 7
