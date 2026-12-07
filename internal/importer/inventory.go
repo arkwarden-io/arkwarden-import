@@ -79,6 +79,19 @@ type listing struct {
 	// saved is whether the resources come from what discover saved (see
 	// listResources) rather than from listing them now.
 	saved bool
+	// scopeOf names the scope of the selection file a service's resources
+	// are kept in, given the scope of the call (see
+	// harvest.ProviderWithServiceScope); nil keeps the call's.
+	scopeOf func(service, scope string) string
+}
+
+// selectionScope returns the scope the selection file keeps the resources
+// of service in, which the call lists in scope.
+func (l listing) selectionScope(service, scope string) string {
+	if l.scopeOf == nil || scope == "" {
+		return scope
+	}
+	return l.scopeOf(service, scope)
 }
 
 // tagKey is how listing.tags and ProviderWithTags key a resource.

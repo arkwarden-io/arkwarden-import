@@ -6,6 +6,8 @@ package aws
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 )
@@ -99,4 +101,29 @@ func (*Provider) QueryConfig() map[string]string {
 func (p *Provider) InQueryScope(identity map[string]string) bool {
 	_, regional := identity["region"]
 	return regional != IsGlobalRegion(p.region)
+}
+
+// ScopeOfService names the scope the selection file keeps the resources of
+// service in, given the scope the call lists in (see Scope): the global
+// services are listed once, in the global region, with --regions, and in
+// the profile's region without; the services that only work in the home
+// region likewise. Naming them by where they live keeps a selection file
+// that discover wrote without --regions matching one that an import with it
+// reads.
+func (Provider) ScopeOfService(service, scope string) string {
+	i := strings.LastIndex(scope, "/")
+	if i < 0 {
+		return scope
+	}
+	region := scope[i+1:]
+	switch {
+	case slices.Contains(GlobalServices, service):
+		return scope[:i+1] + "global"
+	case slices.Contains(EastOnlyServices, service):
+		if region == "global" {
+			region = GlobalPseudoRegion
+		}
+		return scope[:i+1] + HomeRegionOf(GlobalRegionOf([]string{region}))
+	}
+	return scope
 }

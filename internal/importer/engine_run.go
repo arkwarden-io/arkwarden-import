@@ -192,6 +192,14 @@ type shared struct {
 	runMu sync.Mutex
 	run   *runstate.Run
 
+	// matchedEntries are the entries of the selection file (see
+	// selection.File.EntryKey) the command's calls found a listed resource
+	// for, and listedServices the services they listed (see
+	// Run.warnUnmatchedEntries).
+	matchedMu      sync.Mutex
+	matchedEntries map[string]bool
+	listedServices map[string]bool
+
 	// modules counts the roots of the command that call each generated
 	// module, which they share (see engine.Options.Modules).
 	modules engine.ModuleRefs
@@ -360,6 +368,7 @@ func (r *Run) finish(err error) error {
 	for typ, n := range r.skipped {
 		r.report.AddSkipped(typ, n)
 	}
+	r.warnUnmatchedEntries()
 	if err != nil {
 		// What ended the run, such as an interrupt, is a failure too.
 		r.report.AddFailure(err)
