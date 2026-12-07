@@ -1005,3 +1005,65 @@ func TestSelectResourcesLeavesOutWhatAStateManagesWhateverTheEntry(t *testing.T)
 		t.Errorf("warnings %v, want one naming the entry and the state", run.report.Warnings)
 	}
 }
+
+// A call that lists a service in another scope than its own marks the
+// service covered where the selection file keeps it, so that running
+// discover again keeps or drops the entries of the global services by what
+// this run listed of them, not by the scope of the call.
+func TestCoverNamesTheScopeOfTheService(t *testing.T) {
+	const profileRegion, global = "aws/123/eu-west-2", "aws/123/global"
+	run := NewRun()
+	run.cover(&callContext{
+		options:  Options{},
+		services: []string{"iam", "vpc"},
+		scope:    profileRegion,
+		scopeOf: func(service, scope string) string {
+			if service == "iam" {
+				return global
+			}
+			return scope
+		},
+	})
+
+	if !run.covered[coverKey(global, "iam")] || !run.covered[coverKey(profileRegion, "vpc")] {
+		t.Errorf("covered %v, want iam in %s and vpc in %s", run.covered, global, profileRegion)
+	}
+	if run.covered[coverKey(profileRegion, "iam")] {
+		t.Errorf("iam is covered in %s, where the file keeps none of it", profileRegion)
+	}
+}
+
+// The warning of entries that match no listed resource comes with the
+// report a finished import writes.
+func TestFinishWarnsOfUnmatchedEntries(t *testing.T) {
+	out := t.TempDir()
+	path := filepath.Join(out, "selection.yaml")
+	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: true}, Resources: []selection.Resource{
+		{Type: "aws_vpc", ID: "vpc-1", Scope: "aws/1/eu-west-2", Service: "vpc", Include: true},
+		{Type: "aws_vpc", ID: "vpc-old", Scope: "aws/1/eu-west-2", Service: "vpc", Include: false},
+	}}
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	listed := listing{resources: map[string][]harvest.Resource{"vpc": {harvest.RecordBare("vpc-1", "vpc-1", "aws_vpc", "aws")}}}
+	run := NewRun()
+	run.used = true
+	run.options = Options{Mode: ModeSelection, Selection: path, Out: out}
+	loaded, err := run.selectionFile(run.options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.selectResources(listed, sourcesOf(t, listed, nil), loaded, "aws/1/eu-west-2", "", importIDForSelection)
+
+	if err := run.finish(nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var warned bool
+	for _, w := range run.report.Warnings {
+		warned = warned || strings.Contains(w, "vpc-old")
+	}
+	if !warned {
+		t.Errorf("warnings %v, want one naming vpc-old", run.report.Warnings)
+	}
+}
