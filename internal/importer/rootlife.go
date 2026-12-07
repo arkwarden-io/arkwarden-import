@@ -10,9 +10,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
@@ -176,7 +178,10 @@ func (d rootDecision) generated(out, dir, files string, resume, regenerate bool)
 // .tf files of its directory, and its checkpoint, if checkpointed, which
 // holds content.
 type rootOnDisk struct {
-	names        []string
+	names []string
+	// foreign are the files and directories Terraform reads there that no
+	// import wrote (see driftpolicy.ForeignContent).
+	foreign      []string
 	checkpointed bool
 	content      []byte
 	// c is the checkpoint, if readable; else as of a root whose import
@@ -193,6 +198,13 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 	var err error
 	if e.names, err = tfFiles(files); err != nil {
 		return e, err
+	}
+	for _, d := range []string{files, dir} {
+		foreign, err := driftpolicy.ForeignContent(d)
+		if err != nil {
+			return e, err
+		}
+		e.foreign = append(e.foreign, foreign...)
 	}
 	stored, err := rootCheckpoints.stored(out, dir)
 	if err != nil || stored == nil {
@@ -212,6 +224,9 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 // is generated again only with regenerate or, if that import didn't
 // finish, with resume, unless no .tf file of it is left.
 func (e rootOnDisk) refusal(dir string, resume, regenerate bool) error {
+	if len(e.foreign) > 0 {
+		return fmt.Errorf("%s holds %s, which Terraform and OpenTofu read and no import by arkwarden-import wrote, and an import runs Terraform there: remove them, or use an empty output directory", dir, strings.Join(slices.Compact(slices.Sorted(slices.Values(e.foreign))), ", "))
+	}
 	if !e.checkpointed {
 		if len(e.names) > 0 {
 			return fmt.Errorf("%s already holds %s, which no import by arkwarden-import wrote: use an empty output directory, or --incremental to add to a root an import generated", dir, strings.Join(e.names, ", "))
