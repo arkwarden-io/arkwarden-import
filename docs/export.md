@@ -180,6 +180,15 @@ A node may also have these fields, all optional (see the schema's `description`;
 
 `--hash-ids` hashes `address`, `module_address` and `root` with the same key as the IDs, so a hashed address or root is the same hash as the OCSF inventory's and in every export; `--drop-addresses` leaves them out, and wins when both are given. `redaction.addresses` says which was done: `plain`, `hashed` or `dropped`, as in the drift summary. An address or a root that looks like a credential, or an environment that does, stops the export, unless `--drop-addresses` leaves the addresses out. Nothing of what a resource holds goes with an address: no attribute and no value.
 
+### Who can reach what
+
+The schema also takes what [ArkWarden Graph](https://github.com/arkwarden-io/arkwarden-graph) adds when it writes a graph of its own: who can reach each resource. `arkwarden-import export` writes none of it.
+
+- **Principal nodes.** `kind: "principal"`, with `principal` saying what it is: `account` (a whole account or project, such as another AWS account a trust policy names), `role`, `user`, `group`, `service_account`, `domain`, `public` (anyone) or `other`. It may have an `id` and an `account`, and nothing else: no type, address, root or environment. A role or service account the import took over stays a resource node, and its edges start there.
+- **Access edges.** An edge may have a `kind`: `reference`, the edge described above, which is what an edge without one is; or `can_assume`, `can_read` or `can_write`, from the principal to what it may assume, read or write. An access edge has a `basis`, the code of what grants it (such as `trust_policy_cross_account`, `iam_lens_public` or `gcp_iam_binding_inherited`, from a closed list in the schema), and a `confidence`: `observed`, `computed` or `inferred`. A reference has neither.
+
+A consumer needs the schema that lists them first (see [Closed schemas](#closed-schemas)). [`conformance/documents/graph/access.json`](../conformance/documents/graph/access.json) is an example.
+
 ## Control plane API
 
 The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#sending-a-run-to-a-control-plane) sends the documents of the run to a control plane when `control-plane-url` is set: the OCSF inventory, run, gate and graph documents of an import, and the drift summary of a drift check (with the run document of the drift check, `--command drift`, when no import ran). `arkwarden-import export` itself never does. A server that implements the following can receive them; `<base>` is the URL as given, without a trailing slash, and may have a path.
