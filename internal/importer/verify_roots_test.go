@@ -205,3 +205,28 @@ func TestVerifiedRootListsThePlanChanges(t *testing.T) {
 		t.Errorf("changes %+v (%v), want %+v", got, err, results[0].Changes)
 	}
 }
+
+// Roots the user confirmed that are gone when verify runs are refused, as
+// drift refuses them, never reported as "nothing to check".
+func TestVerifyRefusesConfirmedRootsThatAreGone(t *testing.T) {
+	out := driftOutput(t, "aws/1/eu-west-2")
+	digest, err := driftpolicy.ReadRoots(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(out, "aws")); err != nil {
+		t.Fatal(err)
+	}
+	empty, err := driftpolicy.ReadRoots(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, d := range map[string]string{"the digest of the roots": digest, "the digest of none": empty} {
+		var w bytes.Buffer
+		options := VerifyOptions{Out: out, Engine: EngineTerraform, Format: FormatText, RootsDigest: d, TerraformPath: filepath.Join(t.TempDir(), "no-terraform")}
+		err := Verify(context.Background(), options, &w)
+		if err == nil || strings.Contains(w.String(), "nothing to check") {
+			t.Errorf("%s: got %v, %q, want the run refused", name, err, w.String())
+		}
+	}
+}

@@ -99,7 +99,7 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if len(roots) == 0 && len(options.Roots) == 0 {
+	if len(roots) == 0 && options.RootsDigest == "" {
 		// Nothing to check is not a root that couldn't be checked: a scheduled
 		// run reaches it before the first import is merged. No file, no lock.
 		if err := writeVerified(w, nil, format); err != nil {
@@ -133,6 +133,10 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		run = confirmed.copy
 		if roots, err = selectVerifyRoots(run, out, options.Roots); err != nil {
 			return err
+		}
+		// Confirmed roots that are gone are refused, never "nothing to check".
+		if len(roots) == 0 {
+			return &ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("no generated roots in %s, where roots were confirmed: nothing was checked", out)}
 		}
 	}
 	binary := engineBinary(engineName)
@@ -256,8 +260,9 @@ func selectVerifyRoots(dir, out string, patterns []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// No roots at all is for the caller to report: nothing to check.
 	if len(all) == 0 {
-		return nil, fmt.Errorf("no generated roots in %s", out)
+		return nil, nil
 	}
 	var roots []string
 	for _, root := range all {
