@@ -15,6 +15,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -342,15 +343,58 @@ func TestWriteGitignore(t *testing.T) {
 		t.Fatalf("want a .gitignore excluding state, got %q, %v", content, err)
 	}
 
-	// A .gitignore the user already has is kept.
-	if err := os.WriteFile(filepath.Join(out, ".gitignore"), []byte("mine\n"), 0o644); err != nil {
+	// One the user already has keeps its lines, in their order, and gets the
+	// entries it lacks at its end.
+	path := filepath.Join(out, ".gitignore")
+	mine := "# mine\nbuild/\n*.tfstate\nsecrets.txt"
+	if err := os.WriteFile(path, []byte(mine), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeGitignore(out); err != nil {
 		t.Fatal(err)
 	}
-	if content, _ := os.ReadFile(filepath.Join(out, ".gitignore")); string(content) != "mine\n" {
-		t.Errorf("existing .gitignore overwritten: %q", content)
+	updated, _ := os.ReadFile(path)
+	if !strings.HasPrefix(string(updated), mine+"\n") {
+		t.Errorf("the user's lines were changed or reordered:\n%s", updated)
+	}
+	for _, want := range []string{"*.tfvars", ".terraform/", ".arkwarden-import/", "*.tfstate.*"} {
+		if !strings.Contains(string(updated), "\n"+want+"\n") {
+			t.Errorf("entry %q missing:\n%s", want, updated)
+		}
+	}
+	if n := strings.Count(string(updated), "*.tfstate\n"); n != 1 {
+		t.Errorf("*.tfstate appears %d times, want the user's line only:\n%s", n, updated)
+	}
+
+	// Again, it changes nothing.
+	if err := writeGitignore(out); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(path); string(again) != string(updated) {
+		t.Errorf("a second run changed it:\n%s\nthen:\n%s", updated, again)
+	}
+
+	// One that has them all stays byte for byte, with its line endings.
+	complete := strings.ReplaceAll(engine.GitignoreFile, "\n", "\r\n") + "extra\r\n"
+	if err := os.WriteFile(path, []byte(complete), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeGitignore(out); err != nil {
+		t.Fatal(err)
+	}
+	if kept, _ := os.ReadFile(path); string(kept) != complete {
+		t.Errorf("a complete .gitignore was rewritten: %q", kept)
+	}
+
+	// Entries added to one with CRLF line endings use them.
+	if err := os.WriteFile(path, []byte("mine\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeGitignore(out); err != nil {
+		t.Fatal(err)
+	}
+	if crlf, _ := os.ReadFile(path); strings.Contains(strings.ReplaceAll(string(crlf), "\r\n", ""), "\n") {
+		t.Errorf("a bare newline in a CRLF file: %q", crlf)
 	}
 }
 

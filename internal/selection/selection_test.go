@@ -794,3 +794,57 @@ func TestNamingIsReadAndKept(t *testing.T) {
 		t.Errorf("no naming: %+v, %v", f, err)
 	}
 }
+
+// A tag whose value looks like a secret keeps its key in the file and
+// loses its value, a tag whose key is the credential is left out, and the
+// tags the file holds in memory, which rules match, stay as they were.
+func TestSaveMasksTagsThatLookSecret(t *testing.T) {
+	// Placeholders in the formats of a password in a URL and in a connection
+	// string, as the secret check knows them.
+	const url = "https://deploy:placeholder-pw-1@registry.example.test/v2"
+	const connection = "Server=db.example.test;User Id=app;Password=placeholder-pw-2"
+	const keyedURL = "https://deploy:placeholder-pw-3@registry.example.test"
+	f := NewFile([]Resource{{
+		Type: "aws_instance", ID: "i-1", Include: true,
+		Tags: map[string]string{
+			"env":         "prod",
+			"registry":    url,
+			"notify":      connection,
+			"db_password": "hunter2hunter2",
+			keyedURL:      "x",
+			"cost-center": "1234",
+			"SECRET_ARN":  "arn:aws:secretsmanager:eu-west-2:123456789012:secret:db-abc123",
+		},
+	}})
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{url, connection, "hunter2hunter2", "placeholder-pw-3"} {
+		if strings.Contains(string(raw), secret) {
+			t.Errorf("the file holds %q:\n%s", secret, raw)
+		}
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"env":         "prod",
+		"registry":    RedactedTag,
+		"notify":      RedactedTag,
+		"db_password": RedactedTag,
+		"cost-center": "1234",
+		"SECRET_ARN":  "arn:aws:secretsmanager:eu-west-2:123456789012:secret:db-abc123",
+	}
+	if got := loaded.Resources[0].Tags; !reflect.DeepEqual(got, want) {
+		t.Errorf("tags in the file %v, want %v", got, want)
+	}
+	if f.Resources[0].Tags["registry"] != url {
+		t.Errorf("the tags in memory were masked: %v", f.Resources[0].Tags)
+	}
+}

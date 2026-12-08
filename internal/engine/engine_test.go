@@ -543,6 +543,8 @@ func goneError(address string) tfjson.Diagnostic {
 	}
 }
 
+// A resource whose import finds no object is gone, not rejected: it leaves the
+// root, and nothing of it is kept.
 func TestGenerateLeavesOutUnimportableResources(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -566,8 +568,8 @@ func TestGenerateLeavesOutUnimportableResources(t *testing.T) {
 	}
 
 	want := []Rejection{{Address: "aws_sqs_queue.a", ID: "gone", Errors: []string{"Cannot import non-existent remote object", "Configuration for import target does not exist"}}}
-	if !reflect.DeepEqual(result.Rejected, want) {
-		t.Errorf("rejected: got %+v, want %+v", result.Rejected, want)
+	if !reflect.DeepEqual(result.Gone, want) || len(result.Rejected) != 0 {
+		t.Errorf("gone: got %+v, rejected %+v, want %+v gone and none rejected", result.Gone, result.Rejected, want)
 	}
 	if strings.Join(tf.calls, ",") != "init,plan,plan,show,schema,fmt,validate,plan,show" {
 		t.Errorf("calls: got %v, want [init plan plan show schema fmt validate plan show]", tf.calls)
@@ -578,24 +580,15 @@ func TestGenerateLeavesOutUnimportableResources(t *testing.T) {
 	if want := []Managed{{Type: "aws_sqs_queue", ID: "b", Address: "aws_sqs_queue.b"}}; !reflect.DeepEqual(result.Addresses, want) {
 		t.Errorf("addresses: got %+v, want those of what is imported, %+v", result.Addresses, want)
 	}
-	wantRejected := `# aws_sqs_queue.a was left out:
-#   Cannot import non-existent remote object
-#   Configuration for import target does not exist
-
-import {
-  to = aws_sqs_queue.a
-  id = "gone"
-}
-`
-	if got := readFile(t, dir, rootfile.RejectedFileName); got != wantRejected {
-		t.Errorf("rejected.hcl: got:\n%s\nwant:\n%s", got, wantRejected)
+	if _, err := os.Stat(filepath.Join(dir, rootfile.RejectedFileName)); err == nil {
+		t.Errorf("rejected.hcl written for a resource that is gone:\n%s", readFile(t, dir, rootfile.RejectedFileName))
 	}
 }
 
-// A resource listed from an index that lags behind the cloud, by the ID
-// the cloud reads it by, whose import finds no object, was deleted since:
-// it leaves the root without going into rejected.hcl, and comes back gone.
-func TestGenerateReportsGoneWhatTheListingSaysMayBeGone(t *testing.T) {
+// A resource whose import finds no object was deleted since it was listed:
+// it leaves the root without going into rejected.hcl, and comes back gone,
+// whatever it was listed by.
+func TestGenerateReportsGoneWhatTheImportFindsNoObjectFor(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	tf := &fakeTerraform{
@@ -611,7 +604,7 @@ func TestGenerateReportsGoneWhatTheListingSaysMayBeGone(t *testing.T) {
 	}
 	imports := []rootfile.Import{{Type: "aws_sqs_queue", Name: "a", ID: "gone"}, {Type: "aws_sqs_queue", Name: "b", ID: "b"}}
 
-	result, err := Generate(context.Background(), tf, dir, imports, Options{MayBeGone: map[string]bool{"aws_sqs_queue gone": true}})
+	result, err := Generate(context.Background(), tf, dir, imports, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -655,9 +648,9 @@ func TestGenerateKeepsWhyAResourceIsLeftOutWhenOthersAreRepaired(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(result.Rejected) != 1 || result.Rejected[0].Address != "aws_sqs_queue.a" || result.Rejected[0].ID != "gone" ||
-		len(result.Rejected[0].Errors) != 1 || !strings.HasPrefix(result.Rejected[0].Errors[0], "Cannot import non-existent remote object") {
-		t.Errorf("rejected: got %+v, want aws_sqs_queue.a left out as having no object", result.Rejected)
+	if len(result.Gone) != 1 || result.Gone[0].Address != "aws_sqs_queue.a" || result.Gone[0].ID != "gone" ||
+		len(result.Gone[0].Errors) != 1 || !strings.HasPrefix(result.Gone[0].Errors[0], "Cannot import non-existent remote object") || len(result.Rejected) != 0 {
+		t.Errorf("gone: got %+v, rejected %+v, want aws_sqs_queue.a gone as having no object", result.Gone, result.Rejected)
 	}
 	if got := readFile(t, dir, rootfile.ImportsFileName); strings.Contains(got, "aws_sqs_queue") || !strings.Contains(got, "aws_route53_record.a") {
 		t.Errorf("imports.tf should only import the record:\n%s", got)
@@ -692,9 +685,9 @@ resource "aws_sqs_queue" "a" {
 		t.Fatal(err)
 	}
 
-	if len(result.Rejected) != 1 || result.Rejected[0].Address != "aws_sqs_queue.a" || result.Rejected[0].ID != "a" ||
-		len(result.Rejected[0].Errors) != 1 || !strings.HasPrefix(result.Rejected[0].Errors[0], "Cannot import non-existent remote object") {
-		t.Errorf("rejected: got %+v, want aws_sqs_queue.a left out as having no object", result.Rejected)
+	if len(result.Gone) != 1 || result.Gone[0].Address != "aws_sqs_queue.a" || result.Gone[0].ID != "a" ||
+		len(result.Gone[0].Errors) != 1 || !strings.HasPrefix(result.Gone[0].Errors[0], "Cannot import non-existent remote object") || len(result.Rejected) != 0 {
+		t.Errorf("gone: got %+v, rejected %+v, want aws_sqs_queue.a gone as having no object", result.Gone, result.Rejected)
 	}
 	if got := readFile(t, dir, rootfile.GeneratedFileName); strings.Contains(got, `"a"`) || !strings.Contains(got, `"b"`) {
 		t.Errorf("generated.tf should only have aws_sqs_queue.b:\n%s", got)

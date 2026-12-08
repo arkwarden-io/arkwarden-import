@@ -5,6 +5,8 @@ package importer
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -155,17 +157,54 @@ func (f *rootFiles) matched(m *match.Match) {
 }
 
 // writeGitignore writes a .gitignore for Terraform into the output
-// directory, unless it has one.
+// directory. One it already has keeps its lines, in their order: only the
+// entries of engine.GitignoreFile it lacks are added at its end, so that
+// running again changes nothing.
 func writeGitignore(outputDir string) error {
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		return err
 	}
 	path := filepath.Join(outputDir, ".gitignore")
-	if _, err := os.Stat(path); err == nil {
+	existing, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// Atomically: accounts imported in parallel write it at the same time.
+		return fsutil.WriteFile(path, []byte(engine.GitignoreFile), 0o644)
+	}
+	if err != nil {
+		return err
+	}
+	content, changed := withGitignoreEntries(string(existing))
+	if !changed {
 		return nil
 	}
-	// Atomically: accounts imported in parallel write it at the same time.
-	return fsutil.WriteFile(path, []byte(engine.GitignoreFile), 0o644)
+	return fsutil.WriteFile(path, []byte(content), 0o644)
+}
+
+// withGitignoreEntries returns the content of a .gitignore with the entries
+// of engine.GitignoreFile it lacks added at its end, and whether it added
+// any. Its own lines stay as they are, in the line ending it uses.
+func withGitignoreEntries(content string) (string, bool) {
+	have := map[string]bool{}
+	for _, line := range strings.Split(content, "\n") {
+		have[strings.TrimSpace(line)] = true
+	}
+	eol := "\n"
+	if strings.Contains(content, "\r\n") {
+		eol = "\r\n"
+	}
+	var missing []string
+	for _, line := range strings.Split(engine.GitignoreFile, "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") && !have[line] {
+			missing = append(missing, line)
+		}
+	}
+	if len(missing) == 0 {
+		return content, false
+	}
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += eol
+	}
+	return content + strings.Join(missing, eol) + eol, true
 }
 
 // engineProvider describes the provider for the generated configuration.
