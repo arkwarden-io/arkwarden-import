@@ -34,19 +34,31 @@ func readSelectionOwners(path string) (selectionOwners, error) {
 }
 
 // ownerOf returns what manages the resource of typ with id listed in scope:
-// the entry in that scope, else one the file lists without a scope (files
+// the entry in that scope, else, if the resource is the only one of that type
+// and ID the inventories list, one the file lists without a scope (files
 // written before discover recorded scopes have none, as selection.File does
-// for them); "" if the file has no entry or its entry has no reason.
-func (o selectionOwners) ownerOf(scope, typ, id string) string {
+// for them); "" if the file has no entry or its entry has no reason. An entry
+// without a scope can't tell two accounts' resources of one ID apart, so it
+// is never taken for the one of another scope when the ID is listed in more
+// than one: a resource nothing is known to manage is not told managed.
+func (o selectionOwners) ownerOf(scope, typ, id string, listedIn int) string {
 	if owner, ok := o[entryKey{scope, typ, id}]; ok {
 		return owner
+	}
+	if listedIn > 1 {
+		return ""
 	}
 	return o[entryKey{"", typ, id}]
 }
 
 // stamp sets the owner of each listed resource from the selection file.
 func (o selectionOwners) stamp(listed []listedResource) {
+	type idKey struct{ typ, id string }
+	count := map[idKey]int{}
+	for _, l := range listed {
+		count[idKey{l.Type, l.ID}]++
+	}
 	for i, l := range listed {
-		listed[i].Owner = o.ownerOf(l.Scope, l.Type, l.ID)
+		listed[i].Owner = o.ownerOf(l.Scope, l.Type, l.ID, count[idKey{l.Type, l.ID}])
 	}
 }

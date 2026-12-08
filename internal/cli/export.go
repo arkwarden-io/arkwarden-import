@@ -203,13 +203,13 @@ func buildExport(out string, f exportFlags) ([]byte, error) {
 
 // selectionFile returns the selection file the OCSF inventory of a discover
 // run reads: --selection, which must be there, else selection.yaml in the
-// output directory if it has one; "" for none, and for the other documents,
-// which have no use for it.
+// output directory if it has one; "" for none, and for the other documents
+// and commands, which have no use for it.
 func selectionFile(out string, f exportFlags) (string, error) {
 	if f.selection != "" {
 		return f.selection, nil
 	}
-	if f.document != export.DocOCSFInventory {
+	if f.document != export.DocOCSFInventory || f.command != export.CommandDiscover {
 		return "", nil
 	}
 	path := filepath.Join(out, importer.DefaultSelectionFile)

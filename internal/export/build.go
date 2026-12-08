@@ -145,6 +145,9 @@ func checkOptions(opts Options) error {
 	if opts.SelectionFile != "" && opts.Document != DocOCSFInventory {
 		return fmt.Errorf("a selection file goes into the %s document only, not the %s document", DocOCSFInventory, opts.Document)
 	}
+	if opts.SelectionFile != "" && commandOf(opts) != CommandDiscover {
+		return fmt.Errorf("a selection file goes into the %s document of a %s run only, not of a %s run", DocOCSFInventory, CommandDiscover, commandOf(opts))
+	}
 	if opts.RequestID != "" && !requestIDRE.MatchString(opts.RequestID) {
 		return fmt.Errorf("the request ID %q must be 1 to 128 letters, digits, dots, underscores, colons or hyphens", opts.RequestID)
 	}

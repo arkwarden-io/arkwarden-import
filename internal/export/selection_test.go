@@ -184,6 +184,10 @@ func TestSelectionFileIsRefused(t *testing.T) {
 	if _, err := Build(Options{Out: out, Document: DocRun, Command: CommandDiscover, SelectionFile: filepath.Join(out, "selection.yaml")}); err == nil || !strings.Contains(err.Error(), DocOCSFInventory) {
 		t.Errorf("a selection file for the run document: %v", err)
 	}
+	// An import has the reasons in its report: a selection file would say nothing it doesn't.
+	if _, err := Build(Options{Out: out, Document: DocOCSFInventory, Command: CommandImport, SelectionFile: filepath.Join(out, "selection.yaml")}); err == nil || !strings.Contains(err.Error(), CommandDiscover) {
+		t.Errorf("a selection file for the OCSF inventory of an import: %v", err)
+	}
 }
 
 func TestSelectionOwnersLookup(t *testing.T) {
@@ -194,16 +198,43 @@ func TestSelectionOwnersLookup(t *testing.T) {
 		{"s", "t", "included"}: "",
 		{"", "t", "included"}:  report.OwnerCloud,
 	}
-	for _, c := range []struct{ scope, id, want string }{
-		{"s", "scoped", report.OwnerCloud},
-		{"other", "scoped", ""},
-		{"s", "unscoped", report.OwnerTerraformState},
+	for _, c := range []struct {
+		scope, id string
+		listedIn  int
+		want      string
+	}{
+		{"s", "scoped", 1, report.OwnerCloud},
+		{"other", "scoped", 1, ""},
+		{"s", "unscoped", 1, report.OwnerTerraformState},
+		// An entry with no scope can't say which of two accounts' resources it
+		// is for.
+		{"s", "unscoped", 2, ""},
 		// An entry in the scope decides, even with no reason.
-		{"s", "included", ""},
-		{"s", "unlisted", ""},
+		{"s", "included", 1, ""},
+		{"s", "unlisted", 1, ""},
 	} {
-		if got := o.ownerOf(c.scope, "t", c.id); got != c.want {
-			t.Errorf("%s in %s: %q, want %q", c.id, c.scope, got, c.want)
+		if got := o.ownerOf(c.scope, "t", c.id, c.listedIn); got != c.want {
+			t.Errorf("%s in %s listed in %d: %q, want %q", c.id, c.scope, c.listedIn, got, c.want)
 		}
+	}
+}
+
+// A scope-less entry of a file written before discover recorded scopes is
+// for the resource if the inventories list one of its type and ID, and for
+// none when two accounts list the same ID.
+func TestStampLeavesAScopelessEntryOffAmbiguousIDs(t *testing.T) {
+	t.Parallel()
+	o := selectionOwners{{"", "aws_iam_role", "deploy"}: report.OwnerTerraformState, {"", "aws_iam_role", "solo"}: report.OwnerTerraformState}
+	listed := []listedResource{
+		{Scope: "aws/111111111111/global", Type: "aws_iam_role", ID: "deploy"},
+		{Scope: "aws/222222222222/global", Type: "aws_iam_role", ID: "deploy"},
+		{Scope: "aws/111111111111/global", Type: "aws_iam_role", ID: "solo"},
+	}
+	o.stamp(listed)
+	if listed[0].Owner != "" || listed[1].Owner != "" {
+		t.Errorf("the role listed in two accounts took the scope-less entry: %q, %q", listed[0].Owner, listed[1].Owner)
+	}
+	if listed[2].Owner != report.OwnerTerraformState {
+		t.Errorf("the role listed once: %q, want the entry's owner", listed[2].Owner)
 	}
 }

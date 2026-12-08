@@ -66,7 +66,7 @@ Resource types, accounts, regions and scopes, and the counts, stay readable: the
 ## Notes
 
 - The export describes the last import in the directory. It adds the resources `discover` listed that the report doesn't name, as unmanaged.
-- `--selection` is for the OCSF inventory of `--command discover`; any other document refuses it.
+- `--selection` is for the OCSF inventory of `--command discover`; any other document or command refuses it.
 - **Times.** The report holds no timestamps, so that its bytes, and the `run_id` made from them, name the run. `--started-at` and `--finished-at` (RFC 3339, such as `2026-11-03T09:30:00Z`; another offset is converted to UTC) say when the import ran: the run document gets them as `started_at` and `finished_at`, and `--finished-at` is also the `generated_at` of the inventory, the graph and the drift summary. Without them `started_at` and `finished_at` are left out and `generated_at` is when the file the document is made from (`report.json`, `drift.json`, `verify.json` or the saved inventories) was last written, so exporting the same run again says the same time. `--finished-at` may not be before `--started-at`. The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md#sending-a-run-to-a-control-plane) records them around the import and passes them on.
 - A resource whose ID looks like a credential stops the export, and so does an address, or the path of a root, in the drift summary and the OCSF inventory, unless `--drop-addresses` leaves them out.
 
