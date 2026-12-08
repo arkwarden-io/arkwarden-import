@@ -608,7 +608,7 @@ func TestSynthesizeConfiguresModuleProviders(t *testing.T) {
 	if got := squashed(readFile(t, dir, rootfile.ProvidersFileName)); !strings.Contains(got, squashed(`provider "google-beta" { project = "acme" }`)) || !strings.Contains(got, `provider "aws"`) {
 		t.Errorf("providers.tf:\n%s", got)
 	}
-	if got := squashed(readFile(t, dir, rootfile.VersionsFileName)); !strings.Contains(got, squashed(`google-beta = { source = "hashicorp/google-beta" version = "~> 8.6" }`)) {
+	if got := squashed(readFile(t, dir, rootfile.VersionsFileName)); !strings.Contains(got, squashed(`google-beta = { source = "hashicorp/google-beta" version = "~> 8.6, <= 8.12.0" }`)) {
 		t.Errorf("versions.tf:\n%s", got)
 	}
 
@@ -648,7 +648,7 @@ func TestSynthesizeConfiguresTheRootsCounterpartUnderBeta(t *testing.T) {
 	if got := readFile(t, dir, rootfile.ProvidersFileName); got != want {
 		t.Errorf("providers.tf:\n%s\nwant:\n%s", got, want)
 	}
-	if got := squashed(readFile(t, dir, rootfile.VersionsFileName)); !strings.Contains(got, squashed(`google = { source = "hashicorp/google" version = "~> 7.2" }`)) || !strings.Contains(got, squashed(`google-beta = { source = "hashicorp/google-beta" version = "~> 7.2" }`)) {
+	if got := squashed(readFile(t, dir, rootfile.VersionsFileName)); !strings.Contains(got, squashed(`google = { source = "hashicorp/google" version = "~> 7.2, <= 8.12.0" }`)) || !strings.Contains(got, squashed(`google-beta = { source = "hashicorp/google-beta" version = "~> 7.2" }`)) {
 		t.Errorf("versions.tf:\n%s", got)
 	}
 }
@@ -729,7 +729,7 @@ variable "name" {
 		if want := rootProviders + "\nprovider \"google\" {\n  project = \"acme\"\n}\n"; providers != want {
 			t.Errorf("requires %s: providers.tf:\n%s\nwant:\n%s", tc.requires, providers, want)
 		}
-		if !strings.Contains(versions, squashed(`google = { source = "hashicorp/google" version = "~> 7.2" }`)) {
+		if !strings.Contains(versions, squashed(`google = { source = "hashicorp/google" version = "~> 7.2, <= 8.12.0" }`)) {
 			t.Errorf("requires %s: versions.tf:\n%s", tc.requires, versions)
 		}
 	}

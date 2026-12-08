@@ -56,7 +56,7 @@ func TestRootConfigKeepsTheCapWhenAModuleAcceptsNothingUnderIt(t *testing.T) {
 	if got := files.version.String(); got != "6.73.2" {
 		t.Errorf("pinned %s, want the newest release under the cap, 6.73.2", got)
 	}
-	if got := files.provider.Version; got != "~> 6.73.2" {
+	if got := files.provider.Version; got != "~> 6.73.2, <= 6.75.0" {
 		t.Errorf("provider constraint %q, want one that keeps the cap", got)
 	}
 	if len(files.refused) != 1 || files.refused[0].module != needsNewer.module {
@@ -132,15 +132,15 @@ func TestRootConfigHoldsHashiCorpReleases(t *testing.T) {
 	}
 }
 
-// The AWS and AzureRM caps stay, under the hold: the cap's release, not
-// the hold's last good one, is the limit.
+// The AWS and AzureRM caps stay, under the hold: the cap's release is what
+// is pinned, and the hold's last good release is the bound.
 func TestRootConfigKeepsTheCapsUnderTheHold(t *testing.T) {
 	for source, tc := range map[string]struct {
 		list        []string
 		want, wantC string
 	}{
-		"hashicorp/aws":     {[]string{"6.73.2", "6.74.0", "6.75.0", "6.76.0"}, "6.73.2", "~> 6.73.2"},
-		"hashicorp/azurerm": {[]string{"5.15.0", "5.15.1", "5.16.0", "5.17.0"}, "5.15.1", "~> 5.15.1"},
+		"hashicorp/aws":     {[]string{"6.73.2", "6.74.0", "6.75.0", "6.76.0"}, "6.73.2", "~> 6.73.2, <= 6.75.0"},
+		"hashicorp/azurerm": {[]string{"5.15.0", "5.15.1", "5.16.0", "5.17.0"}, "5.15.1", "~> 5.15.1, <= 5.16.0"},
 	} {
 		t.Run(source, func(t *testing.T) {
 			registry := holdRegistryFor(t, source, nil, tc.list...)
@@ -154,5 +154,22 @@ func TestRootConfigKeepsTheCapsUnderTheHold(t *testing.T) {
 				t.Errorf("pinned %s with %q (capped %v), want %s with %q", files.version, files.provider.Version, files.capped, tc.want, tc.wantC)
 			}
 		})
+	}
+}
+
+// A HashiCorp provider the hold list lacks, whose release dates the
+// registry doesn't give, is not pinned to a release nobody can show to
+// predate the breach: the import stops and says what to do.
+func TestRootConfigRefusesAnUnverifiableHashiCorpRelease(t *testing.T) {
+	registry := holdRegistryFor(t, "hashicorp/random", nil, "3.7.0", "3.8.0")
+	// The registry has no v2 answer for it.
+	ctx := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	_, err := rootConfig(ctx, registry.Client(), "registry.terraform.io", registry.URL, fakeTerraformBinary(t), rootfile.Provider{Name: "random", Source: "hashicorp/random"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "--lift-hashicorp-hold") {
+		t.Errorf("got %v, want an error that says to lift the hold, retry or pin", err)
+	}
+	lifted := holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true})
+	if _, err := rootConfig(lifted, registry.Client(), "registry.terraform.io", registry.URL, fakeTerraformBinary(t), rootfile.Provider{Name: "random", Source: "hashicorp/random"}, nil); err != nil {
+		t.Errorf("hold lifted: %v", err)
 	}
 }

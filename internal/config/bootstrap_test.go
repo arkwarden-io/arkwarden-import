@@ -49,7 +49,7 @@ func TestBootstrap(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			files, err := tc.backend.Bootstrap()
+			files, err := tc.backend.Bootstrap(holdlist.Default())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +76,7 @@ func TestBootstrap(t *testing.T) {
 			}
 		})
 	}
-	if _, err := (&Backend{}).Bootstrap(); err == nil {
+	if _, err := (&Backend{}).Bootstrap(holdlist.Default()); err == nil {
 		t.Error("want an error without a backend")
 	}
 }
@@ -88,22 +88,20 @@ func squash(s string) string {
 
 // The bootstrap roots' provider ranges stop at the last release before
 // the breach of HashiCorp's CI, so that terraform init installs none after
-// it; with the hold lifted they are the plain major ranges again. Not
-// parallel: it sets the process's policy.
+// it; with the hold lifted they are the plain major ranges again.
 func TestBootstrapHoldsHashiCorpReleases(t *testing.T) {
+	t.Parallel()
 	for backend, want := range map[string]string{
 		"s3":      `version = "~> 6.0, <= 6.75.0"`,
 		"azurerm": `version = "~> 5.0, <= 5.16.0"`,
 		"gcs":     `version = "~> 8.0, <= 8.12.0"`,
 	} {
-		if got := bootstrapVersions(backend); !strings.Contains(got, want) {
+		if got := bootstrapVersions(holdlist.Default(), backend); !strings.Contains(got, want) {
 			t.Errorf("%s: versions.tf lacks %s:\n%s", backend, want, got)
 		}
 	}
-	holdlist.Set(holdlist.Policy{Lifted: true})
-	t.Cleanup(func() { holdlist.Set(holdlist.Default()) })
 	for backend, want := range map[string]string{"s3": `version = "~> 6.0"`, "azurerm": `version = "~> 5.0"`, "gcs": `version = "~> 8.0"`} {
-		if got := bootstrapVersions(backend); !strings.Contains(got, want) || strings.Contains(got, "<=") {
+		if got := bootstrapVersions(holdlist.Policy{Lifted: true}, backend); !strings.Contains(got, want) || strings.Contains(got, "<=") {
 			t.Errorf("%s, lifted: versions.tf lacks %s alone:\n%s", backend, want, got)
 		}
 	}

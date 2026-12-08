@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
@@ -57,7 +59,16 @@ func newMCPCmd() *cobra.Command {
 			fmt.Fprintf(cmd.ErrOrStderr(), "arkwarden-import mcp: the tools read and write files under %s\n", root)
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return mcpserver.New(version.Version, root, execRunner(self), CheckRun, MCPProviders()).Run(ctx, &mcp.StdioTransport{})
+			// The server's own policy, from its flags and environment, is the
+			// one every tool runs under: its children get it in their
+			// environment, and the checks it runs in this process on the
+			// context. No argument of a tool call changes it (see
+			// mcpserver.New).
+			policy := holdlist.From(ctx)
+			check := func(ctx context.Context, args []string) error {
+				return CheckRun(holdlist.WithPolicy(ctx, policy), args)
+			}
+			return mcpserver.New(version.Version, root, execRunner(self, policy), check, MCPProviders()).Run(ctx, &mcp.StdioTransport{})
 		},
 	}
 	cmd.Flags().StringVar(&root, "root", "", "directory the tools may read and write files in: selection files, output directories, reports and drift decisions files (default: the current directory, unless that is the root of a filesystem or the home directory)")
@@ -75,17 +86,17 @@ func MCPProviders() mcpserver.Providers {
 // that profile a run (see startProfiles): a tool's child would
 // write its profiles over the server's, at the same paths, and over those
 // of the other children running at the same time.
-func childEnv(env []string) []string {
+func childEnv(env []string, policy holdlist.Policy) []string {
 	kept := make([]string, 0, len(env))
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
 		switch strings.ToUpper(name) {
-		case cpuProfileEnv, memProfileEnv, goroutineLeakProfileEnv:
+		case cpuProfileEnv, memProfileEnv, goroutineLeakProfileEnv, liftHoldEnv, minReleaseAgeEnv:
 			continue
 		}
 		kept = append(kept, kv)
 	}
-	return kept
+	return append(kept, liftHoldEnv+"="+strconv.FormatBool(policy.Lifted), minReleaseAgeEnv+"="+policy.MinAge.String())
 }
 
 // childWaitDelay is how long a tool's child process has to stop once
@@ -97,11 +108,11 @@ const childWaitDelay = 30 * time.Second
 // child prints is kept as mcpserver.ChildOutput keeps it: its standard
 // output up to a bound, and the last lines of its standard error, each
 // passed to progress as it comes.
-func execRunner(binary string) mcpserver.Runner {
+func execRunner(binary string, policy holdlist.Policy) mcpserver.Runner {
 	return func(ctx context.Context, args []string, progress func(string)) ([]byte, []byte, int, error) {
 		output := mcpserver.NewChildOutput(progress)
 		c := exec.CommandContext(ctx, binary, args...) //nolint:gosec // G702: binary is this program's own path and args are the MCP tool's, validated by the tool
-		c.Env = childEnv(os.Environ())
+		c.Env = childEnv(os.Environ(), policy)
 		// An interrupt lets the child stop as on Ctrl+C, removing the
 		// secrets it holds outside the output; Windows can't send one, so
 		// the child is killed there, as it is after childWaitDelay.

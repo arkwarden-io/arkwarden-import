@@ -19,7 +19,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/hashicorp/go-version"
@@ -67,33 +66,24 @@ type Policy struct {
 // minimum age of DefaultMinAge.
 func Default() Policy { return Policy{MinAge: DefaultMinAge} }
 
-var current atomic.Pointer[Policy]
-
-// Set makes p the policy of every lookup whose context has none of its
-// own: the command line sets it once, at start.
-func Set(p Policy) { current.Store(&p) }
-
-// Current returns the policy Set made, or Default.
-func Current() Policy {
-	if p := current.Load(); p != nil {
-		return *p
-	}
-	return Default()
-}
-
 type contextKey struct{}
 
-// WithPolicy returns ctx with p as its policy, for tests.
+// WithPolicy returns ctx with p as its policy: the command line sets it for
+// each command it runs, from that command's flags and the environment, so
+// that no command, such as one an MCP server runs for a tool call, changes
+// the policy of another.
 func WithPolicy(ctx context.Context, p Policy) context.Context {
 	return context.WithValue(ctx, contextKey{}, p)
 }
 
-// From returns the policy of ctx, or Current.
+// From returns the policy of ctx, or Default.
 func From(ctx context.Context) Policy {
-	if p, ok := ctx.Value(contextKey{}).(Policy); ok {
-		return p
+	if ctx != nil {
+		if p, ok := ctx.Value(contextKey{}).(Policy); ok {
+			return p
+		}
 	}
-	return Current()
+	return Default()
 }
 
 // key returns source's namespace and type in lower case, with or without
@@ -135,8 +125,12 @@ func (p Policy) TerraformLastGood() *version.Version {
 // published (zero if unknown), may not be chosen, or returns "".
 func (p Policy) Reject(source string, v *version.Version, published time.Time) string {
 	if !p.Lifted && IsHashiCorp(source) {
-		if last := lastGood[key(source)]; last != nil && v.GreaterThan(last) {
+		last := lastGood[key(source)]
+		if last != nil && v.GreaterThan(last) {
 			return fmt.Sprintf("newer than %s, the last release before %s", last, Incident)
+		}
+		if last == nil && published.IsZero() {
+			return fmt.Sprintf("undated: the registry gives it no publication date, so it can't be shown to predate %s", Incident)
 		}
 		if !published.IsZero() && !published.Before(HoldFrom) {
 			return fmt.Sprintf("published %s, on or after %s", published.UTC().Format("2006-01-02"), Incident)
@@ -154,31 +148,43 @@ func (p Policy) Reject(source string, v *version.Version, published time.Time) s
 	return ""
 }
 
-// Bounded returns constraint with "<= bound" added when it admits
-// a release newer than bound: a provider held at its last release before
-// a breach is then not upgraded past it by a later terraform init. A nil
-// bound, a constraint that doesn't parse, and one that stops at or below
-// bound already, stay as they are.
+// NeedsDates reports whether a release of the provider at source can be
+// shown to predate the breach only by its publication date: a HashiCorp
+// provider the last good table lacks, while the hold is on. Without the
+// dates, no release of it may be chosen.
+func (p Policy) NeedsDates(source string) bool {
+	return !p.Lifted && IsHashiCorp(source) && lastGood[key(source)] == nil
+}
+
+// ExistingBound returns the release a constraint written for an existing
+// root must not admit anything newer than, for the provider at source whose
+// lock file records locked: the newer of the last good release and locked,
+// so that terraform init accepts the lock but can't install a held release.
+// It is nil when the hold is lifted and for a provider that isn't
+// HashiCorp's.
+func (p Policy) ExistingBound(source string, locked *version.Version) *version.Version {
+	if p.Lifted || !IsHashiCorp(source) {
+		return nil
+	}
+	if last := lastGood[key(source)]; last != nil && (locked == nil || last.GreaterThan(locked)) {
+		return last
+	}
+	return locked
+}
+
+// Bounded returns constraint with "<= bound" added, so that a provider held
+// at its last release before a breach is not upgraded past it by a later
+// terraform init. It is added whatever the constraint says, as no check of
+// what the constraint admits finds every range that reaches past bound; one
+// that already ends with exactly that bound stays as it is. A nil bound
+// leaves constraint as it is.
 func Bounded(constraint string, bound *version.Version) string {
 	if bound == nil {
 		return constraint
 	}
-	cs, err := version.NewConstraint(constraint)
-	if err != nil {
+	upper := "<=" + bound.String()
+	if compact := strings.ReplaceAll(constraint, " ", ""); compact == upper || strings.HasSuffix(compact, ","+upper) {
 		return constraint
 	}
-	s := bound.Segments()
-	for len(s) < 3 {
-		s = append(s, 0)
-	}
-	for _, newer := range []string{
-		fmt.Sprintf("%d.%d.%d", s[0], s[1], s[2]+1),
-		fmt.Sprintf("%d.%d.0", s[0], s[1]+1),
-		fmt.Sprintf("%d.0.0", s[0]+1),
-	} {
-		if cs.Check(version.Must(version.NewVersion(newer))) {
-			return constraint + ", <= " + bound.String()
-		}
-	}
-	return constraint
+	return constraint + ", <= " + bound.String()
 }

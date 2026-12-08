@@ -6,6 +6,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -70,7 +71,18 @@ func NewCmdRoot() *cobra.Command {
 		PersistentPreRunE: func(c *cobra.Command, _ []string) error {
 			verbose, _ := c.Flags().GetBool(verboseFlag)
 			logging.SetVerbose(verbose)
-			return setHoldPolicy(c, os.Getenv)
+			policy, err := holdPolicy(c, os.Getenv)
+			if err != nil {
+				return err
+			}
+			// The command's own, on its context: nothing a command
+			// does changes what another runs under.
+			ctx := c.Context()
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			c.SetContext(holdlist.WithPolicy(ctx, policy))
+			return nil
 		},
 	}
 	cmd.PersistentFlags().Bool(verboseFlag, false, "log more, such as the requests to the cloud's APIs")
@@ -111,20 +123,26 @@ func NewCmdRoot() *cobra.Command {
 	return cmd
 }
 
-// setHoldPolicy sets the policy of the release hold (see holdlist) from
-// the root's flags, and from the environment for those not given. A
-// setting neither gives stays as the process has it: the commands the MCP
-// server runs for a tool call get the flags' defaults, and must not undo
-// what the server was started with.
-func setHoldPolicy(c *cobra.Command, getenv func(string) string) error {
-	policy := holdlist.Current()
+// holdPolicy returns the policy of the release hold (see holdlist) the
+// command c runs under, from its flags, and from the environment for those
+// not given. A setting neither gives is the policy c's context has, the default
+// without one: the checks the MCP server runs for a tool call keep what the
+// server was started with, which the arguments of a call can't change (the
+// server refuses them).
+func holdPolicy(c *cobra.Command, getenv func(string) string) (holdlist.Policy, error) {
+	ctx := c.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	policy := holdlist.From(ctx)
+	inherited := policy
 	flags := c.Flags()
 	if flags.Changed(liftHoldFlag) {
 		policy.Lifted, _ = flags.GetBool(liftHoldFlag)
 	} else if env := getenv(liftHoldEnv); env != "" {
 		lifted, err := strconv.ParseBool(env)
 		if err != nil {
-			return fmt.Errorf("%s: %q is not true or false", liftHoldEnv, env)
+			return inherited, fmt.Errorf("%s: %q is not true or false", liftHoldEnv, env)
 		}
 		policy.Lifted = lifted
 	}
@@ -133,18 +151,17 @@ func setHoldPolicy(c *cobra.Command, getenv func(string) string) error {
 	} else if env := getenv(minReleaseAgeEnv); env != "" {
 		age, err := time.ParseDuration(env)
 		if err != nil {
-			return fmt.Errorf("%s: %q is not a duration such as 168h", minReleaseAgeEnv, env)
+			return inherited, fmt.Errorf("%s: %q is not a duration such as 168h", minReleaseAgeEnv, env)
 		}
 		policy.MinAge = age
 	}
 	if policy.MinAge < 0 {
-		return fmt.Errorf("the minimum release age %s is negative", policy.MinAge)
+		return inherited, fmt.Errorf("the minimum release age %s is negative", policy.MinAge)
 	}
-	if policy.Lifted && !holdlist.Current().Lifted {
+	if policy.Lifted && !inherited.Lifted {
 		logging.Warnf("the hold on HashiCorp releases published after %s is lifted", holdlist.Incident)
 	}
-	holdlist.Set(policy)
-	return nil
+	return policy, nil
 }
 
 // Execute runs the command the process's arguments name, profiled as the

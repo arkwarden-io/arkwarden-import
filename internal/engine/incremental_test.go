@@ -453,7 +453,7 @@ func TestAddGeneratesWithTheLockInStaging(t *testing.T) {
 	if lockAtInit != lock {
 		t.Errorf("lock at init:\n%s\nwant\n%s", lockAtInit, lock)
 	}
-	if !strings.Contains(versionsAtInit, `"~> 6.30"`) {
+	if !strings.Contains(versionsAtInit, `"~> 6.30, <= 6.75.0"`) {
 		t.Errorf("versions.tf at init doesn't accept the lock:\n%s", versionsAtInit)
 	}
 	if got := string(opts.Config[rootfile.VersionsFileName]); !strings.Contains(got, `"~> 6.67"`) {

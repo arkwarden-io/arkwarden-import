@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 )
 
 // TestHelperLogs is the child process of TestExecRunnerKeepsTheLastLines:
@@ -32,7 +35,7 @@ func TestHelperLogs(t *testing.T) {
 func TestExecRunnerKeepsTheLastLines(t *testing.T) {
 	t.Setenv("ARKWARDEN_IMPORT_TEST_LOGS", "1")
 	var lines []string
-	stdout, stderr, code, err := execRunner(os.Args[0])(t.Context(), []string{"-test.run=^TestHelperLogs$"}, func(line string) { lines = append(lines, line) })
+	stdout, stderr, code, err := execRunner(os.Args[0], holdlist.Default())(t.Context(), []string{"-test.run=^TestHelperLogs$"}, func(line string) { lines = append(lines, line) })
 	if err != nil || code != 1 {
 		t.Fatalf("got code %d, %v", code, err)
 	}
@@ -64,18 +67,33 @@ func TestExecRunnerKilled(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
-	_, _, code, err := execRunner(os.Args[0])(ctx, []string{"-test.run=^TestHelperSleeps$"}, nil)
+	_, _, code, err := execRunner(os.Args[0], holdlist.Default())(ctx, []string{"-test.run=^TestHelperSleeps$"}, nil)
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("got code %d, %v; want %v", code, err, context.DeadlineExceeded)
 	}
 }
 
-// A tool's child doesn't profile itself into the server's profile files.
+// A tool's child doesn't profile itself into the server's profile files,
+// and runs under the server's release hold: the policy the server was
+// started with replaces what the environment says, as the arguments of a
+// tool call, which can't set it, don't.
 func TestChildEnvLeavesOutProfiles(t *testing.T) {
-	env := []string{"PATH=/usr/bin", "ARKWARDEN_IMPORT_CPU_PROFILE=cpu.out", "ARKWARDEN_IMPORT_MEM_PROFILE=mem.out", "ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.out", "AWS_PROFILE=prod"}
-	got := childEnv(env)
-	if len(got) != 2 || got[0] != "PATH=/usr/bin" || got[1] != "AWS_PROFILE=prod" {
-		t.Errorf("child environment: %v", got)
+	t.Parallel()
+	env := []string{"PATH=/usr/bin", "ARKWARDEN_IMPORT_CPU_PROFILE=cpu.out", "ARKWARDEN_IMPORT_MEM_PROFILE=mem.out", "ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.out", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=0s"}
+	for name, tc := range map[string]struct {
+		policy holdlist.Policy
+		want   []string
+	}{
+		"the default": {holdlist.Default(), []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=168h0m0s"}},
+		"lifted":      {holdlist.Policy{Lifted: true, MinAge: time.Hour}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=1h0m0s"}},
+		"no age":      {holdlist.Policy{}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=0s"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := childEnv(env, tc.policy); !slices.Equal(got, tc.want) {
+				t.Errorf("child environment: %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

@@ -177,6 +177,8 @@ func TestConfigRefused(t *testing.T) {
 		"incremental":               {content: "version: 1\nproviders:\n  aws:\n    incremental: true\n", want: "providers: aws: incremental isn't a setting the"},
 		"remove-gone":               {content: "version: 1\nproviders:\n  aws:\n    remove-gone: true\n", want: "providers: aws: remove-gone isn't a setting the"},
 		"force-unlock":              {content: "version: 1\nsettings:\n  force-unlock: true\n", want: "settings: force-unlock isn't a setting the"},
+		"the hold lifted":           {content: "version: 1\nsettings:\n  lift-hashicorp-hold: true\n", want: "settings: lift-hashicorp-hold isn't a setting the"},
+		"no release age":            {content: "version: 1\nproviders:\n  aws:\n    min-release-age: 0s\n", want: "providers: aws: min-release-age isn't a setting the"},
 		"outside the root": {place: func(*testing.T, string) string {
 			return outsideConfig
 		}, want: "must be under"},

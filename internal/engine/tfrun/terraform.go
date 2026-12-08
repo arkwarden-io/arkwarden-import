@@ -211,7 +211,7 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 // downloads returns the releases arkwarden-import downloads of b: from
 // b.Minimum up to b.Tested's minor release.
 func (b Binary) downloads() version.Constraints {
-	return b.downloadsUnder(holdlist.Current())
+	return b.downloadsUnder(holdlist.Default())
 }
 
 // downloadsUnder is downloads under policy: Terraform's stop at the last

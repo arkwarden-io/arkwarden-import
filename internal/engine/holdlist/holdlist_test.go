@@ -48,7 +48,8 @@ func TestReject(t *testing.T) {
 		{"hcp", Default(), "registry.terraform.io/hashicorp/hcp", "0.116.0", "", "newer than 0.115.0"},
 		{"another HashiCorp provider by date", Default(), "hashicorp/random", "3.9.0", "2026-12-06", "published 2026-12-06"},
 		{"another HashiCorp provider before the breach", Default(), "hashicorp/random", "3.8.0", "2026-11-01", ""},
-		{"another HashiCorp provider without a date", Default(), "hashicorp/random", "3.9.0", "", ""},
+		{"another HashiCorp provider without a date", Default(), "hashicorp/random", "3.9.0", "", "no publication date"},
+		{"another HashiCorp provider without a date, hold lifted", Policy{Lifted: true}, "hashicorp/random", "3.9.0", "", ""},
 		{"a third party's provider is not held", Default(), "integrations/github", "7.0.0", "2026-12-06", ""},
 		{"a third party's provider waits the age", Default(), "integrations/github", "7.0.0", "2026-12-18", "2 days ago; waiting 7 days"},
 		{"old enough", Default(), "integrations/github", "7.0.0", "2026-12-13", ""},
@@ -136,7 +137,7 @@ func TestTerraformLast(t *testing.T) {
 	}
 }
 
-func TestContextPolicyWinsOverTheProcessOne(t *testing.T) {
+func TestContextPolicyWinsOverTheDefault(t *testing.T) {
 	t.Parallel()
 	want := Policy{Lifted: true, MinAge: time.Hour}
 	got := From(WithPolicy(context.Background(), want))
@@ -148,8 +149,10 @@ func TestContextPolicyWinsOverTheProcessOne(t *testing.T) {
 	}
 }
 
-// A constraint that admits releases newer than the bound gets "<= bound";
-// one that already stops at or below it stays as it is.
+// A bound is always added, whatever the constraint says: a range such as
+// ">= 8.12.1, < 8.12.5" admits releases the hold keeps out, and no probe of
+// "newer" versions finds every such range. A constraint that already ends
+// with the exact bound stays as it is.
 func TestBounded(t *testing.T) {
 	t.Parallel()
 	bound := v("6.75.0")
@@ -162,14 +165,69 @@ func TestBounded(t *testing.T) {
 		{"~> 6.0", bound, "~> 6.0, <= 6.75.0"},
 		{">= 6.0", bound, ">= 6.0, <= 6.75.0"},
 		{"~> 6.75.0", bound, "~> 6.75.0, <= 6.75.0"},
-		{"~> 6.73.0", bound, "~> 6.73.0"},
-		{"< 6.74.0", bound, "< 6.74.0"},
-		{"~> 5.0", bound, "~> 5.0"},
+		{"~> 6.73.0", bound, "~> 6.73.0, <= 6.75.0"},
+		{"< 6.74.0", bound, "< 6.74.0, <= 6.75.0"},
+		{"~> 5.0", bound, "~> 5.0, <= 6.75.0"},
+		{">= 6.76.1, < 6.80", bound, ">= 6.76.1, < 6.80, <= 6.75.0"},
+		{">= 6.75.1, < 6.75.5", bound, ">= 6.75.1, < 6.75.5, <= 6.75.0"},
+		{"~> 6.73, <= 6.75.0", bound, "~> 6.73, <= 6.75.0"},
+		{"~> 6.73,<= 6.75.0", bound, "~> 6.73,<= 6.75.0"},
+		{"~> 6.73, <= 6.75.1", bound, "~> 6.73, <= 6.75.1, <= 6.75.0"},
 		{"~> 6.73", nil, "~> 6.73"},
-		{"not a constraint", bound, "not a constraint"},
+		{"not a constraint", bound, "not a constraint, <= 6.75.0"},
 	} {
 		if got := Bounded(tc.constraint, tc.bound); got != tc.want {
 			t.Errorf("%q bounded by %v: got %q, want %q", tc.constraint, tc.bound, got, tc.want)
+		}
+	}
+}
+
+// An existing root keeps the release it locked, and no newer one the hold
+// keeps out: the bound is the newer of the last good release and the
+// locked one, for a HashiCorp provider while the hold is on.
+func TestExistingBound(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		policy Policy
+		source string
+		locked string
+		want   string
+	}{
+		{"locked below the last good release", Default(), "hashicorp/aws", "6.30.1", "6.75.0"},
+		{"locked above it", Default(), "hashicorp/aws", "6.76.0", "6.76.0"},
+		{"locked at it", Default(), "hashicorp/aws", "6.75.0", "6.75.0"},
+		{"a provider the table lacks is bounded by its lock", Default(), "hashicorp/random", "3.8.0", "3.8.0"},
+		{"registry host", Default(), "registry.terraform.io/hashicorp/google-beta", "8.1.0", "8.12.0"},
+		{"hold lifted", Policy{Lifted: true}, "hashicorp/aws", "6.30.1", ""},
+		{"third party", Default(), "integrations/github", "7.0.0", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := tc.policy.ExistingBound(tc.source, v(tc.locked))
+			if (got == nil) != (tc.want == "") || (got != nil && got.String() != tc.want) {
+				t.Errorf("got %v, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A HashiCorp provider the table lacks needs release dates under the hold.
+func TestNeedsDates(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		policy Policy
+		source string
+		want   bool
+	}{
+		{Default(), "hashicorp/random", true},
+		{Default(), "registry.opentofu.org/hashicorp/random", true},
+		{Default(), "hashicorp/aws", false},
+		{Default(), "integrations/github", false},
+		{Policy{Lifted: true}, "hashicorp/random", false},
+	} {
+		if got := tc.policy.NeedsDates(tc.source); got != tc.want {
+			t.Errorf("%+v %q: got %v, want %v", tc.policy, tc.source, got, tc.want)
 		}
 	}
 }

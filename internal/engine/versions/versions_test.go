@@ -214,36 +214,58 @@ func TestProviderVersionWithinConstraints(t *testing.T) {
 	defer registry.Close()
 	below := version.MustConstraints(version.NewConstraint("< 6.50"))
 	above := version.MustConstraints(version.NewConstraint(">= 6.41"))
-	got, err := ProviderVersion(context.Background(), registry.Client(), registry.URL, "hashicorp/held", []version.Constraints{below, above})
+	got, err := ProviderVersion(context.Background(), registry.Client(), registry.URL, "acme/held", []version.Constraints{below, above})
 	if err != nil || got.String() != "6.49.3" {
 		t.Errorf("got %v, %v; want 6.49.3", got, err)
 	}
 	none := version.MustConstraints(version.NewConstraint("< 6.0"))
-	if _, err := ProviderVersion(context.Background(), registry.Client(), registry.URL, "hashicorp/held", []version.Constraints{none}); err == nil || !strings.Contains(err.Error(), "no release meets") {
+	if _, err := ProviderVersion(context.Background(), registry.Client(), registry.URL, "acme/held", []version.Constraints{none}); err == nil || !strings.Contains(err.Error(), "no release meets") {
 		t.Errorf("no release meets < 6.0: %v", err)
 	}
 }
 
 func TestPinnedToLock(t *testing.T) {
 	t.Parallel()
-	versions := rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Version: "~> 6.67"})
 	lock := []byte(`provider "registry.terraform.io/hashicorp/aws" {
   version     = "6.30.1"
   constraints = "~> 6.30"
 }
-`)
-	got, err := PinnedToLock(versions, lock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := string(rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Version: "~> 6.30"})); string(got) != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
 
-	// A provider the lock doesn't record stays as it is.
-	other := rootfile.VersionsFile("", rootfile.Provider{Name: "google", Source: "hashicorp/google", Version: "~> 7.1"})
-	if got, err := PinnedToLock(other, lock); err != nil || string(got) != string(other) {
-		t.Errorf("got %s, %v; want it unchanged", got, err)
+provider "registry.terraform.io/hashicorp/random" {
+  version     = "3.8.0"
+  constraints = "~> 3.8"
+}
+
+provider "registry.terraform.io/acme/thing" {
+  version     = "1.2.3"
+  constraints = "~> 1.2"
+}
+`)
+	for name, tc := range map[string]struct {
+		policy  holdlist.Policy
+		name    string
+		source  string
+		version string // the constraint before
+		want    string
+	}{
+		"a third party's provider has no bound":      {holdlist.Default(), "thing", "acme/thing", "~> 1.4", "~> 1.2"},
+		"a HashiCorp provider locked below the last": {holdlist.Default(), "aws", "hashicorp/aws", "~> 6.67", "~> 6.30, <= 6.75.0"},
+		"a HashiCorp provider the table lacks":       {holdlist.Default(), "random", "hashicorp/random", "~> 3.9", "~> 3.8, <= 3.8.0"},
+		"the hold lifted":                            {holdlist.Policy{Lifted: true}, "aws", "hashicorp/aws", "~> 6.67", "~> 6.30"},
+		"a provider the lock doesn't record":         {holdlist.Default(), "google", "hashicorp/google", "~> 7.1", "~> 7.1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			versions := rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: tc.name, Source: tc.source, Version: tc.version})
+			got, err := PinnedToLock(tc.policy, versions, lock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: tc.name, Source: tc.source, Version: tc.want})
+			if string(got) != string(want) {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }
 
@@ -412,10 +434,77 @@ func TestHoldBound(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := HoldBound(holdlist.WithPolicy(t.Context(), tc.policy), registry.Client(), registry.URL, tc.source)
+			got, err := HoldBound(holdlist.WithPolicy(t.Context(), tc.policy), registry.Client(), registry.URL, tc.source)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if (got == nil && tc.want != "") || (got != nil && got.String() != tc.want) {
 				t.Errorf("got %v, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// While the hold is on, a HashiCorp provider the last good table lacks is
+// chosen only by its release dates: without them, no release is chosen, and
+// the error says what to do. A provider the table names, a third party's
+// and a lifted hold keep working from the table or without dates.
+func TestProviderVersionFailsClosedWithoutDates(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		policy  holdlist.Policy
+		source  string
+		want    string // the release chosen
+		wantErr string // a part of the error
+	}{
+		"a HashiCorp provider the table lacks": {holdlist.Default(), "hashicorp/random", "", "--lift-hashicorp-hold"},
+		"in the OpenTofu registry":             {holdlist.Default(), "registry.opentofu.org/hashicorp/random", "", "retry"},
+		"a provider the table names":           {holdlist.Default(), "hashicorp/aws", "6.75.0", ""},
+		"a third party's provider":             {holdlist.Default(), "acme/random", "6.76.0", ""},
+		"the hold lifted":                      {holdlist.Policy{Lifted: true, MinAge: time.Hour}, "hashicorp/random", "6.76.0", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			registry := holdRegistry(t, nil, nil, "6.74.0", "6.75.0", "6.76.0")
+			got, err := LatestProviderVersion(holdlist.WithPolicy(t.Context(), tc.policy), registry.Client(), registry.URL, tc.source)
+			switch {
+			case tc.wantErr != "":
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), "pin") {
+					t.Errorf("got %v, %v; want an error with %q that says to pin", got, err, tc.wantErr)
+				}
+			case err != nil || got.String() != tc.want:
+				t.Errorf("got %v, %v; want %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// A release the registry gives no date, in a list that has dates, can't be
+// shown to predate the breach: a HashiCorp provider's is skipped.
+func TestProviderVersionSkipsUndatedReleases(t *testing.T) {
+	t.Parallel()
+	registry := holdRegistry(t, nil, map[string]string{"3.7.0": "2026-11-01T00:00:00Z", "3.8.0": "2026-11-20T00:00:00Z"}, "3.7.0", "3.8.0", "3.9.0")
+	got, err := LatestProviderVersion(holdlist.WithPolicy(t.Context(), holdlist.Policy{}), registry.Client(), registry.URL, "hashicorp/random")
+	if err != nil || got.String() != "3.8.0" {
+		t.Errorf("got %v, %v; want 3.8.0", got, err)
+	}
+}
+
+// HoldBound fails, as the choice of a release does, for a HashiCorp
+// provider the table lacks whose dates can't be read, and when none of its
+// releases predates the breach; a provider the table names needs no dates.
+func TestHoldBoundFailsClosed(t *testing.T) {
+	t.Parallel()
+	none := holdRegistry(t, nil, nil, "3.7.0")
+	after := holdRegistry(t, nil, map[string]string{"3.9.0": "2026-12-06T00:00:00Z"}, "3.9.0")
+	ctx := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	if _, err := HoldBound(ctx, none.Client(), none.URL, "hashicorp/random"); err == nil || !strings.Contains(err.Error(), "--lift-hashicorp-hold") {
+		t.Errorf("without dates: %v", err)
+	}
+	if _, err := HoldBound(ctx, after.Client(), after.URL, "hashicorp/random"); err == nil || !strings.Contains(err.Error(), "predates") {
+		t.Errorf("no release before the breach: %v", err)
+	}
+	if got, err := HoldBound(ctx, none.Client(), none.URL, "hashicorp/aws"); err != nil || got.String() != "6.75.0" {
+		t.Errorf("a provider the table names: %v, %v", got, err)
 	}
 }

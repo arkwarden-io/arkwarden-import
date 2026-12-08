@@ -289,7 +289,7 @@ func (g *generation) write(ctx context.Context) (restoreAccess func() error, err
 		return nil, fmt.Errorf("terraform init: %w", err)
 	}
 	if len(others) > 0 {
-		if err := pinModuleProviders(ws, opts.ModuleProviders); err != nil {
+		if err := pinModuleProviders(ctx, ws, opts.ModuleProviders); err != nil {
 			return nil, err
 		}
 	}

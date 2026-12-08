@@ -134,7 +134,10 @@ func ProviderVersion(ctx context.Context, client *http.Client, baseURL, source s
 	policy := holdlist.From(ctx)
 	var published map[string]time.Time
 	if holdNeedsDates(policy) {
-		published = publishedDates(ctx, client, baseURL, parts, policy)
+		var err error
+		if published, err = publishedDates(ctx, client, baseURL, parts, policy); err != nil {
+			return nil, err
+		}
 	}
 	var latest, held *version.Version
 	var heldReason string
@@ -187,16 +190,15 @@ type registryDatesKey struct{}
 // nil if it says nothing: the Terraform Registry's v2 API has the dates,
 // which its v1 list of releases leaves out, and the OpenTofu registry has
 // none, where only the hold list's last good releases apply.
-func publishedDates(ctx context.Context, client *http.Client, baseURL string, parts []string, policy holdlist.Policy) map[string]time.Time {
+//
+// Without the dates the hold can't tell a release of a HashiCorp provider
+// the hold list lacks from one published after the breach, so, while the
+// hold is on, that is an error and no release is chosen; for the providers
+// the list names, and for other publishers, whose minimum release age
+// can't then be checked, it is a warning.
+func publishedDates(ctx context.Context, client *http.Client, baseURL string, parts []string, policy holdlist.Policy) (map[string]time.Time, error) {
 	source := strings.Join(parts, "/")
-	if baseURL == "https://"+parts[0] && parts[0] != tfrun.DefaultRegistry {
-		warnOnce(ctx, source, func() {
-			logging.Infof("%s: %s publishes no release dates; the minimum release age can't be checked, and only the releases the hold list names are held", source, parts[0])
-		})
-		return nil
-	}
 	url := fmt.Sprintf("%s/v2/providers/%s/%s?include=provider-versions&fields%%5Bprovider-versions%%5D=version,published-at", baseURL, parts[1], parts[2])
-	content, err := getRegistry(ctx, client, url, source+" release dates")
 	var body struct {
 		Included []struct {
 			Attributes struct {
@@ -205,14 +207,26 @@ func publishedDates(ctx context.Context, client *http.Client, baseURL string, pa
 			} `json:"attributes"`
 		} `json:"included"`
 	}
-	if err == nil {
-		err = json.Unmarshal(content, &body)
+	var err error
+	if baseURL == "https://"+parts[0] && parts[0] != tfrun.DefaultRegistry {
+		err = fmt.Errorf("%s publishes no release dates", parts[0])
+	} else {
+		var content []byte
+		if content, err = getRegistry(ctx, client, url, source+" release dates"); err == nil {
+			err = json.Unmarshal(content, &body)
+		}
+	}
+	if err == nil && len(body.Included) == 0 {
+		err = errors.New("it lists no release dates")
 	}
 	if err != nil {
+		if policy.NeedsDates(source) {
+			return nil, fmt.Errorf("look up %s release dates: %w; without them no release of %s can be shown to predate %s, so none is chosen: retry, pin the release yourself in the root's versions.tf, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", source, err, source, holdlist.Incident, VersionsDocs)
+		}
 		warnOnce(ctx, source, func() {
 			logging.Warnf("%s: the release dates are unavailable (%v); the minimum release age isn't checked, and only the releases the hold list names are held", source, err)
 		})
-		return nil
+		return nil, nil
 	}
 	dates := make(map[string]time.Time, len(body.Included))
 	for _, entry := range body.Included {
@@ -224,8 +238,11 @@ func publishedDates(ctx context.Context, client *http.Client, baseURL string, pa
 			dates[v.String()] = t
 		}
 	}
-	return dates
+	return dates, nil
 }
+
+// VersionsDocs is the page that explains the hold on HashiCorp releases.
+const VersionsDocs = "https://arkwarden-io.github.io/arkwarden-import/versions/"
 
 // warnOnce runs log once for each key in ctx's run.
 func warnOnce(ctx context.Context, key string, log func()) {
@@ -250,29 +267,34 @@ func logSkipped(ctx context.Context, source string, held *version.Version, reaso
 
 // HoldBound returns the newest release of the provider at source that
 // the hold list allows, which a generated constraint must not admit
-// anything newer than, or nil if there is none or the hold is lifted:
-// the last good release of a provider the hold list names, else, for
-// another HashiCorp provider, the newest release the registry says was
-// published before the breach.
-func HoldBound(ctx context.Context, client *http.Client, baseURL, source string) *version.Version {
+// anything newer than, or nil if the hold is lifted or the provider isn't
+// HashiCorp's: the last good release of a provider the hold list names,
+// else, for another HashiCorp provider, the newest release the registry
+// says was published before the breach. It fails when the registry's dates
+// can't be read, or none of its releases predates the breach, as a bound
+// that isn't known can't be left out.
+func HoldBound(ctx context.Context, client *http.Client, baseURL, source string) (*version.Version, error) {
 	policy := holdlist.From(ctx)
 	if policy.Lifted || !holdlist.IsHashiCorp(source) {
-		return nil
+		return nil, nil
 	}
 	if last := policy.LastGood(source); last != nil {
-		return last
+		return last, nil
 	}
 	parts := strings.Split(source, "/")
 	if len(parts) == 2 {
 		parts = append([]string{tfrun.DefaultRegistry}, parts...)
 	}
 	if len(parts) != 3 {
-		return nil
+		return nil, fmt.Errorf("provider source %q is not [host/]namespace/type", source)
 	}
 	if baseURL == "" {
 		baseURL = "https://" + parts[0]
 	}
-	dates := publishedDates(ctx, client, baseURL, parts, policy)
+	dates, err := publishedDates(ctx, client, baseURL, parts, policy)
+	if err != nil {
+		return nil, err
+	}
 	var bound *version.Version
 	for s, published := range dates {
 		v, err := version.NewVersion(s)
@@ -283,7 +305,10 @@ func HoldBound(ctx context.Context, client *http.Client, baseURL, source string)
 			bound = v
 		}
 	}
-	return bound
+	if bound == nil {
+		return nil, fmt.Errorf("look up %s release dates: no release of it predates %s, so none can be chosen: pin a release yourself, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", source, holdlist.Incident, VersionsDocs)
+	}
+	return bound, nil
 }
 
 // accepts reports whether every one of constraints accepts v.
@@ -447,9 +472,11 @@ func LockedVersion(lock []byte, source string) string {
 // provider its required_providers names that lock records pinned to the
 // locked release's minor line (see ProviderConstraint): init then accepts
 // the lock, instead of failing on a constraint the locked release doesn't
-// meet. Requirements that aren't literal, and providers lock doesn't
+// meet. While policy's hold is on, a HashiCorp provider's constraint stops
+// at the newer of the last good release and the locked one (see
+// holdlist.Policy.ExistingBound), so init can't install a held release. Requirements that aren't literal, and providers lock doesn't
 // record, stay as they are.
-func PinnedToLock(versions, lock []byte) ([]byte, error) {
+func PinnedToLock(policy holdlist.Policy, versions, lock []byte) ([]byte, error) {
 	f, diags := hclfile.ParseDiagnostics(rootfile.VersionsFileName, versions)
 	if diags.HasErrors() {
 		return nil, diags
@@ -481,7 +508,11 @@ func PinnedToLock(versions, lock []byte) ([]byte, error) {
 					continue
 				}
 				requirement := v.AsValueMap()
-				requirement["version"] = cty.StringVal(rootfile.ProviderConstraint(locked))
+				constraint := rootfile.ProviderConstraint(locked)
+				if bound := policy.ExistingBound(source.AsString(), locked); bound != nil {
+					constraint = holdlist.Bounded(constraint, bound)
+				}
+				requirement["version"] = cty.StringVal(constraint)
 				rb.Body().SetAttributeValue(name, cty.ObjectVal(requirement))
 				changed = true
 			}

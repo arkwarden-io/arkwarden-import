@@ -46,13 +46,13 @@ type rootFiles struct {
 	// before the breach of HashiCorp's CI (see holdlist), so that a
 	// later terraform init installs none after it.
 	bounded bool
+	// bound is the release that constraint stops at, if bounded, which
+	// matched writes again after it settles the constraint.
+	bound *goversion.Version
 	// required, if set, is how the repository --match reads bounds the
 	// Terraform releases the roots require (see matched).
 	required *rootfile.VersionStyle
 }
-
-// versionsDocs is the page that explains the hold on HashiCorp releases.
-const versionsDocs = "https://arkwarden-io.github.io/arkwarden-import/versions/"
 
 // rootConfig renders versions.tf and providers.tf for every output
 // directory: required_version from the oldest Terraform release generated
@@ -123,11 +123,14 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 	}
 	// A HashiCorp provider's constraint stops at its last release before
 	// the breach (see holdlist), whatever ~> would admit.
-	bounded := holdlist.Bounded(p.Version, versions.HoldBound(ctx, client, registryURL, source))
-	isBounded := bounded != p.Version
-	p.Version = bounded
+	bound, err := versions.HoldBound(ctx, client, registryURL, source)
+	if err != nil {
+		return nil, err
+	}
+	p.Version = holdlist.Bounded(p.Version, bound)
+	isBounded := bound != nil
 	if isBounded {
-		held = strings.TrimPrefix(held+"; ", "; ") + "releases after the last one before " + holdlist.Incident + " are held back (see " + versionsDocs + ")"
+		held = strings.TrimPrefix(held+"; ", "; ") + "releases after the last one before " + holdlist.Incident + " are held back (see " + versions.VersionsDocs + ")"
 	}
 	providers, err := rootfile.ProvidersFile(p)
 	if err != nil {
@@ -145,6 +148,7 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		version:       chosen,
 		capped:        capped,
 		bounded:       isBounded,
+		bound:         bound,
 	}, nil
 }
 
@@ -159,7 +163,8 @@ func (f *rootFiles) matched(m *match.Match) {
 		return
 	}
 	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.bounded || f.heldBack != "", f.provider.Version); ok {
-		f.provider.Version = c
+		// Whatever the repository requires, the hold's bound stays.
+		f.provider.Version = holdlist.Bounded(c, f.bound)
 	}
 	minimum := rootfile.MinimumVersion()
 	required := rootfile.RequiredVersion(minimum)

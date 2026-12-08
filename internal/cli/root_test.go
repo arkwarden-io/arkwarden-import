@@ -5,6 +5,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
@@ -206,10 +208,10 @@ func TestProviderAndImportCheckAlike(t *testing.T) {
 }
 
 // The release hold is on, with a minimum age of seven days, unless a flag
-// or the environment says otherwise; a command that gives neither leaves
-// what the process has. Not parallel: it sets the process's policy.
-func TestSetHoldPolicy(t *testing.T) {
-	t.Cleanup(func() { holdlist.Set(holdlist.Default()) })
+// or the environment says otherwise; a command that gives neither keeps the
+// policy its context has (the MCP server's own, for the checks it runs).
+func TestHoldPolicy(t *testing.T) {
+	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	for name, tc := range map[string]struct {
 		args    []string
@@ -231,12 +233,13 @@ func TestSetHoldPolicy(t *testing.T) {
 		"negative age":        {[]string{"--min-release-age=-1h"}, nil, holdlist.Default(), holdlist.Default(), "negative"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			holdlist.Set(tc.before)
+			t.Parallel()
 			cmd := NewCmdRoot()
 			if err := cmd.ParseFlags(tc.args); err != nil {
 				t.Fatal(err)
 			}
-			err := setHoldPolicy(cmd, env(tc.env))
+			cmd.SetContext(holdlist.WithPolicy(t.Context(), tc.before))
+			got, err := holdPolicy(cmd, env(tc.env))
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
@@ -246,9 +249,45 @@ func TestSetHoldPolicy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := holdlist.Current(); got.Lifted != tc.want.Lifted || got.MinAge != tc.want.MinAge {
+			if got.Lifted != tc.want.Lifted || got.MinAge != tc.want.MinAge {
 				t.Errorf("policy %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// The policy is the command's own, on its context: a command that lifts the
+// hold doesn't lift it for the next, nor for the context it ran under (the
+// MCP server's), which no tool call's arguments can change.
+func TestHoldPolicyIsPerCommand(t *testing.T) {
+	t.Parallel()
+	server := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	run := func(ctx context.Context, args ...string) holdlist.Policy {
+		t.Helper()
+		var got holdlist.Policy
+		cmd := NewCmdRoot()
+		cmd.AddCommand(&cobra.Command{Use: "probe", RunE: func(c *cobra.Command, _ []string) error {
+			got = holdlist.From(c.Context())
+			return nil
+		}})
+		cmd.SetArgs(append([]string{"probe"}, args...))
+		if err := cmd.ExecuteContext(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := run(server, "--lift-hashicorp-hold", "--min-release-age=0"); !got.Lifted || got.MinAge != 0 {
+		t.Errorf("the flags: %+v, want the hold lifted and no age", got)
+	}
+	if got := run(server); got.Lifted || got.MinAge != holdlist.DefaultMinAge {
+		t.Errorf("the next command: %+v, want the default policy", got)
+	}
+	if got := holdlist.From(server); got.Lifted || got.MinAge != holdlist.DefaultMinAge {
+		t.Errorf("the server's context: %+v, want the default policy", got)
+	}
+	// A check the MCP server runs under its own policy keeps it.
+	lifted := holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true, MinAge: time.Hour})
+	if got := run(lifted); !got.Lifted || got.MinAge != time.Hour {
+		t.Errorf("under the server's policy: %+v", got)
 	}
 }

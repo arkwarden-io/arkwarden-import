@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
@@ -151,8 +153,11 @@ func requireProviders(ws *run.Workspace, names []string, configured map[string]r
 
 // pinModuleProviders pins each provider of configured that versions.tf
 // requires without a version to the major and minor version the lock file
-// selected for it, as the root's own provider is pinned.
-func pinModuleProviders(ws *run.Workspace, configured map[string]rootfile.Provider) error {
+// selected for it, as the root's own provider is pinned; a HashiCorp
+// provider's constraint also stops at the newer of its last release before
+// the breach of HashiCorp's CI and the selected one (see holdlist), under
+// ctx's hold.
+func pinModuleProviders(ctx context.Context, ws *run.Workspace, configured map[string]rootfile.Provider) error {
 	if len(configured) == 0 {
 		return nil
 	}
@@ -196,7 +201,7 @@ func pinModuleProviders(ws *run.Workspace, configured map[string]rootfile.Provid
 				}
 				required.Body().SetAttributeValue(name, cty.ObjectVal(map[string]cty.Value{
 					"source":  cty.StringVal(configured[name].Source),
-					"version": cty.StringVal(rootfile.ProviderConstraint(selected)),
+					"version": cty.StringVal(holdlist.Bounded(rootfile.ProviderConstraint(selected), holdlist.From(ctx).ExistingBound(configured[name].Source, selected))),
 				}))
 				changed = true
 			}

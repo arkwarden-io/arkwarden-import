@@ -190,7 +190,7 @@ func (t *tidying) synthesize() (*tidyEdit, error) {
 					return tidyDecision{}, err
 				}
 			}
-			if err := pinModuleProviders(ws, opts.ModuleProviders); err != nil {
+			if err := pinModuleProviders(t.ctx, ws, opts.ModuleProviders); err != nil {
 				return tidyDecision{}, err
 			}
 			return tidyDecision{outcome: tidyAccept, plan: &keptPlan}, nil
