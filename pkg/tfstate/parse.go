@@ -163,7 +163,7 @@ func ParseFrom(in io.Reader, where string) (Document, error) {
 	switch version {
 	case 4:
 	case 3:
-		return Document{}, errors.New(where + ": state format version 3 is not supported; upgrade it with Terraform 0.12 or later")
+		return Document{}, errors.New(where + ": state format version 3 is not supported. State that Terraformer wrote cannot be upgraded into one this can read: import without --managed-state, or point it at state Terraform wrote for the resources. State from Terraform 0.11 or earlier: run Terraform 0.12 on it (such as terraform refresh) to write it as version 4")
 	default:
 		return Document{}, errors.New(where + ": not a version 4 state file")
 	}

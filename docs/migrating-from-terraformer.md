@@ -156,7 +156,7 @@ Everything the state holds is left out of `selection.yaml`, with the state as th
 `--managed-state` takes state files, directories of them, `s3://`, `gs://` and `https://<account>.blob.core.windows.net/...` locations, `tfc://` workspaces of HCP Terraform, and `backend`. See [Choosing what to import](usage.md#choosing-what-to-import) and [Adopting into an existing state](adopting.md).
 
 !!! warning "Terraformer's own state files are not read as they are"
-    Terraformer writes `terraform.tfstate` in state format version 3. `--managed-state` reads version 4 and refuses version 3, with a hint to upgrade it.
+    Terraformer writes `terraform.tfstate` in state format version 3. `--managed-state` reads version 4 and refuses version 3. The error says what to do: import without `--managed-state`, or point it at state Terraform wrote for the resources.
 
     `terraform state replace-provider`, which Terraformer's README gives for Terraform 0.13 and later, writes version 4 but keeps each resource's old flat attributes, under the key `attributes_flat`. ArkWarden Import reads a resource's ID from `attributes`, so it finds no ID in those, and such a state leaves nothing out. This was checked on a one-resource state with Terraform 1.16.6.
 
