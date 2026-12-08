@@ -29,6 +29,19 @@ arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection
 
 The selection file has a JSON Schema, [`schemas/selection-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/selection-v1.schema.json), which a release also publishes: the line `# yaml-language-server: $schema=...` that `discover` writes at the top of the file makes editors that run the YAML language server check it against the schema.
 
+**Your naming convention.** The import report lists the imported resources whose cloud name the vendor's rule would refuse (see [Names](output.md#names)). To have it list those off your own convention too, add a `naming:` block to the selection file, in the shape ArkWarden Refactor's configuration has:
+
+```yaml
+naming:
+  preset: [azure-caf, google-blueprint]                   # each vendor's abbreviation must appear in a name
+  pattern: "{abbr}-{workload}-{env}-{region}-{instance}"  # or your own convention; it takes the preset's place
+  env: [dev, test, prod]
+  regions: { uksouth: uks, westeurope: weu, europe-west2: ew2 }
+  exempt: ["azurerm_resource_group.legacy_*"]
+```
+
+It is report only: it decides nothing about what is imported, nothing is renamed and the generated Terraform is the same. `discover` keeps the block when it updates the file. In a `pattern`, `{abbr}` is the vendor's abbreviation for the type (a pattern with it skips AWS types, which have none), `{workload}` is any word, `{env}` one of `env` or any word, `{region}` the code `regions` gives the resource's location (or any code listed), and `{instance}` digits. A name with no separators also matches the pattern's words run together, as a storage account's must. `preset` takes the names of Microsoft's Cloud Adoption Framework (`kv`, `st`) and Google's enterprise foundations blueprint (`bkt`, `vpc`), each for its own cloud's types. `exempt` takes resource addresses as the report shows them, exact or ending in `*`, and skips them for the vendor's rule too. A name is judged from what the plan already shows, so unknown abbreviations, names too long for a convention and AWS resources named by their `Name` tag (judged by a `pattern` without `{abbr}` only) are counted as not judged, never as off.
+
 In a terminal, `discover` then opens the picker on the file (`--pick=false` skips it); `arkwarden-import pick --selection selection.yaml` opens it again later. The picker shows the resources as a tree, by account and region, then type. You can include or exclude one resource, or a whole type or account at once, and search by type, ID, name, note, reason or tag. `team=web` in the search shows only resources tagged `team` with a value containing `web`, and `team=` those without a `team` tag; several terms must all match. Each resource shows its owner, the value of the first of the `--owner-keys` tags it has (`owner`, `Owner`, `team` and `Team` by default; `pick` takes `--owner-keys` too, and `discover` hands the picker its own), read from the same tags with no request: `owner:web` shows only what an owner containing `web` owns, and `owner:` what has none. `a` and `n` include or exclude everything shown, so `owner:web` then `a` keeps one team's resources. Rules in the file that select by `owner` are kept when the picker or `discover` saves it. You can also show only what is new since the last `discover`. A summary keeps count of what is selected, how many roots it makes, and how many resources may become calls of curated modules. `s` saves the file and `q` leaves it as it was. Deciding on a resource marked `new` removes the mark. `discover` records each resource's account and region in the file (`scope: aws/123456789012/eu-west-2`), and the service that listed it (`service: vpc`).
 
 `--all` imports everything the default selection includes, without a file. The report lists what was excluded and why.
