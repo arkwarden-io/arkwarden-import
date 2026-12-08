@@ -165,7 +165,7 @@ func TestParseRejectsVersion3(t *testing.T) {
 	err := r.Parse([]byte(`{"version": 3, "modules": [{"path": ["root"], "resources": {
 	  "aws_vpc.main": {"type": "aws_vpc", "primary": {"id": "vpc-0abc1234", "attributes": {"id": "vpc-0abc1234"}}}
 	}}]}`), "terraform.tfstate")
-	want := "terraform.tfstate: state format version 3 is not supported. State that Terraformer wrote cannot be upgraded into one this can read: import without --managed-state, or point it at state Terraform wrote for the resources. State from Terraform 0.11 or earlier: run Terraform 0.12 on it (such as terraform refresh) to write it as version 4"
+	want := "terraform.tfstate: state format version 3 is not supported. State that another tool wrote in this format may not upgrade into one this can read: import without --managed-state, or point it at state Terraform wrote for the resources. State from Terraform 0.11 or earlier: run Terraform 0.12 on it (such as terraform refresh) to write it as version 4"
 	if err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
