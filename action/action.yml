@@ -98,6 +98,12 @@ inputs:
   commit-branch:
     description: With commit, the branch to push to. Default the branch checked out; a detached checkout, such as a pull request's, needs one. The push never forces, so it fails when the branch has commits the checkout doesn't have.
     required: false
+  refactor-workflow:
+    description: "Opt-in hand-off to ArkWarden Refactor: a workflow file name in this repository, such as arkwarden-refactor.yml. When the run opens or updates a pull request, the action dispatches it with the pull request branch and number. A failed dispatch is a warning. Needs pull-request true and actions: write. Empty: off."
+    default: ""
+  refactor-stage:
+    description: With refactor-workflow, the stage Refactor runs, passed as arkwarden_stage. Only tidy.
+    default: tidy
   control-plane-url:
     description: Send the metadata of the run (arkwarden-import export's documents, nothing else) to a hosted control plane at this URL, as the README says. The job's OIDC token is traded at <url>/api/v1/session for a run token, which every upload carries. https only (http for localhost). Needs id-token write permission. Empty, nothing is sent.
     default: ""
@@ -168,6 +174,9 @@ outputs:
   pull-request-url:
     description: URL of the pull request, if one was opened.
     value: ${{ steps.pull-request.outputs.pull-request-url }}
+  refactor-dispatched:
+    description: true when the Refactor workflow (refactor-workflow) was dispatched for the pull request; false when it wasn't asked for, no pull request was opened or updated, or the dispatch failed.
+    value: ${{ steps.refactor.outputs.dispatched || 'false' }}
   commit-sha:
     description: SHA of the commit pushed with commit; empty when the output didn't change, or commit is false.
     value: ${{ steps.commit.outputs.commit-sha }}
@@ -209,6 +218,8 @@ runs:
         REQUEST_ID: ${{ inputs.control-plane-request-id }}
         OPTIONAL: ${{ inputs.control-plane-optional }}
         SIGN_EVIDENCE: ${{ inputs.sign-evidence }}
+        REFACTOR_WORKFLOW: ${{ inputs.refactor-workflow }}
+        REFACTOR_STAGE: ${{ inputs.refactor-stage }}
         DIAGRAM: ${{ inputs.diagram }}
       # Only what must be checked before arkwarden-import is installed, or what
       # the action itself makes of its inputs: arkwarden-import checks the
@@ -340,6 +351,9 @@ runs:
         if [[ -n "$DRIFT_DECISIONS" ]] && linked "$DRIFT_DECISIONS"; then
           fail "drift-decisions: $DRIFT_DECISIONS, or a directory it is in, is a symbolic link; remove it"
         fi
+        # The hand-off to Refactor: a plain workflow file name, a known
+        # stage, and a pull request to hand off.
+        bash "$GITHUB_ACTION_PATH/refactor-handoff.sh" check || exit 1
         # The control plane's URL and the rest of what it takes.
         bash "$GITHUB_ACTION_PATH/control-plane.sh" check
     - name: Install Cosign
@@ -807,6 +821,22 @@ runs:
         ADD_PATHS: ${{ steps.pull-request-details.outputs.add-paths }}
         COMMIT_MESSAGE: ${{ steps.pull-request-details.outputs.commit-message }}
       run: bash "$GITHUB_ACTION_PATH/commit.sh"
+    # Only for a pull request this run opened or updated (not one left as it
+    # was), and it never fails the run: the import and its pull request are
+    # made. The token is the pull request's, which needs actions: write to
+    # dispatch a workflow.
+    - name: Hand off to ArkWarden Refactor
+      id: refactor
+      if: ${{ inputs.refactor-workflow != '' && inputs.pull-request == 'true' && steps.pull-request.outcome == 'success' && (steps.pull-request.outputs.pull-request-operation == 'created' || steps.pull-request.outputs.pull-request-operation == 'updated') }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.pull-request-token }}
+        REFACTOR_WORKFLOW: ${{ inputs.refactor-workflow }}
+        REFACTOR_STAGE: ${{ inputs.refactor-stage }}
+        PR_BRANCH: ${{ steps.pull-request-details.outputs.branch }}
+        PR_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: bash "$GITHUB_ACTION_PATH/refactor-handoff.sh" dispatch
     # Last, so that a control plane that is down doesn't keep the pull request
     # or the commit from being made, and after a failed import, drift check,
     # discover or verify too: the report says what failed. Only after one of

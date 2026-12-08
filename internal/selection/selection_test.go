@@ -720,3 +720,77 @@ func TestMayIncludeFollowsMerge(t *testing.T) {
 		t.Error("mayInclude doesn't follow the entries Merge kept")
 	}
 }
+
+// A rule doesn't include a resource the application discover --app names
+// leaves out, new or listed already, as it doesn't include one another state
+// manages: the entry does, and the exclude rule excludes it all the same.
+func TestMergeRulesKeepOutsideAppOut(t *testing.T) {
+	t.Parallel()
+	outside := report.OutsideAppPrefix + "not i-1 or what they need (--app)"
+	prod := map[string]string{"Environment": "prod"}
+	listed := []Resource{
+		{Type: "aws_s3_bucket", ID: "new-bucket", Tags: prod, Reason: outside},
+		{Type: "aws_s3_bucket", ID: "listed-bucket", Tags: prod, Reason: outside},
+		{Type: "aws_s3_bucket", ID: "inside", Tags: prod, Include: true},
+	}
+	newFile := func(app bool) *File {
+		return &File{
+			Version:   Version,
+			Rules:     []Rule{{Include: &Match{Tags: map[string]Patterns{"Environment": {"prod"}}}}},
+			Refresh:   Refresh{App: app},
+			Resources: []Resource{{Type: "aws_s3_bucket", ID: "listed-bucket", Reason: outside}},
+		}
+	}
+	for _, app := range []bool{true, false} {
+		f := newFile(app)
+		f.Merge(listed, nil)
+		for _, r := range f.Resources {
+			want := r.ID == "inside"
+			if r.Include != want {
+				t.Errorf("app refresh %v: %s: %+v, want include %v", app, r.ID, r, want)
+			}
+			if !want && r.Reason != outside {
+				t.Errorf("app refresh %v: %s: reason %q, want the application's", app, r.ID, r.Reason)
+			}
+		}
+	}
+}
+
+// The team's naming convention is read, kept when discover saves the file
+// again, and checked on load.
+func TestNamingIsReadAndKept(t *testing.T) {
+	t.Parallel()
+	path := write(t, "version: 1\nnaming:\n  preset: azure-caf\n  pattern: \"{abbr}-{workload}-{env}\"\n  env: [dev, prod]\n  regions: { uksouth: uks }\n  exempt: azurerm_resource_group.legacy_*\nresources: []\n")
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Naming == nil || f.Naming.Pattern != "{abbr}-{workload}-{env}" || !f.Naming.Exempts("azurerm_resource_group.legacy_a") {
+		t.Fatalf("naming: %+v", f.Naming)
+	}
+	f.Merge([]Resource{{Type: "aws_vpc", ID: "vpc-1", Scope: "aws/1/eu-west-2", Include: true}}, func(Resource) bool { return true })
+	saved := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := f.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Load(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Naming == nil || again.Naming.Pattern != f.Naming.Pattern || len(again.Naming.Env) != 2 || again.Naming.Regions["uksouth"] != "uks" || !again.Has("aws_vpc", "vpc-1") {
+		t.Errorf("saved again: %+v", again.Naming)
+	}
+	for name, doc := range map[string]string{
+		"unknown preset":      "version: 1\nnaming: { preset: nope }\n",
+		"unknown placeholder": "version: 1\nnaming: { pattern: \"{abbr}-{team}\" }\n",
+		"unknown key":         "version: 1\nnaming: { regex: x }\n",
+	} {
+		if _, err := Load(write(t, doc)); err == nil || !strings.Contains(err.Error(), "naming") && name != "unknown key" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// A file without it has none.
+	if f, err := Load(write(t, "version: 1\n")); err != nil || f.Naming != nil {
+		t.Errorf("no naming: %+v, %v", f, err)
+	}
+}

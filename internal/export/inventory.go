@@ -39,10 +39,15 @@ type listed struct {
 	// any is used.
 	Failures []string `json:"failures"`
 	Records  []struct {
-		Type string            `json:"type"`
-		ID   string            `json:"id"`
-		Name string            `json:"name"`
-		Tags map[string]string `json:"tags"`
+		Type string `json:"type"`
+		ID   string `json:"id"`
+		// ImportID is the ID the report, the findings and the selection
+		// file know the resource by (importer.record), which for some
+		// types isn't the ID the lister found; "" in an inventory
+		// saved before it was recorded.
+		ImportID string            `json:"import_id"`
+		Name     string            `json:"name"`
+		Tags     map[string]string `json:"tags"`
 	} `json:"records"`
 }
 
@@ -144,8 +149,18 @@ func readDiscovery(out string) (*discovery, error) {
 		d.failed = d.failed || len(l.Failures) > 0
 		d.content = append(d.content, content...)
 		for _, rec := range l.Records {
-			d.resources = append(d.resources, listedResource{Scope: l.Scope, Type: rec.Type, ID: rec.ID, Name: rec.Name, Tags: rec.Tags})
+			d.resources = append(d.resources, listedResource{Scope: l.Scope, Type: rec.Type, ID: listedID(rec.ID, rec.ImportID), Name: rec.Name, Tags: rec.Tags})
 		}
 	}
 	return d, nil
+}
+
+// listedID is the ID an export keys a saved record by: its import ID,
+// which the report and the findings name the resource by (see entries),
+// else, for an inventory saved without it, the ID its lister found.
+func listedID(id, importID string) string {
+	if importID != "" {
+		return importID
+	}
+	return id
 }

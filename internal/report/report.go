@@ -15,6 +15,7 @@ import (
 	"sort"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
@@ -69,6 +70,20 @@ type Report struct {
 	Manifest
 	Coverage
 	ExitCode int `json:"exit_code"`
+	// Match says what of the existing repository --match read the roots
+	// match, and what they keep as the importer writes it; omitted
+	// without --match.
+	Match *Match `json:"match,omitempty"`
+	// Names are the cloud names of what was imported that the vendors'
+	// rules would refuse, or that are off the team's convention, with the
+	// counts of what was judged (see Names).
+	Names *Names `json:"names,omitempty"`
+	// naming is the team's naming convention, if the selection file sets
+	// one (see SetNaming).
+	naming *nomenclature.Policy
+	// named are the imported resources whose names Finish judges (see
+	// addNames).
+	named []namedResource
 	// tagKeys are the tag keys Finish counts by (see CountByTags).
 	tagKeys []string
 	// ownerKeys are the tag keys that say who owns a resource (see
@@ -80,6 +95,29 @@ type Report struct {
 	// arrived are the resources roots import that other roots hand over,
 	// which Finish matches with Departed (see AddDirectory).
 	arrived []Move
+}
+
+// Match is what an import took from the repository --match names: the
+// aspects of how its team writes Terraform that the roots match, and
+// those they keep as the importer writes them, each with the reason.
+type Match struct {
+	// Dir is the repository's directory, as --match gave it.
+	Dir       string      `json:"dir"`
+	Matched   []MatchItem `json:"matched,omitempty"`
+	Unmatched []MatchItem `json:"unmatched,omitempty"`
+}
+
+// MatchItem is one aspect of a Match: required_version, provider,
+// module, layout or labels.
+type MatchItem struct {
+	Aspect string `json:"aspect"`
+	// Detail says what the repository has and what the roots have.
+	Detail string `json:"detail"`
+}
+
+// SetMatch records what --match matched, nil for a run without it.
+func (r *Report) SetMatch(m *Match) {
+	r.Match = m
 }
 
 // Manifest records the versions an import used.

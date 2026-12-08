@@ -25,6 +25,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/managed"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
@@ -91,6 +92,11 @@ type discoverState struct {
 	// listed in full (see covers).
 	covered  map[string]bool
 	filtered bool
+	// app is what was listed for --app, across the calls (see Run.scopeToApp).
+	app appListing
+	// appFound are the seeds of --app that named a listed resource, by the
+	// seed as given (see Run.checkApp).
+	appFound map[string]bool
 	// inventories are the files of the inventories the run saved (see
 	// inventoryPath), which the export of the run reads, and only those (see
 	// writeInventoryList).
@@ -102,8 +108,10 @@ type discoverState struct {
 
 // add adds what a child run listed (see Run.merge) to d.
 func (d *discoverState) add(child *discoverState) {
+	d.app.add(&child.app, len(d.listed))
 	d.listed = append(d.listed, child.listed...)
 	maps.Copy(d.covered, child.covered)
+	maps.Copy(d.appFound, child.appFound)
 	d.filtered = d.filtered || child.filtered
 	d.inventories = append(d.inventories, child.inventories...)
 }
@@ -184,6 +192,14 @@ type shared struct {
 	runMu sync.Mutex
 	run   *runstate.Run
 
+	// matchedEntries are the entries of the selection file (see
+	// selection.File.EntryKey) the command's calls found a listed resource
+	// for, and listedServices the services they listed (see
+	// Run.warnUnmatchedEntries).
+	matchedMu      sync.Mutex
+	matchedEntries map[string]bool
+	listedServices map[string]bool
+
 	// modules counts the roots of the command that call each generated
 	// module, which they share (see engine.Options.Modules).
 	modules engine.ModuleRefs
@@ -191,6 +207,10 @@ type shared struct {
 	// releases are the releases of the registry modules the command's
 	// Import calls may call, each looked up once (see Run.moduleReleases).
 	releases moduleReleases
+
+	// match is the repository --match reads, once for the command; nil
+	// without it.
+	match *match.Match
 
 	// scanners are the slots the scanners of the command's roots run in,
 	// which they share (see engine.Options.ScannerSlots).
@@ -276,7 +296,7 @@ func (s *shared) managedState(ctx context.Context, sources []string, stores mana
 }
 
 func NewRun() *Run {
-	return &Run{discovered: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, discoverState: discoverState{covered: map[string]bool{}}, shared: &shared{}, registry: adapters.Builtin()}
+	return &Run{discovered: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, discoverState: discoverState{covered: map[string]bool{}, appFound: map[string]bool{}}, shared: &shared{}, registry: adapters.Builtin()}
 }
 
 // curated returns the registry of the curated modules the run calls. It
@@ -308,6 +328,16 @@ func (r *Run) recordFailure(options Options, err error) {
 func (r *Run) finish(err error) error {
 	defer r.unlockOut()
 	defer r.shared.removeIsolation()
+	if r.options.discovers() {
+		r.scopeToApp()
+	}
+	if err == nil && r.options.discovers() {
+		// Before anything is written: a selection file that leaves out
+		// everything is no scope the user asked for.
+		if seedErr := r.unknownSeeds(); seedErr != nil {
+			return seedErr
+		}
+	}
 	if !r.used && (err == nil || r.options.Out == "" || r.options.discovers()) {
 		return err
 	}
@@ -338,10 +368,12 @@ func (r *Run) finish(err error) error {
 	for typ, n := range r.skipped {
 		r.report.AddSkipped(typ, n)
 	}
+	r.warnUnmatchedEntries()
 	if err != nil {
 		// What ended the run, such as an interrupt, is a failure too.
 		r.report.AddFailure(err)
 	}
+	r.report.SetMatch(matchReport(r.shared.match))
 	r.report.Finish(r.discovered, r.failed, r.options.AllowPartial)
 	if err != nil {
 		// The report says what the process exits with.

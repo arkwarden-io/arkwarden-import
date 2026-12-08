@@ -113,6 +113,12 @@ type Options struct {
 	// ModulesChosen says Modules was set, by --modules or a configuration
 	// file, rather than left at its default.
 	ModulesChosen bool
+	// Match is the directory of an existing Terraform repository, which
+	// the roots match where it settles how its team writes Terraform: the
+	// versions it requires, how it spreads resources over files, what it
+	// labels the only resource of a type, and the versions of the modules
+	// it calls (see package match). Only discover ignores it.
+	Match string
 	// Catalogue is a directory of catalogue files that extend the
 	// built-in catalogue.
 	Catalogue string
@@ -161,6 +167,14 @@ type Options struct {
 	// (see selection.Dependencies), so that they are imported rather than
 	// read through data sources or variables.
 	WithDependencies bool
+	// App, for discover, scopes the selection file to an application: each
+	// is a seed, a resource's import ID or ARN or tag:<key>[=<value>], and
+	// the file includes the seeds and what they refer to, directly or
+	// through each other, as far as the listing says, and leaves out the
+	// rest (see selection.AppScope).
+	App []string
+	// AppDependents, with App, includes what refers to the seeds too.
+	AppDependents bool
 	// AllowPartial accepts output some services or resources are missing
 	// from.
 	AllowPartial bool
@@ -282,6 +296,9 @@ func checkOptions(provider harvest.Provider, options Options) error {
 	if len(options.Services) == 0 && !options.stackScoped() {
 		return errNoServices
 	}
+	if options.Out == "" {
+		return errNoOut
+	}
 	if err := checkEngine(options.Engine); err != nil {
 		return err
 	}
@@ -316,8 +333,24 @@ func checkOptions(provider harvest.Provider, options Options) error {
 			}
 		}
 		if len(unknown) > 0 {
-			return fmt.Errorf("%s: %s has no service %s (arkwarden-import services %s lists them)", flag, provider.Name(), strings.Join(unknown, ", "), provider.Name())
+			var hints []string
+			for _, name := range unknown {
+				if near := nearest(name, known); len(near) > 0 {
+					hints = append(hints, fmt.Sprintf("%s: did you mean %s?", name, strings.Join(near, ", ")))
+				}
+			}
+			hint := ""
+			if len(hints) > 0 {
+				hint = "; " + strings.Join(hints, "; ")
+			}
+			return fmt.Errorf("%s: %s has no service %s (arkwarden-import services %s lists them)%s", flag, provider.Name(), strings.Join(unknown, ", "), provider.Name(), hint)
 		}
+	}
+	if !options.stackScoped() && len(resolveServices(provider, options, true)) == 0 {
+		return errNoServicesLeft
+	}
+	if err := checkFilterTypes(provider, options); err != nil {
+		return err
 	}
 	if err := checkQuery(provider, options); err != nil {
 		return err
@@ -350,6 +383,13 @@ func checkOptions(provider harvest.Provider, options Options) error {
 // errNoServices is the error for a provider command that says no
 // services to list.
 var errNoServices = errors.New("--services is required (flag or config file)")
+
+// errNoServicesLeft is the error for --skip that leaves --services nothing
+// to list.
+var errNoServicesLeft = errors.New("--skip leaves no service to list: --services names only services that --skip names")
+
+// errNoOut is the error for an empty --out, as an unset variable gives.
+var errNoOut = errors.New("--out is empty: name the directory to write the roots and the report to")
 
 // errDefaultEnvWithoutSplit is the error for --default-env where no
 // environment tag splits the roots.
@@ -457,10 +497,21 @@ func incompleteHint(failures []error) string {
 // by the services named beside it that it leaves out, such as opt-in ones,
 // and the services in Skip are taken out, keeping the order of the rest.
 func ResolveServices(provider harvest.Provider, options Options) []string {
+	return resolveServices(provider, options, false)
+}
+
+// resolveServices is ResolveServices, which says nothing if quiet is set,
+// for the check of options before the run says it.
+func resolveServices(provider harvest.Provider, options Options, quiet bool) []string {
 	services := options.Services
+	if slices.Contains(options.Skip, "*") {
+		return nil
+	}
 	if slices.Contains(services, "*") {
 		all := Services(provider)
-		logging.Infof("%s: --services=* stands for all %d services", provider.Name(), len(all))
+		if !quiet {
+			logging.Infof("%s: --services=* stands for all %d services", provider.Name(), len(all))
+		}
 		for _, service := range services {
 			if service != "*" && !slices.Contains(all, service) {
 				all = append(all, service)
@@ -471,7 +522,9 @@ func ResolveServices(provider harvest.Provider, options Options) []string {
 	kept := make([]string, 0, len(services))
 	for _, service := range services {
 		if slices.Contains(options.Skip, service) {
-			logging.Infof("%s: leaving out %s, which --skip names", provider.Name(), service)
+			if !quiet {
+				logging.Infof("%s: leaving out %s, which --skip names", provider.Name(), service)
+			}
 			continue
 		}
 		kept = append(kept, service)

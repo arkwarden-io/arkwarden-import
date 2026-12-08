@@ -100,12 +100,12 @@ func TestInventoryKeepsTheFilter(t *testing.T) {
 	}
 
 	// The same filter, in any order, reuses it.
-	inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, []string{filter[1], filter[0]})
+	inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, []string{filter[1], filter[0]}, nil)
 	if err != nil || inv == nil {
 		t.Fatalf("same filter: %v, %v", inv, err)
 	}
 	for name, other := range map[string][]string{"no filter": nil, "another filter": {"--tag=env=dev"}} {
-		if inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, other); err != nil || inv != nil {
+		if inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, other, nil); err != nil || inv != nil {
 			t.Errorf("%s: reused the filtered inventory: %v, %v", name, inv, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestInventoryKeepsTags(t *testing.T) {
 		t.Fatalf("listed tags: %v", listed.tags)
 	}
 
-	inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, nil)
+	inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, nil, nil)
 	if err != nil || inv == nil {
 		t.Fatalf("saved: %v, %v", inv, err)
 	}
@@ -298,5 +298,37 @@ func TestDiscoverListsTheInventoriesItSaved(t *testing.T) {
 	}
 	if again, err := os.ReadFile(filepath.Join(dir, InventoryListFile)); err != nil || string(again) != string(content) {
 		t.Errorf("a run that saved nothing changed the list: %q %v", again, err)
+	}
+}
+
+// An inventory discover saved for the query service has only the types
+// --query-types named then: an import with other types lists again, as one
+// with the same types, in any order, reuses it; a call without the query
+// service doesn't mind them.
+func TestInventoryReuseHonoursQueryTypes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "inventory.json")
+	discovered := Options{Mode: ModeDiscover, Services: []string{"vpc", harvest.QueryService}, QueryTypes: []string{"aws_flow_log", "aws_dsql_cluster", "aws_flow_log"}}
+	inv := inventory{Version: inventoryVersion, Provider: "fake", Services: discovered.Services, QueryTypes: queryTypesOf(discovered)}
+	if want := []string{"aws_dsql_cluster", "aws_flow_log"}; !slices.Equal(inv.QueryTypes, want) {
+		t.Fatalf("query types recorded: %v, want %v", inv.QueryTypes, want)
+	}
+	if err := saveInventory(path, inv); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, tc := range map[string]struct {
+		options Options
+		reused  bool
+	}{
+		"the same types, any order": {Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"aws_flow_log", "aws_dsql_cluster"}}, true},
+		"more types than discover":  {Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"aws_flow_log", "aws_dsql_cluster", "aws_vpc_endpoint"}}, false},
+		"fewer types than discover": {Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"aws_flow_log"}}, false},
+		"without the query service": {Options{Services: []string{"vpc"}}, true},
+		"the query service skipped": {Options{Services: []string{"vpc", harvest.QueryService}, Skip: []string{harvest.QueryService}}, true},
+	} {
+		got, err := loadInventory(path, ResolveServices(&fakeProvider{}, tc.options), nil, queryTypesOf(tc.options))
+		if err != nil || (got != nil) != tc.reused {
+			t.Errorf("%s: reused %v, want %v (%v)", name, got != nil, tc.reused, err)
+		}
 	}
 }

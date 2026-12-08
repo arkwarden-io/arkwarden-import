@@ -35,9 +35,10 @@ output "estate_resource_group" {
 }
 
 output "gh_commands" {
-  description = "Set the variables of the repository's sandbox environment that the sandbox-azure workflow reads. Run them where gh is signed in to GitHub."
+  description = "Set the variables of the repository's sandbox environment that the sandbox-azure and graph-dogfood workflows read. Run them where gh is signed in to GitHub."
   value = join("", [
     var.slot == "" ? "gh variable set AZURE_TENANT_ID --env sandbox --repo ${var.github_repository} --body ${data.azurerm_client_config.current.tenant_id}\n" : "",
+    var.slot == "" ? "gh variable set ARKWARDEN_GRAPH_AZURE_STATE --env sandbox --repo ${var.github_repository} --body azblob://${local.state_account}/${local.state_container}/${local.state_key}\n" : "",
     <<-EOT
     gh variable set ${local.variable_prefix}SUBSCRIPTION_ID --env sandbox --repo ${var.github_repository} --body ${var.subscription_id}
     gh variable set ${local.variable_prefix}FIXTURE_CLIENT_ID --env sandbox --repo ${var.github_repository} --body ${azurerm_user_assigned_identity.fixture.client_id}

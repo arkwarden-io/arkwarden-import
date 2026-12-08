@@ -220,7 +220,7 @@ func TestModuleReleasesLookedUpOncePerCommand(t *testing.T) {
 		harvest.RecordBare("logs", "logs", "aws_s3_bucket", "aws"),
 	}
 	selected := map[string][]harvest.Resource{"vpc": listed}
-	_, wantNewer, wantConstraints := resolveAdapters(t.Context(), lookUpIn(reference), applicableAdapters(adapters.Builtin().For("aws"), selected), "hashicorp/aws", false)
+	_, wantNewer, wantConstraints := resolveAdapters(t.Context(), lookUpIn(reference), applicableAdapters(adapters.Builtin().For("aws"), selected), "hashicorp/aws", false, nil)
 	if len(wantConstraints) != 1 || len(wantNewer) != 1 {
 		t.Fatalf("looking up without the memo: %+v, %+v", wantNewer, wantConstraints)
 	}
@@ -313,7 +313,7 @@ func TestImportBlocksByIdentity(t *testing.T) {
 	}
 
 	listed := listing{resources: map[string][]harvest.Resource{harvest.QueryService: {r}}}
-	back := listingOf(listed.records(), []string{harvest.QueryService}).resources[harvest.QueryService]
+	back := listingOf(listed.records(importID), []string{harvest.QueryService}).resources[harvest.QueryService]
 	if len(back) != 1 || !reflect.DeepEqual(back[0].Observed.Identity, identity) || back[0].Observed.ID != id {
 		t.Errorf("from the inventory: %+v", back)
 	}

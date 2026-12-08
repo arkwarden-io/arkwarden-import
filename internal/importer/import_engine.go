@@ -250,6 +250,14 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 		}
 	}
 	if err != nil && ctx.Err() != nil {
+		// An interrupt leaves no more of the root than a failure does: what
+		// generation wrote may hold secrets in the clear, until a secrets
+		// step that didn't run moves them out.
+		if discardErr := claimed.discard(options.Out, dir); discardErr != nil {
+			logging.Warnf("%s: could not remove what the interrupted import wrote into %s, which may hold secret values in the clear: %v", c.provider.Name(), dir, discardErr)
+		} else {
+			logging.Infof("%s: removed what the interrupted import wrote into %s", c.provider.Name(), dir)
+		}
 		return nil, fatalError{ctx.Err()}
 	}
 	if err == nil {

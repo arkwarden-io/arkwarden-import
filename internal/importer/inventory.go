@@ -46,9 +46,12 @@ type inventory struct {
 	Services []string `json:"services"`
 	// Filter is the --id, --tag and --where the resources were listed with (see
 	// Options.filterArgs).
-	Filter   []string `json:"filter,omitempty"`
-	Failures []string `json:"failures,omitempty"`
-	Records  []record `json:"records"`
+	Filter []string `json:"filter,omitempty"`
+	// QueryTypes are the --query-types the query service listed, sorted:
+	// what it lists is only those types.
+	QueryTypes []string `json:"query_types,omitempty"`
+	Failures   []string `json:"failures,omitempty"`
+	Records    []record `json:"records"`
 }
 
 // record is one listed resource, in the same form for every provider.
@@ -60,6 +63,13 @@ type record struct {
 	Type     string `json:"type"`
 	// ID is the ID the lister found (see harvest.Observation).
 	ID string `json:"id"`
+	// ImportID is the ID Terraform imports it by (see importIDFunc), which
+	// the report, the selection file and the findings call it: for an ECS
+	// service, a Lambda permission or a Route 53 record it isn't the ID the
+	// lister found. Whatever joins the inventory to them keys on this, not
+	// on ID. Empty for a resource Terraform can't import, and in an inventory
+	// saved before it was recorded.
+	ImportID string `json:"import_id,omitempty"`
 	// Name is its name as listed.
 	Name string `json:"name,omitempty"`
 	// Tags are its tags (labels on Google Cloud), if they could be read.
@@ -79,6 +89,19 @@ type listing struct {
 	// saved is whether the resources come from what discover saved (see
 	// listResources) rather than from listing them now.
 	saved bool
+	// scopeOf names the scope of the selection file a service's resources
+	// are kept in, given the scope of the call (see
+	// harvest.ProviderWithServiceScope); nil keeps the call's.
+	scopeOf func(service, scope string) string
+}
+
+// selectionScope returns the scope the selection file keeps the resources
+// of service in, which the call lists in scope.
+func (l listing) selectionScope(service, scope string) string {
+	if l.scopeOf == nil || scope == "" {
+		return scope
+	}
+	return l.scopeOf(service, scope)
 }
 
 // tagKey is how listing.tags and ProviderWithTags key a resource.
@@ -91,16 +114,23 @@ func (l listing) tagsOf(r harvest.Resource) map[string]string {
 	return l.tags[tagKey(r)]
 }
 
-// records turns a listing into records in a stable order.
-func (l listing) records() []record {
+// records turns a listing into records in a stable order, each with the ID
+// Terraform imports it by, as importID says (nil: none, which only a test
+// has).
+func (l listing) records(importID func(harvest.Resource) (string, bool)) []record {
 	var records []record
 	for service, resources := range l.resources {
 		for _, r := range resources {
+			var id string
+			if importID != nil {
+				id, _ = importID(r)
+			}
 			records = append(records, record{
 				Service:    service,
 				Provider:   r.Provider,
 				Type:       r.Address.Type,
 				ID:         r.Observed.ID,
+				ImportID:   id,
 				Name:       r.RawName,
 				Tags:       l.tagsOf(r),
 				Attributes: r.Observed.Attributes,
@@ -195,9 +225,20 @@ func saveInventory(path string, inv inventory) error {
 	return harvest.WriteSecretFile(path, content)
 }
 
+// queryTypesOf returns the types the query service of options lists, sorted
+// and without repeats; none if it doesn't list.
+func queryTypesOf(o Options) []string {
+	if !usesQuery(o) {
+		return nil
+	}
+	return slices.Compact(slices.Sorted(slices.Values(o.QueryTypes)))
+}
+
 // loadInventory returns the saved inventory at path if it lists every one
 // of services, listed with filter; nil if there is none, or it doesn't.
-func loadInventory(path string, services, filter []string) (*inventory, error) {
+// With the query service among services, the inventory must have listed the
+// same queryTypes.
+func loadInventory(path string, services, filter, queryTypes []string) (*inventory, error) {
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -216,6 +257,9 @@ func loadInventory(path string, services, filter []string) (*inventory, error) {
 		if !slices.Contains(inv.Services, s) {
 			return nil, nil
 		}
+	}
+	if slices.Contains(services, harvest.QueryService) && !slices.Equal(inv.QueryTypes, queryTypes) {
+		return nil, nil
 	}
 	return &inv, nil
 }
@@ -238,7 +282,7 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 	options, scope := c.options, c.scope
 	path := inventoryPath(options.Out, provider.Name(), settings)
 	if options.ReuseInventory && !options.discovers() {
-		inv, err := loadInventory(path, c.services, options.filterArgs())
+		inv, err := loadInventory(path, c.services, options.filterArgs(), queryTypesOf(options))
 		if err != nil {
 			return listing{}, nil, err
 		}
@@ -287,7 +331,7 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 		failures = append(failures, tagsErr)
 	}
 	if options.discovers() {
-		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), Records: listed.records()}
+		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}
 		for _, f := range failures {
 			inv.Failures = append(inv.Failures, f.Error())
 		}

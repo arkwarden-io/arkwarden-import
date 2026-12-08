@@ -20,6 +20,10 @@ type DiscoverInput struct {
 	Selection string `json:"selection" jsonschema:"the selection file to write, such as selection.yaml"`
 	// Config is --config, checked as the other paths are.
 	Config string `json:"config,omitempty" jsonschema:"a configuration file, as --config takes it, which sets what the other parameters don't, such as the services and regions"`
+	// App is --app, a flag per seed.
+	App []string `json:"app,omitempty" flag:"app,each" jsonschema:"scope the selection file to an application: include these seeds and everything they refer to, directly or through each other, as far as the listing says, and leave the rest out with a reason that names the application; a seed is a resource's import ID or ARN, or tag:<key>=<value> (tag:<key> for any value) for every resource with the tag; list the services the application uses; adds no request to the cloud, and fails if a seed names no listed resource"`
+	// AppDependents is --app-dependents.
+	AppDependents bool `json:"app_dependents,omitempty" flag:"app-dependents" jsonschema:"with app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer"`
 }
 
 // SelectionSummary counts a selection file's resources.

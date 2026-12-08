@@ -25,6 +25,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -41,6 +42,10 @@ type File struct {
 	Rules []Rule `yaml:"rules,omitempty"`
 	// Resources decide the resources they list.
 	Resources []Resource `yaml:"resources"`
+	// Naming is the team's naming convention, which the report judges the
+	// names of what was imported by, beside the vendors' own rules. It
+	// decides nothing about what is imported, and nothing is renamed.
+	Naming *nomenclature.Policy `yaml:"naming,omitempty"`
 	// IncludeOwned lets rules include what another Terraform state or tool
 	// manages (see owned), as --include-owned does. It isn't saved.
 	IncludeOwned bool `yaml:"-"`
@@ -77,12 +82,18 @@ type Refresh struct {
 	// Defaults: the provider's default selection, such as what the cloud
 	// manages itself or what CloudFormation stacks list.
 	Defaults bool
+	// App: the application discover --app names, or none (see
+	// report.OutsideAppPrefix): the entries it left out of the application
+	// are decided again by this one's, which may be none.
+	App bool
 }
 
 // covers reports whether r says reason, of an entry, is up to date in the
 // listing.
 func (r Refresh) covers(reason string) bool {
 	switch {
+	case outsideApp(reason):
+		return r.App
 	case report.ByTag(reason):
 		return r.Tags
 	case report.OwnerOf(reason) == report.OwnerTerraformState:
@@ -168,6 +179,10 @@ func (r Resource) tagsUnread() bool {
 type Decision struct {
 	Include bool
 	Reason  string
+	// Warning says the decision overrides the selection file: an entry that
+	// includes a resource another Terraform state manages (see
+	// Sources.Decide).
+	Warning string
 }
 
 // Decide returns the decision for the untagged resource of resourceType
@@ -285,10 +300,14 @@ func (f *File) byRule(resourceType, id, name string, tags map[string]string, tag
 // or includes if reason is "", and whether a rule decides it. A rule
 // doesn't include what another Terraform state or tool manages (see
 // owned): that stays excluded with reason, unless IncludeOwned is set.
-// Only its entry includes it then. tagsUnread is byRule's.
+// Only its entry includes it then. Nor does a rule include what the
+// application discover --app names leaves out (see outsideApp), whether the
+// resource is new or listed: the application's scope is the run's own, which
+// the file's rules don't override, and a person includes such a resource by
+// its entry. tagsUnread is byRule's.
 func (f *File) byRuleFor(resourceType, id, name string, tags map[string]string, tagsUnread bool, reason string) (Decision, bool) {
 	d, ok := f.byRule(resourceType, id, name, tags, tagsUnread)
-	if ok && d.Include && !f.IncludeOwned && owned(reason) {
+	if ok && d.Include && (!f.IncludeOwned && owned(reason) || outsideApp(reason)) {
 		return Decision{Reason: reason}, true
 	}
 	return d, ok
@@ -398,6 +417,11 @@ func Load(path string) (*File, error) {
 			return nil, fmt.Errorf("%s: rule %d must have one of include and exclude", path, i+1)
 		}
 	}
+	if f.Naming != nil {
+		if err := f.Naming.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
 	return f, nil
 }
 
@@ -452,7 +476,7 @@ func (f *File) Save(path string) error {
 	out.WriteString(header)
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
-	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted}
+	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming}
 	if err := encoder.Encode(file); err != nil {
 		return err
 	}
@@ -477,6 +501,33 @@ func (f *File) Has(resourceType, id string) bool {
 func (f *File) hasIn(scope, resourceType, id string) bool {
 	_, ok := f.lookup(scope, resourceType, id)
 	return ok
+}
+
+// EntryKey returns the key of the entry that decides the resource of
+// resourceType with id in scope (see lookup), as Unmatched takes it.
+func (f *File) EntryKey(scope, resourceType, id string) (string, bool) {
+	r, ok := f.lookup(scope, resourceType, id)
+	if !ok {
+		return "", false
+	}
+	return key(r.Scope, r.Type, r.ID), true
+}
+
+// Unmatched returns the entries of services that matched reports no
+// resource of the import for, by EntryKey: what an entry names isn't there
+// any more, or is listed in a scope the entry doesn't name (see
+// ProviderWithServiceScope), so that its decision applies to nothing. An
+// entry of a service the import didn't list is left out, as are those that
+// don't name one.
+func (f *File) Unmatched(matched func(key string) bool, services map[string]bool) []Resource {
+	var out []Resource
+	for _, r := range f.Resources {
+		if r.Service == "" || !services[r.Service] || matched(key(r.Scope, r.Type, r.ID)) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // key identifies an entry: the same type and ID can be listed in several
@@ -604,11 +655,14 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 // report.OwnerSelection). Those stay as they are. Otherwise:
 //
 //   - an entry included without a reason is excluded once Terraform,
-//     CloudFormation or another tool manages the resource (see owned);
+//     CloudFormation or another tool manages the resource (see owned), or,
+//     where Refresh says the run worked out the application, once it is
+//     outside it (see outsideApp);
 //   - an entry excluded with arkwarden-import's reason takes the reason l has
 //     now, where Refresh says the run worked that kind out again, or, if l
 //     has none, is decided again by the rules and defaults, as a new entry
-//     would be.
+//     would be. The reason of an entry left out of the application is such
+//     a reason, unlike the selection file's own.
 //
 // A change of what manages the resource, or of whether it is included,
 // marks the entry New for review.
@@ -616,10 +670,10 @@ func (f *File) refresh(m *Resource, l Resource) {
 	switch {
 	case m.Note != "":
 	case m.Include:
-		if m.Reason == "" && owned(l.Reason) {
+		if m.Reason == "" && (owned(l.Reason) || f.Refresh.App && outsideApp(l.Reason)) {
 			m.Include, m.Reason, m.New = false, l.Reason, true
 		}
-	case m.Reason == "" || report.OwnerOf(m.Reason) == report.OwnerSelection || m.Reason == l.Reason:
+	case m.Reason == "" || m.Reason == l.Reason || f.peoplesReason(m.Reason):
 	case !f.Refresh.covers(m.Reason):
 	case l.Reason != "":
 		if report.OwnerOf(l.Reason) != report.OwnerOf(m.Reason) {
@@ -636,6 +690,23 @@ func (f *File) refresh(m *Resource, l Resource) {
 		}
 		m.Include, m.Reason, m.New = d.Include, d.Reason, true
 	}
+}
+
+// peoplesReason reports whether reason, of an excluded entry, is people's
+// decision, which stays: the selection file's own (see
+// report.OwnerSelection), but for an entry left out of the application
+// where this run worked the application out again.
+func (f *File) peoplesReason(reason string) bool {
+	if outsideApp(reason) {
+		return !f.Refresh.App
+	}
+	return report.OwnerOf(reason) == report.OwnerSelection
+}
+
+// outsideApp reports whether reason says a resource is outside the
+// application discover --app names (see report.OutsideAppPrefix).
+func outsideApp(reason string) bool {
+	return strings.HasPrefix(reason, report.OutsideAppPrefix)
 }
 
 // isManaged reports whether reason says Terraform already manages the

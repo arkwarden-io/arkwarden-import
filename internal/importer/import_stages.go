@@ -21,6 +21,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -157,6 +158,9 @@ type callContext struct {
 	services []string
 	// scope is where the provider lists (see discoveryScope).
 	scope string
+	// scopeOf names the scope of the selection file a service's resources
+	// are kept in (see listing.scopeOf); nil keeps scope.
+	scopeOf func(service, scope string) string
 	// importID returns the ID Terraform imports a resource by (see
 	// importIDFunc).
 	importID func(harvest.Resource) (string, bool)
@@ -202,6 +206,9 @@ func (r *Run) prepareCall(ctx context.Context, provider harvest.Provider, option
 	if c.scope, err = discoveryScope(ctx, provider); err != nil {
 		return nil, err
 	}
+	if withService, ok := provider.(harvest.ProviderWithServiceScope); ok {
+		c.scopeOf = withService.ScopeOfService
+	}
 	c.importID = importIDFunc(cat)
 	if usesQuery(options) {
 		c.query = func(provider harvest.Provider, listedByOthers []harvest.Resource) harvest.Query {
@@ -214,7 +221,11 @@ func (r *Run) prepareCall(ctx context.Context, provider harvest.Provider, option
 // callListing is what an Import call listed in its scope, and what of it
 // its selection keeps (see Run.listAndSelect).
 type callListing struct {
-	listed listing
+	// foldCase are the ID prefixes of the provider whose letters' case
+	// doesn't count (see harvest.Traits.CaseInsensitiveIDs), which --app
+	// needs to name a resource.
+	foldCase []string
+	listed   listing
 	// listFailures are what failed to list; failures are those, then what
 	// failed after them, such as the default selection.
 	listFailures, failures []error
@@ -235,6 +246,7 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	if err != nil {
 		return nil, err
 	}
+	listed.scopeOf = c.scopeOf
 	l := &callListing{listed: listed, listFailures: failures, failures: failures}
 	if l.defaults, err = defaultSelection(ctx, provider, c.cat, listed, c.options.IncludeOwned); err != nil {
 		l.failures = append(l.failures, fmt.Errorf("default selection: %w", err))
@@ -247,14 +259,15 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	if err := r.applyImportScope(ctx, provider, listed, l.defaults, c.scope); err != nil {
 		return nil, err
 	}
+	profile := provider.Profile()
 	if c.options.discovers() {
+		l.foldCase = profile.Traits.CaseInsensitiveIDs
 		return l, nil
 	}
 	chosen, err := r.selectionFile(c.options)
 	if err != nil {
 		return nil, err
 	}
-	profile := provider.Profile()
 	if c.options.WithDependencies {
 		l.selected, l.leftOut = r.selectWithDependencies(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, &dependencyCase{foldCase: profile.Traits.CaseInsensitiveIDs})
 	} else {
@@ -270,7 +283,7 @@ func (r *Run) recordDiscovery(c *callContext, l *callListing, inventory string) 
 	r.used = true
 	r.inventories = append(r.inventories, filepath.Base(inventory))
 	r.failures = append(r.failures, l.failures...)
-	r.addDiscovered(l.listed, l.defaults, c.scope, c.importID)
+	r.addDiscoveredIn(l.listed, l.defaults, c.scope, c.importID, appScopeOf(c.options, l.foldCase))
 	r.cover(c)
 }
 
@@ -331,6 +344,9 @@ type toolchain struct {
 	// provider, for the report.
 	newer  []report.ModuleVersion
 	unused []report.UnusedModule
+	// match is the repository --match reads, if any: what the roots are
+	// to match of it.
+	match *match.Match
 }
 
 // toolchain finds or installs the engine binary of the call c, resolves
@@ -341,7 +357,7 @@ type toolchain struct {
 // listing with them already (see Run.callRoot).
 func (r *Run) toolchain(ctx context.Context, provider harvest.Provider, c *callContext, selected map[string][]harvest.Resource) (*toolchain, error) {
 	options := c.options
-	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism}
+	t := &toolchain{binary: engineBinaryOf(options), parallelism: options.EngineParallelism, match: r.shared.match}
 	var err error
 	if t.untrusted, err = r.shared.isolationOf(options); err != nil {
 		return nil, err
@@ -395,7 +411,7 @@ func (r *Run) registryModules(ctx context.Context, provider harvest.Provider, mo
 	if !modulesFromRegistry(mode) {
 		return nil, nil, nil
 	}
-	return resolveAdapters(ctx, r.moduleReleases, applicableAdapters(r.curated().For(provider.Profile().Modules), byService), engineProvider(provider).Source, mode == ModulesLatestUntested)
+	return resolveAdapters(ctx, r.moduleReleases, applicableAdapters(r.curated().For(provider.Profile().Modules), byService), engineProvider(provider).Source, mode == ModulesLatestUntested, r.shared.match)
 }
 
 // moduleReleases returns the releases of the registry module at source,
@@ -416,6 +432,9 @@ func (r *Run) moduleReleases(ctx context.Context, source string) ([]versions.Mod
 func (r *Run) callRoot(ctx context.Context, c *callContext, registry, execPath string, p rootfile.Provider, constraints []moduleConstraint) (*rootFiles, error) {
 	c.root.once.Do(func() {
 		c.root.files, c.root.err = r.tools.root(ctx, registry, execPath, p, constraints)
+		if c.root.err == nil {
+			c.root.files.matched(r.shared.match)
+		}
 	})
 	return c.root.files, c.root.err
 }
@@ -432,6 +451,7 @@ func engineOptions(provider harvest.Provider, c *callContext, l *callListing, t 
 	opts := catalogueEngineOptions(c.cat, t.root.version)
 	opts.Config, opts.Scanners, opts.SplitFiles, opts.TidyLabels = t.root.files, gate.DefaultScanners(c.options.Policies), true, true
 	opts.Adapters, opts.ModulesDir, opts.ModuleImports = t.adapters, t.modulesDir, t.moduleImports
+	opts.RequiredStyle, opts.SoleLabel = t.root.required, t.match.SoleLabel()
 	opts.IncludeOwned, opts.CommandTimeout = c.options.IncludeOwned, c.options.EngineTimeout
 	profile := provider.Profile()
 	opts.Traits = engineTraits(profile.Traits)
@@ -554,7 +574,7 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 		importID:   c.importID,
 		nameOf:     resourceNames(profile.NameTag, listed, resources.byService),
 		fileOf: func(service string, res harvest.Resource) string {
-			return configFile(profile, service, res.Address.Type, c.cat)
+			return r.shared.match.FileOf(res.Address.Type, configFile(profile, service, res.Address.Type, c.cat), rootfile.IsReserved)
 		},
 	}
 	dirOf, p.split = splitDirs(options, layout, provider, c.scope, resources.byService, dirOf, envOf)
@@ -582,6 +602,11 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 	r.used = true
 	r.report.CountByTags(c.options.ReportTags)
 	r.report.SetOwnerKeys(c.options.OwnerKeys)
+	if r.selection != nil {
+		// Read once, before any call: the team's naming convention the
+		// report judges the names of what was imported by.
+		r.report.SetNaming(r.selection.Naming)
+	}
 	if p.kept != nil {
 		r.report.AddKeptRoots(p.kept.report(c.scope))
 	}

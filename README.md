@@ -120,9 +120,11 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Import faster | `--parallel` for accounts and regions (default 1), `--list-parallel` for services (default 4) |
 | Lay out the roots | `--layout`, and `--env-tags` for roots per environment |
 | Choose modules | `--modules`: `registry` (the default), `latest-untested`, `local` or `none`; your own modules in the configuration file |
+| Follow your repository's style | `--match <dir>`: the roots take the Terraform and provider versions, file layout, `this` or `main` labels and (with `--modules latest-untested`) module versions of your existing Terraform repository, where it settles them; the report says what matched |
 | Fold similar resources into `for_each` | `--fold for_each`: resources of one type that differ only in literal values become one resource with a `for_each`, with import and moved blocks following them |
 | Write IAM policies as policy documents | `--policy-style document` (AWS): `aws_iam_policy_document` data sources instead of `jsonencode` calls, where they write the same policy |
 | Import less | `--services`, `--skip`, `--id`, `--tag`, `--where` |
+| Import one application | `discover --app <ID, ARN or tag:key=value>`: the selection includes it and everything it refers to, and leaves out the rest (`--app-dependents` adds what refers to it; see [Choosing what to import](docs/usage.md#choosing-what-to-import)) |
 | Accept a partial import | `--allow-partial` |
 | Script it | `--format json`: the report on stdout, logs on stderr |
 | Run it in CI | The [GitHub Action](action/README.md) |

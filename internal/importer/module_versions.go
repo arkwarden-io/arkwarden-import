@@ -17,6 +17,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -33,8 +34,11 @@ type moduleConstraint struct {
 // instead. It returns the adapters to use, the modules with a newer
 // release than the one used, and what the versions used accept of the
 // provider at providerSource. An adapter whose module can't be looked up
-// keeps its tested version.
-func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, source string) ([]versions.ModuleRelease, error), list []adapters.Adapter, providerSource string, untested bool) ([]adapters.Adapter, []report.ModuleVersion, []moduleConstraint) {
+// keeps its tested version. A module the repository --match reads calls
+// too is called at the newest release within the version the repository
+// calls it at, instead, where its tested version isn't and untested is set
+// (see match.Match.Module): the plan then decides whether the call stays.
+func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, source string) ([]versions.ModuleRelease, error), list []adapters.Adapter, providerSource string, untested bool, matched *match.Match) ([]adapters.Adapter, []report.ModuleVersion, []moduleConstraint) {
 	used := make([]adapters.Adapter, 0, len(list))
 	var newer []report.ModuleVersion
 	var constraints []moduleConstraint
@@ -45,8 +49,13 @@ func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, s
 			used = append(used, a)
 			continue
 		}
+		pinned := false
+		if v, ok := matched.Module(a.Source, a.Version, releaseVersions(releases), untested); ok {
+			logging.Infof("%s: calling %s, within the version the repository calls it at (--match), not the tested %s", a.Source, v, a.Version)
+			a.Version, pinned = v, true
+		}
 		latest := releases[0]
-		if tested, err := goversion.NewVersion(a.Version); err == nil && latest.Version.GreaterThan(tested) {
+		if tested, err := goversion.NewVersion(a.Version); err == nil && !pinned && latest.Version.GreaterThan(tested) {
 			if untested {
 				logging.Infof("%s: calling %s, newer than the tested %s (--modules %s)", a.Source, latest.Version.Original(), a.Version, ModulesLatestUntested)
 				a.Version = latest.Version.Original()
@@ -65,6 +74,15 @@ func resolveAdapters(ctx context.Context, releasesOf func(ctx context.Context, s
 		}
 	}
 	return used, newer, constraints
+}
+
+// releaseVersions returns the versions of releases, in their order.
+func releaseVersions(releases []versions.ModuleRelease) []*goversion.Version {
+	list := make([]*goversion.Version, len(releases))
+	for i, r := range releases {
+		list[i] = r.Version
+	}
+	return list
 }
 
 // moduleReleases are the releases of the registry modules a command

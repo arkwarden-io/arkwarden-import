@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
@@ -141,7 +142,7 @@ func TestSourcesDecide(t *testing.T) {
 		{"a rule, not over the tags", includeAll, tagged, Decision{Reason: OwnedReason(mustOwner(t, tagged.Tags))}},
 		{"a rule, not over a stack", includeAll, stacked, Decision{Reason: stackReason}},
 		{"a rule, not outside the scope", includeAll, outside, Decision{Reason: outsideReason}},
-		{"an entry, over a state", entries, inState, Decision{Include: true}},
+		{"an entry, not over a state", entries, inState, Decision{Reason: inProd}},
 		{"an entry, not outside the scope", entries, outside, Decision{Reason: outsideReason}},
 		{"an entry that excludes", entries, plain, Decision{Reason: report.ReasonSelectionEntry}},
 		{"the defaults before the file's", excludeByDefault, defaultVPC, Decision{Reason: "default VPC"}},
@@ -149,8 +150,17 @@ func TestSourcesDecide(t *testing.T) {
 		{"a rule on tags, which a listing by identity doesn't read", byTag, queried, Decision{Reason: report.ReasonSelectionTagsUnread}},
 		{"a rule on tags that don't match", byTag, plain, Decision{Include: true}},
 	} {
-		if got := s.Decide(tc.file, "", tc.listed.Observed.ID, tc.listed); got != tc.want {
+		got := s.Decide(tc.file, "", tc.listed.Observed.ID, tc.listed)
+		warning := got.Warning
+		got.Warning = ""
+		if got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+		// Only an entry that includes what a state manages says so.
+		if wantWarning := tc.name == "an entry, not over a state"; wantWarning != (warning != "") {
+			t.Errorf("%s: warning %q", tc.name, warning)
+		} else if wantWarning && !strings.Contains(warning, tc.listed.Observed.ID) {
+			t.Errorf("%s: the warning %q doesn't name the entry %s", tc.name, warning, tc.listed.Observed.ID)
 		}
 	}
 }

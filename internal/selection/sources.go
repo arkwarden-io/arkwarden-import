@@ -5,6 +5,7 @@ package selection
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"sync"
 
@@ -168,7 +169,14 @@ func (s *Sources) Decide(f *File, scope, id string, l Listed) Decision {
 	unread := harvest.ListedByIdentity(l.Resource)
 	switch {
 	case f != nil && f.hasIn(scope, typ, id):
-		return f.decideIn(scope, typ, id, l.RawName, l.Tags, unread)
+		d := f.decideIn(scope, typ, id, l.RawName, l.Tags, unread)
+		// An entry doesn't take what a state of --managed-state has: that
+		// would be a second owner. An entry from a discover run without the
+		// flag includes it only because nothing said it was managed then.
+		if where, ok := s.managed[listedKey(l.Resource)]; ok && d.Include {
+			return Decision{Reason: managedReason(where), Warning: fmt.Sprintf("the selection file includes %s %s, which a Terraform state of --managed-state manages (%s), so it is left out; run discover again with --managed-state to update the file", typ, id, where)}
+		}
+		return d
 	case f != nil:
 		if ruled, ok := f.byRuleFor(typ, id, l.RawName, l.Tags, unread, reason); ok {
 			return ruled

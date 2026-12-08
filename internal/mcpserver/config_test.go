@@ -171,6 +171,7 @@ func TestConfigRefused(t *testing.T) {
 		"a catalogue outside":       {content: "version: 1\nsettings:\n  catalogue: " + outside + "\n", want: "settings: catalogue isn't a setting the"},
 		"a policy directory":        {content: "version: 1\nsettings:\n  policy: [" + outside + "]\n", want: "settings: policy isn't a setting the"},
 		"a provider's policies":     {content: "version: 1\nproviders:\n  aws:\n    policy: " + outside + "\n", want: "providers: aws: policy isn't a setting the"},
+		"a repository to match":     {content: "version: 1\nsettings:\n  match: " + outside + "\n", want: "settings: match isn't a setting the"},
 		"the organisation modules":  {content: "version: 1\nmodules:\n  - source: " + outside + "\n", want: "modules"},
 		"regenerate":                {content: "version: 1\nsettings:\n  regenerate: true\n", want: "settings: regenerate isn't a setting the"},
 		"incremental":               {content: "version: 1\nproviders:\n  aws:\n    incremental: true\n", want: "providers: aws: incremental isn't a setting the"},

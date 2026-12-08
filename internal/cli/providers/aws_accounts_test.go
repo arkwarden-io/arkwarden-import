@@ -398,3 +398,29 @@ func TestAWSRoleSettings(t *testing.T) {
 		t.Errorf("a bad session name: %v", err)
 	}
 }
+
+// A --layout of your own gets each call's directory as a segment of its own,
+// whether or not it ends in a slash, and the roots stay under {out}.
+func TestAWSCallsJoinTheLayoutWithASeparator(t *testing.T) {
+	scope, role := &awsScope{profile: "prod"}, "arn:aws:iam::111122223333:role/x"
+	for layout, want := range map[string][]string{
+		"{out}/{provider}/{account}":  {"{out}/{provider}/{account}/global/", "{out}/{provider}/{account}/eu-west-1/", "{out}/{provider}/{account}/eu-west-2/"},
+		"{out}/{provider}/{account}/": {"{out}/{provider}/{account}/global/", "{out}/{provider}/{account}/eu-west-1/", "{out}/{provider}/{account}/eu-west-2/"},
+		"{out}":                       {"{out}/global/", "{out}/eu-west-1/", "{out}/eu-west-2/"},
+		`{out}\roots\`:                {"{out}\\roots/global/", "{out}\\roots/eu-west-1/", "{out}\\roots/eu-west-2/"},
+	} {
+		options := importer.Options{Layout: layout, Services: []string{"vpc", "iam"}, Regions: []string{"eu-west-1", "eu-west-2"}}
+		var got []string
+		for _, c := range scope.calls(options, role) {
+			got = append(got, c.options.Layout)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("layout %q: got %q, want %q", layout, got, want)
+		}
+		for _, l := range got {
+			if !strings.HasPrefix(l, "{out}/") && !strings.HasPrefix(l, "{out}\\") {
+				t.Errorf("layout %q gives %q, which isn't under {out}", layout, l)
+			}
+		}
+	}
+}

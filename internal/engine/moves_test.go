@@ -427,7 +427,7 @@ func TestKeepsLabel(t *testing.T) {
 		{"orders", "billing", true, false},
 		{"orders_x", "orders", true, false},
 	} {
-		if got := keepsLabel(tt.old, tt.base, tt.tidy); got != tt.want {
+		if got := keepsLabel(tt.old, tt.base, tt.tidy, ""); got != tt.want {
 			t.Errorf("keepsLabel(%q, %q, %v) = %v, want %v", tt.old, tt.base, tt.tidy, got, tt.want)
 		}
 	}
@@ -449,7 +449,7 @@ func TestRelabelledKeepsLabelsAndReservedAddresses(t *testing.T) {
 		{Type: "aws_s3_bucket", Name: "state", ID: "new"},
 		{Type: "aws_s3_bucket", Name: "data", ID: "data"},
 	}
-	got := relabelled(imports, nil, true, previous)
+	got := relabelled(imports, nil, true, previous, "")
 	want := []rootfile.Import{
 		{Type: "aws_s3_bucket", Name: "data", ID: "data"},
 		{Type: "aws_s3_bucket", Name: "logs", ID: "logs"},
@@ -458,7 +458,7 @@ func TestRelabelledKeepsLabelsAndReservedAddresses(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if got := relabelled(imports, nil, true, nil); !reflect.DeepEqual(got, labelled(imports, nil, true)) {
+	if got := relabelled(imports, nil, true, nil, ""); !reflect.DeepEqual(got, labelled(imports, nil, true)) {
 		t.Errorf("without a previous root: %+v", got)
 	}
 }
@@ -480,7 +480,7 @@ func TestRelabelledKeepsTheLabelOfAResourceInAModuleCall(t *testing.T) {
 	}
 	for _, tidy := range []bool{false, true} {
 		labels := map[string]string{}
-		for _, imp := range relabelled(imports, nil, tidy, previous) {
+		for _, imp := range relabelled(imports, nil, tidy, previous, "") {
 			labels[imp.ID] = imp.Name
 		}
 		want := map[string]string{"b1": "orders_2", "b2": "orders", "b3": "orders_3"}

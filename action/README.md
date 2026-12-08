@@ -521,6 +521,8 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `pull-request-token` | `github.token` | Token to push the branch and open the pull request with, and to push with `commit`: see [Checks on the pull request](#checks-on-the-pull-request) |
 | `commit` | `false` | Commit the output and push it to `commit-branch`, without a pull request (see [Committing straight to a branch](#committing-straight-to-a-branch)). Not with `pull-request` |
 | `commit-branch` | the branch checked out | With `commit`, the branch to push to. A detached checkout, such as a pull request's, needs one |
+| `refactor-workflow` | | Opt-in: after the run opens or updates a pull request, dispatch this workflow of the repository, the file name of an ArkWarden Refactor workflow such as `arkwarden-refactor.yml`, with the pull request's branch and number (see [Hand off to ArkWarden Refactor](../docs/adopting.md#hand-off-to-arkwarden-refactor-opt-in)). Needs `pull-request: "true"` and `actions: write`; a failed dispatch is a warning. Empty, nothing is dispatched |
+| `refactor-stage` | `tidy` | With `refactor-workflow`, the stage Refactor runs (`arkwarden_stage`). Only `tidy` |
 | `control-plane-url` | | Send the export documents of the import, the drift check, discover or verify to this control plane (see [Sending a run to a control plane](#sending-a-run-to-a-control-plane)). HTTPS only; needs `id-token: write`. Empty, nothing is sent |
 | `control-plane-audience` | `arkwarden-import-api:` and the origin of `control-plane-url` | With `control-plane-url`, the audience of the OIDC token the session is opened with. Set it only to use another audience the control plane accepts |
 | `control-plane-drop-tags` | `false` | With `control-plane-url`, leave all tags out of the OCSF inventory |
@@ -545,6 +547,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `drift-report` | Path of the drift report, `drift.md`, if drift ran |
 | `drift-exit-code` | arkwarden-import drift's exit code: 0 no drift left, 4 drift left, 5 an accepted change failed verification, 2 a root couldn't be checked; empty if drift didn't run |
 | `pull-request-url` | URL of the pull request, if one was opened |
+| `refactor-dispatched` | `true` when `refactor-workflow` was dispatched for the pull request; `false` when it wasn't asked for, no pull request was opened or updated, or the dispatch failed |
 | `commit-sha` | SHA of the commit pushed with `commit`; empty when the output didn't change, or without `commit` |
 | `control-plane-run-id` | The `run_id` of the run document sent to the control plane, once every document of the run was accepted; empty otherwise |
 | `evidence-dir` | The directory of the signed evidence, with `sign-evidence`; empty otherwise |

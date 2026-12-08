@@ -662,3 +662,72 @@ func TestGraphMergedEnvironmentsHaveTheirOwnAddresses(t *testing.T) {
 		}
 	}
 }
+
+// The schema takes principal nodes and access edges, which ArkWarden Graph
+// writes and export never does: a principal named by its category and ID, and
+// can_assume, can_read and can_write edges, each with its basis and confidence.
+// A reference keeps neither, and a principal has nothing of a resource.
+func TestGraphSchemaTakesPrincipalsAndAccessEdges(t *testing.T) {
+	t.Parallel()
+	good := build(t, Options{Out: writeGraphOut(t), Document: DocGraph, HashKey: graphKey})
+	mutate := func(f func(doc map[string]any)) error {
+		var doc map[string]any
+		if err := json.Unmarshal(good, &doc); err != nil {
+			t.Fatal(err)
+		}
+		nodes := doc["nodes"].([]any)
+		doc["nodes"] = append(nodes,
+			map[string]any{"kind": "principal", "principal": "account", "id": "210987654321"},
+			map[string]any{"kind": "principal", "principal": "public"},
+		)
+		last := len(nodes) - 1
+		doc["edges"] = append(doc["edges"].([]any),
+			map[string]any{"from": len(nodes), "to": last, "kind": "can_assume", "basis": "trust_policy_cross_account", "confidence": "computed"},
+			map[string]any{"from": len(nodes) + 1, "to": last, "kind": "can_read", "basis": "iam_lens_public", "confidence": "computed"},
+		)
+		f(doc)
+		content, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return validate(DocGraph, content)
+	}
+	if err := mutate(func(map[string]any) {}); err != nil {
+		t.Fatalf("principals and access edges: %v", err)
+	}
+	if err := mutate(func(doc map[string]any) {
+		edges := doc["edges"].([]any)
+		edges[0].(map[string]any)["kind"] = "reference"
+	}); err != nil {
+		t.Errorf("a reference named as one: %v", err)
+	}
+	principal := func(doc map[string]any) map[string]any {
+		nodes := doc["nodes"].([]any)
+		return nodes[len(nodes)-2].(map[string]any)
+	}
+	access := func(doc map[string]any) map[string]any {
+		edges := doc["edges"].([]any)
+		return edges[len(edges)-1].(map[string]any)
+	}
+	for name, f := range map[string]func(doc map[string]any){
+		"principal without a category": func(doc map[string]any) { delete(principal(doc), "principal") },
+		"unknown principal category":   func(doc map[string]any) { principal(doc)["principal"] = "alice" },
+		"principal with a type":        func(doc map[string]any) { principal(doc)["type"] = "aws_iam_role" },
+		"principal with a root":        func(doc map[string]any) { principal(doc)["root"] = "aws/1/eu-west-2" },
+		"resource with a category": func(doc map[string]any) {
+			doc["nodes"].([]any)[len(doc["nodes"].([]any))-3].(map[string]any)["principal"] = "role"
+		},
+		"access edge without a basis":    func(doc map[string]any) { delete(access(doc), "basis") },
+		"access edge without confidence": func(doc map[string]any) { delete(access(doc), "confidence") },
+		"basis that is no code":          func(doc map[string]any) { access(doc)["basis"] = "alice@example.com" },
+		"unknown edge kind":              func(doc map[string]any) { access(doc)["kind"] = "can_delete" },
+		"reference with a basis": func(doc map[string]any) {
+			edges := doc["edges"].([]any)
+			edges[0].(map[string]any)["basis"] = "trust_policy"
+		},
+	} {
+		if err := mutate(f); err == nil {
+			t.Errorf("%s: passed", name)
+		}
+	}
+}
