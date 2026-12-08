@@ -5,7 +5,9 @@
 // @arkwarden/nomenclature publishes (Apache-2.0, see NOTICE): for each
 // Terraform resource type, the abbreviation its cloud's own guidance puts
 // in a name, such as kv for azurerm_key_vault in the Cloud Adoption
-// Framework. The rules.json files under data are copied from one release
+// Framework, and the length, character and reserved-affix rules the cloud
+// holds the name to (see Invalid), which the report judges the names of
+// what it imported by, with a team's own pattern (see Policy). The rules.json files under data are copied from one release
 // of that package by scripts/sync-nomenclature.sh, embedded in the binary
 // and read the first time a type of their cloud is looked up; nothing is
 // fetched at runtime.
@@ -23,11 +25,19 @@ var data embed.FS
 
 // rule is the part of a resource's entry in rules.json that is read here.
 type rule struct {
-	Abbreviation *string `json:"abbreviation"`
+	// NameAttribute is the argument that holds the cloud name, or tags.Name
+	// for an AWS type named by its Name tag.
+	NameAttribute string  `json:"name_attribute"`
+	VendorType    *string `json:"vendor_type"`
+	Abbreviation  *string `json:"abbreviation"`
+	// Rules are the name's validity rules; null where the vendor publishes
+	// none.
+	Rules *nameRules `json:"rules"`
 	// Variants are the abbreviations that depend on the resource's
 	// arguments, such as oai for a cognitive account of kind OpenAI.
 	Variants []struct {
-		Abbreviation string `json:"abbreviation"`
+		When         condition `json:"when"`
+		Abbreviation string    `json:"abbreviation"`
 	} `json:"abbreviation_variants"`
 }
 
@@ -35,6 +45,8 @@ type cloud struct {
 	once sync.Once
 	// abbreviations by resource type.
 	abbreviations map[string][]string
+	// entries by resource type, for the names.
+	entries map[string]*entry
 }
 
 var clouds = map[string]*cloud{"azure": {}, "google": {}, "aws": {}}
@@ -56,6 +68,7 @@ func cloudOf(resourceType string) string {
 func (c *cloud) load(name string) {
 	c.once.Do(func() {
 		c.abbreviations = map[string][]string{}
+		c.entries = map[string]*entry{}
 		content, err := data.ReadFile("data/" + name + "/rules.json")
 		if err != nil {
 			panic(err) // the file is embedded: a build without it is broken
@@ -67,6 +80,7 @@ func (c *cloud) load(name string) {
 			panic("nomenclature: " + name + "/rules.json: " + err.Error())
 		}
 		for resourceType, r := range rules.Resources {
+			c.entries[resourceType] = newEntry(r)
 			var words []string
 			if r.Abbreviation != nil {
 				words = append(words, *r.Abbreviation)

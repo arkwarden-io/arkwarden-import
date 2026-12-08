@@ -84,6 +84,7 @@ nav:
   - Coming from another tool:
       - Comparison: compare.md
       - Moving from another importer: migrating.md
+      - Migrating from Terraformer: migrating-from-terraformer.md
       - Adopting into an existing state: adopting.md
   - Clouds:
       - AWS: aws.md

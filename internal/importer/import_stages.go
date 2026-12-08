@@ -158,6 +158,9 @@ type callContext struct {
 	services []string
 	// scope is where the provider lists (see discoveryScope).
 	scope string
+	// scopeOf names the scope of the selection file a service's resources
+	// are kept in (see listing.scopeOf); nil keeps scope.
+	scopeOf func(service, scope string) string
 	// importID returns the ID Terraform imports a resource by (see
 	// importIDFunc).
 	importID func(harvest.Resource) (string, bool)
@@ -203,6 +206,9 @@ func (r *Run) prepareCall(ctx context.Context, provider harvest.Provider, option
 	if c.scope, err = discoveryScope(ctx, provider); err != nil {
 		return nil, err
 	}
+	if withService, ok := provider.(harvest.ProviderWithServiceScope); ok {
+		c.scopeOf = withService.ScopeOfService
+	}
 	c.importID = importIDFunc(cat)
 	if usesQuery(options) {
 		c.query = func(provider harvest.Provider, listedByOthers []harvest.Resource) harvest.Query {
@@ -240,6 +246,7 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	if err != nil {
 		return nil, err
 	}
+	listed.scopeOf = c.scopeOf
 	l := &callListing{listed: listed, listFailures: failures, failures: failures}
 	if l.defaults, err = defaultSelection(ctx, provider, c.cat, listed, c.options.IncludeOwned); err != nil {
 		l.failures = append(l.failures, fmt.Errorf("default selection: %w", err))
@@ -595,6 +602,11 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 	r.used = true
 	r.report.CountByTags(c.options.ReportTags)
 	r.report.SetOwnerKeys(c.options.OwnerKeys)
+	if r.selection != nil {
+		// Read once, before any call: the team's naming convention the
+		// report judges the names of what was imported by.
+		r.report.SetNaming(r.selection.Naming)
+	}
 	if p.kept != nil {
 		r.report.AddKeptRoots(p.kept.report(c.scope))
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 )
 
 func TestResultWith(t *testing.T) {
@@ -39,5 +40,23 @@ func TestResultWithCloudIDs(t *testing.T) {
 	}
 	if ids := (&Result{}).With(&Result{}).CloudIDs; ids != nil {
 		t.Errorf("no cloud IDs: got %v", ids)
+	}
+}
+
+// The names of a root grown by added are both results', added's winning,
+// and the earlier result's map is left as it was.
+func TestResultWithNames(t *testing.T) {
+	t.Parallel()
+	previous := &Result{Names: map[string]nomenclature.Named{"aws_vpc.main": {Name: "main"}, "aws_s3_bucket.logs": {Name: "old"}}}
+	added := &Result{Names: map[string]nomenclature.Named{"aws_s3_bucket.logs": {Name: "logs"}}}
+	got := previous.With(added).Names
+	if len(got) != 2 || got["aws_s3_bucket.logs"].Name != "logs" || got["aws_vpc.main"].Name != "main" {
+		t.Errorf("got %v", got)
+	}
+	if previous.Names["aws_s3_bucket.logs"].Name != "old" {
+		t.Error("the earlier result's names changed")
+	}
+	if names := (&Result{}).With(&Result{}).Names; names != nil {
+		t.Errorf("no names: got %v", names)
 	}
 }

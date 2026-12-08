@@ -4,13 +4,18 @@
 package importer
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
@@ -128,3 +133,50 @@ const (
 	// them to their new addresses.
 	FoldForEach = "for_each"
 )
+
+// checkFilterTypes rejects an --id whose type the provider doesn't list:
+// the filter only narrows the type it names, so a misspelt one, or one
+// with the provider's prefix (aws_vpc for vpc), would narrow nothing, and the
+// import would take every resource. A provider that can't say which types
+// its services list (see harvest.Profile.ListedTypes) isn't checked.
+func checkFilterTypes(provider harvest.Provider, options Options) error {
+	listed := provider.Profile().ListedTypes
+	if len(listed) == 0 || len(options.IDFilters) == 0 {
+		return nil
+	}
+	filters, err := options.filters()
+	if err != nil {
+		return err
+	}
+	prefixes := []string{provider.Name() + "_", catalogueName(provider.Name()) + "_"}
+	known := map[string]bool{}
+	for typ := range listed {
+		known[trimProviderPrefix(typ, prefixes)] = true
+	}
+	for _, typ := range options.QueryTypes {
+		known[trimProviderPrefix(typ, prefixes)] = true
+	}
+	var errs []error
+	for _, f := range filters {
+		if f.Path != "id" || f.Service == "" || known[f.Service] {
+			continue
+		}
+		if bare := trimProviderPrefix(f.Service, prefixes); bare != f.Service && known[bare] {
+			errs = append(errs, fmt.Errorf("--id %s=...: name the type without the provider's prefix, as in %s=<id>", f.Service, bare))
+			continue
+		}
+		candidates := slices.Sorted(maps.Keys(known))
+		errs = append(errs, fmt.Errorf("--id %s=...: %s lists no resource type %s%s", f.Service, provider.Name(), f.Service, didYouMean(trimProviderPrefix(f.Service, prefixes), candidates)))
+	}
+	return errors.Join(errs...)
+}
+
+// trimProviderPrefix returns typ without the first of prefixes it has.
+func trimProviderPrefix(typ string, prefixes []string) string {
+	for _, p := range prefixes {
+		if rest, ok := strings.CutPrefix(typ, p); ok {
+			return rest
+		}
+	}
+	return typ
+}

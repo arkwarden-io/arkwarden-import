@@ -15,6 +15,7 @@ import (
 	"sort"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
 )
 
@@ -73,6 +74,16 @@ type Report struct {
 	// match, and what they keep as the importer writes it; omitted
 	// without --match.
 	Match *Match `json:"match,omitempty"`
+	// Names are the cloud names of what was imported that the vendors'
+	// rules would refuse, or that are off the team's convention, with the
+	// counts of what was judged (see Names).
+	Names *Names `json:"names,omitempty"`
+	// naming is the team's naming convention, if the selection file sets
+	// one (see SetNaming).
+	naming *nomenclature.Policy
+	// named are the imported resources whose names Finish judges (see
+	// addNames).
+	named []namedResource
 	// tagKeys are the tag keys Finish counts by (see CountByTags).
 	tagKeys []string
 	// ownerKeys are the tag keys that say who owns a resource (see

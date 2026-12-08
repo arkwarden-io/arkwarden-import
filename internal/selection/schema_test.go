@@ -15,6 +15,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/schemas"
 )
 
@@ -69,6 +70,13 @@ func everyField(t *testing.T) string {
 			{Type: "aws_s3_bucket", ID: "logs", Name: "logs", Scope: "aws/123456789012/eu-west-2", Service: "s3", Tags: map[string]string{"env": "dev"}, Include: false, Reason: "managed by CloudFormation stack app", Note: "to delete", New: true},
 			{Type: "aws_vpc", ID: "vpc-1", Include: true},
 		},
+		Naming: &nomenclature.Policy{
+			Preset:  nomenclature.StringList{"azure-caf", "google-blueprint"},
+			Pattern: "{abbr}-{workload}-{env}-{region}-{instance}",
+			Env:     nomenclature.StringList{"dev", "prod"},
+			Regions: map[string]string{"uksouth": "uks"},
+			Exempt:  nomenclature.StringList{"azurerm_resource_group.legacy_*"},
+		},
 	}
 	path := filepath.Join(t.TempDir(), "selection.yaml")
 	if err := f.Save(path); err != nil {
@@ -94,11 +102,13 @@ func TestSelectionFilesMatchTheirSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"edited":      edited,
-		"rules only":  rulesOnly,
-		"every field": everyField(t),
-		"empty":       string(emptyContent),
-		"minimal":     "version: 1\n",
+		"edited":       edited,
+		"rules only":   rulesOnly,
+		"every field":  everyField(t),
+		"empty":        string(emptyContent),
+		"minimal":      "version: 1\n",
+		"naming":       "version: 1\nnaming:\n  preset: azure-caf\n  pattern: \"{workload}-{env}\"\n  env: prod\n  exempt: aws_s3_bucket.logs\n",
+		"empty naming": "version: 1\nnaming: {}\n",
 	} {
 		if err := validateYAML(t, schema, content); err != nil {
 			t.Errorf("%s: %v\n%s", name, err, content)
@@ -130,6 +140,12 @@ func TestSelectionSchemaRejectsWhatLoadRejects(t *testing.T) {
 		"include as text":      "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: maybe\n",
 		"tags as list":         "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    tags: [a]\n",
 		"patterns as number":   "version: 1\nrules:\n  - exclude: { type: [1] }\n",
+		"unknown preset":       "version: 1\nnaming: { preset: nope }\n",
+		"unknown placeholder":  "version: 1\nnaming: { pattern: \"{abbr}-{team}\" }\n",
+		"no placeholder":       "version: 1\nnaming: { pattern: fixed }\n",
+		"env with a space":     "version: 1\nnaming: { env: [\"a b\"] }\n",
+		"region code":          "version: 1\nnaming: { regions: { uksouth: \"u-k\" } }\n",
+		"naming field":         "version: 1\nnaming: { regex: x }\n",
 	} {
 		if err := validateYAML(t, schema, content); err == nil {
 			t.Errorf("%s: the schema accepts it", name)
@@ -170,6 +186,7 @@ func TestSelectionSchemaHasTheKeysOfTheTypes(t *testing.T) {
 	}{
 		"file":     {reflect.TypeFor[File](), root.Properties},
 		"defaults": {reflect.TypeFor[Defaults](), defaults.Properties},
+		"naming":   {reflect.TypeFor[nomenclature.Policy](), root.Defs["naming"].Properties},
 		"rule":     {reflect.TypeFor[Rule](), root.Defs["rule"].Properties},
 		"match":    {reflect.TypeFor[Match](), root.Defs["match"].Properties},
 		"resource": {reflect.TypeFor[Resource](), root.Defs["resource"].Properties},

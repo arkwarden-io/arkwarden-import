@@ -370,7 +370,7 @@ func TestCheckOptions(t *testing.T) {
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, Match: missing}, "--match"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, Match: filepath.Join(dir, "empty")}, "--match: " + filepath.Join(dir, "empty") + " has no .tf files"},
 		{Options{Services: []string{"vpc"}, Mode: ModeDiscover, Match: missing}, ""},
-		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{state, filepath.Dir(state), "backend", "s3://bucket/prefix", "tfc://org/app-*"}}, ""},
+		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{state, filepath.Dir(state), "s3://bucket/prefix", "tfc://org/app-*"}}, ""},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{"s3:///prefix"}}, "--managed-state: state s3:///prefix: name a bucket"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{"tfc://org"}}, "name an organization and a workspace"},
 		{Options{Services: []string{"vpc"}, Mode: ModeAll, ManagedState: []string{missing}}, "--managed-state: state " + missing},

@@ -13,6 +13,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 )
 
 // Verify runs the verification gate on a directory Generate wrote, for
@@ -48,25 +49,33 @@ func Verify(ctx context.Context, newTF gate.NewRunner, dir string, opts Options)
 // arguments opts.StateOnly names per type, which providers keep only in
 // state and import can't set. known, if set, has the values of the
 // secrets Generate found (see secret.Values).
-// It also returns the canonical cloud ID of each resource the plan imports,
-// by address (see gate.CloudIDs), read from the same plan.
-func runGate(ctx context.Context, tf tfrun.Terraform, dir string, secrets []secret.Variable, opts Options, known *secret.Values) (gate.Gate, map[string]string, error) {
+// It also returns what the plan shows of the resources it imports, by
+// address (see planFacts), read from the same plan.
+func runGate(ctx context.Context, tf tfrun.Terraform, dir string, secrets []secret.Variable, opts Options, known *secret.Values) (gate.Gate, planFacts, error) {
 	expected, err := countImportBlocks(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, planFacts{}, err
 	}
-	var cloudIDs map[string]string
+	var facts planFacts
 	policy := FullGate(opts)
 	policy.Plan = func() (gate.Check, []string, error) {
 		p, _, diags, err := tfrun.ShowPlan(ctx, tf, append(secret.Placeholders(secrets), known.Options()...))
 		if err != nil {
 			return gate.Check{}, nil, err
 		}
-		cloudIDs = gate.CloudIDs(p)
+		facts = planFacts{CloudIDs: gate.CloudIDs(p), Names: gate.Names(p)}
 		return gate.PlanCheck(p, diags, secrets, opts.StateOnly, expected), append(secret.InPlan(p), secret.KnownValues(secrets)...), nil
 	}
 	checks, _, err := policy.Run(ctx, tf, dir)
-	return checks, cloudIDs, err
+	return checks, facts, err
+}
+
+// planFacts is what the gate's plan shows of the resources it imports,
+// by address, that the result keeps: the canonical cloud ID of each (see
+// gate.CloudIDs) and its cloud name (see gate.Names).
+type planFacts struct {
+	CloudIDs map[string]string
+	Names    map[string]nomenclature.Named
 }
 
 // countImportBlocks counts the import blocks in dir's configuration: how

@@ -344,7 +344,7 @@ func (s *awsScope) calls(options importer.Options, roleARN string) []call {
 	separate := calls > 1 && !strings.Contains(options.Layout, "{region}")
 	layout := func(dir string) string {
 		if separate {
-			return options.Layout + dir + "/"
+			return joinLayout(options.Layout, dir)
 		}
 		return options.Layout
 	}
@@ -381,6 +381,13 @@ func (s *awsScope) calls(options importer.Options, roleARN string) []call {
 		result = append(result, s.call(regionOptions, roleARN, region, "region "+region))
 	}
 	return result
+}
+
+// joinLayout returns layout, a --layout, with the directory dir added as a
+// path segment of its own, however the layout ends: "{out}/aws/{account}"
+// and "{out}/aws/{account}/" both become "{out}/aws/{account}/<dir>/".
+func joinLayout(layout, dir string) string {
+	return strings.TrimRight(layout, "/\\") + "/" + dir + "/"
 }
 
 // defaultRoleIn returns roleARN, which names the default role of --assume-role

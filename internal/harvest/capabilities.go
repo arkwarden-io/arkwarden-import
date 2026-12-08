@@ -84,6 +84,16 @@ type ProviderWithScope interface {
 	Scope(ctx context.Context) (account, region string, err error)
 }
 
+// ProviderWithServiceScope is a provider that lists some services in a
+// scope other than the call's, such as AWS's global services, which are
+// listed once with --regions and in the profile's region without it. It
+// names the scope a selection file keeps the resources of service in, given
+// the scope of the call (see ProviderWithScope), so that a file discover
+// wrote matches the import however its calls were split.
+type ProviderWithServiceScope interface {
+	ScopeOfService(service, scope string) string
+}
+
 // ProviderWithTerraformEnv is a provider that gives the Terraform CLI
 // environment variables it needs to import the provider's resources, such
 // as credentials resolved from an SSO session or an MFA-assumed role that
