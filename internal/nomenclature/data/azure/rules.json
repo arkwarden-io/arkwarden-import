@@ -85,7 +85,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-z]|[a-z][a-z0-9]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters and numbers Start with a lowercase letter.",
+                "allowed_characters": "Lowercase letters and numbers. Start with a lowercase letter.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -105,7 +105,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -119,7 +119,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -133,7 +133,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "operation"
             }
@@ -147,7 +147,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9_]|[a-zA-Z0-9_][a-zA-Z0-9\\-_]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "api"
             }
@@ -161,7 +161,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "api"
             }
@@ -181,7 +181,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -195,7 +195,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -209,7 +209,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -235,7 +235,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -249,7 +249,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -269,7 +269,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -289,7 +289,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "product"
             }
@@ -315,7 +315,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -371,7 +371,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: / Can't end with a space or period.",
+                "allowed_characters": "Can't use: /. Can't end with a space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -412,7 +412,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -426,7 +426,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: %&\\?/ or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: %&\\?/ or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -506,7 +506,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -580,9 +580,9 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "other",
-                "scope_text": "resource group & region (See note below)"
+                "scope_text": "resource group & region. (See note below)"
             }
         },
         "azurerm_automation_certificate": {
@@ -594,7 +594,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -608,7 +608,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -622,7 +622,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -636,7 +636,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -650,7 +650,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -670,7 +670,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -720,7 +720,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with a letter.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with a letter.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -746,7 +746,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -766,7 +766,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -780,7 +780,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -794,7 +794,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -808,7 +808,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -822,7 +822,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -836,7 +836,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with a letter.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with a letter.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -850,7 +850,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters Can't end with space.",
+                "allowed_characters": "Can't use: <>*%&:\\?.+/ or control characters. Can't end with space.",
                 "scope": "parent",
                 "scope_text": "automation account"
             }
@@ -864,7 +864,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -878,7 +878,7 @@
                 "max_length": 150,
                 "length_text": "3-150",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. Can't end with hyphen.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. Can't end with hyphen.",
                 "scope": "parent",
                 "scope_text": "vault"
             }
@@ -892,7 +892,7 @@
                 "max_length": 150,
                 "length_text": "3-150",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. Can't end with hyphen.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. Can't end with hyphen.",
                 "scope": "parent",
                 "scope_text": "vault"
             }
@@ -906,7 +906,7 @@
                 "max_length": 150,
                 "length_text": "3-150",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. Can't end with hyphen.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. Can't end with hyphen.",
                 "scope": "parent",
                 "scope_text": "vault"
             }
@@ -920,7 +920,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -1003,7 +1003,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -1018,7 +1018,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "bot service"
             }
@@ -1032,7 +1032,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -1047,7 +1047,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -1074,7 +1074,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1118,7 +1118,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics Start with a letter.",
+                "allowed_characters": "Alphanumerics. Start with a letter.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -1132,7 +1132,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1146,7 +1146,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1160,7 +1160,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -1175,7 +1175,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1213,7 +1213,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -1234,7 +1234,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -1415,7 +1415,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Can't start or end with hyphen. Can't use underscores.",
+                "allowed_characters": "Alphanumerics and hyphens. Can't start or end with hyphen. Can't use underscores.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1429,7 +1429,7 @@
                 "max_length": 32,
                 "length_text": "3-32",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumerics and hyphens. Can't start or end with hyphen.",
                 "scope": "resource_group",
                 "scope_text": "Resource group"
             }
@@ -1485,7 +1485,7 @@
                 "max_length": 32,
                 "length_text": "2-32",
                 "pattern": "^(?:[a-z]|[a-z][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with a letter and end with alphanumeric.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Start with a letter and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -1548,7 +1548,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Can't start or end with hyphen. Consecutive hyphens aren't allowed.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Can't start or end with hyphen. Consecutive hyphens aren't allowed.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -1650,7 +1650,7 @@
                 "max_length": 44,
                 "length_text": "3-44",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9\\-])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with lowercase letter or number.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Start with lowercase letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -1839,7 +1839,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": null,
-                "allowed_characters": "Can't use: %&\\\\?/ or control characters Can't end with period or space.",
+                "allowed_characters": "Can't use: %&\\\\?/ or control characters. Can't end with period or space.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -1865,7 +1865,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -1891,7 +1891,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1905,7 +1905,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1919,7 +1919,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1933,7 +1933,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1947,7 +1947,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1961,7 +1961,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1975,7 +1975,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -1989,7 +1989,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2003,7 +2003,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2017,7 +2017,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2031,7 +2031,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2045,7 +2045,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2059,7 +2059,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2073,7 +2073,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/- or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2087,7 +2087,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2101,7 +2101,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2115,7 +2115,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2129,7 +2129,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2143,7 +2143,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2157,7 +2157,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2171,7 +2171,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2185,7 +2185,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2199,7 +2199,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2213,7 +2213,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2227,7 +2227,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2241,7 +2241,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2255,7 +2255,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2269,7 +2269,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2283,7 +2283,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2297,7 +2297,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2311,7 +2311,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2325,7 +2325,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2339,7 +2339,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2353,7 +2353,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2367,7 +2367,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2381,7 +2381,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2395,7 +2395,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2409,7 +2409,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2423,7 +2423,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2437,7 +2437,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2451,7 +2451,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2471,7 +2471,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2485,7 +2485,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2499,7 +2499,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2513,7 +2513,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2527,7 +2527,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters Start with alphanumeric.",
+                "allowed_characters": "Can't use: <>*#.%&:\\\\+?/ or control characters. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "factory"
             }
@@ -2737,7 +2737,7 @@
                 "max_length": 50,
                 "length_text": "2-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9\\-])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -2793,7 +2793,7 @@
                 "max_length": 57,
                 "length_text": "2-57",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, hyphens, periods, and underscores Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, hyphens, periods, and underscores. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "service"
             }
@@ -2807,7 +2807,7 @@
                 "max_length": 62,
                 "length_text": "2-62",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, hyphens, periods, and underscores Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, hyphens, periods, and underscores. Start with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -2961,9 +2961,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux)",
+                "length_text": "1-15 (Windows). 1-64 (Linux)",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric; can't be all numbers.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric; can't be all numbers.",
                 "scope": "parent",
                 "scope_text": "lab"
             },
@@ -2994,9 +2994,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 15,
-                "length_text": "1-15 (Windows) 1-64 (Linux)",
+                "length_text": "1-15 (Windows). 1-64 (Linux)",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric; can't be all numbers.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric; can't be all numbers.",
                 "scope": "parent",
                 "scope_text": "lab"
             },
@@ -3113,7 +3113,7 @@
             "rules": {
                 "min_length": null,
                 "max_length": null,
-                "length_text": "1-63 characters 2 to 34 labels Each label is a set of characters separated by a period. For example, contoso.com has two labels.",
+                "length_text": "1-63 characters. 2 to 34 labels. Each label is a set of characters separated by a period. For example, contoso.com has two labels.",
                 "pattern": null,
                 "allowed_characters": "Each label can contain alphanumerics, underscores, and hyphens. Each label is separated by a period.",
                 "scope": "resource_group",
@@ -3275,7 +3275,7 @@
                 "max_length": 256,
                 "length_text": "1-256",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with letter or number.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -3289,7 +3289,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with letter or number.",
                 "scope": "parent",
                 "scope_text": "event hub"
             }
@@ -3303,7 +3303,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with letter or number.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3317,7 +3317,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with letter or number.",
                 "scope": "parent",
                 "scope_text": "event hub"
             }
@@ -3331,7 +3331,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -3345,7 +3345,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with letter or number.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -3359,7 +3359,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -3379,7 +3379,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3447,7 +3447,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3479,7 +3479,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -3506,7 +3506,7 @@
                 "max_length": 64,
                 "length_text": "5-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -3520,7 +3520,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics Start with a letter.",
+                "allowed_characters": "Alphanumerics. Start with a letter.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3546,7 +3546,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
@@ -3567,7 +3567,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, hyphens, and periods Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, hyphens, and periods. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "gallery"
             }
@@ -3581,7 +3581,7 @@
                 "max_length": null,
                 "length_text": "32-bit integer",
                 "pattern": null,
-                "allowed_characters": "Numbers and periods (Each segment is converted to an int32. So each segment has a max value of 2,147,483,647.)",
+                "allowed_characters": "Numbers and periods. (Each segment is converted to an int32. So each segment has a max value of 2,147,483,647.)",
                 "scope": "parent",
                 "scope_text": "application"
             }
@@ -3601,7 +3601,7 @@
                 "max_length": 59,
                 "length_text": "3-59",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -3616,7 +3616,7 @@
                 "max_length": 59,
                 "length_text": "3-59",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -3631,7 +3631,7 @@
                 "max_length": 59,
                 "length_text": "3-59",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -3646,7 +3646,7 @@
                 "max_length": 59,
                 "length_text": "3-59",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -3661,7 +3661,7 @@
                 "max_length": 59,
                 "length_text": "3-59",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             },
@@ -3730,7 +3730,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3772,7 +3772,7 @@
                 "max_length": 63,
                 "length_text": "2-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9\\-])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with lowercase letter or number.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Start with lowercase letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -3786,7 +3786,7 @@
                 "max_length": 50,
                 "length_text": "3-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9\\-][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Can't end with hyphen.",
+                "allowed_characters": "Alphanumerics and hyphens. Can't end with hyphen.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -3840,7 +3840,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9\\-][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens End with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. End with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -3922,7 +3922,7 @@
                 "max_length": 24,
                 "length_text": "3-24",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with letter or number. Can't contain consecutive hyphens.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with letter or number. Can't contain consecutive hyphens.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -4004,7 +4004,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -4018,7 +4018,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -4036,9 +4036,9 @@
             "rules": {
                 "min_length": null,
                 "max_length": null,
-                "length_text": "1-12 for Linux 1-6 for Windows",
+                "length_text": "1-12 for Linux. 1-6 for Windows",
                 "pattern": null,
-                "allowed_characters": "Lowercase letters and numbers Can't start with a number.",
+                "allowed_characters": "Lowercase letters and numbers. Can't start with a number.",
                 "scope": "parent",
                 "scope_text": "managed cluster"
             },
@@ -4104,7 +4104,7 @@
                 "max_length": 22,
                 "length_text": "4-22",
                 "pattern": "^(?:[a-z]|[a-z][a-z0-9]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters and numbers Start with a letter.",
+                "allowed_characters": "Lowercase letters and numbers. Start with a letter.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -4172,7 +4172,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -4214,7 +4214,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "load balancer"
             }
@@ -4258,7 +4258,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
@@ -4285,7 +4285,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Windows virtual machines can't include periods or end with hyphens. Linux virtual machines can't end with periods or hyphens.",
                 "scope": "resource_group",
@@ -4300,7 +4300,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Can't start with underscore. Can't end with period or hyphen.",
                 "scope": "resource_group",
@@ -4317,7 +4317,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
@@ -4346,7 +4346,7 @@
                 "max_length": 64,
                 "length_text": "1-64",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*&@:?+/\\,;=.|[]\" or space Can't start with underscore, hyphen, or number. Can't end with underscore or hyphen.",
+                "allowed_characters": "Can't use: <>*&@:?+/\\,;=.|[]\" or space. Can't start with underscore, hyphen, or number. Can't end with underscore or hyphen.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -4360,7 +4360,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -4374,7 +4374,7 @@
                 "max_length": 63,
                 "length_text": "4-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -4430,7 +4430,7 @@
                 "max_length": 63,
                 "length_text": "4-63",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -4592,7 +4592,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
@@ -4637,7 +4637,7 @@
             "rules": {
                 "min_length": 3,
                 "max_length": 32,
-                "length_text": "3-24 for compute instance 3-32 for AML compute 2-16 for other compute types",
+                "length_text": "3-24 for compute instance. 3-32 for AML compute. 2-16 for other compute types",
                 "pattern": null,
                 "allowed_characters": "Alphanumerics and hyphens",
                 "scope": "parent",
@@ -4652,7 +4652,7 @@
             "rules": {
                 "min_length": 3,
                 "max_length": 24,
-                "length_text": "3-24 for compute instance 3-32 for AML compute 2-16 for other compute types",
+                "length_text": "3-24 for compute instance. 3-32 for AML compute. 2-16 for other compute types",
                 "pattern": null,
                 "allowed_characters": "Alphanumerics and hyphens",
                 "scope": "parent",
@@ -4712,7 +4712,7 @@
             "rules": {
                 "min_length": 2,
                 "max_length": 16,
-                "length_text": "3-24 for compute instance 3-32 for AML compute 2-16 for other compute types",
+                "length_text": "3-24 for compute instance. 3-32 for AML compute. 2-16 for other compute types",
                 "pattern": null,
                 "allowed_characters": "Alphanumerics and hyphens",
                 "scope": "parent",
@@ -4733,7 +4733,7 @@
             "rules": {
                 "min_length": 2,
                 "max_length": 16,
-                "length_text": "3-24 for compute instance 3-32 for AML compute 2-16 for other compute types",
+                "length_text": "3-24 for compute instance. 3-32 for AML compute. 2-16 for other compute types",
                 "pattern": null,
                 "allowed_characters": "Alphanumerics and hyphens",
                 "scope": "parent",
@@ -4864,7 +4864,7 @@
                 "max_length": 90,
                 "length_text": "1-90",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.()]*[a-zA-Z0-9\\-_()])$",
-                "allowed_characters": "Alphanumerics, hyphens, underscores, periods, and parentheses Start with a letter or number. Can't end with period.",
+                "allowed_characters": "Alphanumerics, hyphens, underscores, periods, and parentheses. Start with a letter or number. Can't end with period.",
                 "scope": "tenant",
                 "scope_text": "tenant"
             }
@@ -4876,7 +4876,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 24,
-                "length_text": "1-128 display name 1-64 resource name 1-24 resource name at management group scope",
+                "length_text": "1-128 display name. 1-64 resource name. 1-24 resource name at management group scope",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -4891,7 +4891,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -4912,7 +4912,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -4943,7 +4943,7 @@
                 "max_length": 90,
                 "length_text": "1-90",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, underscores, hyphens, and parentheses Can't end in period.",
+                "allowed_characters": "Alphanumerics, periods, underscores, hyphens, and parentheses. Can't end in period.",
                 "scope": "parent",
                 "scope_text": "scope of assignment"
             }
@@ -4957,7 +4957,7 @@
                 "max_length": null,
                 "length_text": "1-98 (for resource group name and account name)",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5004,7 +5004,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: :<>+/&%\\?| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: :<>+/&%\\?| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5018,7 +5018,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%{}&:\\\\?+/#| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: <>*%{}&:\\\\?+/#| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5044,7 +5044,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%{}&:\\\\?+/#| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: <>*%{}&:\\\\?+/#| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5058,7 +5058,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: :<>+/&%\\?| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: :<>+/&%\\?| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5096,7 +5096,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: *#&+:<>?@%{}\\/| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: *#&+:<>?@%{}\\/| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5122,7 +5122,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5136,7 +5136,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5150,7 +5150,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters Can't end with space or period.",
+                "allowed_characters": "Can't use: *<>%{}&:\\\\?/#| or control characters. Can't end with space or period.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5176,7 +5176,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\/? or control characters Can't end with period or space.",
+                "allowed_characters": "Can't use: <>*%&:\\/? or control characters. Can't end with period or space.",
                 "scope": "parent",
                 "scope_text": "server"
             }
@@ -5190,7 +5190,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:\\/? or control characters Can't end with period or space.",
+                "allowed_characters": "Can't use: <>*%&:\\/? or control characters. Can't end with period or space.",
                 "scope": "parent",
                 "scope_text": "server"
             }
@@ -5204,7 +5204,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Can't start or end with hyphen.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Can't start or end with hyphen.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -5218,7 +5218,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": null,
-                "allowed_characters": "Can't use: <>*%&:;\\/? or control characters Can't end with period.",
+                "allowed_characters": "Can't use: <>*%&:;\\/? or control characters. Can't end with period.",
                 "scope": "parent",
                 "scope_text": "server"
             }
@@ -5268,7 +5268,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Can't start or end with hyphen.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Can't start or end with hyphen.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -5294,7 +5294,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Can't start or end with hyphen.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Can't start or end with hyphen.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -5362,7 +5362,7 @@
                 "max_length": 128,
                 "length_text": "1-128",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5376,7 +5376,7 @@
                 "max_length": 64,
                 "length_text": "1-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "NetApp account"
             }
@@ -5396,7 +5396,7 @@
                 "max_length": 64,
                 "length_text": "1-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "NetApp account"
             }
@@ -5416,7 +5416,7 @@
                 "max_length": 64,
                 "length_text": "1-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "NetApp account"
             }
@@ -5448,7 +5448,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "NetApp account"
             }
@@ -5462,7 +5462,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "NetApp account"
             }
@@ -5506,7 +5506,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5628,7 +5628,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5666,7 +5666,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "network security group"
             }
@@ -5680,7 +5680,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -5724,7 +5724,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start alphanumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -5738,7 +5738,7 @@
                 "max_length": 256,
                 "length_text": "1-256",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9\\-_.])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start alphanumeric.",
                 "scope": "parent",
                 "scope_text": "notification hub"
             }
@@ -5752,7 +5752,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -5818,7 +5818,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Can't start with underscore. Can't end with period or hyphen.",
                 "scope": "resource_group",
@@ -5917,7 +5917,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -5932,7 +5932,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -5955,7 +5955,7 @@
                 "max_length": 160,
                 "length_text": "3-160",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens To use restricted characters, add a tag named hidden-title with the dashboard name you want to use. The portal displays that name when showing the dashboard.",
+                "allowed_characters": "Alphanumerics and hyphens. To use restricted characters, add a tag named hidden-title with the dashboard name you want to use. The portal displays that name when showing the dashboard.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6005,7 +6005,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": null,
-                "allowed_characters": "Lowercase letters or numbers Start with lowercase letter.",
+                "allowed_characters": "Lowercase letters or numbers. Start with lowercase letter.",
                 "scope": "region",
                 "scope_text": "region"
             }
@@ -6049,7 +6049,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6075,7 +6075,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6089,7 +6089,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, underscores, and hyphens Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and hyphens. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6119,7 +6119,7 @@
             "rules": {
                 "min_length": null,
                 "max_length": null,
-                "length_text": "1-63 characters 2 to 34 labels Each label is a set of characters separated by a period. For example, contoso.com has two labels.",
+                "length_text": "1-63 characters. 2 to 34 labels. Each label is a set of characters separated by a period. For example, contoso.com has two labels.",
                 "pattern": null,
                 "allowed_characters": "Each label can contain alphanumerics, underscores, and hyphens. Each label is separated by a period.",
                 "scope": "resource_group",
@@ -6135,7 +6135,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "private Domain Name System zone"
             }
@@ -6149,7 +6149,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6163,7 +6163,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6183,7 +6183,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6197,7 +6197,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6223,7 +6223,7 @@
                 "max_length": 50,
                 "length_text": "2-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9\\-])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6243,7 +6243,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric. Consecutive hyphens not allowed.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric. Consecutive hyphens not allowed.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -6283,7 +6283,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -6297,7 +6297,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "hybrid connection"
             }
@@ -6311,7 +6311,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with a letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with a letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -6325,7 +6325,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -6351,7 +6351,7 @@
                 "max_length": 90,
                 "length_text": "1-90",
                 "pattern": null,
-                "allowed_characters": "Underscores, hyphens, periods, parentheses, and letters or digits as defined by the Char.IsLetterOrDigit function Valid characters are members of the following categories in UnicodeCategory: UppercaseLetter, LowercaseLetter, TitlecaseLetter, ModifierLetter, OtherLetter, DecimalDigitNumber. Can't end with period.",
+                "allowed_characters": "Underscores, hyphens, periods, parentheses, and letters or digits as defined by the Char.IsLetterOrDigit function. Valid characters are members of the following categories in UnicodeCategory: UppercaseLetter,. LowercaseLetter,. TitlecaseLetter,. ModifierLetter,. OtherLetter,. DecimalDigitNumber. Can't end with period.",
                 "scope": "subscription",
                 "scope_text": "subscription"
             },
@@ -6376,7 +6376,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name 1-24 resource name at management group scope",
+                "length_text": "1-128 display name. 1-64 resource name. 1-24 resource name at management group scope",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -6391,7 +6391,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -6438,7 +6438,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name 1-24 resource name at management group scope",
+                "length_text": "1-128 display name. 1-64 resource name. 1-24 resource name at management group scope",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -6453,7 +6453,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -6510,7 +6510,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "route table"
             }
@@ -6524,7 +6524,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6557,7 +6557,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6785,7 +6785,7 @@
                 "max_length": 23,
                 "length_text": "4-23",
                 "pattern": "^(?:[a-z]|[a-z][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with lowercase letter. End with lowercase letter or number.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Start with lowercase letter. End with lowercase letter or number.",
                 "scope": "region",
                 "scope_text": "region"
             }
@@ -6819,7 +6819,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with a letter or number. For more information, see Create namespace.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with a letter or number. For more information, see Create namespace.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -6833,7 +6833,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphnumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphnumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -6847,7 +6847,7 @@
                 "max_length": 50,
                 "length_text": "6-50",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with alphanumeric.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with alphanumeric.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -6861,7 +6861,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -6875,7 +6875,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphnumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphnumeric.",
                 "scope": "parent",
                 "scope_text": "queue"
             }
@@ -6889,7 +6889,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphnumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphnumeric.",
                 "scope": "parent",
                 "scope_text": "topic"
             }
@@ -6903,7 +6903,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphnumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphnumeric.",
                 "scope": "subscription",
                 "scope_text": "subscription"
             }
@@ -6917,7 +6917,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, underscores, and slashes. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "namespace"
             }
@@ -6931,7 +6931,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start and end with alphnumeric.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start and end with alphnumeric.",
                 "scope": "parent",
                 "scope_text": "topic"
             }
@@ -6945,7 +6945,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, hyphens, and periods Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, hyphens, and periods. Start and end with alphanumeric.",
                 "scope": "parent",
                 "scope_text": "gallery"
             }
@@ -6959,7 +6959,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, and periods Start and end with alphanumeric.",
+                "allowed_characters": "Alphanumerics, underscores, and periods. Start and end with alphanumeric.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -6973,7 +6973,7 @@
                 "max_length": null,
                 "length_text": "32-bit integer",
                 "pattern": null,
-                "allowed_characters": "Numbers and periods Each segment is converted to an int32, so each segment has a max value of 2,147,483,647.",
+                "allowed_characters": "Numbers and periods. Each segment is converted to an int32, so each segment has a max value of 2,147,483,647.",
                 "scope": "parent",
                 "scope_text": "image"
             }
@@ -6987,7 +6987,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9\\-]*[a-zA-Z0-9])$",
-                "allowed_characters": "Alphanumerics and hyphens Start with a letter. End with letter or number.",
+                "allowed_characters": "Alphanumerics and hyphens. Start with a letter. End with letter or number.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -7103,7 +7103,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -7380,7 +7380,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9\\-])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Start with lowercase letter or number. Can't use consecutive hyphens.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Start with lowercase letter or number. Can't use consecutive hyphens.",
                 "scope": "parent",
                 "scope_text": "storage account"
             }
@@ -7454,7 +7454,7 @@
                 "max_length": 63,
                 "length_text": "3-63",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, numbers, and hyphens Can't start or end with hyphen. Can't use consecutive hyphens.",
+                "allowed_characters": "Lowercase letters, numbers, and hyphens. Can't start or end with hyphen. Can't use consecutive hyphens.",
                 "scope": "parent",
                 "scope_text": "storage account"
             }
@@ -7480,7 +7480,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, spaces, periods, hyphens, and underscores Can't end with period or space.",
+                "allowed_characters": "Alphanumerics, spaces, periods, hyphens, and underscores. Can't end with period or space.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -7500,7 +7500,7 @@
                 "max_length": 260,
                 "length_text": "1-260",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics, spaces, periods, hyphens, and underscores Can't end with period or space.",
+                "allowed_characters": "Alphanumerics, spaces, periods, hyphens, and underscores. Can't end with period or space.",
                 "scope": "parent",
                 "scope_text": "storage sync service"
             }
@@ -7804,7 +7804,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "virtual network"
             }
@@ -7818,7 +7818,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -7842,7 +7842,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name 1-24 resource name at management group scope",
+                "length_text": "1-128 display name. 1-64 resource name. 1-24 resource name at management group scope",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -7857,7 +7857,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-128 display name 1-64 resource name",
+                "length_text": "1-128 display name. 1-64 resource name",
                 "pattern": null,
                 "allowed_characters": "Display name can contain any characters. Resource name can't use: #<>%&:\\?/ or control characters. Can't end with period or space.",
                 "scope": "parent",
@@ -7938,7 +7938,7 @@
                 "max_length": 15,
                 "length_text": "1-15",
                 "pattern": null,
-                "allowed_characters": "Letters and numbers Start with a letter. End with letter or number. Can't contain reserved words.",
+                "allowed_characters": "Letters and numbers. Start with a letter. End with letter or number. Can't contain reserved words.",
                 "scope": "parent",
                 "scope_text": "workspace"
             }
@@ -7952,7 +7952,7 @@
                 "max_length": 60,
                 "length_text": "1-60",
                 "pattern": null,
-                "allowed_characters": "Can't contain <>*%&:\\/?@- or control characters Can't end with . or space. Can't contain reserved words.",
+                "allowed_characters": "Can't contain <>*%&:\\/?@- or control characters. Can't end with . or space. Can't contain reserved words.",
                 "scope": "parent",
                 "scope_text": "workspace"
             }
@@ -7984,7 +7984,7 @@
                 "max_length": 50,
                 "length_text": "1-50",
                 "pattern": "^(?:[a-z0-9]|[a-z0-9][a-z0-9\\-]*[a-z0-9])$",
-                "allowed_characters": "Lowercase letters, hyphens, and numbers Start and end with letter or number. Can't contain -ondemand.",
+                "allowed_characters": "Lowercase letters, hyphens, and numbers. Start and end with letter or number. Can't contain -ondemand.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -8060,7 +8060,7 @@
                 "max_length": 63,
                 "length_text": "1-63",
                 "pattern": null,
-                "allowed_characters": "Alphanumerics and hyphens Start and end with alphanumeric. Note: A period/dot (.) is not allowed in the profile name.",
+                "allowed_characters": "Alphanumerics and hyphens. Start and end with alphanumeric. Note: A period/dot (.) is not allowed in the profile name.",
                 "scope": "global",
                 "scope_text": "global"
             }
@@ -8080,7 +8080,7 @@
                 "max_length": 128,
                 "length_text": "3-128",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_]*[a-zA-Z0-9\\-_])$",
-                "allowed_characters": "Alphanumerics, hyphens, and underscores Start with a letter or number.",
+                "allowed_characters": "Alphanumerics, hyphens, and underscores. Start with a letter or number.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8106,7 +8106,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with a letter or number. End with letter, number, or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with a letter or number. End with letter, number, or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8120,7 +8120,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with a letter or number. End with letter, number, or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with a letter or number. End with letter, number, or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8140,7 +8140,7 @@
                 "max_length": 64,
                 "length_text": "3-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with a letter or number. End with letter, number, or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with a letter or number. End with letter, number, or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8201,7 +8201,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Windows virtual machines can't include periods or end with hyphens. Linux virtual machines can't end with periods or hyphens.",
                 "scope": "resource_group",
@@ -8252,7 +8252,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Can't start with underscore. Can't end with period or hyphen.",
                 "scope": "resource_group",
@@ -8287,7 +8287,7 @@
                 "max_length": 64,
                 "length_text": "2-64",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8301,7 +8301,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             },
@@ -8325,7 +8325,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8345,7 +8345,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "virtual network"
             }
@@ -8359,7 +8359,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8391,7 +8391,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores Start with alphanumeric and end with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, periods, hyphens, and underscores. Start with alphanumeric and end with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8405,7 +8405,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8419,7 +8419,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "parent",
                 "scope_text": "VPN gateway"
             }
@@ -8451,7 +8451,7 @@
                 "max_length": 80,
                 "length_text": "1-80",
                 "pattern": "^(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9\\-_.]*[a-zA-Z0-9_])$",
-                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens Start with alphanumeric. End with alphanumeric or underscore.",
+                "allowed_characters": "Alphanumerics, underscores, periods, and hyphens. Start with alphanumeric. End with alphanumeric or underscore.",
                 "scope": "resource_group",
                 "scope_text": "resource group"
             }
@@ -8508,7 +8508,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
@@ -8535,7 +8535,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Windows virtual machines can't include periods or end with hyphens. Linux virtual machines can't end with periods or hyphens.",
                 "scope": "resource_group",
@@ -8550,7 +8550,7 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 64,
-                "length_text": "1-15 (Windows) 1-64 (Linux) See note below.",
+                "length_text": "1-15 (Windows). 1-64 (Linux). See note below.",
                 "pattern": null,
                 "allowed_characters": "Can't use spaces, control characters, or these characters: ~ ! @ # $ % ^ & * ( ) = + _ [ ] { } \\ | ; : . ' \" , < > / ? Can't start with underscore. Can't end with period or hyphen.",
                 "scope": "resource_group",
@@ -8567,7 +8567,7 @@
                 "max_length": 60,
                 "length_text": "2-60",
                 "pattern": null,
-                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode Can't start or end with hyphen.",
+                "allowed_characters": "Alphanumeric, hyphens, and Unicode characters that can be mapped to Punycode. Can't start or end with hyphen.",
                 "scope": "other",
                 "scope_text": "Global or per domain; see note below."
             },
