@@ -19,7 +19,7 @@ A Terraformer run is one step, `terraformer import <provider>`. ArkWarden Import
 | Terraformer | ArkWarden Import | Notes |
 |---|---|---|
 | `terraformer import <provider>` | `arkwarden-import discover <provider>`, then `arkwarden-import <provider> --selection selection.yaml` | Give both commands the same flags. See [Choosing what to import](usage.md#choosing-what-to-import) |
-| `terraformer plan`, then `terraformer import plan plan.json` | The same two commands | `selection.yaml` is the reviewed list, as `plan.json` was. `arkwarden-import pick --selection selection.yaml` opens a terminal picker on it |
+| `terraformer plan`, then `terraformer import plan plan.json` | `arkwarden-import discover <provider>`, then the import with `--selection`, as in the first row | `selection.yaml` is the reviewed list, as `plan.json` was. `arkwarden-import pick --selection selection.yaml` opens a terminal picker on it |
 | `terraformer import <provider> list` | `arkwarden-import services <provider>` | The [services reference](reference/services.md) gives the Terraform types of each service |
 | `--resources` (`-r`), `--resources="*"` | `--services` (`-s`), `--services='*'` | The names differ, so check them with `services` |
 | `--excludes` (`-x`) | `--skip` | Leaves services out of `--services`, also those `*` names |
@@ -92,6 +92,8 @@ A Terraformer run is one step, `terraformer import <provider>`. ArkWarden Import
       --regions=europe-west1 --selection=selection.yaml
     ```
 
+On Azure and Google Cloud these are not the same set of resources. Terraformer's `-r resource_group,virtual_network` and `--resources=gcs,networks` name some types. `resource_graph` and `cloud_asset` list every type they can in the resource group or project, so narrow the result in the selection file or the picker.
+
 `arkwarden-import <provider> --help` lists every flag. The [command-line reference](reference/cli.md) has them all.
 
 ## What changes
@@ -125,9 +127,9 @@ On the three clouds, the picture is mixed. On 7 December 2026, the Terraform typ
 
 | Cloud | Types on Terraformer's page | Of those, with no lister or mapping in ArkWarden Import |
 |---|---|---|
-| AWS | 233 | 11: the nine `aws_opsworks_*` types, `aws_qldb_ledger` and `aws_db_cluster`. The current AWS provider has no OpsWorks types and no `aws_db_cluster` |
-| Azure | 140 | 25: the MariaDB, single-server MySQL and PostgreSQL, and `azurerm_sql_*` types, which the current azurerm provider no longer has, and `azurerm_app_service`, `azurerm_network_packet_capture` and `azurerm_data_factory_integration_runtime_managed` |
-| Google Cloud | 84 | 9: the bucket ACL, default object ACL, notification and authoritative IAM types (`google_storage_bucket_acl`, `google_storage_default_object_acl`, `google_storage_notification`, `google_storage_bucket_iam_binding`, `google_storage_bucket_iam_policy`), `google_monitoring_group`, the two SSL certificate types (`google_compute_managed_ssl_certificate`, `google_compute_region_ssl_certificate`) and `google_compute_region_instance_group`. See [Types that aren't listed](google.md#types-that-arent-listed) |
+| AWS | 233 | 11: the nine `aws_opsworks_*` types, `aws_db_cluster` and `aws_qldb_ledger`. The current AWS provider (6.75.0) has no OpsWorks types and no `aws_db_cluster`, but still has `aws_qldb_ledger` |
+| Azure | 140 | 25: the MariaDB, single-server MySQL and PostgreSQL, and `azurerm_sql_*` types, and `azurerm_app_service`, `azurerm_network_packet_capture` and `azurerm_data_factory_integration_runtime_managed`. The current azurerm provider (5.15.0) has none of the 25 |
+| Google Cloud | 84 | 9: the bucket ACL, default object ACL, notification and authoritative IAM types (`google_storage_bucket_acl`, `google_storage_default_object_acl`, `google_storage_notification`, `google_storage_bucket_iam_binding`, `google_storage_bucket_iam_policy`), `google_monitoring_group`, the two SSL certificate types (`google_compute_managed_ssl_certificate`, `google_compute_region_ssl_certificate`) and `google_compute_region_instance_group`, which the current Google provider (8.12.0) no longer has. See [Types that aren't listed](google.md#types-that-arent-listed) |
 
 ArkWarden Import imports types Terraformer's pages don't list too. Its [services reference](reference/services.md) names 302 AWS types. For any type you rely on, run `arkwarden-import services <provider>` and read the [services reference](reference/services.md) and the [catalogue](catalogue.md). A type no service lists can sometimes be listed through Terraform's own list resources (see [Listing through Terraform](usage.md#listing-through-terraform)).
 
@@ -156,7 +158,7 @@ Everything the state holds is left out of `selection.yaml`, with the state as th
 !!! warning "Terraformer's own state files are not read as they are"
     Terraformer writes `terraform.tfstate` in state format version 3. `--managed-state` reads version 4 and refuses version 3, with a hint to upgrade it.
 
-    `terraform state replace-provider`, which Terraformer's README gives for Terraform 0.13 and later, writes version 4 but keeps each resource's old flat attributes, under the key `attributes_flat`. ArkWarden Import reads a resource's ID from `attributes`, so it finds no ID in those, and such a state leaves nothing out. I checked this on a one-resource state with Terraform 1.16.6.
+    `terraform state replace-provider`, which Terraformer's README gives for Terraform 0.13 and later, writes version 4 but keeps each resource's old flat attributes, under the key `attributes_flat`. ArkWarden Import reads a resource's ID from `attributes`, so it finds no ID in those, and such a state leaves nothing out. This was checked on a one-resource state with Terraform 1.16.6.
 
     A state that Terraform has written for the resource with its provider holds `attributes`, and works. Check it: after `discover`, a resource you know is in the state should be left out, with the state as the reason. If it is still included, the state didn't match. Use [Replace the output](#replace-the-output) instead, which doesn't read the old state.
 
@@ -173,7 +175,7 @@ Use this when you want configuration for the latest provider in place of what Te
     ```
 
     Where you had reduced Terraformer's output by hand, give the same limits as `--id`, `--tag` or `--where`, or in the selection file.
-3. **Apply each new root.** The first `terraform apply` records its resources in a new state. Nothing changes in the cloud.
+3. **Apply each new root.** The first `terraform apply` records its resources in a new state. It changes nothing in the cloud, but for the Google Cloud label update in [Applying the roots](output.md#applying-the-roots).
 4. **Retire the old roots**, so that no resource has two owners. Archive their state, or remove each resource from it with `terraform state rm`, or with a `removed` block that has `destroy = false` (Terraform 1.7 and later). Never run `terraform destroy` on the old roots after this. It would delete what the new roots manage.
 5. **Check the new roots.** `arkwarden-import verify` runs the gate again. `arkwarden-import drift` shows what changes in the cloud from then on, and `--incremental` adds new resources. See [Drift](drift.md).
 

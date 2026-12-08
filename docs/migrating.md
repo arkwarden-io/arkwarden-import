@@ -20,7 +20,7 @@ Use this when the resources they imported are working under Terraform and you on
 2. Review `selection.yaml`, then run `arkwarden-import <provider>` with the same flags and `--selection=selection.yaml`. The new roots hold only what no state has yet.
 3. Plan and apply each new root in its own directory (see [Applying the roots](output.md#applying-the-roots)).
 
-The state needs to be in format version 4, as Terraform 0.12 and later write it. Version 3 is refused with a hint to upgrade it with Terraform 0.12 or later first. ArkWarden Import reads each resource's type and ID, so the provider address in the state doesn't matter to it.
+The state needs to be in format version 4, as Terraform 0.12 and later write it. Version 3 is refused with a hint to upgrade it with Terraform 0.12 or later first. A `terraform.tfstate` that Terraformer wrote is version 3, and `terraform state replace-provider` writes version 4 but keeps its attributes in the old flat form, which ArkWarden Import can't read an ID from: see [Migrating from Terraformer](migrating-from-terraformer.md#keep-what-you-have-and-add-the-rest). ArkWarden Import reads each resource's type and ID, so the provider address in the state doesn't matter to it.
 
 ## Replace their output
 
@@ -47,7 +47,7 @@ Terraformer wrote states with provider addresses such as `registry.terraform.io/
 terraform state replace-provider -- -/aws registry.terraform.io/hashicorp/aws
 ```
 
-Run it once for each provider the state names (`-/azurerm`, `-/google`). ArkWarden Import itself doesn't need this step: it reads the state for the resources' types and IDs only, and writes none of its own.
+Run it once for each provider the state names (`-/azurerm`, `-/google`). ArkWarden Import itself doesn't need this step for a state that Terraform wrote with the provider: it reads the state for the resources' types and IDs only, and writes none of its own.
 
 ## Differences to expect
 
