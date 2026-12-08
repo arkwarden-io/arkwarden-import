@@ -889,7 +889,7 @@ jobs:
         export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/plugins"
         mkdir -p "$TF_PLUGIN_CACHE_DIR"
         for dir in permissions/*/ e2e/testdata/sandbox/*/; do
-          "$GITHUB_WORKSPACE"/.github/scripts/retry.sh terraform -chdir="$dir" init -backend=false -input=false
+          "$GITHUB_WORKSPACE"/.github/scripts/retry.sh terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
           terraform -chdir="$dir" validate
         done
     # The templates' own tests, against a mock provider: what the role
