@@ -214,6 +214,15 @@ func conftestScanner(path string, policies []string) Scanner {
 	}}
 }
 
+// RunScanner runs the scanner at path with args in dir, as the gate runs
+// its own: with the environment without credentials, a time limit and a
+// cap on the report, and returns its standard output. A scanner that exits
+// non-zero after writing a report is not an error, as it says what it
+// found.
+func RunScanner(ctx context.Context, dir, path string, args ...string) ([]byte, error) {
+	return runTool(ctx, dir, path, args...)
+}
+
 // writeTemp writes content to a new temporary file, named after pattern
 // as os.CreateTemp names it, and returns its path, for the caller to
 // remove.
