@@ -63,6 +63,13 @@ type record struct {
 	Type     string `json:"type"`
 	// ID is the ID the lister found (see harvest.Observation).
 	ID string `json:"id"`
+	// ImportID is the ID Terraform imports it by (see importIDFunc), which
+	// the report, the selection file and the findings call it: for an ECS
+	// service, a Lambda permission or a Route 53 record it isn't the ID the
+	// lister found. Whatever joins the inventory to them keys on this, not
+	// on ID. Empty for a resource Terraform can't import, and in an inventory
+	// saved before it was recorded.
+	ImportID string `json:"import_id,omitempty"`
 	// Name is its name as listed.
 	Name string `json:"name,omitempty"`
 	// Tags are its tags (labels on Google Cloud), if they could be read.
@@ -107,16 +114,23 @@ func (l listing) tagsOf(r harvest.Resource) map[string]string {
 	return l.tags[tagKey(r)]
 }
 
-// records turns a listing into records in a stable order.
-func (l listing) records() []record {
+// records turns a listing into records in a stable order, each with the ID
+// Terraform imports it by, as importID says (nil: none, which only a test
+// has).
+func (l listing) records(importID func(harvest.Resource) (string, bool)) []record {
 	var records []record
 	for service, resources := range l.resources {
 		for _, r := range resources {
+			var id string
+			if importID != nil {
+				id, _ = importID(r)
+			}
 			records = append(records, record{
 				Service:    service,
 				Provider:   r.Provider,
 				Type:       r.Address.Type,
 				ID:         r.Observed.ID,
+				ImportID:   id,
 				Name:       r.RawName,
 				Tags:       l.tagsOf(r),
 				Attributes: r.Observed.Attributes,
@@ -317,7 +331,7 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 		failures = append(failures, tagsErr)
 	}
 	if options.discovers() {
-		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), QueryTypes: queryTypesOf(options), Records: listed.records()}
+		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}
 		for _, f := range failures {
 			inv.Failures = append(inv.Failures, f.Error())
 		}

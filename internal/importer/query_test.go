@@ -313,7 +313,7 @@ func TestImportBlocksByIdentity(t *testing.T) {
 	}
 
 	listed := listing{resources: map[string][]harvest.Resource{harvest.QueryService: {r}}}
-	back := listingOf(listed.records(), []string{harvest.QueryService}).resources[harvest.QueryService]
+	back := listingOf(listed.records(importID), []string{harvest.QueryService}).resources[harvest.QueryService]
 	if len(back) != 1 || !reflect.DeepEqual(back[0].Observed.Identity, identity) || back[0].Observed.ID != id {
 		t.Errorf("from the inventory: %+v", back)
 	}
