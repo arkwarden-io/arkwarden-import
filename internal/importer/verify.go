@@ -65,6 +65,40 @@ func (r verifiedRoot) name() string {
 	return r.Path
 }
 
+// verifyNothing reports an output directory with no roots. Nothing to check is
+// not a root that couldn't be checked: a scheduled run reaches it before the
+// first import is merged. No file, no lock.
+func verifyNothing(w io.Writer, out, format string) error {
+	if err := writeVerified(w, nil, format); err != nil {
+		return err
+	}
+	if format == FormatText {
+		_, err := fmt.Fprintf(w, "no generated roots in %s: nothing to check\n", out)
+		return err
+	}
+	logging.Warnf("no generated roots in %s: nothing to check", out)
+	return nil
+}
+
+// verifyEnv is the environment Terraform runs in on roots that may come from
+// someone else, as it does for drift (see untrustedTerraform), and the
+// release of what it holds.
+func verifyEnv(options VerifyOptions) (map[string]string, func(), error) {
+	if !options.UntrustedRoots {
+		return nil, func() {}, nil
+	}
+	private, err := tfrun.MkdirTempHeld(tfrun.DriftPattern)
+	if err != nil {
+		return nil, nil, err
+	}
+	env, err := untrustedTerraform(private, options.ProviderSources)
+	if err != nil {
+		tfrun.RemoveHeld(private)
+		return nil, nil, err
+	}
+	return env, func() { tfrun.RemoveHeld(private) }, nil
+}
+
 func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	out, engineName, terraformPath, format, catalogueDir := options.Out, options.Engine, options.TerraformPath, options.Format, options.Catalogue
 	if err := checkEngine(engineName); err != nil {
@@ -100,17 +134,7 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		return err
 	}
 	if len(roots) == 0 && options.RootsDigest == "" {
-		// Nothing to check is not a root that couldn't be checked: a scheduled
-		// run reaches it before the first import is merged. No file, no lock.
-		if err := writeVerified(w, nil, format); err != nil {
-			return err
-		}
-		if format == FormatText {
-			_, err := fmt.Fprintf(w, "no generated roots in %s: nothing to check\n", out)
-			return err
-		}
-		logging.Warnf("no generated roots in %s: nothing to check", out)
-		return nil
+		return verifyNothing(w, out, format)
 	}
 	// Its inits and plans write into the roots, as an import does.
 	lock, err := lockOutput(out, options.ForceUnlock)
@@ -148,19 +172,11 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// Terraform runs on roots that may come from someone else as it does
-	// for drift (see untrustedTerraform).
-	var env map[string]string
-	if options.UntrustedRoots {
-		private, err := tfrun.MkdirTempHeld(tfrun.DriftPattern)
-		if err != nil {
-			return err
-		}
-		defer tfrun.RemoveHeld(private)
-		if env, err = untrustedTerraform(private, options.ProviderSources); err != nil {
-			return err
-		}
+	env, release, err := verifyEnv(options)
+	if err != nil {
+		return err
 	}
+	defer release()
 	scanners := gate.DefaultScanners(policies)
 	// The roots' checks share the providers' schemas they read.
 	schemas := &tfrun.SchemaCache{}

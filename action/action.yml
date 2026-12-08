@@ -81,7 +81,7 @@ inputs:
     description: 'With drift accept, rules for the changes to accept, one a line, which arkwarden-import drift reads as --rules takes them: accept or keep, then a rule as --accept takes it, such as accept attribute=tags.* or keep type=aws_security_group; a rule alone, such as all, is accepted, and lines starting with # are skipped. The last rule that matches a change decides.'
     required: false
   environment:
-    description: For roots environments share (environments in the configuration file), the environment to check drift or verify as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials, as when one account holds them all; verify checks every environment without it. Without it, drift fails on roots that more than one environment shares.
+    description: For roots environments share (environments in the configuration file), the environment to check drift or verify as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials; verify checks every environment without it. Without it, drift fails on roots that more than one environment shares.
     required: false
   pull-request:
     description: Open or update a pull request with the generated configuration, with the report as its body. With discover, the pull request has the selection file only, with a count of its entries as its body, for review before the import.

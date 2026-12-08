@@ -183,15 +183,20 @@ func TestForeignContent(t *testing.T) {
 		"nested/evil.tf.json":     "{}",
 		"modules/m/terraform.d/x": "",
 	})
-	if err := os.Symlink("main.tf", filepath.Join(dir, "link.tofu")); err != nil && runtime.GOOS != "windows" {
-		t.Fatal(err)
+	// Windows may refuse a symlink without the privilege; the runner may have it.
+	linked := true
+	if err := os.Symlink("main.tf", filepath.Join(dir, "link.tofu")); err != nil {
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+		linked = false
 	}
 	got, err := driftpolicy.ForeignContent(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"B.TOFU", "Terraform.D", "a.tf.json", "c.tofu.json"}
-	if runtime.GOOS != "windows" {
+	if linked {
 		want = []string{"B.TOFU", "Terraform.D", "a.tf.json", "c.tofu.json", "link.tofu"}
 	}
 	if !slices.Equal(got, want) {
