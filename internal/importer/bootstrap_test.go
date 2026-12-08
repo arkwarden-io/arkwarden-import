@@ -38,7 +38,7 @@ func TestWriteBootstrap(t *testing.T) {
 	}{
 		{name: "s3", config: s3},
 		{name: "gcs", config: "version: 1\nbackend:\n  gcs:\n    bucket: acme-state\n"},
-		{name: "keeps the .gitignore there is", config: s3, gitignore: "mine\n"},
+		{name: "adds to the .gitignore there is", config: s3, gitignore: "mine\n"},
 		{name: "no configuration file", want: "config.yaml"},
 		{name: "configuration that doesn't load", config: "version: 2\n", want: "version 2 isn't supported"},
 		{name: "no backend", config: "version: 1\n", want: "has no backend to bootstrap"},
@@ -101,7 +101,8 @@ func TestWriteBootstrap(t *testing.T) {
 			}
 			wantIgnore := engine.GitignoreFile
 			if tc.gitignore != "" {
-				wantIgnore = tc.gitignore
+				// Its lines stay first; what it lacks follows.
+				wantIgnore = tc.gitignore + engine.GitignoreFile
 			}
 			if string(gitignore) != wantIgnore {
 				t.Errorf(".gitignore = %q, want %q", gitignore, wantIgnore)
