@@ -444,6 +444,7 @@ arkwarden-import export [output-directory] [flags]
 | `--repo-url` |  | repository the configuration is committed to, for the OCSF inventory and findings, as its web address (default: GITHUB_SERVER_URL/GITHUB_REPOSITORY) |
 | `--request-id` |  | ID a control plane gave to ask for this run, for the run document's request_id: 1 to 128 letters, digits, and . _ : - |
 | `--schema` | `inventory` | document to write: inventory, run, gate, graph, drift-summary, ocsf-inventory, ocsf-findings |
+| `--selection` |  | selection file discover wrote, for the OCSF inventory of --command discover: its reasons say what manages each resource the default rules left out (default: selection.yaml in the output directory, if there is one) |
 | `--started-at` |  | when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 

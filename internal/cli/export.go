@@ -6,7 +6,9 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,6 +17,8 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -36,6 +40,7 @@ type exportFlags struct {
 	startedAt     string
 	finishedAt    string
 	configFile    string
+	selection     string
 }
 
 func newExportCmd() *cobra.Command {
@@ -75,7 +80,9 @@ func newExportCmd() *cobra.Command {
 			"incremental describes an import that added to the roots it found, from the same\n" +
 			"report, with the import's fields. --command discover\n" +
 			"describes a discover run, from the inventories it saved, and with the\n" +
-			"ocsf-inventory document, which then says nothing of who manages a resource;\n" +
+			"ocsf-inventory document, which then says who manages each resource the selection\n" +
+			"file (--selection, default selection.yaml in the output directory, if it has one)\n" +
+			"gives a reason for leaving out, and nothing of the others;\n" +
 			"--command verify describes a verify run, from verify.json, and with the gate\n" +
 			"and ocsf-findings documents. --request-id puts the ID a control plane gave to ask for the run into\n" +
 			"the run document.\n" +
@@ -128,6 +135,7 @@ func newExportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&f.repoURL, "repo-url", "", "repository the configuration is committed to, for the OCSF inventory and findings, as its web address (default: GITHUB_SERVER_URL/GITHUB_REPOSITORY)")
 	cmd.Flags().StringVar(&f.commitSHA, "commit-sha", "", "commit of the repository the configuration is from, 40 or 64 hexadecimal digits, for the OCSF inventory and findings (default: GITHUB_SHA)")
 	cmd.Flags().StringVar(&f.configFile, "config", "", "the import's configuration file, whose backend says where each root's state is, for the OCSF inventory and findings")
+	cmd.Flags().StringVar(&f.selection, "selection", "", "selection file discover wrote, for the OCSF inventory of --command discover: its reasons say what manages each resource the default rules left out (default: selection.yaml in the output directory, if there is one)")
 	cmd.Flags().StringVar(&f.hashKeyFile, "hash-key-file", "", "file with the key --hash-ids hashes with (at least 16 bytes), instead of "+export.KeyEnv)
 	cmd.Flags().StringVar(&f.startedAt, "started-at", "", "when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at")
 	cmd.Flags().StringVar(&f.finishedAt, "finished-at", "", "when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: when the report was written)")
@@ -154,6 +162,12 @@ func buildExport(out string, f exportFlags) ([]byte, error) {
 		opts.RepoURL, opts.CommitSHA = repoFromEnv(f.repoURL, f.commitSHA, os.Getenv)
 	} else {
 		opts.RepoURL, opts.CommitSHA = f.repoURL, f.commitSHA
+	}
+	if opts.SelectionFile, err = selectionFile(out, f); err != nil {
+		return nil, err
+	}
+	if opts.SelectionFile != "" {
+		opts.ScopeOfService = scopeOfService()
 	}
 	if f.configFile != "" {
 		file, err := config.Load(f.configFile, providers.Profiles())
@@ -189,6 +203,46 @@ func buildExport(out string, f exportFlags) ([]byte, error) {
 		return nil, fmt.Errorf("export: %w", err)
 	}
 	return content, nil
+}
+
+// selectionFile returns the selection file the OCSF inventory of a discover
+// run reads: --selection, which must be there, else selection.yaml in the
+// output directory if it has one; "" for none, and for the other documents
+// and commands, which have no use for it.
+func selectionFile(out string, f exportFlags) (string, error) {
+	if f.selection != "" {
+		return f.selection, nil
+	}
+	if f.document != export.DocOCSFInventory || f.command != export.CommandDiscover {
+		return "", nil
+	}
+	path := filepath.Join(out, importer.DefaultSelectionFile)
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	return path, nil
+}
+
+// scopeOfService returns how export finds the scope a provider keeps a
+// service's resources in the selection file (see harvest.ProviderWithServiceScope
+// and export.Options.ScopeOfService): the provider's own, if it names one,
+// else the scope of the inventory.
+func scopeOfService() func(provider, service, scope string) string {
+	named := map[string]harvest.ProviderWithServiceScope{}
+	return func(provider, service, scope string) string {
+		p, ok := named[provider]
+		if !ok {
+			p, _ = providers.New(provider).(harvest.ProviderWithServiceScope)
+			named[provider] = p
+		}
+		if p == nil {
+			return scope
+		}
+		return p.ScopeOfService(service, scope)
+	}
 }
 
 // repoFromEnv returns the repository URL and the commit the OCSF inventory
