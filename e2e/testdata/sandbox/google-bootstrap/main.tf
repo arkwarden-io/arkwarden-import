@@ -346,3 +346,46 @@ resource "google_iam_deny_policy" "first_readonly_data_reads" {
     }
   }
 }
+
+# Reads the bootstrap's own Terraform state, for the graph-dogfood workflow
+# (arkwarden-graph's gs:// reader), in the first project alone: the state
+# bucket is there, and the second project's workspace is in it too. A
+# service account of its own rather than arkwarden-import-ci-readonly:
+# permissions/google denies that account the data reads roles/viewer
+# allows, objects.get and objects.list among them, and a deny policy wins
+# over any grant. This one has no role on the project, only
+# roles/storage.objectViewer on the state bucket, so it can read that
+# state and nothing else.
+locals {
+  # state.sh creates the bucket, named after the first project, and passes
+  # both names to terraform init.
+  state_bucket = "${var.project_id}-arkwarden-import-tfstate"
+  state_prefix = "google-bootstrap"
+  graph_count  = var.slot == "" ? 1 : 0
+}
+
+resource "google_service_account" "graph" {
+  count = local.graph_count
+
+  account_id   = "arkwarden-import-ci-graph"
+  display_name = "arkwarden-import CI Graph"
+  description  = "arkwarden-import sandbox: reads the bootstrap's Terraform state, for the graph-dogfood workflow."
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_storage_bucket_iam_member" "graph_state" {
+  count = local.graph_count
+
+  bucket = local.state_bucket
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.graph[0].member
+}
+
+resource "google_service_account_iam_member" "graph_github" {
+  count = local.graph_count
+
+  service_account_id = google_service_account.graph[0].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = local.principal
+}

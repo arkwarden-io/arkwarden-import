@@ -8,8 +8,10 @@
 # (arkwarden-import-tfstate) that the bootstrap doesn't manage. Both
 # subscriptions' workspaces share it. Run it in this directory, in Cloud
 # Shell, signed in as an Owner of the first subscription; it gives you
-# Storage Blob Data Contributor on the account. Running it again changes
-# nothing but the init.
+# Storage Blob Data Contributor on the account. The read-only identity's
+# Storage Blob Data Reader on the container, which the graph-dogfood
+# workflow reads the state with, is the bootstrap's (main.tf). Running it
+# again changes nothing but the init.
 #
 # Usage: ./state.sh <first-subscription-id> [location]
 set -euo pipefail

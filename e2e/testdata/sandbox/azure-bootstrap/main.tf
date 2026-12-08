@@ -192,3 +192,32 @@ resource "azurerm_role_assignment" "first_readonly" {
   principal_type       = "ServicePrincipal"
   description          = "arkwarden-import sandbox: the first subscription's read-only identity, for the environments estate's first import."
 }
+
+# Reads the bootstrap's own Terraform state, for the graph-dogfood workflow
+# (arkwarden-graph's azblob:// reader), in the first subscription alone:
+# the storage account state.sh creates is there, and the second
+# subscription's workspace is in it too. The read-only identity needs no
+# new role on the subscription: Storage Blob Data Reader on the state's
+# container lists and reads its blobs and nothing else. It is assigned
+# here, rather than by state.sh, because state.sh runs before the identity
+# exists and this is where the identity is known; and the container's
+# scope is built from the names state.sh uses rather than read through a
+# data source, which would have the provider read the account's data plane,
+# which has shared keys off.
+locals {
+  # state.sh's names: the account is named after the first subscription.
+  state_resource_group = "arkwarden-import-tfstate"
+  state_container      = "bootstrap"
+  state_account        = substr("arkwardenimp${replace(var.subscription_id, "-", "")}", 0, 24)
+  state_key            = "azure-bootstrap.tfstate"
+}
+
+resource "azurerm_role_assignment" "readonly_state" {
+  count = var.slot == "" ? 1 : 0
+
+  scope                = "/subscriptions/${var.subscription_id}/resourceGroups/${local.state_resource_group}/providers/Microsoft.Storage/storageAccounts/${local.state_account}/blobServices/default/containers/${local.state_container}"
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = azurerm_user_assigned_identity.readonly.principal_id
+  principal_type       = "ServicePrincipal"
+  description          = "arkwarden-import sandbox: the graph-dogfood workflow reads the bootstrap's state."
+}
