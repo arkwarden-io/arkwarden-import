@@ -65,6 +65,10 @@ check "GoReleaser (release check)" "$(pinned .github/workflows/release-check.yml
   github goreleaser/goreleaser .github/workflows/release-check.yml
 check "GoReleaser (release check snapshot)" "$(pinned .github/workflows/release-check.yml 's/^[[:space:]]*version: (v[0-9][^ ]*)$/\1/p' 2)" \
   github goreleaser/goreleaser .github/workflows/release-check.yml
+check cosign "$(pinned .github/workflows/release.yml 's/^[[:space:]]*cosign-release: (v[0-9][^ ]*)$/\1/p')" \
+  github sigstore/cosign .github/workflows/release.yml
+check "cosign (Action)" "$(pinned action/action.yml 's/^[[:space:]]*cosign-release: (v[0-9][^ ]*)$/\1/p')" \
+  github sigstore/cosign action/action.yml
 check conftest "$(after .github/workflows/test.yml 'name: Install conftest' 's/^[[:space:]]*VERSION: ([0-9][^ ]*)$/\1/p')" \
   github open-policy-agent/conftest .github/workflows/test.yml
 check "conftest (end-to-end tests)" "$(after .github/workflows/test.yml 'name: Install conftest' 's/^[[:space:]]*VERSION: ([0-9][^ ]*)$/\1/p' 2)" \
