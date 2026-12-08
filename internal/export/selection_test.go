@@ -230,11 +230,108 @@ func TestStampLeavesAScopelessEntryOffAmbiguousIDs(t *testing.T) {
 		{Scope: "aws/222222222222/global", Type: "aws_iam_role", ID: "deploy"},
 		{Scope: "aws/111111111111/global", Type: "aws_iam_role", ID: "solo"},
 	}
-	o.stamp(listed)
+	o.stamp(listed, nil)
 	if listed[0].Owner != "" || listed[1].Owner != "" {
 		t.Errorf("the role listed in two accounts took the scope-less entry: %q, %q", listed[0].Owner, listed[1].Owner)
 	}
 	if listed[2].Owner != report.OwnerTerraformState {
 		t.Errorf("the role listed once: %q, want the entry's owner", listed[2].Owner)
+	}
+}
+
+// scopeOfAWS stands in for the AWS provider's ScopeOfService: IAM is kept in
+// the global scope whatever region listed it.
+func scopeOfAWS(provider, service, scope string) string {
+	if provider == "aws" && service == "iam" {
+		return strings.TrimSuffix(scope, "eu-west-2") + "global"
+	}
+	return scope
+}
+
+// A discover without --regions lists a global service in the profile's
+// region, and the selection file keeps its resources in the global scope:
+// the join goes by the scope the provider keeps the service in, so the IAM
+// role is managed and the regional VPC still is, and neither is taken for the
+// other's.
+func TestOCSFInventoryOfDiscoverJoinsGlobalServicesByTheirScope(t *testing.T) {
+	t.Parallel()
+	out := t.TempDir()
+	inv := map[string]any{"version": 2, "provider": "aws", "scope": scope, "services": []string{"iam", "vpc"}, "records": []map[string]any{
+		{"service": "iam", "provider": "aws", "type": "aws_iam_role", "id": "deploy", "name": "role"},
+		{"service": "vpc", "provider": "aws", "type": "aws_vpc", "id": "vpc-1", "name": "vpc"},
+		{"service": "vpc", "provider": "aws", "type": "aws_vpc", "id": "vpc-2", "name": "elsewhere"},
+	}}
+	content, err := json.Marshal(inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(out, inventoryDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "aws-0123456789abcdef.json"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// vpc-2's entry is in another region than the inventory's, so it joins nothing.
+	const selection = `version: 1
+defaults:
+  include: true
+resources:
+  - type: aws_iam_role
+    id: deploy
+    service: iam
+    scope: aws/123456789012/global
+    include: false
+    reason: already managed by Terraform (prod.tfstate)
+  - type: aws_vpc
+    id: vpc-1
+    service: vpc
+    scope: aws/123456789012/eu-west-2
+    include: false
+    reason: already managed by Terraform (prod.tfstate)
+  - type: aws_vpc
+    id: vpc-2
+    service: vpc
+    scope: aws/123456789012/global
+    include: false
+    reason: already managed by Terraform (prod.tfstate)
+`
+	file := filepath.Join(out, "selection.yaml")
+	if err := os.WriteFile(file, []byte(selection), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	managed := []string{"status:managed", "status_basis:state", "owner:terraform_state"}
+	unmanaged := []string{"status:unmanaged", "status_basis:none"}
+	for name, c := range map[string]struct {
+		scopeOf func(provider, service, scope string) string
+		want    map[string][]string
+	}{
+		// Without the hook the role, listed in eu-west-2, misses its entry in global.
+		"no hook":   {nil, map[string][]string{"role": unmanaged, "vpc": managed, "elsewhere": unmanaged}},
+		"with hook": {scopeOfAWS, map[string][]string{"role": managed, "vpc": managed, "elsewhere": unmanaged}},
+	} {
+		got := labelsByName(t, build(t, Options{Out: out, Document: DocOCSFInventory, Command: CommandDiscover, SelectionFile: file, ScopeOfService: c.scopeOf}))
+		for resource, want := range c.want {
+			if !slices.Equal(got[resource], want) {
+				t.Errorf("%s: %s: labels %v, want %v", name, resource, got[resource], want)
+			}
+		}
+	}
+}
+
+// A resource listed once in a scope the provider keeps a service in isn't
+// listed "in more than one" because two calls listed it, so a scope-less
+// entry still names it.
+func TestStampCountsScopesTheProviderKeepsNotCalls(t *testing.T) {
+	t.Parallel()
+	o := selectionOwners{{"", "aws_iam_role", "deploy"}: report.OwnerTerraformState}
+	listed := []listedResource{
+		{Scope: "aws/111111111111/eu-west-2", Provider: "aws", Service: "iam", Type: "aws_iam_role", ID: "deploy"},
+		{Scope: "aws/111111111111/global", Provider: "aws", Service: "iam", Type: "aws_iam_role", ID: "deploy"},
+	}
+	scopeOf := func(_, _, _ string) string { return "aws/111111111111/global" }
+	o.stamp(listed, scopeOf)
+	if listed[0].Owner != report.OwnerTerraformState || listed[1].Owner != report.OwnerTerraformState {
+		t.Errorf("the role listed by two calls: %q, %q, want the entry's owner", listed[0].Owner, listed[1].Owner)
 	}
 }

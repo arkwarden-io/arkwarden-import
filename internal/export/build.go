@@ -79,6 +79,15 @@ type Options struct {
 	// saved inventories don't. Empty for none: every resource is then
 	// unmanaged, with no basis. Other runs and documents ignore it.
 	SelectionFile string
+	// ScopeOfService names the scope the selection file keeps the resources
+	// of a service of a provider in, given the scope of the inventory that
+	// lists them (harvest.ProviderWithServiceScope.ScopeOfService, with
+	// the provider's name first). The file's entries are in that scope,
+	// which is not always the inventory's: AWS's global services, such as
+	// IAM, are listed in the profile's region without --regions and kept in
+	// the global scope. Nil, or a provider it knows nothing of, keeps the
+	// inventory's scope. Only a selection file uses it.
+	ScopeOfService func(provider, service, scope string) string
 	// StateURL returns where the state of the root at a path of the output
 	// directory is, as config.Backend.StateURL does, for the OCSF
 	// inventory's and the OCSF findings' iac source; nil if no backend is

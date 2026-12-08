@@ -422,3 +422,30 @@ func TestExportDiscoverReadsTheSelection(t *testing.T) {
 		t.Error("--selection with the run document was accepted")
 	}
 }
+
+// An AWS global service listed by a discover without --regions is in the
+// profile's region in the inventory and in the global scope in the selection
+// file, which the AWS provider says (see harvest.ProviderWithServiceScope):
+// the export joins them, and a regional service by its own scope.
+func TestExportDiscoverJoinsAnAWSGlobalService(t *testing.T) {
+	out := t.TempDir()
+	dir := filepath.Join(out, ".arkwarden-import", "inventory")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const inventory = `{"version":2,"provider":"aws","scope":"aws/123456789012/eu-west-2","services":["iam","vpc"],"records":[` +
+		`{"service":"iam","provider":"aws","type":"aws_iam_role","id":"deploy"},{"service":"vpc","provider":"aws","type":"aws_vpc","id":"vpc-1"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "aws-0123456789abcdef.json"), []byte(inventory), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const selection = "version: 1\ndefaults:\n  include: true\nresources:\n" +
+		"  - {type: aws_iam_role, id: deploy, service: iam, scope: aws/123456789012/global, include: false, reason: already managed by Terraform (prod.tfstate)}\n" +
+		"  - {type: aws_vpc, id: vpc-1, service: vpc, scope: aws/123456789012/eu-west-2, include: false, reason: already managed by Terraform (prod.tfstate)}\n"
+	if err := os.WriteFile(filepath.Join(out, "selection.yaml"), []byte(selection), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := runExport(t, out, "--schema", "ocsf-inventory", "--command", "discover")
+	if err != nil || strings.Count(stdout, "status:managed") != 2 || strings.Count(stdout, "owner:terraform_state") != 2 {
+		t.Errorf("the IAM role and the VPC should both be managed: %v\n%s", err, stdout)
+	}
+}

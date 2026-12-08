@@ -52,13 +52,28 @@ func (o selectionOwners) ownerOf(scope, typ, id string, listedIn int) string {
 }
 
 // stamp sets the owner of each listed resource from the selection file.
-func (o selectionOwners) stamp(listed []listedResource) {
+// Discover keeps a service's resources in the scope the provider names for
+// them (scopeOf, see Options.ScopeOfService), which isn't always the scope
+// of the call that listed them: AWS's global services are listed in the
+// profile's region without --regions and kept in the global scope. So a
+// resource joins the file by that scope, not the inventory's. scopeOf may be
+// nil: the inventory's scope is then the file's.
+func (o selectionOwners) stamp(listed []listedResource, scopeOf func(provider, service, scope string) string) {
 	type idKey struct{ typ, id string }
-	count := map[idKey]int{}
-	for _, l := range listed {
-		count[idKey{l.Type, l.ID}]++
+	scopes := make([]string, len(listed))
+	in := map[idKey]map[string]bool{}
+	for i, l := range listed {
+		scopes[i] = l.Scope
+		if scopeOf != nil && l.Scope != "" && l.Service != "" {
+			scopes[i] = scopeOf(l.Provider, l.Service, l.Scope)
+		}
+		k := idKey{l.Type, l.ID}
+		if in[k] == nil {
+			in[k] = map[string]bool{}
+		}
+		in[k][scopes[i]] = true
 	}
 	for i, l := range listed {
-		listed[i].Owner = o.ownerOf(l.Scope, l.Type, l.ID, count[idKey{l.Type, l.ID}])
+		listed[i].Owner = o.ownerOf(scopes[i], l.Type, l.ID, len(in[idKey{l.Type, l.ID}]))
 	}
 }

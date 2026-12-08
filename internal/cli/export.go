@@ -17,6 +17,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
@@ -165,6 +166,9 @@ func buildExport(out string, f exportFlags) ([]byte, error) {
 	if opts.SelectionFile, err = selectionFile(out, f); err != nil {
 		return nil, err
 	}
+	if opts.SelectionFile != "" {
+		opts.ScopeOfService = scopeOfService()
+	}
 	if f.configFile != "" {
 		file, err := config.Load(f.configFile, providers.Profiles())
 		if err != nil {
@@ -220,6 +224,25 @@ func selectionFile(out string, f exportFlags) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// scopeOfService returns how export finds the scope a provider keeps a
+// service's resources in the selection file (see harvest.ProviderWithServiceScope
+// and export.Options.ScopeOfService): the provider's own, if it names one,
+// else the scope of the inventory.
+func scopeOfService() func(provider, service, scope string) string {
+	named := map[string]harvest.ProviderWithServiceScope{}
+	return func(provider, service, scope string) string {
+		p, ok := named[provider]
+		if !ok {
+			p, _ = providers.New(provider).(harvest.ProviderWithServiceScope)
+			named[provider] = p
+		}
+		if p == nil {
+			return scope
+		}
+		return p.ScopeOfService(service, scope)
+	}
 }
 
 // repoFromEnv returns the repository URL and the commit the OCSF inventory
