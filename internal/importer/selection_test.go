@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -876,5 +877,193 @@ func TestSelectResourcesByOwner(t *testing.T) {
 		if got := selectedIDs(selected); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("--owner-keys=%v: selected %v, want %v", tc.keys, got, tc.want)
 		}
+	}
+}
+
+// A selection file that discover wrote for the global services listed in
+// the profile's region still decides them when the import lists them in the
+// global scope (and the other way round): every call names a service's
+// scope as the provider keeps it (see harvest.ProviderWithServiceScope).
+func TestSelectResourcesMatchesTheScopeOfTheService(t *testing.T) {
+	const profileRegion, global = "aws/123/eu-west-2", "aws/123/global"
+	toGlobal := func(service, scope string) string {
+		if service == "iam" {
+			return global
+		}
+		return scope
+	}
+	listed := map[string][]harvest.Resource{
+		"iam": {harvest.RecordBare("team-b", "team-b", "aws_iam_role", "aws"), harvest.RecordBare("team-a", "team-a", "aws_iam_role", "aws")},
+		"vpc": {harvest.RecordBare("vpc-1", "vpc-1", "aws_vpc", "aws")},
+	}
+	l := listing{resources: listed, scopeOf: toGlobal}
+
+	// discover, in the profile's region, writes the roles under global.
+	discovered := NewRun()
+	discovered.addDiscovered(l, sourcesOf(t, l, nil), profileRegion, importIDForSelection)
+	var scopes []string
+	for _, e := range discovered.listed {
+		scopes = append(scopes, e.Service+" "+e.Scope)
+	}
+	sort.Strings(scopes)
+	if want := []string{"iam " + global, "iam " + global, "vpc " + profileRegion}; !reflect.DeepEqual(scopes, want) {
+		t.Fatalf("discover wrote %v, want %v", scopes, want)
+	}
+	f := selection.NewFile(discovered.listed)
+	for i := range f.Resources {
+		if f.Resources[i].ID == "team-b" {
+			f.Resources[i].Include = false
+		}
+	}
+
+	// An import in either scope leaves team-b out.
+	for _, scope := range []string{profileRegion, global} {
+		run := NewRun()
+		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, scope, "", importIDForSelection)
+		if got := selectedIDs(selected); slices.Contains(got, "team-b") || !slices.Contains(got, "team-a") {
+			t.Errorf("an import in %s selected %v, want team-a and not team-b", scope, got)
+		}
+		// The vpc entry is of the profile's region, as an import there has it.
+		want := 3
+		if scope == global {
+			want = 2
+		}
+		if got := run.shared.matchedEntries; len(got) != want {
+			t.Errorf("an import in %s matched the entries %v, want %d", scope, got, want)
+		}
+	}
+}
+
+// An entry of a service the import listed that no listed resource matches
+// is warned of, once, naming it; with a filter, a failure or no such entry,
+// nothing is said.
+func TestWarnUnmatchedEntries(t *testing.T) {
+	listed := map[string][]harvest.Resource{"vpc": {harvest.RecordBare("vpc-1", "vpc-1", "aws_vpc", "aws")}}
+	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: true}, Resources: []selection.Resource{
+		{Type: "aws_vpc", ID: "vpc-1", Scope: "aws/1/eu-west-2", Service: "vpc", Include: true},
+		{Type: "aws_vpc", ID: "vpc-old", Scope: "aws/1/eu-west-2", Service: "vpc", Include: false},
+		{Type: "aws_s3_bucket", ID: "other-service", Scope: "aws/1/eu-west-2", Service: "s3", Include: false},
+		{Type: "aws_vpc", ID: "no-service", Include: false},
+	}}
+	for name, tc := range map[string]struct {
+		mutate func(*Run)
+		want   int
+	}{
+		"matched or not listed": {func(*Run) {}, 1},
+		"a filter":              {func(r *Run) { r.options.IDFilters = []string{"vpc=vpc-1"} }, 0},
+		"a failure":             {func(r *Run) { r.failures = append(r.failures, errors.New("denied")) }, 0},
+	} {
+		run := NewRun()
+		run.options = Options{Selection: "selection.yaml", Mode: ModeSelection}
+		run.selection = f
+		run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+		tc.mutate(run)
+		run.warnUnmatchedEntries()
+		var warnings []string
+		for _, w := range run.report.Warnings {
+			if strings.Contains(w, "match no resource") {
+				warnings = append(warnings, w)
+			}
+		}
+		if len(warnings) != tc.want {
+			t.Errorf("%s: warnings %v, want %d", name, warnings, tc.want)
+		}
+		if tc.want == 1 && (!strings.Contains(warnings[0], "aws_vpc vpc-old in aws/1/eu-west-2") || strings.Contains(warnings[0], "other-service") || strings.Contains(warnings[0], "no-service") || !strings.HasPrefix(warnings[0], "1 entries")) {
+			t.Errorf("%s: the warning %q should name only vpc-old", name, warnings[0])
+		}
+	}
+}
+
+// An entry that includes a resource a --managed-state state has leaves it
+// out and warns, naming it, once.
+func TestSelectResourcesLeavesOutWhatAStateManagesWhateverTheEntry(t *testing.T) {
+	listed := map[string][]harvest.Resource{"vpc": {harvest.RecordBare("vpc-0abc1234", "main", "aws_vpc", "aws"), harvest.RecordBare("vpc-free", "free", "aws_vpc", "aws")}}
+	l := listing{resources: listed}
+	sources := sourcesOf(t, l, nil)
+	sources.Managed(listed["vpc"][0], "prod.tfstate")
+	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{
+		{Type: "aws_vpc", ID: "vpc-0abc1234", Include: true},
+		{Type: "aws_vpc", ID: "vpc-free", Include: true},
+	}}
+	run := NewRun()
+
+	selected, leftOut := run.selectResources(l, sources, f, "", "", importIDForSelection)
+
+	if want := []string{"vpc-free"}; !reflect.DeepEqual(selectedIDs(selected), want) {
+		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
+	}
+	if len(leftOut) != 1 || leftOut[0].ID != "vpc-0abc1234" {
+		t.Errorf("left out %v, want vpc-0abc1234", leftOut)
+	}
+	var warned []string
+	for _, w := range run.report.Warnings {
+		if strings.Contains(w, "vpc-0abc1234") && strings.Contains(w, "prod.tfstate") {
+			warned = append(warned, w)
+		}
+	}
+	if len(warned) != 1 {
+		t.Errorf("warnings %v, want one naming the entry and the state", run.report.Warnings)
+	}
+}
+
+// A call that lists a service in another scope than its own marks the
+// service covered where the selection file keeps it, so that running
+// discover again keeps or drops the entries of the global services by what
+// this run listed of them, not by the scope of the call.
+func TestCoverNamesTheScopeOfTheService(t *testing.T) {
+	const profileRegion, global = "aws/123/eu-west-2", "aws/123/global"
+	run := NewRun()
+	run.cover(&callContext{
+		options:  Options{},
+		services: []string{"iam", "vpc"},
+		scope:    profileRegion,
+		scopeOf: func(service, scope string) string {
+			if service == "iam" {
+				return global
+			}
+			return scope
+		},
+	})
+
+	if !run.covered[coverKey(global, "iam")] || !run.covered[coverKey(profileRegion, "vpc")] {
+		t.Errorf("covered %v, want iam in %s and vpc in %s", run.covered, global, profileRegion)
+	}
+	if run.covered[coverKey(profileRegion, "iam")] {
+		t.Errorf("iam is covered in %s, where the file keeps none of it", profileRegion)
+	}
+}
+
+// The warning of entries that match no listed resource comes with the
+// report a finished import writes.
+func TestFinishWarnsOfUnmatchedEntries(t *testing.T) {
+	out := t.TempDir()
+	path := filepath.Join(out, "selection.yaml")
+	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: true}, Resources: []selection.Resource{
+		{Type: "aws_vpc", ID: "vpc-1", Scope: "aws/1/eu-west-2", Service: "vpc", Include: true},
+		{Type: "aws_vpc", ID: "vpc-old", Scope: "aws/1/eu-west-2", Service: "vpc", Include: false},
+	}}
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	listed := listing{resources: map[string][]harvest.Resource{"vpc": {harvest.RecordBare("vpc-1", "vpc-1", "aws_vpc", "aws")}}}
+	run := NewRun()
+	run.used = true
+	run.options = Options{Mode: ModeSelection, Selection: path, Out: out}
+	loaded, err := run.selectionFile(run.options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.selectResources(listed, sourcesOf(t, listed, nil), loaded, "aws/1/eu-west-2", "", importIDForSelection)
+
+	if err := run.finish(nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var warned bool
+	for _, w := range run.report.Warnings {
+		warned = warned || strings.Contains(w, "vpc-old")
+	}
+	if !warned {
+		t.Errorf("warnings %v, want one naming vpc-old", run.report.Warnings)
 	}
 }

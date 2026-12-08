@@ -7,6 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/match"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // Command is what one provider command imports: its options, as its
@@ -114,6 +118,23 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 			return fmt.Errorf("--match: %w", err)
 		}
 		r.shared.match = m
+	}
+	// Discover merges into the file it finds, which fails after the
+	// listing if it doesn't load: say so now.
+	if options.discovers() {
+		path := options.Selection
+		if path == "" {
+			path = DefaultSelectionFile
+		}
+		if _, err := selection.Load(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("the selection file discover updates: %w", err)
+		}
+	}
+	// So is a --managed-state=backend the configuration has no backend for.
+	if slices.Contains(options.ManagedState, backendState) {
+		if _, err := backendStateSource(r.backend, os.Getenv); err != nil {
+			return err
+		}
 	}
 	if cmd.Check != nil {
 		if err := cmd.Check(options); err != nil {

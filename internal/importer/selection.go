@@ -98,6 +98,8 @@ func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources
 	selected := make(map[string][]harvest.Resource, len(listed.resources))
 	var left []leftOutResource
 	for service, resources := range listed.resources {
+		fileScope := listed.selectionScope(service, scope)
+		r.shared.noteListed(service)
 		for _, res := range resources {
 			id, importable := importID(res)
 			if !importable {
@@ -108,7 +110,15 @@ func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources
 			typ := res.Address.Type
 			tags := listed.tagsOf(res)
 			r.report.AddListed(report.Listed{Scope: scope, Service: service, Type: typ, ID: id, Tags: tags})
-			d := defaults.Decide(f, scope, id, selection.Listed{Resource: res, Tags: tags})
+			if f != nil {
+				if k, ok := f.EntryKey(fileScope, typ, id); ok {
+					r.shared.noteMatched(k)
+				}
+			}
+			d := defaults.Decide(f, fileScope, id, selection.Listed{Resource: res, Tags: tags})
+			if d.Warning != "" && r.report.AddWarning(d.Warning) {
+				logging.Warnf("%s", d.Warning)
+			}
 			if d.Include {
 				selected[service] = append(selected[service], res)
 				continue
@@ -303,7 +313,7 @@ func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope
 				Type:    res.Address.Type,
 				ID:      id,
 				Name:    res.RawName,
-				Scope:   scope,
+				Scope:   listed.selectionScope(service, scope),
 				Service: service,
 				Tags:    listed.tagsOf(res),
 				Include: reason == "",
@@ -407,6 +417,76 @@ func (r *Run) selectionPath() string {
 	return r.options.Selection
 }
 
+// noteListed records that a call listed service.
+func (s *shared) noteListed(service string) {
+	if s == nil {
+		return
+	}
+	s.matchedMu.Lock()
+	defer s.matchedMu.Unlock()
+	if s.listedServices == nil {
+		s.listedServices = map[string]bool{}
+	}
+	s.listedServices[service] = true
+}
+
+// noteMatched records that a call found a listed resource for the entry of
+// the selection file with key (see selection.File.EntryKey).
+func (s *shared) noteMatched(key string) {
+	if s == nil {
+		return
+	}
+	s.matchedMu.Lock()
+	defer s.matchedMu.Unlock()
+	if s.matchedEntries == nil {
+		s.matchedEntries = map[string]bool{}
+	}
+	s.matchedEntries[key] = true
+}
+
+// warnUnmatchedEntries warns of the entries of the selection file the
+// import found nothing for, in the services it listed: they decide
+// nothing, so the resources they were meant for, if they are listed under
+// another scope than the file names, are decided by the file's rules and
+// defaults instead. A run that filtered or failed to list in part says
+// nothing: what isn't there may be only what it left out.
+func (r *Run) warnUnmatchedEntries() {
+	if r.options.Selection == "" || r.options.discovers() || len(r.failures) > 0 || len(r.options.filterArgs()) > 0 {
+		return
+	}
+	f, err := r.selectionFile(r.options)
+	if err != nil || f == nil {
+		return
+	}
+	s := r.shared
+	if s == nil {
+		return
+	}
+	s.matchedMu.Lock()
+	matched, services := s.matchedEntries, s.listedServices
+	s.matchedMu.Unlock()
+	gone := f.Unmatched(func(k string) bool { return matched[k] }, services)
+	if len(gone) == 0 {
+		return
+	}
+	var names []string
+	for _, e := range gone {
+		name := e.Type + " " + e.ID
+		if e.Scope != "" {
+			name += " in " + e.Scope
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if len(names) > 10 {
+		names = append(names[:10], fmt.Sprintf("and %d more", len(gone)-10))
+	}
+	w := fmt.Sprintf("%d entries of the selection file match no resource this import listed, so they decide nothing: they are gone, or were listed in another account or region than this import covers (%s)", len(gone), strings.Join(names, ", "))
+	if r.report.AddWarning(w) {
+		logging.Warnf("%s", w)
+	}
+}
+
 // coverKey is how Run.covered keys a service listed in scope.
 func coverKey(scope, service string) string {
 	return scope + "\n" + service
@@ -416,7 +496,11 @@ func coverKey(scope, service string) string {
 // scope, and whether it listed them with filters (see covers).
 func (r *Run) cover(c *callContext) {
 	for _, service := range c.services {
-		r.covered[coverKey(c.scope, service)] = true
+		scope := c.scope
+		if c.scopeOf != nil && scope != "" {
+			scope = c.scopeOf(service, scope)
+		}
+		r.covered[coverKey(scope, service)] = true
 	}
 	r.filtered = r.filtered || len(c.options.filterArgs()) > 0
 }

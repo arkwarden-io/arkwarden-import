@@ -174,6 +174,10 @@ func (r Resource) tagsUnread() bool {
 type Decision struct {
 	Include bool
 	Reason  string
+	// Warning says the decision overrides the selection file: an entry that
+	// includes a resource another Terraform state manages (see
+	// Sources.Decide).
+	Warning string
 }
 
 // Decide returns the decision for the untagged resource of resourceType
@@ -487,6 +491,33 @@ func (f *File) Has(resourceType, id string) bool {
 func (f *File) hasIn(scope, resourceType, id string) bool {
 	_, ok := f.lookup(scope, resourceType, id)
 	return ok
+}
+
+// EntryKey returns the key of the entry that decides the resource of
+// resourceType with id in scope (see lookup), as Unmatched takes it.
+func (f *File) EntryKey(scope, resourceType, id string) (string, bool) {
+	r, ok := f.lookup(scope, resourceType, id)
+	if !ok {
+		return "", false
+	}
+	return key(r.Scope, r.Type, r.ID), true
+}
+
+// Unmatched returns the entries of services that matched reports no
+// resource of the import for, by EntryKey: what an entry names isn't there
+// any more, or is listed in a scope the entry doesn't name (see
+// ProviderWithServiceScope), so that its decision applies to nothing. An
+// entry of a service the import didn't list is left out, as are those that
+// don't name one.
+func (f *File) Unmatched(matched func(key string) bool, services map[string]bool) []Resource {
+	var out []Resource
+	for _, r := range f.Resources {
+		if r.Service == "" || !services[r.Service] || matched(key(r.Scope, r.Type, r.ID)) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // key identifies an entry: the same type and ID can be listed in several
