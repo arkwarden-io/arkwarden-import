@@ -282,7 +282,7 @@ func (g *generation) write(ctx context.Context) (restoreAccess func() error, err
 	// before init, which selects its newest release, pinned as the
 	// root's own provider is.
 	others := resourceProviders(g.imports, opts.ModuleProviders)
-	if err := requireProviders(ws, others, opts.ModuleProviders); err != nil {
+	if err := requireProviders(ctx, ws, others, opts.ModuleProviders); err != nil {
 		return nil, err
 	}
 	if err := tfrun.Init(ctx, ws.Terraform(g.tf)); err != nil {

@@ -73,7 +73,7 @@ func (t *tidying) synthesize() (*tidyEdit, error) {
 		return nil, err
 	}
 	write := func(ts []*trial) error {
-		return writeCalls(ws, ts, opts.ModuleProviders, opts.DefaultTags)
+		return writeCalls(t.ctx, ws, ts, opts.ModuleProviders, opts.DefaultTags)
 	}
 	// written are the calls the root has now. kept are the calls a plan
 	// accepted together, and keptPlan is that plan.

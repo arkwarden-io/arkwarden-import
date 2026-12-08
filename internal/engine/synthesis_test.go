@@ -536,7 +536,7 @@ func TestMapClustersWritesStringsWithoutOutputs(t *testing.T) {
 		t.Fatalf("trials=%d declined=%+v err=%v", len(trials), declined, err)
 	}
 	flushed(t, ws)
-	if err := writeCalls(ws, trials, nil, nil); err != nil {
+	if err := writeCalls(t.Context(), ws, trials, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	flushed(t, ws)

@@ -6,6 +6,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"sort"
@@ -23,6 +24,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 )
 
 // writeModuleProviders adds to providers.tf the blocks, and to
@@ -32,7 +34,7 @@ import (
 // root's resource types are named after, such as google for a root of
 // google-beta, also applies the root's default tags, tags (see
 // shareDefaultTags).
-func writeModuleProviders(ws *run.Workspace, trials []*trial, configured map[string]rootfile.Provider, tags *DefaultTags) error {
+func writeModuleProviders(ctx context.Context, ws *run.Workspace, trials []*trial, configured map[string]rootfile.Provider, tags *DefaultTags) error {
 	var names []string
 	for _, t := range trials {
 		for _, name := range t.adapter.Providers {
@@ -41,7 +43,7 @@ func writeModuleProviders(ws *run.Workspace, trials []*trial, configured map[str
 			}
 		}
 	}
-	if err := requireProviders(ws, names, configured); err != nil {
+	if err := requireProviders(ctx, ws, names, configured); err != nil {
 		return err
 	}
 	return shareDefaultTags(ws, names, tags)
@@ -103,9 +105,11 @@ func shareDefaultTags(ws *run.Workspace, names []string, tags *DefaultTags) erro
 // the sources, of the providers of configured that names names, unless
 // the root has them: those of a module call (see writeModuleProviders)
 // or of resources whose type another provider implies (see
-// resourceProviders). It sets no version: pinModuleProviders pins each
-// to the release init selected.
-func requireProviders(ws *run.Workspace, names []string, configured map[string]rootfile.Provider) error {
+// resourceProviders). Under ctx's hold, a HashiCorp provider it adds gets
+// only an upper bound (see holdBoundOf), so that init can't install a held
+// release; pinModuleProviders then pins it to the release init selected. It
+// fails where that bound can't be known.
+func requireProviders(ctx context.Context, ws *run.Workspace, names []string, configured map[string]rootfile.Provider) error {
 	if len(names) == 0 {
 		return nil
 	}
@@ -135,7 +139,15 @@ func requireProviders(ws *run.Workspace, names []string, configured map[string]r
 	for _, name := range names {
 		p := configured[name]
 		if required.GetAttribute(name) == nil {
-			required.SetAttributeValue(name, cty.ObjectVal(map[string]cty.Value{"source": cty.StringVal(p.Source)}))
+			requirement := map[string]cty.Value{"source": cty.StringVal(p.Source)}
+			bound, err := holdBoundOf(ctx, p.Source)
+			if err != nil {
+				return fmt.Errorf("provider %s: %w", name, err)
+			}
+			if bound != nil {
+				requirement["version"] = cty.StringVal(boundMarker(bound))
+			}
+			required.SetAttributeValue(name, cty.ObjectVal(requirement))
 		}
 		if providers.Edit().Body().FirstMatchingBlock("provider", []string{name}) != nil {
 			continue
@@ -192,7 +204,7 @@ func pinModuleProviders(ctx context.Context, ws *run.Workspace, configured map[s
 					continue
 				}
 				requirement, ok := literalObject(attr.Expr().BuildTokens(nil))
-				if !ok || requirement.Type().HasAttribute("version") {
+				if !ok || requirement.Type().HasAttribute("version") && !isBoundMarker(ctx, requirement, configured[name].Source) {
 					continue
 				}
 				selected := lockedVersion(lock, configured[name].Source)
@@ -278,4 +290,46 @@ func setProvider(resources []adapters.Resource, provider hclwrite.Tokens) {
 			r.Body.SetAttributeRaw("provider", provider)
 		}
 	}
+}
+
+// holdBound looks up the bound of a HashiCorp provider the hold list lacks
+// (see versions.HoldBound), on the registry the run's other lookups use. A
+// variable so that a test needs no registry.
+var holdBound = func(ctx context.Context, source string) (*version.Version, error) {
+	return versions.HoldBound(ctx, http.DefaultClient, "", source)
+}
+
+// holdBoundOf returns the release that a requirement of the provider at
+// source with no version of its own must not admit anything newer than
+// before init chooses one: nil where ctx's hold is lifted or the provider
+// isn't HashiCorp's. It is the hold list's last good release, else the
+// newest release the registry dates before the breach, and an error where
+// neither is known, as a bound that isn't known can't be left out.
+func holdBoundOf(ctx context.Context, source string) (*version.Version, error) {
+	policy := holdlist.From(ctx)
+	if policy.Lifted || !holdlist.IsHashiCorp(source) {
+		return nil, nil
+	}
+	if last := policy.LastGood(source); last != nil {
+		return last, nil
+	}
+	return holdBound(ctx, source)
+}
+
+// boundMarker is the version requireProviders writes for a provider before
+// init: only an upper bound, which pinModuleProviders recognises (see
+// isBoundMarker) and replaces with the pin.
+func boundMarker(bound *version.Version) string { return "<= " + bound.String() }
+
+// isBoundMarker reports whether requirement, a provider's literal
+// requirement in versions.tf, has exactly the version requireProviders
+// writes for the provider at source: any other version is a person's, and
+// stays.
+func isBoundMarker(ctx context.Context, requirement cty.Value, source string) bool {
+	v := requirement.GetAttr("version")
+	if v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
+		return false
+	}
+	bound, err := holdBoundOf(ctx, source)
+	return err == nil && bound != nil && v.AsString() == boundMarker(bound)
 }
