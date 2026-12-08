@@ -6,7 +6,10 @@
 # for a replacement, to say how arkwarden-import differs from it.
 docs/index.md
 
-# The comparison and migration pages name the archived tool to say how
+# The comparison page and the migration pages name the archived tool to say how
 # arkwarden-import differs from it and how to move from it.
 docs/compare.md
-docs/migrating.md
+docs/migrating*.md
+
+# The docs nav lists the migration guide by its title and file name.
+mkdocs.yml
