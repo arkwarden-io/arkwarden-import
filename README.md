@@ -124,6 +124,7 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Fold similar resources into `for_each` | `--fold for_each`: resources of one type that differ only in literal values become one resource with a `for_each`, with import and moved blocks following them |
 | Write IAM policies as policy documents | `--policy-style document` (AWS): `aws_iam_policy_document` data sources instead of `jsonencode` calls, where they write the same policy |
 | Import less | `--services`, `--skip`, `--id`, `--tag`, `--where` |
+| Import one application | `discover --app <ID, ARN or tag:key=value>`: the selection includes it and everything it refers to, and leaves out the rest (`--app-dependents` adds what refers to it; see [Choosing what to import](docs/usage.md#choosing-what-to-import)) |
 | Accept a partial import | `--allow-partial` |
 | Script it | `--format json`: the report on stdout, logs on stderr |
 | Run it in CI | The [GitHub Action](action/README.md) |

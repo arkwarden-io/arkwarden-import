@@ -200,6 +200,8 @@ arkwarden-import discover aws
 | `--accounts` |  | accounts to import, each through the role --assume-role names |
 | `--all` |  | import everything the default selection includes, without a selection file |
 | `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
+| `--app` |  | scope the selection file to an application: include this seed and everything it refers to, directly or through each other, as far as the listing says, and leave the rest out; a seed is a resource's import ID or ARN, or tag:<key>=<value> (tag:<key> for any value) for every resource with the tag; repeat for more seeds, and list the services the application uses; adds no request to the cloud, and fails if a seed names no listed resource (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
+| `--app-dependents` |  | with --app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer |
 | `--assume-role` | `arn:aws:iam::{account}:role/arkwarden-import-readonly` | role to assume in each account of --accounts or --organization; {account} stands for the account ID. Without them, a role ARN assumes that role |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
 | `--cfn-ignore` |  | with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see https://arkwarden-io.github.io/arkwarden-import/aws/#custom-resources) |
@@ -267,6 +269,8 @@ arkwarden-import discover azure
 |---|---|---|
 | `--all` |  | import everything the default selection includes, without a selection file |
 | `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
+| `--app` |  | scope the selection file to an application: include this seed and everything it refers to, directly or through each other, as far as the listing says, and leave the rest out; a seed is a resource's import ID or ARN, or tag:<key>=<value> (tag:<key> for any value) for every resource with the tag; repeat for more seeds, and list the services the application uses; adds no request to the cloud, and fails if a seed names no listed resource (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
+| `--app-dependents` |  | with --app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer |
 | `--azapi` |  | import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
 | `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
@@ -328,6 +332,8 @@ arkwarden-import discover google
 |---|---|---|
 | `--all` |  | import everything the default selection includes, without a selection file |
 | `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
+| `--app` |  | scope the selection file to an application: include this seed and everything it refers to, directly or through each other, as far as the listing says, and leave the rest out; a seed is a resource's import ID or ARN, or tag:<key>=<value> (tag:<key> for any value) for every resource with the tag; repeat for more seeds, and list the services the application uses; adds no request to the cloud, and fails if a seed names no listed resource (see https://arkwarden-io.github.io/arkwarden-import/usage/#choosing-what-to-import) |
+| `--app-dependents` |  | with --app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer |
 | `--beta` |  | generate configuration for the google-beta provider instead of google, for resources and arguments only it has |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
 | `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |

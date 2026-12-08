@@ -92,6 +92,11 @@ type discoverState struct {
 	// listed in full (see covers).
 	covered  map[string]bool
 	filtered bool
+	// app is what was listed for --app, across the calls (see Run.scopeToApp).
+	app appListing
+	// appFound are the seeds of --app that named a listed resource, by the
+	// seed as given (see Run.checkApp).
+	appFound map[string]bool
 	// inventories are the files of the inventories the run saved (see
 	// inventoryPath), which the export of the run reads, and only those (see
 	// writeInventoryList).
@@ -103,8 +108,10 @@ type discoverState struct {
 
 // add adds what a child run listed (see Run.merge) to d.
 func (d *discoverState) add(child *discoverState) {
+	d.app.add(&child.app, len(d.listed))
 	d.listed = append(d.listed, child.listed...)
 	maps.Copy(d.covered, child.covered)
+	maps.Copy(d.appFound, child.appFound)
 	d.filtered = d.filtered || child.filtered
 	d.inventories = append(d.inventories, child.inventories...)
 }
@@ -281,7 +288,7 @@ func (s *shared) managedState(ctx context.Context, sources []string, stores mana
 }
 
 func NewRun() *Run {
-	return &Run{discovered: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, discoverState: discoverState{covered: map[string]bool{}}, shared: &shared{}, registry: adapters.Builtin()}
+	return &Run{discovered: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, discoverState: discoverState{covered: map[string]bool{}, appFound: map[string]bool{}}, shared: &shared{}, registry: adapters.Builtin()}
 }
 
 // curated returns the registry of the curated modules the run calls. It
@@ -313,6 +320,16 @@ func (r *Run) recordFailure(options Options, err error) {
 func (r *Run) finish(err error) error {
 	defer r.unlockOut()
 	defer r.shared.removeIsolation()
+	if r.options.discovers() {
+		r.scopeToApp()
+	}
+	if err == nil && r.options.discovers() {
+		// Before anything is written: a selection file that leaves out
+		// everything is no scope the user asked for.
+		if seedErr := r.unknownSeeds(); seedErr != nil {
+			return seedErr
+		}
+	}
 	if !r.used && (err == nil || r.options.Out == "" || r.options.discovers()) {
 		return err
 	}

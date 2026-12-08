@@ -167,6 +167,14 @@ type Options struct {
 	// (see selection.Dependencies), so that they are imported rather than
 	// read through data sources or variables.
 	WithDependencies bool
+	// App, for discover, scopes the selection file to an application: each
+	// is a seed, a resource's import ID or ARN or tag:<key>[=<value>], and
+	// the file includes the seeds and what they refer to, directly or
+	// through each other, as far as the listing says, and leaves out the
+	// rest (see selection.AppScope).
+	App []string
+	// AppDependents, with App, includes what refers to the seeds too.
+	AppDependents bool
 	// AllowPartial accepts output some services or resources are missing
 	// from.
 	AllowPartial bool

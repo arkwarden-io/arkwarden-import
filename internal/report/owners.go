@@ -70,7 +70,7 @@ func OwnerOf(reason string) string {
 		return OwnerCloudFormation
 	case strings.HasPrefix(reason, OtherToolPrefix):
 		return OwnerOtherTool
-	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix):
+	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix), strings.HasPrefix(reason, OutsideAppPrefix):
 		return OwnerSelection
 	}
 	return OwnerCloud

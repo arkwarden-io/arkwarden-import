@@ -114,9 +114,10 @@ func TestMCPToolFlagsExist(t *testing.T) {
 		"rules":          []string{"accept all", "keep type=x"},
 	}
 	// What a parameter needs set with it to run: remove_gone is for
-	// incremental.
+	// incremental, and app_dependents for app.
 	companions := map[string]map[string]any{
-		"remove_gone": {"incremental": true},
+		"remove_gone":    {"incremental": true},
+		"app_dependents": {"app": []string{"tag:app=checkout"}},
 	}
 
 	listed, err := session.ListTools(t.Context(), nil)

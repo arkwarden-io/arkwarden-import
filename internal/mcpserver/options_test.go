@@ -272,3 +272,96 @@ func TestImportWithoutDependencies(t *testing.T) {
 		t.Errorf("confirmation %q mentions dependencies the import doesn't take in", asked)
 	}
 }
+
+// app scopes what discover writes to an application: each seed is its own
+// --app, so that a tag value with a comma stays whole, and app_dependents
+// is passed on as --app-dependents.
+func TestDiscoverApp(t *testing.T) {
+	needProviders(t, "aws")
+	dir := t.TempDir()
+	runner := &fakeRunner{}
+	session := connect(t, runner, dir, nil)
+
+	res, text := call(t, session, "discover", map[string]any{
+		"provider": "aws", "regions": []string{"eu-west-2"}, "selection": filepath.Join(dir, "selection.yaml"),
+		"app": []string{"arn:aws:elasticloadbalancing:eu-west-2:1:loadbalancer/app/web/1", "tag:app=a,b"}, "app_dependents": true,
+	})
+
+	if res.IsError {
+		t.Fatalf("result: %s", text)
+	}
+	if len(runner.runs) != 1 {
+		t.Fatalf("runs: %v", runner.runs)
+	}
+	for _, want := range []string{"--app=arn:aws:elasticloadbalancing:eu-west-2:1:loadbalancer/app/web/1", "--app=tag:app=a,b", "--app-dependents"} {
+		if !slices.Contains(runner.runs[0], want) {
+			t.Errorf("runs: %v, want %s", runner.runs, want)
+		}
+	}
+}
+
+// Without app, the command gets no application.
+func TestDiscoverWithoutApp(t *testing.T) {
+	needProviders(t, "aws")
+	dir := t.TempDir()
+	runner := &fakeRunner{}
+	session := connect(t, runner, dir, nil)
+
+	if res, text := call(t, session, "discover", map[string]any{"provider": "aws", "regions": []string{"eu-west-2"}, "selection": filepath.Join(dir, "selection.yaml")}); res.IsError {
+		t.Fatalf("result: %s", text)
+	}
+
+	for _, arg := range runner.runs[0] {
+		if strings.HasPrefix(arg, "--app") {
+			t.Errorf("runs: %v, want no %s", runner.runs, arg)
+		}
+	}
+}
+
+// A seed that is empty, or has a control character that could change what
+// the user is shown, is refused before anything runs, as the other
+// parameters' values are; so is app on a tool that has no application to
+// scope.
+func TestDiscoverAppRejected(t *testing.T) {
+	needProviders(t, "aws")
+	for name, app := range map[string][]string{
+		"empty":           {""},
+		"a newline":       {"vpc-1\n--out=/elsewhere"},
+		"empty and valid": {"vpc-1", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			runner := &fakeRunner{}
+			session := connect(t, runner, dir, nil)
+
+			res, text := call(t, session, "discover", map[string]any{"provider": "aws", "regions": []string{"eu-west-2"}, "selection": filepath.Join(dir, "selection.yaml"), "app": app})
+
+			if !res.IsError || !strings.Contains(text, "app") {
+				t.Errorf("got %s, want app refused", text)
+			}
+			if len(runner.runs) != 0 {
+				t.Errorf("ran %v, want nothing", runner.runs)
+			}
+		})
+	}
+	t.Run("import", func(t *testing.T) {
+		dir := t.TempDir()
+		selection := filepath.Join(dir, "selection.yaml")
+		if err := writeSelection(selection); err != nil {
+			t.Fatal(err)
+		}
+		runner := &fakeRunner{}
+		session := connect(t, runner, dir, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return &mcp.ElicitResult{Action: "accept"}, nil
+		})
+		args := importArgs(selection, generatedOut(t, dir))
+		args["app"] = []string{"vpc-1"}
+
+		if res, text := call(t, session, "import", args); !res.IsError {
+			t.Errorf("import took app: %s", text)
+		}
+		if len(runner.runs) != 0 {
+			t.Errorf("ran %v, want nothing", runner.runs)
+		}
+	})
+}

@@ -215,7 +215,11 @@ func (r *Run) prepareCall(ctx context.Context, provider harvest.Provider, option
 // callListing is what an Import call listed in its scope, and what of it
 // its selection keeps (see Run.listAndSelect).
 type callListing struct {
-	listed listing
+	// foldCase are the ID prefixes of the provider whose letters' case
+	// doesn't count (see harvest.Traits.CaseInsensitiveIDs), which --app
+	// needs to name a resource.
+	foldCase []string
+	listed   listing
 	// listFailures are what failed to list; failures are those, then what
 	// failed after them, such as the default selection.
 	listFailures, failures []error
@@ -248,14 +252,15 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	if err := r.applyImportScope(ctx, provider, listed, l.defaults, c.scope); err != nil {
 		return nil, err
 	}
+	profile := provider.Profile()
 	if c.options.discovers() {
+		l.foldCase = profile.Traits.CaseInsensitiveIDs
 		return l, nil
 	}
 	chosen, err := r.selectionFile(c.options)
 	if err != nil {
 		return nil, err
 	}
-	profile := provider.Profile()
 	if c.options.WithDependencies {
 		l.selected, l.leftOut = r.selectWithDependencies(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, &dependencyCase{foldCase: profile.Traits.CaseInsensitiveIDs})
 	} else {
@@ -271,7 +276,7 @@ func (r *Run) recordDiscovery(c *callContext, l *callListing, inventory string) 
 	r.used = true
 	r.inventories = append(r.inventories, filepath.Base(inventory))
 	r.failures = append(r.failures, l.failures...)
-	r.addDiscovered(l.listed, l.defaults, c.scope, c.importID)
+	r.addDiscoveredIn(l.listed, l.defaults, c.scope, c.importID, appScopeOf(c.options, l.foldCase))
 	r.cover(c)
 }
 

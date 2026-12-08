@@ -15,6 +15,13 @@ import (
 // (see OwnerSelection).
 const OutsideScopePrefix = "outside the import's scope: "
 
+// OutsideAppPrefix starts the reason of an exclusion for a resource outside
+// the application discover --app names: the seeds, what they refer to, and
+// with --app-dependents what refers to them. Like the import's scope, it is
+// the user's choice (see OwnerSelection), but a discover that is run again
+// works it out again (see selection.Refresh).
+const OutsideAppPrefix = "outside the application scope: "
+
 // results is what the import did with each resource it listed, by where it
 // was listed, its type and import ID, for the stacks the import is scoped
 // to to work out what became of theirs (see cfn.Results).

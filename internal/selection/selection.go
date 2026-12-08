@@ -77,12 +77,18 @@ type Refresh struct {
 	// Defaults: the provider's default selection, such as what the cloud
 	// manages itself or what CloudFormation stacks list.
 	Defaults bool
+	// App: the application discover --app names, or none (see
+	// report.OutsideAppPrefix): the entries it left out of the application
+	// are decided again by this one's, which may be none.
+	App bool
 }
 
 // covers reports whether r says reason, of an entry, is up to date in the
 // listing.
 func (r Refresh) covers(reason string) bool {
 	switch {
+	case outsideApp(reason):
+		return r.App
 	case report.ByTag(reason):
 		return r.Tags
 	case report.OwnerOf(reason) == report.OwnerTerraformState:
@@ -285,10 +291,14 @@ func (f *File) byRule(resourceType, id, name string, tags map[string]string, tag
 // or includes if reason is "", and whether a rule decides it. A rule
 // doesn't include what another Terraform state or tool manages (see
 // owned): that stays excluded with reason, unless IncludeOwned is set.
-// Only its entry includes it then. tagsUnread is byRule's.
+// Only its entry includes it then. Nor does a rule include what the
+// application discover --app names leaves out (see outsideApp), whether the
+// resource is new or listed: the application's scope is the run's own, which
+// the file's rules don't override, and a person includes such a resource by
+// its entry. tagsUnread is byRule's.
 func (f *File) byRuleFor(resourceType, id, name string, tags map[string]string, tagsUnread bool, reason string) (Decision, bool) {
 	d, ok := f.byRule(resourceType, id, name, tags, tagsUnread)
-	if ok && d.Include && !f.IncludeOwned && owned(reason) {
+	if ok && d.Include && (!f.IncludeOwned && owned(reason) || outsideApp(reason)) {
 		return Decision{Reason: reason}, true
 	}
 	return d, ok
@@ -604,11 +614,14 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 // report.OwnerSelection). Those stay as they are. Otherwise:
 //
 //   - an entry included without a reason is excluded once Terraform,
-//     CloudFormation or another tool manages the resource (see owned);
+//     CloudFormation or another tool manages the resource (see owned), or,
+//     where Refresh says the run worked out the application, once it is
+//     outside it (see outsideApp);
 //   - an entry excluded with arkwarden-import's reason takes the reason l has
 //     now, where Refresh says the run worked that kind out again, or, if l
 //     has none, is decided again by the rules and defaults, as a new entry
-//     would be.
+//     would be. The reason of an entry left out of the application is such
+//     a reason, unlike the selection file's own.
 //
 // A change of what manages the resource, or of whether it is included,
 // marks the entry New for review.
@@ -616,10 +629,10 @@ func (f *File) refresh(m *Resource, l Resource) {
 	switch {
 	case m.Note != "":
 	case m.Include:
-		if m.Reason == "" && owned(l.Reason) {
+		if m.Reason == "" && (owned(l.Reason) || f.Refresh.App && outsideApp(l.Reason)) {
 			m.Include, m.Reason, m.New = false, l.Reason, true
 		}
-	case m.Reason == "" || report.OwnerOf(m.Reason) == report.OwnerSelection || m.Reason == l.Reason:
+	case m.Reason == "" || m.Reason == l.Reason || f.peoplesReason(m.Reason):
 	case !f.Refresh.covers(m.Reason):
 	case l.Reason != "":
 		if report.OwnerOf(l.Reason) != report.OwnerOf(m.Reason) {
@@ -636,6 +649,23 @@ func (f *File) refresh(m *Resource, l Resource) {
 		}
 		m.Include, m.Reason, m.New = d.Include, d.Reason, true
 	}
+}
+
+// peoplesReason reports whether reason, of an excluded entry, is people's
+// decision, which stays: the selection file's own (see
+// report.OwnerSelection), but for an entry left out of the application
+// where this run worked the application out again.
+func (f *File) peoplesReason(reason string) bool {
+	if outsideApp(reason) {
+		return !f.Refresh.App
+	}
+	return report.OwnerOf(reason) == report.OwnerSelection
+}
+
+// outsideApp reports whether reason says a resource is outside the
+// application discover --app names (see report.OutsideAppPrefix).
+func outsideApp(reason string) bool {
+	return strings.HasPrefix(reason, report.OutsideAppPrefix)
 }
 
 // isManaged reports whether reason says Terraform already manages the
