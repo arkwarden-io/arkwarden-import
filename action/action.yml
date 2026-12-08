@@ -81,7 +81,7 @@ inputs:
     description: 'With drift accept, rules for the changes to accept, one a line, which arkwarden-import drift reads as --rules takes them: accept or keep, then a rule as --accept takes it, such as accept attribute=tags.* or keep type=aws_security_group; a rule alone, such as all, is accepted, and lines starting with # are skipped. The last rule that matches a change decides.'
     required: false
   environment:
-    description: For roots environments share (environments in the configuration file), the environment to check drift as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials, as when one account holds them all. Without it, drift fails on roots that more than one environment shares.
+    description: For roots environments share (environments in the configuration file), the environment to check drift or verify as (--environment), with that environment's credentials, which the job sets; several, comma-separated, share the job's credentials. Run a job per environment, such as a matrix, with import false. all checks every environment with the job's credentials; verify checks every environment without it. Without it, drift fails on roots that more than one environment shares.
     required: false
   pull-request:
     description: Open or update a pull request with the generated configuration, with the report as its body. With discover, the pull request has the selection file only, with a count of its entries as its body, for review before the import.
@@ -321,8 +321,8 @@ runs:
           fail "drift-decisions: no file $DRIFT_DECISIONS (drift report writes one, drift.yaml in the out directory)"
         fi
         if [[ -n "$ENVIRONMENT" ]]; then
-          if [[ "$DRIFT" == off ]]; then
-            fail "environment takes effect with drift set to report or accept"
+          if [[ "$DRIFT" == off && "$VERIFY" != true ]]; then
+            fail "environment takes effect with drift set to report or accept, or verify set to true"
           fi
           # Each name as the configuration file takes it (environmentName in
           # internal/config/environments.go).
@@ -405,7 +405,14 @@ runs:
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
           --certificate-github-workflow-sha "$sha" \
           --bundle "$sums.sigstore.json" "$sums"
-        if command -v sha256sum > /dev/null; then sha256sum --check --ignore-missing "$sums"; else shasum -a 256 --check --ignore-missing "$sums"; fi
+        # The archive's own line, so that a name the file doesn't list
+        # fails: --ignore-missing would check nothing, and pass.
+        line=$(awk -v f="$archive" '$2 == f { print }' "$sums")
+        if [[ -z "$line" ]]; then
+          echo "::error::$archive isn't in $sums"
+          exit 1
+        fi
+        if command -v sha256sum > /dev/null; then sha256sum --check - <<< "$line"; else shasum -a 256 --check - <<< "$line"; fi
         if [[ "$ext" == zip ]]; then unzip -q -o "$archive"; else tar -xzf "$archive"; fi
         echo "$dir" >> "$GITHUB_PATH"
     # Before drift, which can take long: the import's arguments are built
@@ -709,6 +716,7 @@ runs:
         ENGINE: ${{ inputs.engine }}
         OUT: ${{ inputs.out }}
         CONFIG: ${{ inputs.config }}
+        ENVIRONMENT: ${{ inputs.environment }}
       run: |
         source "$GITHUB_ACTION_PATH/output.sh"
         if [[ ! -d "$OUT" ]]; then
@@ -719,6 +727,11 @@ runs:
         args=(verify "$OUT")
         [[ -n "$ENGINE" ]] && args+=("--engine=$ENGINE")
         [[ -n "$CONFIG" ]] && args+=("--config=$CONFIG")
+        # Only the environments the job has credentials for: a root
+        # environments share is planned once per environment, and one the
+        # job can't reach would fail. verify checks every environment
+        # without --environment, as all does.
+        if [[ -n "$ENVIRONMENT" && "$ENVIRONMENT" != all ]]; then args+=("--environment=$ENVIRONMENT"); fi
         code=0
         # Not an older verify.json the repository has (see the drift check).
         discard "$OUT/_reports/verify.json"
