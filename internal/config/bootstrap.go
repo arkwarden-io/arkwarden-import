@@ -10,6 +10,8 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 )
 
 // BootstrapDir is where arkwarden-import bootstrap writes the root that creates
@@ -76,7 +78,10 @@ const bootstrapTerraform = ">= 1.10, < 2.0"
 // backend.
 func bootstrapVersions(backend string) string {
 	p := bootstrapProviders[backend]
-	return versionsTF(bootstrapTerraform, p.name, p.source, p.version)
+	// The range stops at the provider's last release before the breach
+	// of HashiCorp's CI (see holdlist), until the hold is lifted.
+	constraint := holdlist.Bounded(p.version, holdlist.Current().LastGood(p.source))
+	return versionsTF(bootstrapTerraform, p.name, p.source, constraint)
 }
 
 func versionsTF(requiredVersion, provider, source, version string) string {

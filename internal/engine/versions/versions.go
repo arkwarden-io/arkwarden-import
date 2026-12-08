@@ -22,8 +22,10 @@ import (
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
 
@@ -95,8 +97,9 @@ func getRegistry(ctx context.Context, client *http.Client, url, what string) ([]
 
 // LatestProviderVersion asks the registry for the newest release of the
 // provider at source ("hashicorp/aws" or "registry.terraform.io/hashicorp/aws"),
-// leaving out prereleases. baseURL replaces https://<host> when not empty,
-// for tests.
+// leaving out prereleases and the releases the hold list and the minimum
+// release age keep out (see holdlist). baseURL replaces https://<host>
+// when not empty, for tests.
 func LatestProviderVersion(ctx context.Context, client *http.Client, baseURL, source string) (*version.Version, error) {
 	return ProviderVersion(ctx, client, baseURL, source, nil)
 }
@@ -128,7 +131,13 @@ func ProviderVersion(ctx context.Context, client *http.Client, baseURL, source s
 	if err := json.Unmarshal(content, &body); err != nil {
 		return nil, fmt.Errorf("look up %s: %w", what, err)
 	}
-	var latest *version.Version
+	policy := holdlist.From(ctx)
+	var published map[string]time.Time
+	if holdNeedsDates(policy) {
+		published = publishedDates(ctx, client, baseURL, parts, policy)
+	}
+	var latest, held *version.Version
+	var heldReason string
 	released := false
 	for _, entry := range body.Versions {
 		v, err := version.NewVersion(entry.Version)
@@ -139,6 +148,12 @@ func ProviderVersion(ctx context.Context, client *http.Client, baseURL, source s
 		if !accepts(constraints, v) {
 			continue
 		}
+		if reason := policy.Reject(source, v, published[v.String()]); reason != "" {
+			if held == nil || v.GreaterThan(held) {
+				held, heldReason = v, reason
+			}
+			continue
+		}
 		if latest == nil || v.GreaterThan(latest) {
 			latest = v
 		}
@@ -146,10 +161,129 @@ func ProviderVersion(ctx context.Context, client *http.Client, baseURL, source s
 	switch {
 	case !released:
 		return nil, fmt.Errorf("look up %s: %s lists no releases", what, url)
+	case latest == nil && held != nil:
+		return nil, fmt.Errorf("look up %s: no release meets %s that may be used: %s %s is %s", what, joinConstraints(constraints), source, held, heldReason)
 	case latest == nil:
 		return nil, fmt.Errorf("look up %s: no release meets %s", what, joinConstraints(constraints))
 	}
+	if held != nil && held.GreaterThan(latest) {
+		logSkipped(ctx, source, held, heldReason, latest)
+	}
 	return latest, nil
+}
+
+// holdNeedsDates reports whether policy can reject a release by its
+// date.
+func holdNeedsDates(p holdlist.Policy) bool {
+	return p.MinAge > 0 || !p.Lifted
+}
+
+// registryDatesKey is the key of what a run logged about release dates it
+// couldn't read (see registryAnswers).
+type registryDatesKey struct{}
+
+// publishedDates returns when the registry says each release of the
+// provider at parts (host, namespace, type) was published, by version, or
+// nil if it says nothing: the Terraform Registry's v2 API has the dates,
+// which its v1 list of releases leaves out, and the OpenTofu registry has
+// none, where only the hold list's last good releases apply.
+func publishedDates(ctx context.Context, client *http.Client, baseURL string, parts []string, policy holdlist.Policy) map[string]time.Time {
+	source := strings.Join(parts, "/")
+	if baseURL == "https://"+parts[0] && parts[0] != tfrun.DefaultRegistry {
+		warnOnce(ctx, source, func() {
+			logging.Infof("%s: %s publishes no release dates; the minimum release age can't be checked, and only the releases the hold list names are held", source, parts[0])
+		})
+		return nil
+	}
+	url := fmt.Sprintf("%s/v2/providers/%s/%s?include=provider-versions&fields%%5Bprovider-versions%%5D=version,published-at", baseURL, parts[1], parts[2])
+	content, err := getRegistry(ctx, client, url, source+" release dates")
+	var body struct {
+		Included []struct {
+			Attributes struct {
+				Version     string `json:"version"`
+				PublishedAt string `json:"published-at"`
+			} `json:"attributes"`
+		} `json:"included"`
+	}
+	if err == nil {
+		err = json.Unmarshal(content, &body)
+	}
+	if err != nil {
+		warnOnce(ctx, source, func() {
+			logging.Warnf("%s: the release dates are unavailable (%v); the minimum release age isn't checked, and only the releases the hold list names are held", source, err)
+		})
+		return nil
+	}
+	dates := make(map[string]time.Time, len(body.Included))
+	for _, entry := range body.Included {
+		t, err := time.Parse(time.RFC3339, entry.Attributes.PublishedAt)
+		if err != nil {
+			continue
+		}
+		if v, err := version.NewVersion(entry.Attributes.Version); err == nil {
+			dates[v.String()] = t
+		}
+	}
+	return dates
+}
+
+// warnOnce runs log once for each key in ctx's run.
+func warnOnce(ctx context.Context, key string, log func()) {
+	seen := runstate.Kept(runstate.FromContext(ctx), registryDatesKey{}, func() *sync.Map { return &sync.Map{} })
+	if _, loaded := seen.LoadOrStore(key, struct{}{}); !loaded {
+		log()
+	}
+}
+
+// registrySkipKey is the key of the releases a run logged as skipped.
+type registrySkipKey struct{}
+
+// logSkipped says, once for each release in a run, that held, newer than
+// the release chosen, was not used, and why.
+func logSkipped(ctx context.Context, source string, held *version.Version, reason string, chosen *version.Version) {
+	warnOnceFor := runstate.Kept(runstate.FromContext(ctx), registrySkipKey{}, func() *sync.Map { return &sync.Map{} })
+	if _, loaded := warnOnceFor.LoadOrStore(source+" "+held.String(), struct{}{}); loaded {
+		return
+	}
+	logging.Warnf("%s %s: skipped, %s; using %s (--lift-hashicorp-hold and --min-release-age change this)", source, held, reason, chosen)
+}
+
+// HoldBound returns the newest release of the provider at source that
+// the hold list allows, which a generated constraint must not admit
+// anything newer than, or nil if there is none or the hold is lifted:
+// the last good release of a provider the hold list names, else, for
+// another HashiCorp provider, the newest release the registry says was
+// published before the breach.
+func HoldBound(ctx context.Context, client *http.Client, baseURL, source string) *version.Version {
+	policy := holdlist.From(ctx)
+	if policy.Lifted || !holdlist.IsHashiCorp(source) {
+		return nil
+	}
+	if last := policy.LastGood(source); last != nil {
+		return last
+	}
+	parts := strings.Split(source, "/")
+	if len(parts) == 2 {
+		parts = append([]string{tfrun.DefaultRegistry}, parts...)
+	}
+	if len(parts) != 3 {
+		return nil
+	}
+	if baseURL == "" {
+		baseURL = "https://" + parts[0]
+	}
+	dates := publishedDates(ctx, client, baseURL, parts, policy)
+	var bound *version.Version
+	for s, published := range dates {
+		v, err := version.NewVersion(s)
+		if err != nil || v.Prerelease() != "" || !published.Before(holdlist.HoldFrom) {
+			continue
+		}
+		if bound == nil || v.GreaterThan(bound) {
+			bound = v
+		}
+	}
+	return bound
 }
 
 // accepts reports whether every one of constraints accepts v.

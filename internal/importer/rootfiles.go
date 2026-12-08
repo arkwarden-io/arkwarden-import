@@ -14,6 +14,7 @@ import (
 	goversion "github.com/hashicorp/go-version"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
@@ -41,10 +42,17 @@ type rootFiles struct {
 	// capped says the provider is held below its newest release by a cap
 	// (see capOf), rather than by what the modules accept.
 	capped bool
+	// bounded says the provider's constraint stops at the last release
+	// before the breach of HashiCorp's CI (see holdlist), so that a
+	// later terraform init installs none after it.
+	bounded bool
 	// required, if set, is how the repository --match reads bounds the
 	// Terraform releases the roots require (see matched).
 	required *rootfile.VersionStyle
 }
+
+// versionsDocs is the page that explains the hold on HashiCorp releases.
+const versionsDocs = "https://arkwarden-io.github.io/arkwarden-import/versions/"
 
 // rootConfig renders versions.tf and providers.tf for every output
 // directory: required_version from the oldest Terraform release generated
@@ -113,6 +121,14 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		// keeps out: pin the patch releases of the chosen minor only.
 		p.Version = rootfile.PatchConstraint(chosen)
 	}
+	// A HashiCorp provider's constraint stops at its last release before
+	// the breach (see holdlist), whatever ~> would admit.
+	bounded := holdlist.Bounded(p.Version, versions.HoldBound(ctx, client, registryURL, source))
+	isBounded := bounded != p.Version
+	p.Version = bounded
+	if isBounded {
+		held = strings.TrimPrefix(held+"; ", "; ") + "releases after the last one before " + holdlist.Incident + " are held back (see " + versionsDocs + ")"
+	}
 	providers, err := rootfile.ProvidersFile(p)
 	if err != nil {
 		return nil, err
@@ -128,6 +144,7 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		refused:       refused,
 		version:       chosen,
 		capped:        capped,
+		bounded:       isBounded,
 	}, nil
 }
 
@@ -141,7 +158,7 @@ func (f *rootFiles) matched(m *match.Match) {
 	if m == nil {
 		return
 	}
-	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.heldBack != "", f.provider.Version); ok {
+	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.bounded || f.heldBack != "", f.provider.Version); ok {
 		f.provider.Version = c
 	}
 	minimum := rootfile.MinimumVersion()

@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
@@ -197,7 +198,11 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 	if err != nil {
 		return fmt.Errorf("%s at %s: %w", b.Name, execPath, err)
 	}
-	if !b.downloads().Check(v) {
+	policy := holdlist.From(ctx)
+	if !b.downloadsUnder(policy).Check(v) {
+		if last := b.heldAt(policy); last != nil && b.downloadsUnder(holdlist.Policy{Lifted: true}).Check(v) {
+			return fmt.Errorf("%s at %s is %s, newer than %s, the last release before %s", b.Name, execPath, v, last, holdlist.Incident)
+		}
 		return fmt.Errorf("%s at %s is %s, newer than the %s arkwarden-import is tested with", b.Name, execPath, v, b.Tested)
 	}
 	return nil
@@ -206,8 +211,28 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 // downloads returns the releases arkwarden-import downloads of b: from
 // b.Minimum up to b.Tested's minor release.
 func (b Binary) downloads() version.Constraints {
+	return b.downloadsUnder(holdlist.Current())
+}
+
+// downloadsUnder is downloads under policy: Terraform's stop at the last
+// release before the breach of HashiCorp's CI while the hold is on (see
+// holdlist).
+func (b Binary) downloadsUnder(policy holdlist.Policy) version.Constraints {
 	s := b.Tested.Segments()
-	return version.MustConstraints(version.NewConstraint(fmt.Sprintf(">= %s, < %d.%d.0", b.Minimum, s[0], s[1]+1)))
+	constraint := fmt.Sprintf(">= %s, < %d.%d.0", b.Minimum, s[0], s[1]+1)
+	if last := b.heldAt(policy); last != nil {
+		constraint += ", <= " + last.String()
+	}
+	return version.MustConstraints(version.NewConstraint(constraint))
+}
+
+// heldAt returns the newest release of b before the breach while policy
+// holds it back, else nil. OpenTofu isn't HashiCorp's.
+func (b Binary) heldAt(policy holdlist.Policy) *version.Version {
+	if b.Name == "terraform" {
+		return policy.TerraformLastGood()
+	}
+	return nil
 }
 
 func (b Binary) fileName() string {
@@ -229,7 +254,7 @@ func BinaryVersion(ctx context.Context, execPath string) (*version.Version, erro
 }
 
 func installLatestTerraform(ctx context.Context, b Binary, dir string) (string, error) {
-	src := &releases.LatestVersion{Product: product.Terraform, Constraints: b.downloads(), InstallDir: dir}
+	src := &releases.LatestVersion{Product: product.Terraform, Constraints: b.downloadsUnder(holdlist.From(ctx)), InstallDir: dir}
 	if err := src.Validate(); err != nil {
 		return "", err
 	}

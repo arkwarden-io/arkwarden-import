@@ -37,11 +37,13 @@ arkwarden-import aws
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
@@ -100,12 +102,14 @@ arkwarden-import azure
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--management-group` |  | import every enabled subscription under this management group ID, in its child groups too (needs Reader on the group) |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
@@ -142,6 +146,8 @@ arkwarden-import bootstrap [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--config` |  | configuration file with the backend (required) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | directory to write the bootstrap root under |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -155,6 +161,8 @@ arkwarden-import cfn
 
 | Flag | Default | Description |
 |---|---|---|
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import cfn convert
@@ -168,6 +176,8 @@ arkwarden-import cfn convert <template> [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--allow-partial` |  | exit 3 rather than 1 when something couldn't be converted |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `cfn-terraform` | directory to write the Terraform files into; files of the same names must not exist |
 | `--prevent-destroy` |  | add lifecycle prevent_destroy to resources whose DeletionPolicy is Retain |
 | `--stack-name` |  | default of the stack_name variable that stands in for AWS::StackName |
@@ -184,6 +194,8 @@ arkwarden-import discover
 | Flag | Default | Description |
 |---|---|---|
 | `--config` |  | configuration file, which sets flags not given on the command line |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -222,11 +234,13 @@ arkwarden-import discover aws
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active account of the organization (needs organizations:ListAccounts), each through the role --assume-role names |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
@@ -288,12 +302,14 @@ arkwarden-import discover azure
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--management-group` |  | import every enabled subscription under this management group ID, in its child groups too (needs Reader on the group) |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
@@ -352,11 +368,13 @@ arkwarden-import discover google
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active project of this organization ID, in its folders too (needs resourcemanager.projects.list and folders.list, as roles/browser grants) |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
@@ -407,6 +425,8 @@ arkwarden-import drift [output-directory] [flags]
 | `--format` | `text` | text prints a line per root; json prints drift.json |
 | `--keep` |  | keep the code's values of the changes this rule matches, which the next apply puts back, as it does for changes no rule matches: all, or a rule as --accept takes it (repeatable) |
 | `--last-change` |  | look up who last changed each resource that drifted, with what call and when, in the cloud's audit log (AWS CloudTrail's 90-day event history, with cloudtrail:LookupEvents), for up to 50 resources a run, and add it to the report |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
@@ -436,8 +456,10 @@ arkwarden-import export [output-directory] [flags]
 | `--finished-at` |  | when the import finished, RFC 3339: the run document's finished_at and the generated_at of the inventory and the drift summary (default for generated_at: when the report was written) |
 | `--hash-ids` |  | replace IDs and names in the inventory, and addresses (and, in the OCSF inventory and findings, paths) in the drift summary, the graph, the OCSF inventory and the OCSF findings, with HMAC-SHA256 hashes under a key you hold: from ARKWARDEN_IMPORT_EXPORT_KEY, or --hash-key-file; Azure resource IDs are lower-cased before hashing |
 | `--hash-key-file` |  | file with the key --hash-ids hashes with (at least 16 bytes), instead of ARKWARDEN_IMPORT_EXPORT_KEY |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--mcp-client` |  | with --entry-point mcp, the name the MCP client gave the server, for the run document's attribution |
 | `--mcp-elicited` |  | with --entry-point mcp, that the client's user confirmed the run when asked, for the run document's attribution |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--out-file` |  | file to write the document to (default: standard output) |
 | `--print-schema` |  | print the JSON Schema of the document --schema names, not the document |
@@ -459,6 +481,8 @@ arkwarden-import fold <directory> [flags]
 |---|---|---|
 | `--dry-run` |  | write nothing; print what would be folded |
 | `--json` |  | print what is folded as one JSON document: groups, moves, notes and files |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--only` |  | fold only the groups at these addresses, as a dry run prints them, such as aws_sqs_queue.sqs_queues (default: every group) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -492,11 +516,13 @@ arkwarden-import google
 | `--include-owned` |  | import resources whose tags or labels say another Terraform state or tool manages them (ManagedBy=Terraform, Pulumi, CloudFormation ..., aws:cloudformation:stack-name, goog-terraform-provisioned), which are left out by default |
 | `--incremental` |  | add what is new to the roots earlier imports generated in --out, after the blocks of the file of its type, without changing what they have |
 | `--layout` | `{out}/{provider}/{account}/{region}/` | directories of the generated roots, one root each, from {out}, {provider} (aws, azure or google), {account}, {region}, {service} and {env} (see --env-tags) |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--list-parallel` | `4` | how many services of an account and region, a subscription or a project to list at once |
 | `--list-timeout` | `30m0s` | longest time to list one service in one account and region, subscription or project; a service that takes longer stops, keeps what it listed, and is reported as listed in part (0: no limit) |
 | `--managed-state` |  | leave out what Terraform already manages, according to this state: state files, directories of them, or s3://bucket/prefix[?region=...&profile=...] (read with --profile unless it names one) gs://bucket/prefix or https://<account>.blob.core.windows.net/<container>/prefix (all their .tfstate objects), or tfc://<organization>/<workspace> (<prefix>* for several, ?host= for Terraform Enterprise); backend reads the configured S3, GCS or azurerm backend's state |
 | `--match` |  | directory of an existing Terraform repository for the roots to match, read from its .tf files alone, locally (never its .tfvars or state): the Terraform and provider versions its roots require, main.tf or a file for each resource type, this or main for the only resource of a type, and, with --modules latest-untested, the versions of the registry modules it calls that --modules would call too (an untested version isn't called otherwise); what it doesn't settle, or what the verification gate's standards don't allow, stays as it is, and the report says which (import only; see https://arkwarden-io.github.io/arkwarden-import/usage/#matching-an-existing-repository) |
 | `--merge-environments` | `true` | with environments: in the configuration file, merge the roots each stack (provider, region and {service}) has in its environments into one root they share, with what differs in vars/<env>/, where every environment's plan of it stays the same; false keeps a root per environment (see https://arkwarden-io.github.io/arkwarden-import/configuration/#environments) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--modules` | `registry` | registry moves clusters of resources into curated public modules (terraform-aws-modules, Azure Verified Modules and terraform-google-modules), at the release each adapter is tested with, where the plan stays the same, else into generated local modules; latest-untested calls each module's newest release instead; local uses generated local modules only; none keeps every resource in the root |
 | `--organization` |  | import every active project of this organization ID, in its folders too (needs resourcemanager.projects.list and folders.list, as roles/browser grants) |
 | `-o`, `--out` | `infrastructure` | directory to write the generated roots and the report to |
@@ -533,6 +559,8 @@ arkwarden-import mcp [flags]
 
 | Flag | Default | Description |
 |---|---|---|
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--root` |  | directory the tools may read and write files in: selection files, output directories, reports and drift decisions files (default: the current directory, unless that is the root of a filesystem or the home directory) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -546,6 +574,8 @@ arkwarden-import pick [flags]
 
 | Flag | Default | Description |
 |---|---|---|
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, to show it and search by it (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--selection` | `selection.yaml` | selection file to edit, from arkwarden-import discover |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -561,6 +591,8 @@ arkwarden-import report [output-directory] [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--format` | `text` | text prints the report as Markdown; json as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -574,6 +606,8 @@ arkwarden-import services <provider>
 
 | Flag | Default | Description |
 |---|---|---|
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import verify
@@ -594,6 +628,8 @@ arkwarden-import verify [output-directory] [flags]
 | `--environment` |  | for a root environments share, the environments to plan it as, each with its var files, with the credentials verify runs with (default: every environment under its vars/) |
 | `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
 | `--format` | `text` | text prints a summary; json prints each root's checks as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
@@ -613,4 +649,6 @@ arkwarden-import version [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--format` | `text` | text prints the version; json prints it with the clouds, engines, commit and contract version as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |

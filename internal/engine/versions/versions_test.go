@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
@@ -29,7 +30,7 @@ func TestLatestProviderVersion(t *testing.T) {
 	}))
 	defer registry.Close()
 
-	got, err := LatestProviderVersion(context.Background(), registry.Client(), registry.URL, "hashicorp/aws")
+	got, err := LatestProviderVersion(holdlist.WithPolicy(context.Background(), holdlist.Policy{Lifted: true}), registry.Client(), registry.URL, "hashicorp/aws")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ provider "registry.terraform.io/hashicorp/aws" {
 // again; a 404 isn't; an answer is asked for once.
 func TestLatestProviderVersionRetries(t *testing.T) {
 	t.Parallel()
-	ctx := context.WithValue(t.Context(), registryBackoffKey{}, time.Millisecond)
+	ctx := holdlist.WithPolicy(context.WithValue(t.Context(), registryBackoffKey{}, time.Millisecond), holdlist.Policy{Lifted: true})
 
 	var calls atomic.Int32
 	registry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -139,8 +140,9 @@ func TestRegistryAnswersAreTheRunsOwn(t *testing.T) {
 	}))
 	defer registry.Close()
 
-	first := runstate.NewContext(t.Context(), runstate.New(ratelimit.New(0)))
-	second := runstate.NewContext(t.Context(), runstate.New(ratelimit.New(0)))
+	plain := holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true})
+	first := runstate.NewContext(plain, runstate.New(ratelimit.New(0)))
+	second := runstate.NewContext(plain, runstate.New(ratelimit.New(0)))
 	for _, ctx := range []context.Context{first, first, second} {
 		if _, err := LatestProviderVersion(ctx, registry.Client(), registry.URL, "hashicorp/runs"); err != nil {
 			t.Fatal(err)
@@ -278,5 +280,142 @@ func TestFetchVersionsLimit(t *testing.T) {
 	_, retry, err := fetchVersions(context.Background(), registry.Client(), registry.URL+"/large")
 	if err == nil || retry || !strings.Contains(err.Error(), "more than 4 MiB") {
 		t.Errorf("over the limit: retry %v, %v", retry, err)
+	}
+}
+
+// holdRegistry answers like the Terraform Registry for hashicorp/aws:
+// the list of releases (v1) and their dates (v2).
+func holdRegistry(t *testing.T, requested *[]string, dates map[string]string, list ...string) *httptest.Server {
+	t.Helper()
+	registry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requested != nil {
+			*requested = append(*requested, r.URL.Path)
+		}
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/v1/"):
+			var entries []string
+			for _, v := range list {
+				entries = append(entries, `{"version":"`+v+`"}`)
+			}
+			_, _ = w.Write([]byte(`{"versions":[` + strings.Join(entries, ",") + `]}`))
+		case strings.HasPrefix(r.URL.Path, "/v2/") && dates != nil:
+			var entries []string
+			for v, at := range dates {
+				entries = append(entries, `{"type":"provider-versions","attributes":{"version":"`+v+`","published-at":"`+at+`"}}`)
+			}
+			_, _ = w.Write([]byte(`{"included":[` + strings.Join(entries, ",") + `]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(registry.Close)
+	return registry
+}
+
+// A release after the breach is never chosen: not one newer than the last
+// good release, nor an older number published after it; the hold lifted,
+// the newest is.
+func TestProviderVersionSkipsHeldReleases(t *testing.T) {
+	t.Parallel()
+	now := func() time.Time { return time.Date(2026, time.December, 30, 0, 0, 0, 0, time.UTC) }
+	dates := map[string]string{
+		"6.73.0": "2026-11-11T21:33:11Z", "6.74.0": "2026-11-23T23:04:55Z", "6.75.0": "2026-12-03T20:04:31Z",
+		"6.76.0": "2026-12-12T10:00:00Z", "6.74.9": "2026-12-06T10:00:00Z",
+	}
+	for name, tc := range map[string]struct {
+		policy      holdlist.Policy
+		source      string
+		constraints []string
+		want        string
+	}{
+		"newer than the last good release":           {holdlist.Policy{Now: now}, "hashicorp/aws", nil, "6.75.0"},
+		"a number below it, published after":         {holdlist.Policy{Now: now}, "hashicorp/aws", []string{"~> 6.74.0"}, "6.74.0"},
+		"in either registry's name":                  {holdlist.Policy{Now: now}, "registry.terraform.io/hashicorp/aws", nil, "6.75.0"},
+		"the hold lifted":                            {holdlist.Policy{Lifted: true, Now: now}, "hashicorp/aws", nil, "6.76.0"},
+		"the age gate keeps a young release out":     {holdlist.Policy{Lifted: true, MinAge: 7 * 24 * time.Hour, Now: now}, "hashicorp/aws", nil, "6.76.0"},
+		"the age gate with a long wait":              {holdlist.Policy{Lifted: true, MinAge: 20 * 24 * time.Hour, Now: now}, "hashicorp/aws", nil, "6.75.0"},
+		"the cap's constraint still applies":         {holdlist.Policy{Now: now}, "hashicorp/aws", []string{"< 6.74"}, "6.73.0"},
+		"a third party's provider has no hold":       {holdlist.Policy{Now: now}, "acme/aws", nil, "6.76.0"},
+		"a third party's provider waits the age too": {holdlist.Policy{MinAge: 20 * 24 * time.Hour, Now: now}, "acme/aws", nil, "6.75.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			registry := holdRegistry(t, nil, dates, "6.73.0", "6.74.0", "6.74.9", "6.75.0", "6.76.0", "7.0.0-beta1")
+			var constraints []version.Constraints
+			for _, c := range tc.constraints {
+				constraints = append(constraints, version.MustConstraints(version.NewConstraint(c)))
+			}
+			ctx := holdlist.WithPolicy(t.Context(), tc.policy)
+			got, err := ProviderVersion(ctx, registry.Client(), registry.URL, tc.source, constraints)
+			if err != nil || got.String() != tc.want {
+				t.Errorf("got %v, %v; want %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// Without release dates, the hold list's last good releases still hold:
+// the OpenTofu registry, or a Terraform Registry whose v2 API fails.
+func TestProviderVersionHoldWithoutDates(t *testing.T) {
+	t.Parallel()
+	registry := holdRegistry(t, nil, nil, "6.74.0", "6.75.0", "6.76.0")
+	ctx := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	got, err := ProviderVersion(ctx, registry.Client(), registry.URL, "registry.opentofu.org/hashicorp/aws", nil)
+	if err != nil || got.String() != "6.75.0" {
+		t.Errorf("got %v, %v; want 6.75.0", got, err)
+	}
+}
+
+// When every release a constraint accepts is held, the error says so.
+func TestProviderVersionAllHeld(t *testing.T) {
+	t.Parallel()
+	registry := holdRegistry(t, nil, nil, "6.74.0", "6.75.0", "6.76.0")
+	ctx := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	above := version.MustConstraints(version.NewConstraint(">= 6.76"))
+	_, err := ProviderVersion(ctx, registry.Client(), registry.URL, "hashicorp/aws", []version.Constraints{above})
+	if err == nil || !strings.Contains(err.Error(), "6.76.0") || !strings.Contains(err.Error(), "HashiCorp CI breach") {
+		t.Errorf("error %v doesn't name the held release and the breach", err)
+	}
+}
+
+// A policy with no age and a lifted hold asks for no dates.
+func TestProviderVersionAsksForDatesOnlyWhenNeeded(t *testing.T) {
+	t.Parallel()
+	var requested []string
+	registry := holdRegistry(t, &requested, nil, "6.75.0")
+	ctx := holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true})
+	if _, err := LatestProviderVersion(ctx, registry.Client(), registry.URL, "hashicorp/aws"); err != nil {
+		t.Fatal(err)
+	}
+	if len(requested) != 1 || requested[0] != "/v1/providers/hashicorp/aws/versions" {
+		t.Errorf("requested %v", requested)
+	}
+}
+
+// HoldBound is the last good release of a provider the hold list names,
+// else the newest release published before the breach, and nothing once
+// the hold is lifted or for a provider that isn't HashiCorp's.
+func TestHoldBound(t *testing.T) {
+	t.Parallel()
+	registry := holdRegistry(t, nil, map[string]string{
+		"3.7.0": "2026-11-01T00:00:00Z", "3.8.0": "2026-12-04T23:59:59Z", "3.9.0": "2026-12-05T00:00:00Z",
+	}, "3.7.0", "3.8.0", "3.9.0")
+	for name, tc := range map[string]struct {
+		policy holdlist.Policy
+		source string
+		want   string
+	}{
+		"named":           {holdlist.Default(), "hashicorp/aws", "6.75.0"},
+		"by date":         {holdlist.Default(), "hashicorp/random", "3.8.0"},
+		"lifted":          {holdlist.Policy{Lifted: true}, "hashicorp/random", ""},
+		"not HashiCorp's": {holdlist.Default(), "acme/random", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := HoldBound(holdlist.WithPolicy(t.Context(), tc.policy), registry.Client(), registry.URL, tc.source)
+			if (got == nil && tc.want != "") || (got != nil && got.String() != tc.want) {
+				t.Errorf("got %v, want %q", got, tc.want)
+			}
+		})
 	}
 }

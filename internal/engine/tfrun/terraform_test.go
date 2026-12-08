@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/terraform-exec/tfexec"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 )
 
@@ -208,6 +209,46 @@ func TestTestedOpenTofuIsTheImages(t *testing.T) {
 		if got := allowed.Check(version.Must(version.NewVersion(v))); got != want {
 			t.Errorf("downloads allow %s: %t, want %t", v, got, want)
 		}
+	}
+}
+
+// Terraform's download stops at 1.17.3, the last release before the breach
+// of HashiCorp's CI, until the hold is lifted; OpenTofu's is not held, and
+// a Terraform of a newer release in the cache is not used.
+func TestDownloadsHoldTerraformAtTheLastGoodRelease(t *testing.T) {
+	t.Parallel()
+	held, lifted := holdlist.Default(), holdlist.Policy{Lifted: true}
+	for _, tc := range []struct {
+		binary  Binary
+		policy  holdlist.Policy
+		version string
+		want    bool
+	}{
+		{TerraformBinary, held, "1.17.3", true},
+		{TerraformBinary, held, "1.17.4", false},
+		{TerraformBinary, held, "1.17.12", false},
+		{TerraformBinary, held, "1.16.7", true},
+		{TerraformBinary, lifted, "1.17.4", true},
+		{TerraformBinary, lifted, "1.18.0", false},
+		{TofuBinary, held, "1.13.11", true},
+	} {
+		if got := tc.binary.downloadsUnder(tc.policy).Check(version.Must(version.NewVersion(tc.version))); got != tc.want {
+			t.Errorf("%s with the hold lifted %v allows %s: %t, want %t", tc.binary.Name, tc.policy.Lifted, tc.version, got, tc.want)
+		}
+	}
+	cache := t.TempDir()
+	if err := os.WriteFile(filepath.Join(cache, TerraformBinary.fileName()), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	versionOf := func(context.Context, string) (*version.Version, error) {
+		return version.Must(version.NewVersion("1.17.4")), nil
+	}
+	err := TerraformBinary.checkTested(holdlist.WithPolicy(t.Context(), held), filepath.Join(cache, TerraformBinary.fileName()), versionOf)
+	if err == nil || !strings.Contains(err.Error(), "1.17.4") {
+		t.Errorf("a cached 1.17.4 under the hold: %v", err)
+	}
+	if err := TerraformBinary.checkTested(holdlist.WithPolicy(t.Context(), lifted), filepath.Join(cache, TerraformBinary.fileName()), versionOf); err != nil {
+		t.Errorf("a cached 1.17.4, hold lifted: %v", err)
 	}
 }
 

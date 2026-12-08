@@ -11,6 +11,8 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 )
 
 func TestBootstrap(t *testing.T) {
@@ -22,7 +24,7 @@ func TestBootstrap(t *testing.T) {
 		"s3": {
 			Backend{S3: &S3{Bucket: "acme-state", Region: "eu-west-2", KMSKeyID: "alias/state"}},
 			map[string][]string{
-				"versions.tf": {`required_version = ">= 1.10, < 2.0"`, `source  = "hashicorp/aws"`, `version = "~> 6.0"`},
+				"versions.tf": {`required_version = ">= 1.10, < 2.0"`, `source  = "hashicorp/aws"`, `version = "~> 6.0, <= 6.75.0"`},
 				"main.tf": {
 					`bucket = "acme-state"`, `region = "eu-west-2"`, "prevent_destroy = true", `status = "Enabled"`,
 					`kms_master_key_id = "alias/state"`, "restrict_public_buckets = true", `"aws:SecureTransport" = "false"`, `"s3:TlsVersion" = "1.2"`,
@@ -32,7 +34,7 @@ func TestBootstrap(t *testing.T) {
 		"azurerm": {
 			Backend{AzureRM: &AzureRM{ResourceGroupName: "state-rg", StorageAccountName: "acmestate", ContainerName: "tfstate"}},
 			map[string][]string{
-				"versions.tf":  {`required_version = ">= 1.10, < 2.0"`, `source  = "hashicorp/azurerm"`, `version = "~> 5.0"`},
+				"versions.tf":  {`required_version = ">= 1.10, < 2.0"`, `source  = "hashicorp/azurerm"`, `version = "~> 5.0, <= 5.16.0"`},
 				"main.tf":      {`name     = "state-rg"`, `min_tls_version                 = "TLS1_2"`, "versioning_enabled = true", `container_access_type = "private"`},
 				"variables.tf": {`variable "location"`},
 			},
@@ -40,7 +42,7 @@ func TestBootstrap(t *testing.T) {
 		"gcs": {
 			Backend{GCS: &GCS{Bucket: "acme-state"}},
 			map[string][]string{
-				"versions.tf":  {`source  = "hashicorp/google"`, `version = "~> 8.0"`},
+				"versions.tf":  {`source  = "hashicorp/google"`, `version = "~> 8.0, <= 8.12.0"`},
 				"main.tf":      {`name                        = "acme-state"`, `public_access_prevention    = "enforced"`, "enabled = true"},
 				"variables.tf": {`variable "project"`, `variable "location"`},
 			},
@@ -82,4 +84,27 @@ func TestBootstrap(t *testing.T) {
 // squash collapses whitespace, so that checks don't depend on alignment.
 func squash(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// The bootstrap roots' provider ranges stop at the last release before
+// the breach of HashiCorp's CI, so that terraform init installs none after
+// it; with the hold lifted they are the plain major ranges again. Not
+// parallel: it sets the process's policy.
+func TestBootstrapHoldsHashiCorpReleases(t *testing.T) {
+	for backend, want := range map[string]string{
+		"s3":      `version = "~> 6.0, <= 6.75.0"`,
+		"azurerm": `version = "~> 5.0, <= 5.16.0"`,
+		"gcs":     `version = "~> 8.0, <= 8.12.0"`,
+	} {
+		if got := bootstrapVersions(backend); !strings.Contains(got, want) {
+			t.Errorf("%s: versions.tf lacks %s:\n%s", backend, want, got)
+		}
+	}
+	holdlist.Set(holdlist.Policy{Lifted: true})
+	t.Cleanup(func() { holdlist.Set(holdlist.Default()) })
+	for backend, want := range map[string]string{"s3": `version = "~> 6.0"`, "azurerm": `version = "~> 5.0"`, "gcs": `version = "~> 8.0"`} {
+		if got := bootstrapVersions(backend); !strings.Contains(got, want) || strings.Contains(got, "<=") {
+			t.Errorf("%s, lifted: versions.tf lacks %s alone:\n%s", backend, want, got)
+		}
+	}
 }

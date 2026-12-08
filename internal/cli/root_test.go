@@ -12,10 +12,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
@@ -200,5 +202,53 @@ func TestProviderAndImportCheckAlike(t *testing.T) {
 		if direct == nil || alias == nil || direct.Error() != alias.Error() {
 			t.Errorf("%s: got %v, want the error import %s gives, %v", name, direct, name, alias)
 		}
+	}
+}
+
+// The release hold is on, with a minimum age of seven days, unless a flag
+// or the environment says otherwise; a command that gives neither leaves
+// what the process has. Not parallel: it sets the process's policy.
+func TestSetHoldPolicy(t *testing.T) {
+	t.Cleanup(func() { holdlist.Set(holdlist.Default()) })
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	for name, tc := range map[string]struct {
+		args    []string
+		env     map[string]string
+		before  holdlist.Policy
+		want    holdlist.Policy
+		wantErr string
+	}{
+		"nothing given":       {nil, nil, holdlist.Default(), holdlist.Default(), ""},
+		"nothing given keeps": {nil, nil, holdlist.Policy{Lifted: true, MinAge: time.Hour}, holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
+		"flag lifts":          {[]string{"--lift-hashicorp-hold"}, nil, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"flag age":            {[]string{"--min-release-age=72h"}, nil, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
+		"flag no age":         {[]string{"--min-release-age=0"}, nil, holdlist.Default(), holdlist.Policy{}, ""},
+		"env lifts":           {nil, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"env age":             {nil, map[string]string{minReleaseAgeEnv: "24h"}, holdlist.Default(), holdlist.Policy{MinAge: 24 * time.Hour}, ""},
+		"flag beats env":      {[]string{"--lift-hashicorp-hold=false"}, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Default(), ""},
+		"bad env":             {nil, map[string]string{liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
+		"bad age env":         {nil, map[string]string{minReleaseAgeEnv: "a week"}, holdlist.Default(), holdlist.Default(), "not a duration"},
+		"negative age":        {[]string{"--min-release-age=-1h"}, nil, holdlist.Default(), holdlist.Default(), "negative"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			holdlist.Set(tc.before)
+			cmd := NewCmdRoot()
+			if err := cmd.ParseFlags(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			err := setHoldPolicy(cmd, env(tc.env))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := holdlist.Current(); got.Lifted != tc.want.Lifted || got.MinAge != tc.want.MinAge {
+				t.Errorf("policy %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 }
