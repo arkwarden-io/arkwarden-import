@@ -17,16 +17,20 @@ func TestToolCallsCannotSetTheHoldFlags(t *testing.T) {
 		args    []string
 		refused string // the flag named in the error, "" if the arguments are fine
 	}{
-		"lift":                    {[]string{"import", "aws", "--lift-hashicorp-hold"}, "lift-hashicorp-hold"},
-		"lift with a value":       {[]string{"import", "aws", "--lift-hashicorp-hold=true"}, "lift-hashicorp-hold"},
-		"lift off, still refused": {[]string{"import", "aws", "--lift-hashicorp-hold=false"}, "lift-hashicorp-hold"},
-		"no age":                  {[]string{"discover", "aws", "--min-release-age=0"}, "min-release-age"},
-		"an age, apart":           {[]string{"discover", "aws", "--min-release-age", "0"}, "min-release-age"},
-		"one dash":                {[]string{"discover", "aws", "-min-release-age=0"}, "min-release-age"},
-		"ordinary flags":          {[]string{"import", "aws", "--services=vpc", "--out=/tmp/x"}, ""},
-		"as the value of a flag":  {[]string{"import", "aws", "--id=--lift-hashicorp-hold"}, ""},
-		"after the flags end":     {[]string{"drift", "--format=json", "--", "--lift-hashicorp-hold"}, ""},
-		"before the flags end":    {[]string{"drift", "--min-release-age=0", "--", "out"}, "min-release-age"},
+		"lift":                      {[]string{"import", "aws", "--lift-hashicorp-hold"}, "lift-hashicorp-hold"},
+		"lift with a value":         {[]string{"import", "aws", "--lift-hashicorp-hold=true"}, "lift-hashicorp-hold"},
+		"lift off, still refused":   {[]string{"import", "aws", "--lift-hashicorp-hold=false"}, "lift-hashicorp-hold"},
+		"no age":                    {[]string{"discover", "aws", "--min-release-age=0"}, "min-release-age"},
+		"an age, apart":             {[]string{"discover", "aws", "--min-release-age", "0"}, "min-release-age"},
+		"one dash":                  {[]string{"discover", "aws", "-min-release-age=0"}, "min-release-age"},
+		"ordinary flags":            {[]string{"import", "aws", "--services=vpc", "--out=/tmp/x"}, ""},
+		"as the value of a flag":    {[]string{"import", "aws", "--id=--lift-hashicorp-hold"}, ""},
+		"after the flags end":       {[]string{"drift", "--format=json", "--", "--lift-hashicorp-hold"}, "lift-hashicorp-hold"},
+		"-- as the value of a flag": {[]string{"drift", "--name", "--", "--lift-hashicorp-hold"}, "lift-hashicorp-hold"},
+		"-- as a flag value, age":   {[]string{"drift", "--name=x", "--out", "--", "--min-release-age", "0"}, "min-release-age"},
+		"after several --":          {[]string{"drift", "--", "--", "-lift-hashicorp-hold=true"}, "lift-hashicorp-hold"},
+		"-- alone is fine":          {[]string{"drift", "--", "out"}, ""},
+		"before the flags end":      {[]string{"drift", "--min-release-age=0", "--", "out"}, "min-release-age"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

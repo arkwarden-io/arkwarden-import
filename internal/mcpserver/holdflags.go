@@ -15,12 +15,11 @@ import (
 var holdFlags = []string{"lift-hashicorp-hold", "min-release-age"}
 
 // checkHoldFlags rejects args that set a flag of the release hold, in any
-// form (--flag, --flag=value, -flag), before the -- that ends the flags.
+// form (--flag, --flag=value, -flag). Every argument is scanned, past any --:
+// a -- can be the value of a flag (--name -- --lift-hashicorp-hold), so it
+// ends nothing, and the child ignores the flags too (see lockedEnv).
 func checkHoldFlags(args []string) error {
 	for _, a := range args {
-		if a == "--" {
-			return nil
-		}
 		if !strings.HasPrefix(a, "-") {
 			continue
 		}

@@ -80,14 +80,14 @@ func TestExecRunnerKilled(t *testing.T) {
 // tool call, which can't set it, don't.
 func TestChildEnvLeavesOutProfiles(t *testing.T) {
 	t.Parallel()
-	env := []string{"PATH=/usr/bin", "ARKWARDEN_IMPORT_CPU_PROFILE=cpu.out", "ARKWARDEN_IMPORT_MEM_PROFILE=mem.out", "ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.out", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=0s"}
+	env := []string{"PATH=/usr/bin", "ARKWARDEN_IMPORT_CPU_PROFILE=cpu.out", "ARKWARDEN_IMPORT_MEM_PROFILE=mem.out", "ARKWARDEN_IMPORT_GOROUTINELEAK_PROFILE=leak.out", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=0s", lockedEnv + "=0"}
 	for name, tc := range map[string]struct {
 		policy holdlist.Policy
 		want   []string
 	}{
-		"the default": {holdlist.Default(), []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=168h0m0s"}},
-		"lifted":      {holdlist.Policy{Lifted: true, MinAge: time.Hour}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=1h0m0s"}},
-		"no age":      {holdlist.Policy{}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=0s"}},
+		"the default": {holdlist.Default(), []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=168h0m0s", lockedEnv + "=1"}},
+		"lifted":      {holdlist.Policy{Lifted: true, MinAge: time.Hour}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=true", minReleaseAgeEnv + "=1h0m0s", lockedEnv + "=1"}},
+		"no age":      {holdlist.Policy{}, []string{"PATH=/usr/bin", "AWS_PROFILE=prod", liftHoldEnv + "=false", minReleaseAgeEnv + "=0s", lockedEnv + "=1"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

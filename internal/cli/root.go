@@ -31,6 +31,11 @@ const (
 	minReleaseAgeFlag = "min-release-age"
 	liftHoldEnv       = "ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD"
 	minReleaseAgeEnv  = "ARKWARDEN_IMPORT_MIN_RELEASE_AGE"
+	// lockedEnv is set to 1 by the MCP server on the children it runs: they
+	// take the hold from the server's environment (liftHoldEnv and
+	// minReleaseAgeEnv) and ignore the hold's flags, which a tool call's
+	// arguments could otherwise smuggle in.
+	lockedEnv = "ARKWARDEN_IMPORT_HOLD_LOCKED"
 )
 
 // The groups of the root's commands in its help: the providers, whose
@@ -137,7 +142,15 @@ func holdPolicy(c *cobra.Command, getenv func(string) string) (holdlist.Policy, 
 	policy := holdlist.From(ctx)
 	inherited := policy
 	flags := c.Flags()
-	if flags.Changed(liftHoldFlag) {
+	// Under an MCP server the policy is the server's alone: the flags of
+	// the call are ignored, not trusted to have been filtered out.
+	locked := getenv(lockedEnv) == "1"
+	if locked {
+		if flags.Changed(liftHoldFlag) || flags.Changed(minReleaseAgeFlag) {
+			logging.Warnf("--%s and --%s are ignored: the release hold is the MCP server's", liftHoldFlag, minReleaseAgeFlag)
+		}
+	}
+	if flags.Changed(liftHoldFlag) && !locked {
 		policy.Lifted, _ = flags.GetBool(liftHoldFlag)
 	} else if env := getenv(liftHoldEnv); env != "" {
 		lifted, err := strconv.ParseBool(env)
@@ -146,7 +159,7 @@ func holdPolicy(c *cobra.Command, getenv func(string) string) (holdlist.Policy, 
 		}
 		policy.Lifted = lifted
 	}
-	if flags.Changed(minReleaseAgeFlag) {
+	if flags.Changed(minReleaseAgeFlag) && !locked {
 		policy.MinAge, _ = flags.GetDuration(minReleaseAgeFlag)
 	} else if env := getenv(minReleaseAgeEnv); env != "" {
 		age, err := time.ParseDuration(env)

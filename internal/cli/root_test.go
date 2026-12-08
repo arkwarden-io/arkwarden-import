@@ -220,17 +220,24 @@ func TestHoldPolicy(t *testing.T) {
 		want    holdlist.Policy
 		wantErr string
 	}{
-		"nothing given":       {nil, nil, holdlist.Default(), holdlist.Default(), ""},
-		"nothing given keeps": {nil, nil, holdlist.Policy{Lifted: true, MinAge: time.Hour}, holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
-		"flag lifts":          {[]string{"--lift-hashicorp-hold"}, nil, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
-		"flag age":            {[]string{"--min-release-age=72h"}, nil, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
-		"flag no age":         {[]string{"--min-release-age=0"}, nil, holdlist.Default(), holdlist.Policy{}, ""},
-		"env lifts":           {nil, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
-		"env age":             {nil, map[string]string{minReleaseAgeEnv: "24h"}, holdlist.Default(), holdlist.Policy{MinAge: 24 * time.Hour}, ""},
-		"flag beats env":      {[]string{"--lift-hashicorp-hold=false"}, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Default(), ""},
-		"bad env":             {nil, map[string]string{liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
-		"bad age env":         {nil, map[string]string{minReleaseAgeEnv: "a week"}, holdlist.Default(), holdlist.Default(), "not a duration"},
-		"negative age":        {[]string{"--min-release-age=-1h"}, nil, holdlist.Default(), holdlist.Default(), "negative"},
+		"nothing given":               {nil, nil, holdlist.Default(), holdlist.Default(), ""},
+		"nothing given keeps":         {nil, nil, holdlist.Policy{Lifted: true, MinAge: time.Hour}, holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
+		"flag lifts":                  {[]string{"--lift-hashicorp-hold"}, nil, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"flag age":                    {[]string{"--min-release-age=72h"}, nil, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
+		"flag no age":                 {[]string{"--min-release-age=0"}, nil, holdlist.Default(), holdlist.Policy{}, ""},
+		"env lifts":                   {nil, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"env age":                     {nil, map[string]string{minReleaseAgeEnv: "24h"}, holdlist.Default(), holdlist.Policy{MinAge: 24 * time.Hour}, ""},
+		"flag beats env":              {[]string{"--lift-hashicorp-hold=false"}, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Default(), ""},
+		"bad env":                     {nil, map[string]string{liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
+		"bad age env":                 {nil, map[string]string{minReleaseAgeEnv: "a week"}, holdlist.Default(), holdlist.Default(), "not a duration"},
+		"negative age":                {[]string{"--min-release-age=-1h"}, nil, holdlist.Default(), holdlist.Default(), "negative"},
+		"locked ignores the flag":     {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "168h0m0s"}, holdlist.Default(), holdlist.Default(), ""},
+		"locked ignores the age":      {[]string{"--min-release-age=0"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "168h0m0s"}, holdlist.Default(), holdlist.Default(), ""},
+		"locked ignores both":         {[]string{"--lift-hashicorp-hold=true", "--min-release-age=0"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "72h"}, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
+		"locked uses the servers":     {nil, map[string]string{lockedEnv: "1", liftHoldEnv: "true", minReleaseAgeEnv: "1h"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
+		"locked without a policy":     {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "1"}, holdlist.Policy{MinAge: time.Hour}, holdlist.Policy{MinAge: time.Hour}, ""},
+		"locked, bad env":             {nil, map[string]string{lockedEnv: "1", liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
+		"not locked by another value": {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "0"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -91,12 +91,12 @@ func childEnv(env []string, policy holdlist.Policy) []string {
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
 		switch strings.ToUpper(name) {
-		case cpuProfileEnv, memProfileEnv, goroutineLeakProfileEnv, liftHoldEnv, minReleaseAgeEnv:
+		case cpuProfileEnv, memProfileEnv, goroutineLeakProfileEnv, liftHoldEnv, minReleaseAgeEnv, lockedEnv:
 			continue
 		}
 		kept = append(kept, kv)
 	}
-	return append(kept, liftHoldEnv+"="+strconv.FormatBool(policy.Lifted), minReleaseAgeEnv+"="+policy.MinAge.String())
+	return append(kept, liftHoldEnv+"="+strconv.FormatBool(policy.Lifted), minReleaseAgeEnv+"="+policy.MinAge.String(), lockedEnv+"=1")
 }
 
 // childWaitDelay is how long a tool's child process has to stop once
