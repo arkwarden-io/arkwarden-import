@@ -482,3 +482,22 @@ func TestEngineOptionsFold(t *testing.T) {
 		})
 	}
 }
+
+// failingDefaultsProvider is a provider whose own defaults can't be found.
+type failingDefaultsProvider struct{ rootsProvider }
+
+func (*failingDefaultsProvider) ExcludedByDefault(context.Context, []harvest.Resource) (map[string]string, error) {
+	return nil, errors.New("describe default VPCs: access denied")
+}
+
+// A default selection that can't be built stops the call, rather than
+// importing what the provider's own defaults would have left out.
+func TestListCallFailsWhenTheDefaultSelectionFails(t *testing.T) {
+	options := pathOptions(filepath.Join(t.TempDir(), "out"), &fakeEngine{}, "alpha")
+	run := options.run()
+
+	_, err := listCall(t.Context(), run, &failingDefaultsProvider{}, options.Options, nil)
+	if err == nil || !strings.Contains(err.Error(), "default selection: describe default VPCs: access denied") {
+		t.Fatalf("got %v, want an error that names the default selection and its cause", err)
+	}
+}

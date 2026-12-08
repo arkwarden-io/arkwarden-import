@@ -249,7 +249,9 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 	listed.scopeOf = c.scopeOf
 	l := &callListing{listed: listed, listFailures: failures, failures: failures}
 	if l.defaults, err = defaultSelection(ctx, provider, c.cat, listed, c.options.IncludeOwned); err != nil {
-		l.failures = append(l.failures, fmt.Errorf("default selection: %w", err))
+		// Going on without it would import what the provider's own defaults
+		// leave out.
+		return nil, fmt.Errorf("default selection: %w", err)
 	}
 	if err := excludeManaged(ctx, r, c.options, listed.resources, l.defaults, c.importID); err != nil {
 		return nil, err
