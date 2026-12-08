@@ -90,6 +90,13 @@ func (c providerCap) constraint() goversion.Constraints {
 	return goversion.MustConstraints(goversion.NewConstraint("< " + c.below.String()))
 }
 
+// admittedBy reports whether constraint admits the release c holds the
+// provider under, the first it keeps out.
+func (c providerCap) admittedBy(constraint string) bool {
+	cs, err := goversion.NewConstraint(constraint)
+	return err != nil || cs.Check(c.below)
+}
+
 // excludes reports whether c holds the provider back from v.
 func (c providerCap) excludes(v *goversion.Version) bool {
 	return !v.LessThan(c.below)

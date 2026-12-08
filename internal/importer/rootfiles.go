@@ -84,7 +84,12 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		all = append(all, c.constraint)
 	}
 	limit, capped := capOf(source)
-	capped = capped && limit.excludes(latest)
+	// The cap applies when the newest release is one it keeps out, and
+	// also when the newest release the hold or the minimum release age
+	// leaves is under it but its minor line, which ~> admits, reaches it:
+	// the cap's release then is what terraform init would install.
+	capExcludes := capped && limit.excludes(latest)
+	capped = capped && (capExcludes || limit.admittedBy(rootfile.ProviderConstraint(latest)))
 	if capped {
 		all = append(all, limit.constraint())
 	}
@@ -109,7 +114,7 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 			logging.Warnf("%s: %v; pinning the newest release, %s", p.Source, err, latest)
 		case v.LessThan(latest):
 			chosen, held = v, heldBack(latest, constraints)
-			if capped {
+			if capExcludes {
 				held = strings.TrimPrefix(held+"; ", "; ") + p.Source + " " + limit.reason
 			}
 			logging.Infof("%s: pinning %s: %s", p.Source, v, held)

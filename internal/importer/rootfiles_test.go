@@ -173,3 +173,46 @@ func TestRootConfigRefusesAnUnverifiableHashiCorpRelease(t *testing.T) {
 		t.Errorf("hold lifted: %v", err)
 	}
 }
+
+// The caps stay when the minimum release age leaves a newest release under
+// a cap: ~> would admit the release the cap keeps out, which terraform init
+// would then install, so the constraint stops at the cap's patch releases.
+func TestRootConfigKeepsTheCapsWhenTheMinimumAgeLeavesAReleaseUnderThem(t *testing.T) {
+	now := func() time.Time { return time.Date(2026, time.December, 8, 0, 0, 0, 0, time.UTC) }
+	for source, tc := range map[string]struct {
+		dates       map[string]string
+		list        []string
+		want, wantC string
+		below       string
+	}{
+		"hashicorp/aws": {
+			map[string]string{"6.73.2": "2026-11-20T00:00:00Z", "6.74.0": "2026-12-04T00:00:00Z", "6.75.0": "2026-12-04T12:00:00Z"},
+			[]string{"6.73.2", "6.74.0", "6.75.0"}, "6.73.2", "~> 6.73.2, <= 6.75.0", "6.74.0",
+		},
+		"hashicorp/azurerm": {
+			map[string]string{"5.15.0": "2026-11-20T00:00:00Z", "5.16.0": "2026-12-04T00:00:00Z"},
+			[]string{"5.15.0", "5.16.0"}, "5.15.0", "~> 5.15.0, <= 5.16.0", "5.16.0",
+		},
+	} {
+		t.Run(source, func(t *testing.T) {
+			registry := holdRegistryFor(t, source, tc.dates, tc.list...)
+			name := strings.TrimPrefix(source, "hashicorp/")
+			ctx := holdlist.WithPolicy(t.Context(), holdlist.Policy{MinAge: holdlist.DefaultMinAge, Now: now})
+			files, err := rootConfig(ctx, registry.Client(), "registry.terraform.io", registry.URL, fakeTerraformBinary(t), rootfile.Provider{Name: name, Source: source}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if files.version.String() != tc.want || files.provider.Version != tc.wantC || !files.capped {
+				t.Fatalf("pinned %s with %q (capped %v), want %s with %q", files.version, files.provider.Version, files.capped, tc.want, tc.wantC)
+			}
+			// Whatever else the constraint says, it admits nothing from the cap's release on.
+			cs, err := goversion.NewConstraint(files.provider.Version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cs.Check(goversion.Must(goversion.NewVersion(tc.below))) {
+				t.Errorf("%q admits %s, which the cap keeps out", files.provider.Version, tc.below)
+			}
+		})
+	}
+}
