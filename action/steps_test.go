@@ -88,7 +88,7 @@ func TestStepsRemoveTheReportOfAnEarlierRun(t *testing.T) {
 	}{
 		{"Import", "report.json", map[string]string{"ALLOW_PARTIAL": "false"}},
 		{"Drift", "drift.json", map[string]string{"DRIFT": "report", "ENGINE": "", "CONFIG": "", "DRIFT_DECISIONS": "", "DRIFT_ACCEPT": "", "ENVIRONMENT": ""}},
-		{"Verify", "verify.json", map[string]string{"ENGINE": "", "CONFIG": ""}},
+		{"Verify", "verify.json", map[string]string{"ENGINE": "", "CONFIG": "", "VERIFY_ROOT": ""}},
 	} {
 		t.Run(tc.step, func(t *testing.T) {
 			// Other reports, of the steps that didn't run, stay.
@@ -158,5 +158,30 @@ func TestStepsLeaveALinkedReportDirectoryAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(keep); err != nil {
 		t.Errorf("discard removed a file through a link: %v", err)
+	}
+}
+
+// verify-root's patterns, one a line, are passed to verify as --root=pattern,
+// each as one argument, and none when it is empty.
+func TestVerifyStepPassesTheRoots(t *testing.T) {
+	record := "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" > args.txt\n"
+	for _, tc := range []struct {
+		name, roots string
+		want        string
+	}{
+		{"none", "", "verify\nout\n"},
+		{"one", "aws/*/eu-west-2", "verify\nout\n--root=aws/*/eu-west-2\n"},
+		{"several, with blank lines and spaces", "  aws/*/eu-west-2 \n\n--engine=x\n aws/*/us-east-1", "verify\nout\n--root=aws/*/eu-west-2\n--root=--engine=x\n--root=aws/*/us-east-1\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, out, err := runStep(t, "Verify", record, nil, map[string]string{"ENGINE": "", "CONFIG": "", "VERIFY_ROOT": tc.roots})
+			if err != nil {
+				t.Fatalf("the step failed: %v\n%s", err, out)
+			}
+			got, err := os.ReadFile(filepath.Join(dir, "args.txt"))
+			if err != nil || string(got) != tc.want {
+				t.Errorf("verify's arguments: %q, %v; want %q", got, err, tc.want)
+			}
+		})
 	}
 }
