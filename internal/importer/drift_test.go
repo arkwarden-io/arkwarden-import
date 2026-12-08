@@ -74,6 +74,9 @@ func (f *fakeDriftCheck) check(_ context.Context, dir, staging string, opts drif
 		for i, c := range decided.Changes {
 			if c.Outcome == drift.Kept && opts.Accept(c) {
 				decided.Changes[i].Decision, decided.Changes[i].Outcome = drift.Accept, f.accepted
+				if f.accepted == drift.RejectedByPlan || f.accepted == drift.RejectedByCheck {
+					decided.Changes[i].Diff = "--- a/main.tf\n+++ b/main.tf\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+				}
 			}
 		}
 		return &decided, nil
@@ -326,6 +329,24 @@ func TestDriftAcceptsByRule(t *testing.T) {
 			}
 			if c.Decision != wantDecision || c.Outcome != wantOutcome {
 				t.Errorf("tags.Env: %s, %s, want %s, %s", c.Decision, c.Outcome, wantDecision, wantOutcome)
+			}
+			// A refused edit is kept to be inspected, next to the report, and the
+			// exit says where; no file otherwise.
+			diffFile := filepath.Join(out, report.Dir, report.DriftRejectedDiffFile)
+			diff, readErr := os.ReadFile(diffFile)
+			if tc.want == report.ExitDriftRejected {
+				if readErr != nil || !strings.Contains(string(diff), "# aws/1/eu-west-2: ") || !strings.Contains(string(diff), "--- a/main.tf\n+++ b/main.tf\n") {
+					t.Errorf("%s: %q, %v; want the refused edit", report.DriftRejectedDiffFile, diff, readErr)
+				}
+				if err == nil || !strings.Contains(err.Error(), diffFile) {
+					t.Errorf("the error %v doesn't name %s", err, diffFile)
+				}
+				md, _ := os.ReadFile(filepath.Join(out, report.Dir, report.DriftMarkdownFile))
+				if !strings.Contains(string(md), report.DriftRejectedDiffFile) {
+					t.Errorf("drift.md doesn't name %s:\n%s", report.DriftRejectedDiffFile, md)
+				}
+			} else if !os.IsNotExist(readErr) {
+				t.Errorf("%s exists, or can't be read: %v", report.DriftRejectedDiffFile, readErr)
 			}
 		})
 	}

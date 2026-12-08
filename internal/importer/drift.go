@@ -321,7 +321,8 @@ func driftExit(options DriftOptions, d *report.Drift, failed []string) error {
 	}
 	where := filepath.Join(options.Out, report.Dir, report.DriftMarkdownFile)
 	if rejected := d.Totals.RejectedByPlan + d.Totals.RejectedByCheck; options.DetailedExitCode && rejected > 0 {
-		return &ExitError{Code: report.ExitDriftRejected, Err: fmt.Errorf("%d accepted changes failed verification, so they weren't written (see %s)", rejected, where)}
+		diffs := filepath.Join(options.Out, report.Dir, report.DriftRejectedDiffFile)
+		return &ExitError{Code: report.ExitDriftRejected, Err: fmt.Errorf("%d accepted changes failed verification, so they weren't written (see %s; the edits that were refused are in %s)", rejected, where, diffs)}
 	}
 	if options.DetailedExitCode && d.DriftFound {
 		left := d.Totals.Kept + d.Totals.Manual + d.Totals.Secret
@@ -671,6 +672,7 @@ func checkDriftRoot(ctx context.Context, options DriftOptions, decider driftpoli
 		}
 		rc := reportDriftChange(rel, env, c)
 		rc.Decision, rc.Outcome, rc.Reason, rc.ForcesReplacement = decision, c.Outcome, c.Reason, c.ForcesReplacement
+		rc.RejectedDiff = c.Diff
 		d := decided.of(c, func() driftpolicy.Decision { return decider.Decide(rc) })
 		rc.DecisionSource, rc.DecisionStale = d.Source, d.Stale
 		if c.Source != nil {

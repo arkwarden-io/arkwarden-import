@@ -602,6 +602,7 @@ runs:
         # Not an older drift.json the repository has: the Control plane step
         # sends only what this check wrote.
         discard "$OUT/_reports/drift.json"
+        discard "$OUT/_reports/drift-rejected.diff"
         # drift.json goes to a file, not the log: its values are redacted,
         # but the job summary gets drift.md, which is written for people.
         json="$RUNNER_TEMP/arkwarden-import-drift.json"
