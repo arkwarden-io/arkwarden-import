@@ -25,6 +25,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -41,6 +42,10 @@ type File struct {
 	Rules []Rule `yaml:"rules,omitempty"`
 	// Resources decide the resources they list.
 	Resources []Resource `yaml:"resources"`
+	// Naming is the team's naming convention, which the report judges the
+	// names of what was imported by, beside the vendors' own rules. It
+	// decides nothing about what is imported, and nothing is renamed.
+	Naming *nomenclature.Policy `yaml:"naming,omitempty"`
 	// IncludeOwned lets rules include what another Terraform state or tool
 	// manages (see owned), as --include-owned does. It isn't saved.
 	IncludeOwned bool `yaml:"-"`
@@ -408,6 +413,11 @@ func Load(path string) (*File, error) {
 			return nil, fmt.Errorf("%s: rule %d must have one of include and exclude", path, i+1)
 		}
 	}
+	if f.Naming != nil {
+		if err := f.Naming.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
 	return f, nil
 }
 
@@ -462,7 +472,7 @@ func (f *File) Save(path string) error {
 	out.WriteString(header)
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
-	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted}
+	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming}
 	if err := encoder.Encode(file); err != nil {
 		return err
 	}
