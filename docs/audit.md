@@ -126,6 +126,7 @@ The import exits 1 when a resource couldn't be imported or a check failed, and 3
 - **By tag**, with `--report-tags`: the same for each value of each tag key, `(not tagged)` included, with what was imported.
 - **By owner**: the same for each owner, as the first of the `--owner-keys` tags a resource has says, `(no owner)` included, when any resource has one.
 - **Findings by resource**: what the gate's scanners, and your policies with `--policy`, found about each imported resource, to review before you apply (see [Findings by resource](output.md#findings-by-resource)).
+- **Names**: the imported resources whose cloud name the vendor's published rule would refuse, and, with a `naming:` block in the selection file, those off your own convention, with how many names could be judged (see [Names](output.md#names)). Report only: nothing is renamed.
 - **Excluded**: every resource the selection left out, with its reason, as in the selection file.
 - **Failures**: services, accounts or projects that couldn't be listed. The audit is incomplete for them.
 

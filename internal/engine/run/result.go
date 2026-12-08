@@ -12,6 +12,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 )
 
 // Managed is a resource a root imports: its type and import ID, and its
@@ -72,6 +73,11 @@ type Result struct {
 	// Resource Manager ID, where the plan knows one. A consumer falls back
 	// to the import ID for a resource without one.
 	CloudIDs map[string]string `json:",omitempty"`
+	// Names are the cloud names of the resources the gate's plan imports,
+	// by address (see gate.Names), which the report judges by the vendor's
+	// rules and the team's convention. A consumer treats a resource without
+	// one as a name it couldn't read.
+	Names map[string]nomenclature.Named `json:",omitempty"`
 	// Moves are the moved blocks of moves.tf, for a root generated again
 	// whose resources have other addresses than before (see
 	// Options.Previous).
@@ -142,6 +148,7 @@ func (r *Result) With(added *Result) *Result {
 		Warnings:  append(slices.Clone(r.Warnings), added.Warnings...),
 		Gate:      added.Gate,
 		CloudIDs:  withCloudIDs(r.CloudIDs, added.CloudIDs),
+		Names:     withNames(r.Names, added.Names),
 		Files:     files,
 		Addresses: addresses,
 		Moves:     r.Moves,
@@ -162,6 +169,20 @@ func withCloudIDs(r, added map[string]string) map[string]string {
 	}
 	maps.Copy(ids, added)
 	return ids
+}
+
+// withNames returns the names of a root r's resources and those added to
+// it: added's, from the gate run on the whole root, win.
+func withNames(r, added map[string]nomenclature.Named) map[string]nomenclature.Named {
+	if len(r) == 0 && len(added) == 0 {
+		return nil
+	}
+	names := maps.Clone(r)
+	if names == nil {
+		names = map[string]nomenclature.Named{}
+	}
+	maps.Copy(names, added)
+	return names
 }
 
 // OwnedResource is a resource Generate left out because its tags say

@@ -52,6 +52,10 @@ func (r *Report) Merge(other *Report) {
 	r.Failures = append(r.Failures, other.Failures...)
 	r.Warnings = append(r.Warnings, other.Warnings...)
 	r.listed = append(r.listed, other.listed...)
+	r.named = append(r.named, other.named...)
+	if r.naming == nil {
+		r.naming = other.naming
+	}
 	if len(r.tagKeys) == 0 {
 		r.tagKeys = other.tagKeys
 	}
@@ -77,6 +81,7 @@ func (r *Report) Finish(discovered, failed map[string]int, allowPartial bool) {
 	r.Tags = r.countByTag()
 	r.Owners = r.countByOwner()
 	r.setOwners()
+	r.judgeNames()
 	if len(r.CloudFormationStacks) > 0 {
 		r.CloudFormationStacks.Finish(r.results())
 	}

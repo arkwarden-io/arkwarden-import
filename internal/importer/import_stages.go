@@ -602,6 +602,11 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 	r.used = true
 	r.report.CountByTags(c.options.ReportTags)
 	r.report.SetOwnerKeys(c.options.OwnerKeys)
+	if r.selection != nil {
+		// Read once, before any call: the team's naming convention the
+		// report judges the names of what was imported by.
+		r.report.SetNaming(r.selection.Naming)
+	}
 	if p.kept != nil {
 		r.report.AddKeptRoots(p.kept.report(c.scope))
 	}

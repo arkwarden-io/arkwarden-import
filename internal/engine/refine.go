@@ -71,13 +71,13 @@ func refine(ctx context.Context, tf tfrun.Terraform, dir string, result *Result,
 // known, if set, has the values of the secrets Generate found (see
 // secret.Values).
 func gateRefined(ctx context.Context, tf tfrun.Terraform, dir string, result *Result, opts Options, known *secret.Values, before map[string][]byte, refineWarnings int) error {
-	checks, cloudIDs, err := runGate(ctx, tf, dir, result.Secrets, opts, known)
+	checks, facts, err := runGate(ctx, tf, dir, result.Secrets, opts, known)
 	if err != nil {
 		return err
 	}
-	// The IDs are keyed by address, which the refinements may change: they
-	// come from the gate run of the root that is kept.
-	result.CloudIDs = cloudIDs
+	// The IDs and names are keyed by address, which the refinements may
+	// change: they come from the gate run of the root that is kept.
+	result.CloudIDs, result.Names = facts.CloudIDs, facts.Names
 	if before == nil || checks.Passed() {
 		result.Gate = checks
 		return nil
@@ -89,7 +89,7 @@ func gateRefined(ctx context.Context, tf tfrun.Terraform, dir string, result *Re
 	if err := restoreRoot(dir, before); err != nil {
 		return err
 	}
-	without, withoutIDs, err := runGate(ctx, tf, dir, result.Secrets, opts, known)
+	without, withoutFacts, err := runGate(ctx, tf, dir, result.Secrets, opts, known)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func gateRefined(ctx context.Context, tf tfrun.Terraform, dir string, result *Re
 		result.Gate = checks
 		return restoreRoot(dir, refined)
 	}
-	result.CloudIDs = withoutIDs
+	result.CloudIDs, result.Names = withoutFacts.CloudIDs, withoutFacts.Names
 	result.Warnings = append(result.Warnings[:refineWarnings], refineFailed+"made its gate fail ("+failedChecks(checks)+"), so they were rolled back")
 	result.Gate = without
 	return nil
