@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -115,8 +116,38 @@ func TestSelectWithDependenciesKeepsWhatOthersOwn(t *testing.T) {
 	if want := []string{"subnet-default", "subnet-gone", "subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
 	}
-	if len(leftOut) != 4 || len(run.report.Warnings) != 0 {
-		t.Errorf("left out %d, warnings %v", len(leftOut), run.report.Warnings)
+	if len(leftOut) != 4 {
+		t.Errorf("left out %d, want 4", len(leftOut))
+	}
+	// The exclude rule is reported as why the shop's VPC stays out.
+	if len(run.report.Warnings) != 1 || !strings.Contains(run.report.Warnings[0], "kept out 1 resources") || !strings.Contains(run.report.Warnings[0], "aws_vpc vpc-shop") {
+		t.Errorf("warnings %v: want one that says the excluded VPC was kept out", run.report.Warnings)
+	}
+}
+
+// An entry of the selection file that excludes a resource wins over
+// --with-dependencies, as a rule does, and the report says so.
+func TestSelectWithDependenciesKeepsWhatAnEntryExcludes(t *testing.T) {
+	listed := listing{resources: listedWithDependencies()}
+	f := onlyInclude("subnet-shop")
+	f.Resources = append(f.Resources, selection.Resource{Type: "aws_vpc", ID: "vpc-shop", Include: false})
+
+	run := NewRun()
+	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "", "", importIDForSelection, &dependencyCase{})
+	if want := []string{"subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
+		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
+	}
+	if len(run.report.Warnings) != 1 || !strings.Contains(run.report.Warnings[0], "excludes them: aws_vpc vpc-shop") {
+		t.Errorf("warnings %v: want one that names the excluded VPC", run.report.Warnings)
+	}
+	found := false
+	for _, e := range run.report.Excluded {
+		if e.ID == "vpc-shop" && e.Reason == report.ReasonSelectionEntry {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the VPC is not reported as excluded in the selection file: %v", run.report.Excluded)
 	}
 }
 
