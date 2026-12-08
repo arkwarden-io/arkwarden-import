@@ -190,6 +190,7 @@ func (r *Report) AddDirectory(path, scope string, result *engine.Result) {
 	for _, p := range result.Plans {
 		d.Plans = append(d.Plans, Plans(p))
 	}
+	r.addNames(path, scope, d.Imported, result)
 	r.addFindings(path, scope, result)
 	r.addMoves(path, result)
 	r.Directories = append(r.Directories, d)

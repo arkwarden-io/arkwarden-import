@@ -133,6 +133,12 @@ func fullReport() *Report {
 	r.Scopes = append(r.Scopes, ScopeCount{Scope: "aws/1/eu-west-2", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
 	r.Types = append(r.Types, TypeCount{Type: "aws_x", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
 	r.Totals.Managed, r.Totals.OtherTool, r.Totals.Cloud = 1, 1, 1
+	r.Names = &Names{
+		Pattern: "{workload}-{env}", Presets: []string{"azure-caf"},
+		Clouds:        []NameCloud{{Cloud: "aws", Imported: 2, Judged: 1, NotJudged: 1, ConventionJudged: 2, ConventionNotJudged: 0}},
+		Invalid:       []InvalidName{{Root: "aws/1/eu-west-2", Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket", ID: "My_Logs", Scope: "aws/1/eu-west-2", Name: "My_Logs", Reasons: []string{"breaks the character rule: lowercase letters, numbers, periods and hyphens"}}},
+		OffConvention: []OffConventionName{{Root: "aws/1/eu-west-2", Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket", ID: "My_Logs", Scope: "aws/1/eu-west-2", Name: "My_Logs", Problem: "doesn't follow the convention {workload}-{env}"}},
+	}
 	// Finish works out whether a stack is safe to delete, and what keeps it from being.
 	r.CloudFormationStacks[0].Blockers = []string{"Bucket must be removed"}
 	return r
@@ -203,6 +209,14 @@ func TestReportSchemaIsClosed(t *testing.T) {
 		"stack outcome":    func(doc map[string]any) { stack(doc)["resources"].([]any)[0].(map[string]any)["outcome"] = "gone" },
 		"stack field":      func(doc map[string]any) { stack(doc)["x"] = 1 },
 		"finding field":    func(doc map[string]any) { doc["findings"].([]any)[0].(map[string]any)["x"] = 1 },
+		"names field":      func(doc map[string]any) { doc["names"].(map[string]any)["x"] = 1 },
+		"names null list":  func(doc map[string]any) { doc["names"].(map[string]any)["invalid"] = nil },
+		"names cloud": func(doc map[string]any) {
+			doc["names"].(map[string]any)["clouds"].([]any)[0].(map[string]any)["cloud"] = "oracle"
+		},
+		"no name reasons": func(doc map[string]any) {
+			delete(doc["names"].(map[string]any)["invalid"].([]any)[0].(map[string]any), "reasons")
+		},
 		"no scanner":       func(doc map[string]any) { delete(doc["findings"].([]any)[0].(map[string]any), "scanner") },
 		"merge field":      func(doc map[string]any) { doc["merges"].([]any)[0].(map[string]any)["x"] = 1 },
 		"provider version": func(doc map[string]any) { doc["provider"].(map[string]any)["version"] = 6 },

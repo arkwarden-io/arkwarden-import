@@ -177,6 +177,32 @@ moved[].id string
 moved[].to string omitempty
 moved[].to_root string
 moved[].type string
+names object omitempty
+names.clouds array of object
+names.clouds[].cloud string
+names.clouds[].convention_judged number
+names.clouds[].convention_not_judged number
+names.clouds[].imported number
+names.clouds[].judged number
+names.clouds[].not_judged number
+names.invalid array of object
+names.invalid[].address string
+names.invalid[].id string
+names.invalid[].name string
+names.invalid[].reasons array of string
+names.invalid[].root string
+names.invalid[].scope string omitempty
+names.invalid[].type string
+names.off_convention array of object
+names.off_convention[].address string
+names.off_convention[].id string
+names.off_convention[].name string
+names.off_convention[].problem string
+names.off_convention[].root string
+names.off_convention[].scope string omitempty
+names.off_convention[].type string
+names.pattern string omitempty
+names.presets array of string omitempty
 not_in_cloud array of object omitempty
 not_in_cloud[].address string
 not_in_cloud[].environment string omitempty

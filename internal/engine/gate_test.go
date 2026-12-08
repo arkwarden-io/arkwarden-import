@@ -460,3 +460,23 @@ func TestPlanCheckCountsAMoveAsNoChange(t *testing.T) {
 		t.Errorf("want a move and an import passed, got %+v", check)
 	}
 }
+
+// The gate's plan, which Generate already runs, also gives the cloud names
+// the report judges: no other plan or request reads them.
+func TestRunGateReadsTheNamesOfWhatTheRootImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, rootfile.ImportsFileName, "import {\n  to = aws_s3_bucket.logs\n  id = \"My_Logs\"\n}\n")
+	writeConfig(t, dir, rootfile.VersionsFileName, string(rootfile.VersionsFile(">= 1.16, < 2.0", rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Version: "~> 6.14"})))
+	writeConfig(t, dir, rootfile.GeneratedFileName, "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"My_Logs\"\n}\n")
+	tf := &fakeTerraform{dir: dir, shown: &tfjson.Plan{ResourceChanges: []*tfjson.ResourceChange{
+		change("aws_s3_bucket.logs", tfjson.Actions{tfjson.ActionNoop}, nil, map[string]any{"bucket": "My_Logs", "region": "eu-west-2"}),
+	}}}
+	_, facts, err := runGate(context.Background(), tf, dir, nil, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := facts.Names["aws_s3_bucket.logs"]; got.Name != "My_Logs" || got.Location != "eu-west-2" {
+		t.Errorf("names: %+v", facts.Names)
+	}
+}
