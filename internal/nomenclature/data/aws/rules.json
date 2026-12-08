@@ -1614,9 +1614,9 @@
             "rules": {
                 "min_length": 3,
                 "max_length": 128,
-                "length_text": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-) Start with a letter or number, and end with a letter or number Be between 3 and 128 characters Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
+                "length_text": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-). Start with a letter or number, and end with a letter or number. Be between 3 and 128 characters. Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
                 "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9]|[._-][a-zA-Z0-9])*$",
-                "allowed_characters": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-) Start with a letter or number, and end with a letter or number Be between 3 and 128 characters Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
+                "allowed_characters": "Contain only ASCII letters (a-z, A-Z), numbers (0-9), periods (.), underscores (_), or dashes (-). Start with a letter or number, and end with a letter or number. Be between 3 and 128 characters. Have no adjacent periods, underscores or dashes. Names like my-_namespace and my--namespace are not valid.",
                 "scope": "other",
                 "scope_text": ""
             },
@@ -2903,9 +2903,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 255,
-                "length_text": "Must be 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
-                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "scope": "other",
                 "scope_text": ""
             },
@@ -2918,9 +2918,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 255,
-                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
-                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "scope": "other",
                 "scope_text": ""
             },
@@ -2962,9 +2962,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 255,
-                "length_text": "Must contain from 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "length_text": "Must contain from 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
-                "allowed_characters": "Must contain from 1 to 255 letters, numbers, or hyphens First character must be a letter Can't end with a hyphen or contain two consecutive hyphens",
+                "allowed_characters": "Must contain from 1 to 255 letters, numbers, or hyphens. First character must be a letter. Can't end with a hyphen or contain two consecutive hyphens",
                 "scope": "other",
                 "scope_text": ""
             },
@@ -6305,9 +6305,9 @@
             "rules": {
                 "min_length": 1,
                 "max_length": 255,
-                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Cannot end with a hyphen or contain two consecutive hyphens",
+                "length_text": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens",
                 "pattern": "^[a-zA-Z]([a-zA-Z0-9]|-[a-zA-Z0-9])*$",
-                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter Cannot end with a hyphen or contain two consecutive hyphens",
+                "allowed_characters": "Must be 1 to 255 letters, numbers, or hyphens. First character must be a letter. Cannot end with a hyphen or contain two consecutive hyphens",
                 "scope": "other",
                 "scope_text": ""
             },

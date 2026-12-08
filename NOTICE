@@ -47,7 +47,7 @@ material from the third parties named in its NOTICE, which applies to the
 files here:
 
 internal/nomenclature/data/{azure,google,aws}/rules.json
-  from @arkwarden/nomenclature, Copyright 2026 Gabriel Ignat
+  from @arkwarden/nomenclature, Copyright 2026 ArkWarden Ltd
   source: https://github.com/arkwarden-io/arkwarden-nomenclature
 
   Microsoft Learn (CC BY 4.0), (c) Microsoft Corporation: the abbreviations,
