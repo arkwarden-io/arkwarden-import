@@ -12,7 +12,9 @@ cosign verify-blob \
   --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --bundle "arkwarden-import_${VERSION}_SHA256SUMS.sigstore.json" "arkwarden-import_${VERSION}_SHA256SUMS"
-sha256sum --check --ignore-missing "arkwarden-import_${VERSION}_SHA256SUMS"
+archive="arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz"
+awk -v f="$archive" '$2 == f' "arkwarden-import_${VERSION}_SHA256SUMS" > "$archive.sha256"
+sha256sum --check --strict "$archive.sha256"
 ```
 
 The archives' build provenance is attested on GitHub; with the [GitHub CLI](https://cli.github.com/), `gh attestation verify "arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz" --repo arkwarden-io/arkwarden-import` checks it. The images' build provenance is attested too, in the registry beside each image: `gh attestation verify "oci://ghcr.io/arkwarden-io/arkwarden-import:v${VERSION}-aws" --repo arkwarden-io/arkwarden-import` checks it.

@@ -407,7 +407,15 @@ runs:
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
           --certificate-github-workflow-sha "$sha" \
           --bundle "$sums.sigstore.json" "$sums"
-        if command -v sha256sum > /dev/null; then sha256sum --check --ignore-missing "$sums"; else shasum -a 256 --check --ignore-missing "$sums"; fi
+        # The signed checksum file lists every archive of the release, and
+        # this step downloaded one: its line must be there and must match,
+        # or the step fails (no --ignore-missing).
+        awk -v f="$archive" '$2 == f' "$sums" > "$archive.sha256"
+        if [[ ! -s "$archive.sha256" ]]; then
+          echo "::error::the signed checksum file doesn't list $archive"
+          exit 1
+        fi
+        if command -v sha256sum > /dev/null; then sha256sum --check "$archive.sha256"; else shasum -a 256 --check "$archive.sha256"; fi
         if [[ "$ext" == zip ]]; then unzip -q -o "$archive"; else tar -xzf "$archive"; fi
         echo "$dir" >> "$GITHUB_PATH"
     # Before drift, which can take long: the import's arguments are built
