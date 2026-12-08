@@ -482,3 +482,38 @@ func TestEngineOptionsFold(t *testing.T) {
 		})
 	}
 }
+
+// failingDefaultsProvider is a provider whose own defaults can't be found.
+type failingDefaultsProvider struct{ rootsProvider }
+
+func (*failingDefaultsProvider) ExcludedByDefault(context.Context, []harvest.Resource) (map[string]string, error) {
+	return nil, errors.New("describe default VPCs: access denied")
+}
+
+// A default selection that can't be built stops the call, rather than
+// importing what the provider's own defaults would have left out.
+func TestListCallFailsWhenTheDefaultSelectionFails(t *testing.T) {
+	options := pathOptions(filepath.Join(t.TempDir(), "out"), &fakeEngine{}, "alpha")
+	run := options.run()
+
+	_, err := listCall(t.Context(), run, &failingDefaultsProvider{}, options.Options, nil)
+	if err == nil || !strings.Contains(err.Error(), "default selection: describe default VPCs: access denied") {
+		t.Fatalf("got %v, want an error that names the default selection and its cause", err)
+	}
+}
+
+// A resource whose import found no object is left out with its reason in
+// the report, and is no failure of the run.
+func TestAddDirectoryReportsGoneWithoutFailing(t *testing.T) {
+	run := NewRun()
+	result := &engine.Result{Gone: []engine.Rejection{{Address: "aws_sqs_queue.a", ID: "q-1", Errors: []string{"Cannot import non-existent remote object"}}}}
+
+	(&callRecorder{run: run, scope: "aws/1/eu-west-2"}).addDirectory(t.TempDir(), nil, result, nil)
+
+	if len(run.failures) != 0 {
+		t.Errorf("failures %v, want none", run.failures)
+	}
+	if len(run.report.Excluded) != 1 || run.report.Excluded[0].ID != "q-1" || !strings.Contains(run.report.Excluded[0].Reason, "found no object") {
+		t.Errorf("excluded %+v, want q-1 with the reason that its import found no object", run.report.Excluded)
+	}
+}

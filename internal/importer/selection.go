@@ -153,12 +153,12 @@ func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources
 
 // addableDependency reports whether a resource the selection left out,
 // for the reason of d, may be added because a selected one refers to it:
-// what the selection left out by choice or by default may, but not what an
-// exclude rule names, what another state or tool, or the cloud, manages, or
-// what the import's scope leaves out, which the user excluded or which
-// isn't theirs to import.
+// what the selection left out by default may, but not what the user
+// excluded (an exclude rule, or an entry that says so: see userExcluded),
+// what another state or tool, or the cloud, manages, or what the import's
+// scope leaves out, which isn't theirs to import.
 func addableDependency(d selection.Decision) bool {
-	return d.Reason == report.ReasonSelectionEntry || d.Reason == report.ReasonSelectionDefaults || d.Reason == report.ReasonSelectionTagsUnread
+	return d.Reason == report.ReasonSelectionDefaults || d.Reason == report.ReasonSelectionTagsUnread
 }
 
 // dependenciesOf returns the indexes of the resources of left that the
@@ -188,6 +188,7 @@ func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []left
 		pulled[index[j]] = true
 		names = append(names, left[index[j]].res.Address.Type+" "+left[index[j]].id)
 	}
+	r.reportExcludedDependencies(chosen, left, found, index, scope, deps)
 	where := ""
 	if scope != "" {
 		where = " in " + scope
@@ -817,4 +818,49 @@ func appAccount(scope string) string {
 		return parts[0] + "/" + parts[1]
 	}
 	return scope
+}
+
+// userExcluded reports whether d is the user's own exclusion, by a rule of
+// the selection file or by an entry that says so: --with-dependencies
+// doesn't override it (see addableDependency).
+func userExcluded(d selection.Decision) bool {
+	return d.Reason == report.ReasonSelectionEntry || d.Reason == report.ReasonSelectionRule
+}
+
+// reportExcludedDependencies warns of the resources the selected ones, and
+// those --with-dependencies added (found, as indexes of the nodes, which
+// index maps to left), refer to and the user excluded, which therefore
+// stay out, for a data source or a variable.
+func (r *Run) reportExcludedDependencies(chosen []selection.Node, left []leftOutResource, found, index []int, scope string, deps *dependencyCase) {
+	for _, j := range found {
+		l := left[index[j]]
+		chosen = append(chosen, selection.NodeOf(l.res, l.id))
+	}
+	var nodes []selection.Node
+	var at []int // the index in left of each node
+	for i, l := range left {
+		if userExcluded(l.d) {
+			nodes = append(nodes, selection.NodeOf(l.res, l.id))
+			at = append(at, i)
+		}
+	}
+	skipped, _ := selection.Dependencies(chosen, nodes, deps.foldCase, selection.MaxDependencies)
+	if len(skipped) == 0 {
+		return
+	}
+	var names []string
+	for _, j := range skipped {
+		names = append(names, left[at[j]].res.Address.Type+" "+left[at[j]].id)
+	}
+	where := ""
+	if scope != "" {
+		where = " in " + scope
+	}
+	if len(names) > 10 {
+		names = append(slices.Clone(names[:10]), fmt.Sprintf("and %d more", len(names)-10))
+	}
+	w := fmt.Sprintf("--with-dependencies kept out %d resources%s that the resources it keeps refer to, because the selection file excludes them: %s", len(skipped), where, strings.Join(names, ", "))
+	if r.report.AddWarning(w) {
+		logging.Infof("%s", w)
+	}
 }

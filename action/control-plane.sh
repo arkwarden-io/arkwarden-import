@@ -75,7 +75,8 @@
 # DRIFT_OUTCOME (the Drift step's), DRIFT_STARTED_AT and DRIFT_FINISHED_AT
 # (its start and finish), STARTED_AT and FINISHED_AT (when the
 # import, discover or verify started and finished, RFC 3339, from its step;
-# either may be empty), and the runner's
+# either may be empty), SELECTION_FILE (the selection file discover wrote, which
+# the OCSF inventory of a discover run reads; empty for none), and the runner's
 # ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN.
 # ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY is the first delay in seconds between
 # attempts (default 2, doubling), and ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT the most
@@ -772,7 +773,12 @@ upload() {
         # The configuration file says where each root's state is.
         if [[ -n "${CONFIG-}" ]]; then flags+=("--config=$CONFIG"); fi
         if [[ "$drop_addresses" == true ]]; then flags+=(--drop-addresses); fi
-        if [[ "$send_discover" == true ]]; then flags+=(--command=discover); fi
+        if [[ "$send_discover" == true ]]; then
+          flags+=(--command=discover)
+          # The selection file discover wrote says what manages each resource
+          # the default rules left out; it is not in the out directory.
+          if [[ -n "${SELECTION_FILE-}" ]]; then flags+=("--selection=$SELECTION_FILE"); fi
+        fi
         ;;
       run)
         if [[ "$send_import" == true ]]; then

@@ -88,7 +88,6 @@ func fingerprintContent(engineVersion string, imports []rootfile.Import, opts en
 		Lifecycles      map[string]engine.Lifecycle
 		IncludeOwned    bool
 		KeepOwned       map[string]bool
-		MayBeGone       map[string]bool
 		OtherRoots      []engine.RootResource
 		ARNs            map[string]engine.ARN
 		// Refine is what --cfn-stack carries into the root; empty, it
@@ -119,7 +118,7 @@ func fingerprintContent(engineVersion string, imports []rootfile.Import, opts en
 		// without --match as it was.
 		SoleLabel string `json:",omitempty"`
 		Required  string `json:",omitempty"`
-	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.MayBeGone, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments, opts.FoldForEach, opts.ModuleImports, opts.SoleLabel, requiredKey(opts.RequiredStyle)})
+	}{version.Version, engineVersion, imports, opts.Config, opts.Omit, opts.Defaults, opts.StateOnly, opts.KeepEmpty, opts.DefaultTags, opts.EffectiveTags, opts.Inherited, opts.ModulesDir != "", adapters, opts.External, opts.DataSources, opts.Placeholders, opts.Lifecycles, opts.IncludeOwned, opts.KeepOwned, opts.OtherRoots, opts.ARNs, opts.RefineKey, opts.Scope, policies, others, opts.PolicyDocuments, opts.FoldForEach, opts.ModuleImports, opts.SoleLabel, requiredKey(opts.RequiredStyle)})
 }
 
 // policyDigest returns a digest of the files in dirs, the --policy

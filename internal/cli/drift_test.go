@@ -79,10 +79,11 @@ func TestDriftRejectsBadFlags(t *testing.T) {
 
 func TestDriftWithoutRoots(t *testing.T) {
 	cmd := newDriftCmd()
-	cmd.SetOut(&bytes.Buffer{})
 	cmd.SetArgs([]string{t.TempDir()})
-	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "no generated roots") {
-		t.Errorf("got %v, want no generated roots", err)
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	if err := cmd.Execute(); err != nil || !strings.Contains(out.String(), "nothing to check") {
+		t.Errorf("got %v, %q, want nothing to check", err, out.String())
 	}
 }
 
@@ -198,7 +199,7 @@ func TestDriftConfig(t *testing.T) {
 		"the engine applies":       {"version: 1\nsettings: { engine: pulumi, services: [vpc] }\n", `unknown --engine "pulumi"`},
 		"the catalogue applies":    {"version: 1\nsettings: { catalogue: no-such-catalogue }\n", "--catalogue"},
 		"a provider's engine":      {"version: 1\nproviders: { aws: { engine: tofu } }\n", "under settings"},
-		"the command line decides": {"version: 1\nsettings: { engine: pulumi }\n", "no generated roots"},
+		"the command line decides": {"version: 1\nsettings: { engine: pulumi }\n", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cmd := newDriftCmd()
@@ -209,8 +210,11 @@ func TestDriftConfig(t *testing.T) {
 				args = append(args, "--engine=terraform")
 			}
 			cmd.SetArgs(args)
-			if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("got %v, want %s", err, tc.want)
+			// No want: the command line's engine applies, so the run gets as far as an
+			// output directory with nothing to check.
+			err := cmd.Execute()
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("got %v, want %q", err, tc.want)
 			}
 		})
 	}

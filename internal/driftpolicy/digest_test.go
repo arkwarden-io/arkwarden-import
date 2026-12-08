@@ -7,6 +7,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -163,5 +165,44 @@ func TestReadRootsDigestsWhatItHands(t *testing.T) {
 	}
 	if !maps.Equal(handed, files) {
 		t.Errorf("handed %q, want %q", handed, files)
+	}
+}
+
+// ForeignContent names what Terraform and OpenTofu read in a root and no
+// import writes, whatever its case, a symlink included, and only in the
+// root itself.
+func TestForeignContent(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"main.tf":                 "",
+		"vars.tfvars":             "",
+		"a.tf.json":               "{}",
+		"B.TOFU":                  "",
+		"c.tofu.json":             "{}",
+		"Terraform.D/plugins/x":   "",
+		"nested/evil.tf.json":     "{}",
+		"modules/m/terraform.d/x": "",
+	})
+	// Windows may refuse a symlink without the privilege; the runner may have it.
+	linked := true
+	if err := os.Symlink("main.tf", filepath.Join(dir, "link.tofu")); err != nil {
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+		linked = false
+	}
+	got, err := driftpolicy.ForeignContent(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"B.TOFU", "Terraform.D", "a.tf.json", "c.tofu.json"}
+	if linked {
+		want = []string{"B.TOFU", "Terraform.D", "a.tf.json", "c.tofu.json", "link.tofu"}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got, err := driftpolicy.ForeignContent(filepath.Join(dir, "missing")); err != nil || got != nil {
+		t.Errorf("a directory that isn't there: got %v, %v, want none", got, err)
 	}
 }

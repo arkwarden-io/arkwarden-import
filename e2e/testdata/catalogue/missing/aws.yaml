@@ -1,7 +1,9 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/internal/catalogue/schema.json
 # A --catalogue overlay for TestAWSOptionsExitCodes (options_input_test.go): an
-# import ID that names no topic, so that Terraform can't import the
-# topics of testdata/aws-options and the import is partial.
+# import ID that parses but names no topic, which Terraform says "Cannot import
+# non-existent remote object" of: the import takes each topic of
+# testdata/aws-options for deleted since it was listed, and leaves it out
+# without failing.
 provider: aws
 types:
   aws_sns_topic:

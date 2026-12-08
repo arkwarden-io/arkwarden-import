@@ -54,7 +54,7 @@ func ReadRoots(out string, read func(path string, content []byte) error) (string
 			switch d.Name() {
 			case ".terraform", ".git":
 				return filepath.SkipDir
-			case "terraform.d":
+			case MirrorDir:
 				return fmt.Errorf("%s is a terraform.d directory, which Terraform installs providers from", rel)
 			}
 			return nil
@@ -113,4 +113,35 @@ func readByTerraform(name string) bool {
 		}
 	}
 	return false
+}
+
+// MirrorDir is the directory Terraform installs providers from, if a root
+// has it: a filesystem mirror, which ReadRoots refuses.
+const MirrorDir = "terraform.d"
+
+// ForeignContent returns the names, sorted, of the entries of dir, a root,
+// that Terraform and OpenTofu read there and that arkwarden-import never
+// writes: JSON configuration (.tf.json), OpenTofu configuration (.tofu and
+// .tofu.json) and a terraform.d directory. An import that runs Terraform in
+// dir would run the providers and modules they name, and an agent that
+// asks for the import doesn't see them. A dir that isn't there has none.
+func ForeignContent(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		name := e.Name()
+		// Folded, as a case-insensitive file system (macOS, Windows) finds
+		// Terraform.D and reads MAIN.TF.JSON as Terraform asks for them.
+		lower := strings.ToLower(name)
+		if lower == MirrorDir || strings.HasSuffix(lower, ".tf.json") || strings.HasSuffix(lower, ".tofu") || strings.HasSuffix(lower, ".tofu.json") {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }

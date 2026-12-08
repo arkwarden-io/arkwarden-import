@@ -53,6 +53,14 @@ parameters:
   # and --selection=<file> or --all.
   - name: args
     type: string
+  # auto, import or incremental. An import refuses roots an earlier import
+  # generated, so a pipeline that runs again needs incremental, which adds
+  # what is new to them. auto runs incremental when the out directory
+  # already holds roots, and import when it doesn't.
+  - name: mode
+    type: string
+    default: auto
+    values: [auto, import, incremental]
   # Where the roots and the report go, relative to the repository.
   - name: out
     type: string
@@ -122,6 +130,13 @@ steps:
       # shellcheck disable=SC2206
       args=($ARKWARDEN_IMPORT_ARGS)
       set +f
+      mode="$ARKWARDEN_IMPORT_MODE"
+      if [[ "$mode" == auto ]]; then
+        # A root has a providers.tf, which the checkout of an earlier import's pull request holds.
+        if [[ -n "$(find "$BUILD_SOURCESDIRECTORY/$ARKWARDEN_IMPORT_OUT" -name providers.tf -not -path '*/.terraform/*' 2> /dev/null | head -n 1)" ]]; then mode=incremental; else mode=import; fi
+      fi
+      if [[ "$mode" == incremental ]]; then args=(--incremental "${args[@]}"); fi
+      echo "arkwarden-import: $mode"
       code=0
       # As the agent's user, so that what the import writes in the
       # checkout belongs to the steps after it.
@@ -145,6 +160,7 @@ steps:
       ARKWARDEN_IMPORT_PROVIDER: ${{ parameters.provider }}
       ARKWARDEN_IMPORT_ARGS: ${{ parameters.args }}
       ARKWARDEN_IMPORT_OUT: ${{ parameters.out }}
+      ARKWARDEN_IMPORT_MODE: ${{ parameters.mode }}
       ARKWARDEN_IMPORT_ALLOW_PARTIAL: ${{ parameters.allowPartial }}
 
   - ${{ if eq(parameters.pullRequest, true) }}:

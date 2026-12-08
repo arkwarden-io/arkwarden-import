@@ -28,6 +28,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -157,6 +158,11 @@ func Drift(ctx context.Context, options DriftOptions, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// With a digest, the user confirmed roots: none now is not "nothing to
+	// check", and the digest is checked, under the lock, below.
+	if len(targets) == 0 && options.RootsDigest == "" {
+		return noRootsToCheck(w, options)
+	}
 	// Its inits write into the roots, as verify's do.
 	lock, err := lockOutput(options.Out, options.ForceUnlock)
 	if err != nil {
@@ -178,6 +184,9 @@ func Drift(ctx context.Context, options DriftOptions, w io.Writer) error {
 		run.Out = confirmed.copy
 		if targets, err = selectDriftTargets(run.Out, options); err != nil {
 			return err
+		}
+		if len(targets) == 0 {
+			return &ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("no generated roots in %s, where roots were confirmed: nothing was checked", options.Out)}
 		}
 	}
 	check := options.check
@@ -391,7 +400,7 @@ func selectDriftTargets(out string, options DriftOptions) ([]driftTarget, error)
 		return nil, err
 	}
 	if len(all) == 0 {
-		return nil, fmt.Errorf("no generated roots in %s", options.Out)
+		return nil, nil
 	}
 	var roots []string
 	for _, dir := range all {
@@ -403,6 +412,23 @@ func selectDriftTargets(out string, options DriftOptions) ([]driftTarget, error)
 		return nil, fmt.Errorf("no root in %s matches --root %s", options.Out, strings.Join(options.Roots, ", "))
 	}
 	return driftTargets(roots, options.Environments)
+}
+
+// noRootsToCheck is what drift does for an output directory that holds no
+// generated roots, such as one a scheduled run reaches before the first
+// import is merged: it says so, and exits 0, as no root failed to be
+// checked. It writes no report and takes no lock, so it changes nothing.
+func noRootsToCheck(w io.Writer, options DriftOptions) error {
+	d, _ := driftReport(nil, nil)
+	if err := writeDriftSummary(w, d, options); err != nil {
+		return err
+	}
+	if options.Format == FormatText {
+		_, err := fmt.Fprintf(w, "no generated roots in %s: nothing to check\n", options.Out)
+		return err
+	}
+	logging.Warnf("no generated roots in %s: nothing to check", options.Out)
+	return nil
 }
 
 // matchesRoot reports whether one of patterns matches rel, the path of a

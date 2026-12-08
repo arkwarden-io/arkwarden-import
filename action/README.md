@@ -137,7 +137,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
           selection: selection.yaml
 ```
 
-`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs, and only the roots the `verify-root` patterns match when it is set. The roots must be in the repository the job checked out: it fails if `out` isn't there. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
+`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs, and only the roots the `verify-root` patterns match when it is set. The roots must be in the repository the job checked out: it fails if `out` isn't there, and exits 0, saying there is nothing to check, if `out` holds no roots. With `environment`, a root environments share is planned as those environments only, as drift's is, for a job that has the credentials of some of them. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
 
 ```yaml
       - uses: arkwarden-io/arkwarden-import/action@<sha>
@@ -249,14 +249,19 @@ Anyone can then check, from the repository alone, which workflow, at which commi
 
 ```sh
 cd infrastructure/_reports/evidence
+# The commit the workflow ran at, as the manifest says; the signature has to name the same one.
+COMMIT=$(jq -r .commit manifest.json)
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/<owner>/<repository>/\.github/workflows/' \
+  --certificate-identity https://github.com/<owner>/<repository>/.github/workflows/arkwarden-import.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository <owner>/<repository> \
+  --certificate-github-workflow-sha "$COMMIT" \
   SHA256SUMS
-sha256sum --check SHA256SUMS
+# --strict: a line that isn't a checksum fails, and a file with no checksum lines checks nothing, so it fails too.
+sha256sum --check --strict SHA256SUMS
 ```
 
-Narrow the identity to the workflow file and branch that import, such as `--certificate-identity https://github.com/<owner>/<repository>/.github/workflows/arkwarden-import.yml@refs/heads/main`. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.
+The identity is the workflow file that imports, on the branch it runs from: change `arkwarden-import.yml` and `main` to yours. A signature from any other workflow, or from the same one on another branch, doesn't verify. Check that `COMMIT` is a commit you expect, such as the one a release or the pull request's merge names; it is only as good as that. Don't loosen the identity to `--certificate-identity-regexp` over every workflow of the repository: whoever can add a workflow on any branch could then sign evidence. The job needs `id-token: write`; without it the step says so and fails. Each run replaces the directory, so it always holds one run's evidence. The signature is recorded in Sigstore's public log, which shows the repository's name and the workflow: don't turn it on for a repository whose name is private.
 
 ### Signed evidence upload
 
@@ -286,7 +291,7 @@ Off by default. With `diagram: "true"`, after a successful import, the action dr
           diagram: "true"
 ```
 
-- **What it draws.** The graph document `arkwarden-import export --schema graph` writes (see [The graph](../docs/export.md#the-graph)), drawn by the [ArkWarden Diagram CLI](https://github.com/arkwarden-io/arkwarden-diagram), release 0.2.0, which the action downloads from that repository's releases, checks against the SHA-256 it pins and whose build provenance it verifies, and runs with Node.js 24 (`actions/setup-node`). The export is local: it makes no cloud call. Nothing is sent anywhere: the diagram is made in the job.
+- **What it draws.** The graph document `arkwarden-import export --schema graph` writes (see [The graph](../docs/export.md#the-graph)), drawn by the [ArkWarden Diagram CLI](https://github.com/arkwarden-io/arkwarden-diagram), release 0.1.0, which the action downloads from that repository's releases, checks against the SHA-256 it pins and whose build provenance it verifies, and runs with Node.js 24 (`actions/setup-node`). The export is local: it makes no cloud call. Nothing is sent anywhere: the diagram is made in the job.
 - **What changed.** If the repository already has a graph from before the run, the diagram shows only what the import added, removed or changed, with one reference of context (`arkwarden-diagram graph --base <earlier> --delta`). The earlier graph is the one a run with `sign-evidence` committed, `_reports/evidence/graph.json` in `out`; the action copies it before drift and the import run, so that nothing they write can change it. Without one, such as on the first run or without `sign-evidence`, the diagram has the whole estate.
 - **Redaction.** The graph is exported as the [control plane's](#sending-a-run-to-a-control-plane) is, with `--hash-ids` for `control-plane-hash-ids` (and its key) and `--drop-addresses` for `control-plane-drop-addresses`, whether or not `control-plane-url` is set, so the diagram has no ID, name or address that the export would send hashed or leave out. The earlier graph isn't redacted, so with either one the whole estate is drawn, not what changed.
 - **Size.** GitHub doesn't draw a Mermaid diagram of more than about 45,000 characters, so a larger one is replaced by a line saying so. A body GitHub would refuse for its length is left without the diagram, which the job summary still has.
@@ -306,7 +311,7 @@ Once the roots are applied, people still change things in the cloud. With `drift
 
 Drift runs Terraform's init and plan on the roots in `out`, which install and run the providers and modules they name with the job's cloud credentials: a provider is a program, and the `external` data source runs any program the configuration names. Run drift only on code you trust, such as the default branch on a schedule (see [Run it on code you trust](#run-it-on-code-you-trust)). Running it on a pull request's content, from a fork or from anyone who can open one, runs that content's providers and modules with your credentials; the action, unlike the [MCP server](../docs/mcp.md), doesn't check which providers the roots use, and `--untrusted-roots`, which makes Terraform ignore their `.terraform` directories and filesystem mirrors, still runs the providers they name.
 
-The drift check runs first, on the code the repository has, so that what the import adds isn't taken for drift; then the import adds the new resources (`incremental` must be `true`). One pull request carries both. A run with `import: "false"` only checks drift, and needs no `services`; it still needs `provider`, which chooses the build of the release to install (a release has one build per cloud). On a first run, before `out` exists, there is nothing to check, and the check is skipped.
+The drift check runs first, on the code the repository has, so that what the import adds isn't taken for drift; then the import adds the new resources (`incremental` must be `true`). One pull request carries both. A run with `import: "false"` only checks drift, and needs no `services`; it still needs `provider`, which chooses the build of the release to install (a release has one build per cloud). On a first run, before `out` exists or holds any root, there is nothing to check, and the check is skipped: `drift-found` is `false`, and the run doesn't fail.
 
 `arkwarden-import drift` exits 4 when drift is left: that doesn't fail the step, and `drift-found` is `true`. Exit code 5 (an accepted change failed verification, so it wasn't written) and 2 (a root couldn't be checked, such as one without access to its state) fail the step, after adding the report to the job summary, and the import doesn't run. To fail the job on drift, as a check would, add a step after the action:
 
@@ -367,13 +372,15 @@ jobs:
         id: arkwarden-import
         with:
           version: v0.1.0
+          provider: aws
           import: "false"
           drift: accept
-          drift-decisions: infrastructure/drift.yaml
           drift-accept: |
             attribute=tags.*
           pull-request: "true"
 ```
+
+This example takes the changes to tags, and keeps the rest. `provider` chooses the build of the release to install. With `drift: accept`, `drift-decisions` must name a file that exists, which `drift: report` writes, so a first run uses `drift-accept` alone, as here.
 
 Set the roots' secret variables as `TF_VAR_<name>` in the job's `env`, from your secret store: a variable without a value gets a placeholder, and what it sets is reported as not assessable.
 
@@ -404,6 +411,7 @@ jobs:
       - uses: arkwarden-io/arkwarden-import/action@<sha>
         with:
           version: v0.1.0
+          provider: aws
           import: "false"
           drift: report
           environment: ${{ matrix.environment }}
@@ -516,7 +524,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `drift` | `off` | `off`, `report` or `accept`: check the roots in `out` for changes in the cloud before importing (see [Drift](#drift)) |
 | `drift-decisions` | | The decisions file. With `drift: report`, the file to write this run's changes into, without applying it (`--write-decisions=<file>`); with `drift: accept`, the file to decide the changes by (`--decisions`), written again with this run's changes. Without one, the decisions file is `drift.yaml` in `out` |
 | `drift-accept` | | With `drift: accept`, rules for the changes to accept, one a line, such as `attribute=tags.*`; `keep <rule>` keeps what it matches, and the last rule that matches a change decides |
-| `environment` | | For roots environments share, the environment to check drift as (`--environment`), with the job's credentials, which must be that environment's; several, comma-separated, share them, and `all` checks every one. Required when `out` has roots more than one environment shares; with `import: "true"`, only `all` (see [Roots environments share](#roots-environments-share)) |
+| `environment` | | For roots environments share, the environment to check drift or verify as (`--environment`), with the job's credentials, which must be that environment's; several, comma-separated, share them, and `all` checks every one (verify checks every one without it). Required when `out` has roots more than one environment shares; with `import: "true"`, only `all` (see [Roots environments share](#roots-environments-share)) |
 | `pull-request` | `false` | Open or update a pull request with the output (with `discover`, the selection file only) |
 | `pull-request-branch` | `arkwarden-import/import`, or `arkwarden-import/drift` with `import: "false"` (`arkwarden-import/drift-<env>` with `environment`; `arkwarden-import/discover` with `discover`) | The pull request's branch |
 | `pull-request-token` | `github.token` | Token to push the branch and open the pull request with, and to push with `commit`: see [Checks on the pull request](#checks-on-the-pull-request) |

@@ -28,9 +28,9 @@ const (
 	reasonInOtherRoot = "already in another root of the output"
 )
 
-// reasonGone is why an import leaves out a resource the cloud deleted
-// after it was listed (see Gone).
-const reasonGone = "deleted since it was listed: the cloud has no object at the ID it was listed by"
+// reasonGone is why an import leaves out a resource whose import found no
+// object, such as one deleted after it was listed (see Gone).
+const reasonGone = "its import found no object: deleted since it was listed, or not in the account or region the provider is set to"
 
 // skippedReason is why resources of a type are skipped (see AddSkipped).
 const skippedReason = "Terraform can't import this resource type"
@@ -59,16 +59,16 @@ func Decided(reason string) Why {
 	return Why{reason: reason, owner: OwnerOf(reason)}
 }
 
-// Owned is why an import leaves out a resource whose tags say owner, one
-// of the Owner constants, manages it, with reason saying which tag.
 // Gone returns why an import leaves out a resource that was listed, but
 // that the cloud has no object for any more by the time it is imported,
-// as Azure Resource Graph goes on listing a resource for a while after it
-// is deleted (see engine.Options.MayBeGone).
+// as when it was deleted in between, or an index such as Azure Resource Graph
+// goes on listing it for a while after.
 func Gone() Why {
 	return Why{reason: reasonGone}
 }
 
+// Owned is why an import leaves out a resource whose tags say owner, one
+// of the Owner constants, manages it, with reason saying which tag.
 func Owned(reason, owner string) Why {
 	return Why{reason: reason, owner: owner}
 }

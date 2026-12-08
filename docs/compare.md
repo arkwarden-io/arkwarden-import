@@ -40,7 +40,7 @@ Several tools turn infrastructure that already exists into Terraform. This page 
 
 ## Where ArkWarden Import differs
 
-- **It uses your Terraform and the latest provider.** terracognita vendors old copies of the providers, and Terraformer needed matching provider plugins installed by hand, which was the cause of most of its issues. ArkWarden Import runs the Terraform or OpenTofu you have, or downloads Terraform, and `terraform init` fetches the provider (see [Terraform can't be found or downloaded](troubleshooting.md#terraform-cant-be-found-or-downloaded)).
+- **It uses your Terraform and the latest provider.** terracognita vendors old copies of the providers, and Terraformer needed matching provider plugins installed by hand. ArkWarden Import runs the Terraform or OpenTofu you have, or downloads Terraform, and `terraform init` fetches the provider (see [Terraform can't be found or downloaded](troubleshooting.md#terraform-cant-be-found-or-downloaded)).
 - **It writes configuration, and no state.** Terraform brings each resource into the state when you apply the `import` blocks, so there is no state version to upgrade and no `replace-provider` step. See [Applying the roots](output.md#applying-the-roots).
 - **It tidies, then proves it.** A change to the generated configuration is kept only if a new plan shows no extra changes, and every root goes through the [verification gate](output.md#verification-gate).
 - **Secrets stay out.** A secret value becomes a `sensitive` variable without a default (see [Secrets](output.md#secrets)).

@@ -277,7 +277,7 @@ A decisions file (see [Decisions file](#decisions-file)) has an entry per enviro
 
 | Code | Meaning |
 |---|---|
-| 0 | Every root was checked. With `--detailed-exitcode`: and no change is left that the next apply reverts or that is not assessable |
+| 0 | Every root was checked. With `--detailed-exitcode`: and no change is left that the next apply reverts or that is not assessable. An output directory with no roots has nothing to check: drift says so and exits 0, as a scheduled run does before the first import is merged. An output directory that doesn't exist is a mistake, and fails |
 | 2 | A root couldn't be checked, such as one with a backend drift doesn't read, or without access to its state. The others are still checked and reported |
 | 4 | With `--detailed-exitcode` only: a change is left that the next apply reverts (kept, a hand edit or a secret), or that is not assessable |
 | 5 | With `--detailed-exitcode` only: an accepted change failed verification (`rejected_by_plan` or `rejected_by_check`), so it wasn't written; the edit that was refused is in `_reports/drift-rejected.diff`, to see why |

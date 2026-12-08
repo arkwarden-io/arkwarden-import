@@ -1252,7 +1252,7 @@ func TestUploadOfADiscoverRunSendsTheOCSFInventoryAndTheRun(t *testing.T) {
 	cp := newControlPlane(t)
 	res := uploadIn(t, cp, discoverEnv(map[string]string{
 		"STARTED_AT": "2026-11-03T09:30:00Z", "FINISHED_AT": "2026-11-03T09:31:00Z", "REQUEST_ID": "req-7",
-		"DROP_TAGS": "true", "DROP_ADDRESSES": "true",
+		"DROP_TAGS": "true", "DROP_ADDRESSES": "true", "SELECTION_FILE": "reviewed/selection.yaml",
 	}), layout{inventory: true})
 	if res.err != nil {
 		t.Fatalf("upload failed: %v\n%s", res.err, res.output)
@@ -1263,7 +1263,7 @@ func TestUploadOfADiscoverRunSendsTheOCSFInventoryAndTheRun(t *testing.T) {
 	}
 	// The inventory takes the redaction flags and the finish, and says the
 	// command; the run takes the times, the command and the request.
-	for _, want := range []string{"--command=discover", "--drop-tags", "--drop-addresses", "--finished-at=2026-11-03T09:31:00Z"} {
+	for _, want := range []string{"--command=discover", "--selection=reviewed/selection.yaml", "--drop-tags", "--drop-addresses", "--finished-at=2026-11-03T09:31:00Z"} {
 		if !strings.Contains(got[0], want) {
 			t.Errorf("the OCSF inventory export ran as %q, want %s", got[0], want)
 		}
@@ -1273,7 +1273,7 @@ func TestUploadOfADiscoverRunSendsTheOCSFInventoryAndTheRun(t *testing.T) {
 			t.Errorf("the run export ran as %q, want %s", got[1], want)
 		}
 	}
-	if strings.Contains(got[1], "--drop") {
+	if strings.Contains(got[1], "--drop") || strings.Contains(got[1], "--selection") {
 		t.Errorf("the run export ran as %q", got[1])
 	}
 	for _, doc := range []string{"gate", "graph", "drift-summary"} {

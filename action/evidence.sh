@@ -14,9 +14,13 @@
 # report and the documents, and that they are as it wrote them:
 #
 #   cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-#     --certificate-identity-regexp '^https://github.com/<owner>/<repo>/' \
+#     --certificate-identity https://github.com/<owner>/<repo>/.github/workflows/<workflow>@refs/heads/<branch> \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     SHA256SUMS && sha256sum --check SHA256SUMS
+#     --certificate-github-workflow-repository <owner>/<repo> \
+#     --certificate-github-workflow-sha <commit> \
+#     SHA256SUMS && sha256sum --check --strict SHA256SUMS
+#
+# (action/README.md has the whole check.)
 #
 # The directory is flat: SHA256SUMS lists every file by its bare name, with no
 # path, and manifest.json among them. The manifest has the schema

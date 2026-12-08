@@ -647,7 +647,7 @@ func TestFingerprintCoversOptions(t *testing.T) {
 	fingerprinted := []string{
 		"Config", "Omit", "Defaults", "StateOnly", "KeepEmpty", "DefaultTags", "EffectiveTags",
 		"Inherited", "ModulesDir", "Adapters", "External", "DataSources", "Placeholders",
-		"Lifecycles", "PolicyDocuments", "FoldForEach", "ModuleImports", "IncludeOwned", "KeepOwned", "MayBeGone", "OtherRoots", "ARNs", "RefineKey", "Scope", "SoleLabel", "RequiredStyle",
+		"Lifecycles", "PolicyDocuments", "FoldForEach", "ModuleImports", "IncludeOwned", "KeepOwned", "OtherRoots", "ARNs", "RefineKey", "Scope", "SoleLabel", "RequiredStyle",
 	}
 	excluded := map[string]string{
 		"SchemaMetadata":  "embedded in the build, which the fingerprint's version covers",

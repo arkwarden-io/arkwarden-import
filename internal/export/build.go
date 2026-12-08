@@ -73,6 +73,21 @@ type Options struct {
 	// the hexadecimal ID of a commit. Both are optional, and no other
 	// document has them.
 	RepoURL, CommitSHA string
+	// SelectionFile is the selection file discover wrote, for the OCSF
+	// inventory of a discover run: its reasons say what manages each
+	// resource the default rules left out (see report.OwnerOf), which the
+	// saved inventories don't. Empty for none: every resource is then
+	// unmanaged, with no basis. Other runs and documents ignore it.
+	SelectionFile string
+	// ScopeOfService names the scope the selection file keeps the resources
+	// of a service of a provider in, given the scope of the inventory that
+	// lists them (harvest.ProviderWithServiceScope.ScopeOfService, with
+	// the provider's name first). The file's entries are in that scope,
+	// which is not always the inventory's: AWS's global services, such as
+	// IAM, are listed in the profile's region without --regions and kept in
+	// the global scope. Nil, or a provider it knows nothing of, keeps the
+	// inventory's scope. Only a selection file uses it.
+	ScopeOfService func(provider, service, scope string) string
 	// StateURL returns where the state of the root at a path of the output
 	// directory is, as config.Backend.StateURL does, for the OCSF
 	// inventory's and the OCSF findings' iac source; nil if no backend is
@@ -135,6 +150,12 @@ func checkOptions(opts Options) error {
 	}
 	if !opts.StartedAt.IsZero() && !opts.FinishedAt.IsZero() && opts.FinishedAt.Before(opts.StartedAt) {
 		return fmt.Errorf("the run finished (%s) before it started (%s)", formatTime(opts.FinishedAt), formatTime(opts.StartedAt))
+	}
+	if opts.SelectionFile != "" && opts.Document != DocOCSFInventory {
+		return fmt.Errorf("a selection file goes into the %s document only, not the %s document", DocOCSFInventory, opts.Document)
+	}
+	if opts.SelectionFile != "" && commandOf(opts) != CommandDiscover {
+		return fmt.Errorf("a selection file goes into the %s document of a %s run only, not of a %s run", DocOCSFInventory, CommandDiscover, commandOf(opts))
 	}
 	if opts.RequestID != "" && !requestIDRE.MatchString(opts.RequestID) {
 		return fmt.Errorf("the request ID %q must be 1 to 128 letters, digits, dots, underscores, colons or hyphens", opts.RequestID)
@@ -416,7 +437,7 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 		}
 	}
 	for _, l := range listed {
-		e := add(l.Scope, l.Type, l.ID, "")
+		e := add(l.Scope, l.Type, l.ID, l.Owner)
 		e.name, e.tags = l.Name, l.Tags
 		if e.outcome == "" {
 			e.outcome = importNotImported
