@@ -149,12 +149,6 @@ type Options struct {
 	// their tags say another tool manages them, such as those a selection
 	// file includes.
 	KeepOwned map[string]bool
-	// MayBeGone are resources, as "<type> <import ID>", listed from an
-	// index that can go on listing a resource after it is deleted, such as
-	// Azure Resource Graph, by the ID the cloud itself reads them by: one
-	// whose import finds no object is gone, not wrongly identified, and
-	// goes in Result.Gone rather than rejected.hcl.
-	MayBeGone map[string]bool
 	// RequiredStyle, if set, bounds the required_version Generate writes as
 	// a repository the roots are to match does (see
 	// rootfile.VersionStyle). nil gives the oldest release the
