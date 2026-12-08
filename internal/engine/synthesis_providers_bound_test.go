@@ -132,3 +132,84 @@ func TestPinModuleProvidersReplacesTheBound(t *testing.T) {
 		})
 	}
 }
+
+// Before init, under the hold, every requirement of a HashiCorp provider
+// that has no version gets the upper bound, whoever wrote it: a root's own
+// versions.tf, any other file of it, or the shorthand's implied source. One
+// that can't be edited as a literal object stops the run, as init would
+// choose its release unbounded.
+func TestRequireProvidersBoundsExistingRequirements(t *testing.T) {
+	const beta = `"hashicorp/google-beta"`
+	required := func(entries string) string {
+		return "terraform {\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 6.0\"\n    }\n" + entries + "  }\n}\n"
+	}
+	for name, tc := range map[string]struct {
+		entries string
+		policy  holdlist.Policy
+		want    string // in versions.tf, squashed
+		wantNot string
+		wantErr string
+	}{
+		"literal without a version":        {entries: "extra = { source = " + beta + " }\n", policy: holdlist.Default(), want: `extra = { source = "hashicorp/google-beta" version = "<= 8.12.0" }`},
+		"implied source":                   {entries: "random = {}\n", policy: holdlist.Default(), want: `random = { version = "<= 3.7.0" }`},
+		"a person's version":               {entries: "extra = { source = " + beta + ", version = \"~> 8.0\" }\n", policy: holdlist.Default(), want: `extra = { source = "hashicorp/google-beta", version = "~> 8.0" }`},
+		"a person's bound":                 {entries: "extra = { source = " + beta + ", version = \"<= 8.10.0\" }\n", policy: holdlist.Default(), want: `version = "<= 8.10.0" }`, wantNot: "8.12.0"},
+		"the shorthand":                    {entries: "extra = \"~> 8.0\"\n", policy: holdlist.Default(), want: `extra = "~> 8.0"`},
+		"not HashiCorp":                    {entries: "extra = { source = \"Azure/azapi\" }\n", policy: holdlist.Default(), want: `extra = { source = "Azure/azapi" }`, wantNot: "<="},
+		"hold lifted":                      {entries: "extra = { source = " + beta + " }\n", policy: holdlist.Policy{Lifted: true}, want: `extra = { source = "hashicorp/google-beta" }`, wantNot: "<="},
+		"aliases, HashiCorp":               {entries: "extra = {\n source = " + beta + "\n configuration_aliases = [google-beta.west]\n }\n", policy: holdlist.Default(), wantErr: "--lift-hashicorp-hold"},
+		"aliases, not HashiCorp":           {entries: "extra = {\n source = \"Azure/azapi\"\n configuration_aliases = [azapi.west]\n }\n", policy: holdlist.Default(), want: `source = "Azure/azapi"`, wantNot: "<= 8"},
+		"a source from a variable":         {entries: "extra = { source = var.source }\n", policy: holdlist.Default(), wantErr: "--lift-hashicorp-hold"},
+		"not an object":                    {entries: "extra = local.provider\n", policy: holdlist.Default(), wantErr: "extra"},
+		"not an object, lifted":            {entries: "extra = local.provider\n", policy: holdlist.Policy{Lifted: true}, want: `extra = local.provider`},
+		"a source from a variable, lifted": {entries: "extra = { source = var.source }\n", policy: holdlist.Policy{Lifted: true}, want: `source = var.source`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			withHoldBound(t, "3.7.0", nil)
+			dir := boundTestRoot(t, required(tc.entries))
+			ws := rootWorkspace(t, dir)
+			err := requireProviders(holdlist.WithPolicy(t.Context(), tc.policy), ws, nil, nil)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			flushed(t, ws)
+			got := squashed(readFile(t, dir, rootfile.VersionsFileName))
+			if !strings.Contains(got, squashed(tc.want)) {
+				t.Errorf("versions.tf lacks %q:\n%s", tc.want, got)
+			}
+			if tc.wantNot != "" && strings.Contains(got, tc.wantNot) {
+				t.Errorf("versions.tf has %q:\n%s", tc.wantNot, got)
+			}
+		})
+	}
+}
+
+// A file other than versions.tf, and a provider the hold list lacks whose
+// release dates can't be read, are covered alike.
+func TestRequireProvidersBoundsRequirementsOfAnyFile(t *testing.T) {
+	const main = "terraform {\n  required_providers {\n    extra = { source = \"hashicorp/random\" }\n  }\n}\n"
+	withHoldBound(t, "3.7.0", nil)
+	dir := boundTestRoot(t, versionsWithout)
+	writeConfig(t, dir, "main.tf", main)
+	ws := rootWorkspace(t, dir)
+	if err := requireProviders(t.Context(), ws, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	flushed(t, ws)
+	if got := squashed(readFile(t, dir, "main.tf")); !strings.Contains(got, `version = "<= 3.7.0"`) {
+		t.Errorf("main.tf:\n%s", got)
+	}
+
+	withHoldBound(t, "", errors.New("registry down"))
+	dir = boundTestRoot(t, versionsWithout)
+	writeConfig(t, dir, "main.tf", main)
+	if err := requireProviders(t.Context(), rootWorkspace(t, dir), nil, nil); err == nil || !strings.Contains(err.Error(), "registry down") {
+		t.Errorf("error %v, want the registry's", err)
+	}
+}

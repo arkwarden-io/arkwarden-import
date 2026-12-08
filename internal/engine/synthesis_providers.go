@@ -6,8 +6,10 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -108,8 +110,12 @@ func shareDefaultTags(ws *run.Workspace, names []string, tags *DefaultTags) erro
 // resourceProviders). Under ctx's hold, a HashiCorp provider it adds gets
 // only an upper bound (see holdBoundOf), so that init can't install a held
 // release; pinModuleProviders then pins it to the release init selected. It
-// fails where that bound can't be known.
+// fails where that bound can't be known. It first bounds the requirements the
+// root already has (see boundRequirements), whether or not it adds any.
 func requireProviders(ctx context.Context, ws *run.Workspace, names []string, configured map[string]rootfile.Provider) error {
+	if err := boundRequirements(ctx, ws); err != nil {
+		return err
+	}
 	if len(names) == 0 {
 		return nil
 	}
@@ -332,4 +338,98 @@ func isBoundMarker(ctx context.Context, requirement cty.Value, source string) bo
 	}
 	bound, err := holdBoundOf(ctx, source)
 	return err == nil && bound != nil && v.AsString() == boundMarker(bound)
+}
+
+// boundRequirements gives every requirement of a HashiCorp provider in
+// the root's required_providers blocks that has no version, whatever wrote
+// it, the upper bound of boundMarker before init chooses its release, under
+// ctx's hold. A requirement with a version, a person's or the shorthand's,
+// and one of another publisher, stays. One that can't be bounded, since it
+// isn't a literal object whose source is known, stops the run: init would
+// choose its release with no bound.
+func boundRequirements(ctx context.Context, ws *run.Workspace) error {
+	if holdlist.From(ctx).Lifted {
+		return nil
+	}
+	files, err := ws.ConfigFiles()
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		changed := false
+		for _, b := range f.Edit().Body().Blocks() {
+			if b.Type() != "terraform" {
+				continue
+			}
+			for _, nested := range b.Body().Blocks() {
+				if nested.Type() != "required_providers" {
+					continue
+				}
+				attrs := nested.Body().Attributes()
+				for _, name := range slices.Sorted(maps.Keys(attrs)) {
+					bounded, err := boundRequirement(ctx, nested.Body(), name, attrs[name])
+					if err != nil {
+						return fmt.Errorf("%s: %w", filepath.Base(f.Path), err)
+					}
+					changed = changed || bounded
+				}
+			}
+		}
+		if changed {
+			ws.Save(f)
+		}
+	}
+	return nil
+}
+
+// boundRequirement bounds the requirement attr of the provider name in
+// body, if it is a HashiCorp provider's and has no version (see
+// boundRequirements), and reports whether it did.
+func boundRequirement(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite.Attribute) (bool, error) {
+	tokens := attr.Expr().BuildTokens(nil)
+	cantBound := func(why string) error {
+		return fmt.Errorf("required_providers %s %s, so which release terraform init installs for it can't be held below the breach of HashiCorp's CI: pin its version in the file, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", name, why, versions.VersionsDocs)
+	}
+	expr, diags := hclsyntax.ParseExpression(tokens.Bytes(), "", hcl.InitialPos)
+	if diags.HasErrors() {
+		return false, cantBound("can't be read")
+	}
+	if v, diags := expr.Value(nil); !diags.HasErrors() && v.Type() == cty.String {
+		return false, nil // the shorthand: a version, of the implied source
+	}
+	object, ok := expr.(*hclsyntax.ObjectConsExpr)
+	if !ok {
+		return false, cantBound("isn't an object with a source")
+	}
+	source := "hashicorp/" + name
+	for _, item := range object.Items {
+		switch hcl.ExprAsKeyword(item.KeyExpr) {
+		case "version":
+			return false, nil
+		case "source":
+			v, diags := item.ValueExpr.Value(nil)
+			if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
+				return false, cantBound("has a source that isn't a literal")
+			}
+			source = v.AsString()
+		}
+	}
+	bound, err := holdBoundOf(ctx, source)
+	if err != nil {
+		return false, fmt.Errorf("provider %s: %w", name, err)
+	}
+	if bound == nil {
+		return false, nil
+	}
+	requirement, ok := literalObject(tokens)
+	if !ok {
+		return false, cantBound("isn't a literal object Import can add a version to")
+	}
+	values := requirement.AsValueMap()
+	if values == nil {
+		values = map[string]cty.Value{}
+	}
+	values["version"] = cty.StringVal(boundMarker(bound))
+	body.SetAttributeValue(name, cty.ObjectVal(values))
+	return true, nil
 }
