@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdbound"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
@@ -21,9 +22,9 @@ import (
 // the hold list lacks. Tests that do are not parallel.
 func withHoldBound(t *testing.T, bound string, err error) {
 	t.Helper()
-	old := holdBound
-	t.Cleanup(func() { holdBound = old })
-	holdBound = func(context.Context, string) (*version.Version, error) {
+	old := holdbound.Lookup
+	t.Cleanup(func() { holdbound.Lookup = old })
+	holdbound.Lookup = func(context.Context, string) (*version.Version, error) {
 		if err != nil {
 			return nil, err
 		}
@@ -144,20 +145,21 @@ func TestRequireProvidersBoundsExistingRequirements(t *testing.T) {
 		return "terraform {\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 6.0\"\n    }\n" + entries + "  }\n}\n"
 	}
 	for name, tc := range map[string]struct {
-		entries string
-		policy  holdlist.Policy
-		want    string // in versions.tf, squashed
-		wantNot string
-		wantErr string
+		entries  string
+		policy   holdlist.Policy
+		want     string // in versions.tf, squashed
+		wantNot  string
+		wantAlso string
+		wantErr  string
 	}{
-		"literal without a version":        {entries: "extra = { source = " + beta + " }\n", policy: holdlist.Default(), want: `extra = { source = "hashicorp/google-beta" version = "<= 8.12.0" }`},
-		"implied source":                   {entries: "random = {}\n", policy: holdlist.Default(), want: `random = { version = "<= 3.7.0" }`},
+		"literal without a version":        {entries: "extra = { source = " + beta + " }\n", policy: holdlist.Default(), want: `extra = { version = "<= 8.12.0", source = "hashicorp/google-beta" }`},
+		"implied source":                   {entries: "random = {}\n", policy: holdlist.Default(), want: `random = { version = "<= 3.7.0", }`},
 		"a person's version":               {entries: "extra = { source = " + beta + ", version = \"~> 8.0\" }\n", policy: holdlist.Default(), want: `extra = { source = "hashicorp/google-beta", version = "~> 8.0" }`},
 		"a person's bound":                 {entries: "extra = { source = " + beta + ", version = \"<= 8.10.0\" }\n", policy: holdlist.Default(), want: `version = "<= 8.10.0" }`, wantNot: "8.12.0"},
 		"the shorthand":                    {entries: "extra = \"~> 8.0\"\n", policy: holdlist.Default(), want: `extra = "~> 8.0"`},
 		"not HashiCorp":                    {entries: "extra = { source = \"Azure/azapi\" }\n", policy: holdlist.Default(), want: `extra = { source = "Azure/azapi" }`, wantNot: "<="},
 		"hold lifted":                      {entries: "extra = { source = " + beta + " }\n", policy: holdlist.Policy{Lifted: true}, want: `extra = { source = "hashicorp/google-beta" }`, wantNot: "<="},
-		"aliases, HashiCorp":               {entries: "extra = {\n source = " + beta + "\n configuration_aliases = [google-beta.west]\n }\n", policy: holdlist.Default(), wantErr: "--lift-hashicorp-hold"},
+		"aliases, HashiCorp":               {entries: "extra = {\n source = " + beta + "\n configuration_aliases = [google-beta.west]\n }\n", policy: holdlist.Default(), want: `source = "hashicorp/google-beta" configuration_aliases = [google-beta.west]`, wantAlso: `version = "<= 8.12.0"`},
 		"aliases, not HashiCorp":           {entries: "extra = {\n source = \"Azure/azapi\"\n configuration_aliases = [azapi.west]\n }\n", policy: holdlist.Default(), want: `source = "Azure/azapi"`, wantNot: "<= 8"},
 		"a source from a variable":         {entries: "extra = { source = var.source }\n", policy: holdlist.Default(), wantErr: "--lift-hashicorp-hold"},
 		"not an object":                    {entries: "extra = local.provider\n", policy: holdlist.Default(), wantErr: "extra"},
@@ -182,6 +184,9 @@ func TestRequireProvidersBoundsExistingRequirements(t *testing.T) {
 			got := squashed(readFile(t, dir, rootfile.VersionsFileName))
 			if !strings.Contains(got, squashed(tc.want)) {
 				t.Errorf("versions.tf lacks %q:\n%s", tc.want, got)
+			}
+			if tc.wantAlso != "" && !strings.Contains(got, squashed(tc.wantAlso)) {
+				t.Errorf("versions.tf lacks %q:\n%s", tc.wantAlso, got)
 			}
 			if tc.wantNot != "" && strings.Contains(got, tc.wantNot) {
 				t.Errorf("versions.tf has %q:\n%s", tc.wantNot, got)

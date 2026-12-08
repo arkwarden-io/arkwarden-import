@@ -229,8 +229,15 @@ func (f flushingTerraform) flush() error {
 	return nil
 }
 
+// WorkingDir is none: tfrun.Init would bound the root's files before this
+// flush writes the workspace over them. Init bounds them after it.
+func (f flushingTerraform) WorkingDir() string { return "" }
+
 func (f flushingTerraform) Init(ctx context.Context, opts ...tfexec.InitOption) error {
 	if err := f.flush(); err != nil {
+		return err
+	}
+	if err := tfrun.BeforeInit(ctx, f.Terraform); err != nil {
 		return err
 	}
 	return f.Terraform.Init(ctx, opts...)

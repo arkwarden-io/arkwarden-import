@@ -26,6 +26,9 @@ type planFake struct {
 	err   error
 }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (f *planFake) WorkingDir() string { return "" }
+
 func (f *planFake) PlanJSON(_ context.Context, w io.Writer, _ ...tfexec.PlanOption) (bool, error) {
 	for _, d := range f.diags {
 		line, err := json.Marshal(map[string]any{"type": "diagnostic", "diagnostic": d})

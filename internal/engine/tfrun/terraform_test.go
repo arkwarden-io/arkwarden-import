@@ -35,6 +35,9 @@ func (h *hangingTerraform) Init(ctx context.Context, _ ...tfexec.InitOption) err
 	return ctx.Err()
 }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (h *hangingTerraform) WorkingDir() string { return "" }
+
 func (h *hangingTerraform) PlanJSON(ctx context.Context, _ io.Writer, _ ...tfexec.PlanOption) (bool, error) {
 	<-ctx.Done()
 	return false, ctx.Err()
@@ -95,6 +98,9 @@ type stoppedPlan struct {
 	Terraform
 	err error
 }
+
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (s stoppedPlan) WorkingDir() string { return "" }
 
 func (s stoppedPlan) PlanJSON(_ context.Context, w io.Writer, _ ...tfexec.PlanOption) (bool, error) {
 	_, _ = io.WriteString(w, `{"type":"diagnostic","diagnostic":{"severity":"error","summary":"Operation cancelled"}}`+"\n")
