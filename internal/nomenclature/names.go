@@ -223,13 +223,13 @@ func Invalid(resourceType, name string) (judged bool, reasons []string) {
 	}
 	rules := e.rules
 	length := utf8.RuneCountInString(name)
-	max, hasMax := rules.maxLength()
+	maxLen, hasMax := rules.maxLength()
 	if rules.MinLength != nil && length < *rules.MinLength {
 		reasons = append(reasons, fmt.Sprintf("has %d characters; the minimum is %d", length, *rules.MinLength))
 	}
-	tooLong := hasMax && length > max
+	tooLong := hasMax && length > maxLen
 	if tooLong {
-		reasons = append(reasons, fmt.Sprintf("has %d characters; the maximum is %d", length, max))
+		reasons = append(reasons, fmt.Sprintf("has %d characters; the maximum is %d", length, maxLen))
 	}
 	if re := rules.compiled(); re != nil && !tooLong {
 		switch {
