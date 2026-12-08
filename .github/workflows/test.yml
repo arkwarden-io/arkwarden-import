@@ -947,10 +947,10 @@ jobs:
         dir="$RUNNER_TEMP/schemas"
         mkdir -p "$dir/root"
         printf '%s\n' 'terraform {' '  required_providers {' \
-          '    aws     = { source = "hashicorp/aws" }' \
+          '    aws     = { source = "hashicorp/aws", version = "6.75.0" }' \
           '    azapi   = { source = "Azure/azapi" }' \
-          '    azurerm = { source = "hashicorp/azurerm" }' \
-          '    google  = { source = "hashicorp/google" }' '  }' '}' > "$dir/root/main.tf"
+          '    azurerm = { source = "hashicorp/azurerm", version = "5.16.0" }' \
+          '    google  = { source = "hashicorp/google", version = "8.12.0" }' '  }' '}' > "$dir/root/main.tf"
         "$GITHUB_WORKSPACE"/.github/scripts/retry.sh terraform -chdir="$dir/root" init -backend=false -input=false
         terraform -chdir="$dir/root" providers schema -json > "$dir/schemas.json"
         terraform -chdir="$dir/root" version -json > "$dir/versions.json"
