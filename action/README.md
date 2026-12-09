@@ -123,6 +123,8 @@ Two more modes each do only one thing. Both need `import: "false"`, and neither 
 
 `discover: "true"` runs `arkwarden-import discover <provider> --pick=false` with the `services`, `regions`, `config`, `args` and `allow-partial` inputs, as an import takes them, and `out`. It writes the selection file to `selection` (`selection.yaml` in the working directory without it), keeping the decisions in a file that is there, and sets the output `selection-file` to its path. It also saves what it listed in `out`, under `.arkwarden-import/inventory/`, which the OCSF inventory sent to a [control plane](#sending-a-run-to-a-control-plane) is made from. It reads the cloud only. The exit code is the import's: 0 when every listing worked, 1 when some failed in part (the file is still written, and says so), 2 when it couldn't run, and 3 with `allow-partial: "true"`, which doesn't fail the step.
 
+`estate-summary: "true"` adds the [estate ranking](../docs/estate.md) to the job summary after the discover: what Terraform manages of what it listed, per account and region, and the unmanaged resources ranked by what their type is, from `arkwarden-import estate` on the selection file and the inventory the discover saved in `out`. It reads those files and makes no call to the cloud, runs after a discover that failed in part but wrote its file, and is an extra: if the ranking can't be made, the step warns and the run goes on. It needs `discover: "true"`, and is off by default.
+
 With `pull-request: "true"` (or `commit: "true"`) the selection file is what the run opens as a pull request (or pushes), so that the repository can review the discovery before it imports: the branch is `arkwarden-import/discover` (`pull-request-branch` sets another), the title "Review the resources ArkWarden Import discovered". It has the selection file and nothing else, not `out`, whose saved inventory is for the control plane. The body says what to do with the file, with a table of how many entries each scope includes, excludes and marks `new` when `yq` (mikefarah's, which GitHub-hosted runners have) and `jq` are installed. Merge it, then import with `selection` set to the file. Run it again, and the pull request is updated with what changed since.
 
 ```yaml
@@ -544,6 +546,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `control-plane-optional` | `false` | Warn, rather than fail, when the export or the upload fails |
 | `sign-evidence` | `false` | Write the export documents, a copy of the report and a `manifest.json`, with a signed `SHA256SUMS` of them all, to `_reports/evidence/` in `out`, and upload them with `control-plane-url` (see [Signed evidence](#signed-evidence)). Needs `id-token: write` and `import: "true"` |
 | `diagram` | `false` | Draw the imported estate as a Mermaid diagram in the job summary and the pull request's body, only what changed when the repository has the graph a run with `sign-evidence` signed (see [Diagram of the imported estate](#diagram-of-the-imported-estate)). Needs `import: "true"`; not with `discover` or `verify` |
+| `estate-summary` | `false` | After `discover`, add the [estate ranking](../docs/estate.md) of what nothing manages to the job summary. Needs `discover: "true"` (see [Discover and verify](#discover-and-verify)) |
 
 ## Outputs
 

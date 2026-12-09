@@ -154,6 +154,9 @@ inputs:
   diagram:
     description: After the import, draw the imported estate as a Mermaid diagram (with the ArkWarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
     default: "false"
+  estate-summary:
+    description: After discover, add the estate ranking to the job summary, which says what Terraform manages of what discover listed, per account and region, and ranks the unmanaged resources ranked by what their type is, as arkwarden-import estate prints it. It reads the selection file and the inventory discover saved, and makes no call to the cloud; a failure is a warning, never a failure of the run. Needs discover true.
+    default: "false"
 
 outputs:
   exit-code:
@@ -224,6 +227,7 @@ runs:
         SIGN_EVIDENCE: ${{ inputs.sign-evidence }}
         REFACTOR_WORKFLOW: ${{ inputs.refactor-workflow }}
         REFACTOR_STAGE: ${{ inputs.refactor-stage }}
+        ESTATE_SUMMARY: ${{ inputs.estate-summary }}
         DIAGRAM: ${{ inputs.diagram }}
       # Only what must be checked before arkwarden-import is installed, or what
       # the action itself makes of its inputs: arkwarden-import checks the
@@ -243,7 +247,7 @@ runs:
         fi
         # Every boolean input, as name=value: one that is neither true nor
         # false would otherwise be taken as false.
-        for input in "import=$IMPORT" "discover=$DISCOVER" "verify=$VERIFY" "incremental=$INCREMENTAL" "allow-partial=$ALLOW_PARTIAL" "pull-request=$PULL_REQUEST" "commit=$COMMIT" "sign-evidence=$SIGN_EVIDENCE" "diagram=$DIAGRAM"; do
+        for input in "import=$IMPORT" "discover=$DISCOVER" "verify=$VERIFY" "incremental=$INCREMENTAL" "allow-partial=$ALLOW_PARTIAL" "pull-request=$PULL_REQUEST" "commit=$COMMIT" "sign-evidence=$SIGN_EVIDENCE" "diagram=$DIAGRAM" "estate-summary=$ESTATE_SUMMARY"; do
           case "${input#*=}" in
             true | false) ;;
             *) fail "${input%%=*} must be true or false, got '${input#*=}'" ;;
@@ -281,6 +285,9 @@ runs:
           if [[ "$DIAGRAM" == true ]]; then
             fail "$mode leaves no imported estate to draw: set diagram to false"
           fi
+        fi
+        if [[ "$ESTATE_SUMMARY" == true && "$DISCOVER" != true ]]; then
+          fail "estate-summary ranks what discover listed: set discover to true"
         fi
         if [[ "$SIGN_EVIDENCE" == true && "$IMPORT" != true ]]; then
           fail "sign-evidence signs an import's report: set import to true"
@@ -717,6 +724,33 @@ runs:
           echo "::error::arkwarden-import discover exited with $code; see the log"
           exit "$code"
         fi
+    # The estate ranking of what discover listed, for the job summary. It
+    # reads the selection file and the saved inventories and calls nothing, and
+    # runs after a discover that failed in part but wrote its file too. An
+    # extra: a failure is a warning.
+    - name: Estate summary
+      id: estate-summary
+      if: ${{ !cancelled() && inputs.estate-summary == 'true' && steps.discover.outputs.selection-file != '' }}
+      shell: bash
+      env:
+        BINARY: ${{ inputs.binary }}
+        SELECTION_FILE: ${{ steps.discover.outputs.selection-file }}
+        OUT: ${{ inputs.out }}
+      run: |
+        source "$GITHUB_ACTION_PATH/output.sh"
+        bin="${BINARY:-arkwarden-import}"
+        # The inventories are in out, which no symbolic link the repository
+        # commits may lead elsewhere (see linked in output.sh).
+        if linked "$OUT"; then
+          annotation warning "estate-summary: $OUT is, or is in, a symbolic link: not ranking the estate"
+          exit 0
+        fi
+        estate="$RUNNER_TEMP/arkwarden-import-estate"
+        if ! "$bin" estate "$OUT" "--selection=$SELECTION_FILE" > "$estate.md" 2> "$estate.err"; then
+          annotation warning "estate-summary: $(head -c 1000 "$estate.err")"
+          exit 0
+        fi
+        cat "$estate.md" >> "$GITHUB_STEP_SUMMARY"
     - name: Verify
       id: verify
       if: inputs.verify == 'true'
