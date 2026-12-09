@@ -25,6 +25,12 @@ type Terraform interface {
 	// WorkingDir is the directory the commands run in: the pre-init step
 	// (see BeforeInit) bounds the providers of the root there.
 	WorkingDir() string
+	// InstallModules installs the modules of the root, as terraform get
+	// does, without its providers, and returns the directory Terraform keeps
+	// its working files in, the TF_DATA_DIR it runs with, or "" for .terraform
+	// in the root: the pre-init step (see BeforeInit) reads the providers the
+	// modules require from them.
+	InstallModules(ctx context.Context) (dataDir string, err error)
 	Init(ctx context.Context, opts ...tfexec.InitOption) error
 	PlanJSON(ctx context.Context, w io.Writer, opts ...tfexec.PlanOption) (bool, error)
 	Validate(ctx context.Context) (*tfjson.ValidateOutput, error)
@@ -51,10 +57,16 @@ func New(dir, execPath, pluginCacheDir string, env map[string]string, schemas *S
 	if err != nil {
 		return nil, err
 	}
-	if err := tf.SetEnv(terraformEnviron(pluginCacheDir, env)); err != nil {
+	environment := terraformEnviron(pluginCacheDir, env)
+	if err := tf.SetEnv(environment); err != nil {
 		return nil, err
 	}
 	r := &Runner{Terraform: tf, pluginCacheDir: pluginCacheDir, schemas: schemas}
+	for name, value := range environment {
+		if strings.EqualFold(name, "TF_DATA_DIR") {
+			r.dataDir = value
+		}
+	}
 	for _, option := range options {
 		option(r)
 	}
@@ -70,6 +82,7 @@ type Runner struct {
 	pluginCacheDir string
 	schemas        *SchemaCache
 	parallelism    int
+	dataDir        string // the TF_DATA_DIR of its environment, "" if none
 }
 
 // Option adjusts a Runner (see New).
@@ -111,6 +124,12 @@ func (r *Runner) Init(ctx context.Context, opts ...tfexec.InitOption) error {
 	}
 	defer func() { _ = lock.Unlock() }()
 	return r.Terraform.Init(ctx, opts...)
+}
+
+// InstallModules runs terraform get, which installs the modules of the
+// root and no provider, and returns the TF_DATA_DIR the runner has them in.
+func (r *Runner) InstallModules(ctx context.Context) (string, error) {
+	return r.dataDir, r.Get(ctx)
 }
 
 // terraformEnviron is the environment Terraform runs with: the process's,

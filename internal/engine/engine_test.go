@@ -64,6 +64,8 @@ type fakeTerraform struct {
 	unformatted []string
 }
 
+func (f *fakeTerraform) InstallModules(context.Context) (string, error) { return "", nil }
+
 func (f *fakeTerraform) Init(context.Context, ...tfexec.InitOption) error {
 	f.calls = append(f.calls, "init")
 	if f.onInit != nil {

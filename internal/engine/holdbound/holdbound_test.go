@@ -64,9 +64,11 @@ func TestAliasedRequirementsRoundTrip(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := writeRoot(t, map[string]string{"versions.tf": tc})
-			if err := Dir(t.Context(), dir); err != nil {
+			release, err := Dir(t.Context(), dir)
+			if err != nil {
 				t.Fatal(err)
 			}
+			release()
 			got := read(t, dir, "versions.tf")
 			if !inserted.MatchString(got) {
 				t.Fatalf("no bound inserted:\n%s", got)
@@ -78,9 +80,11 @@ func TestAliasedRequirementsRoundTrip(t *testing.T) {
 				t.Errorf("does not parse: %v", err)
 			}
 			// Bounding it again changes nothing.
-			if err := Dir(t.Context(), dir); err != nil {
+			release, err = Dir(t.Context(), dir)
+			if err != nil {
 				t.Fatal(err)
 			}
+			release()
 			if again := read(t, dir, "versions.tf"); again != got {
 				t.Errorf("a second pass changed it:\n%s", again)
 			}
@@ -90,9 +94,11 @@ func TestAliasedRequirementsRoundTrip(t *testing.T) {
 	// On one line the item needs the comma to end it.
 	dir := writeRoot(t, map[string]string{"versions.tf": "terraform {\n  required_providers {\n    g = { source = \"hashicorp/google-beta\", configuration_aliases = [google-beta.west] }\n    e = {}\n  }\n}\n"})
 	withLookup(t, "3.7.0", nil)
-	if err := Dir(t.Context(), dir); err != nil {
+	release, err := Dir(t.Context(), dir)
+	if err != nil {
 		t.Fatal(err)
 	}
+	release()
 	got := read(t, dir, "versions.tf")
 	if _, err := hclfile.Load(filepath.Join(dir, "versions.tf")); err != nil || !strings.Contains(got, "configuration_aliases = [google-beta.west]") || strings.Count(got, `version`) != 2 {
 		t.Errorf("one line (%v):\n%s", err, got)
@@ -109,13 +115,13 @@ type rootInit struct {
 func (r rootInit) WorkingDir() string { return r.dir }
 
 func (r rootInit) Init(context.Context, ...tfexec.InitOption) error {
-	*r.seen = append(*r.seen, readFile(r.dir, "main.tf"))
+	*r.seen = append(*r.seen, readFile(r.dir, "main.tf")+readFile(r.dir, tfrun.HoldOverrideFile))
 	return nil
 }
 
 // The pre-init step of tfrun.Init is this package's: an init in a directory
-// sees its files bounded, and one whose requirement can't be bounded
-// doesn't run.
+// sees its requirements bounded, by an override file that is gone after it,
+// and one whose requirement can't be bounded doesn't run.
 func TestInitSeesBoundedFiles(t *testing.T) {
 	const aliased = "terraform {\n  required_providers {\n    google-beta = {\n      source = \"hashicorp/google-beta\"\n      configuration_aliases = [google-beta.west]\n    }\n  }\n}\n"
 	for name, tc := range map[string]struct {
@@ -125,7 +131,7 @@ func TestInitSeesBoundedFiles(t *testing.T) {
 		wantErr string
 	}{
 		"unversioned":   {aliased, holdlist.Default(), `"<= 8.12.0"`, ""},
-		"versioned":     {"terraform {\n  required_providers {\n    google-beta = { source = \"hashicorp/google-beta\", version = \"~> 8.0\" }\n  }\n}\n", holdlist.Default(), `version = "~> 8.0" }`, ""},
+		"versioned":     {"terraform {\n  required_providers {\n    google-beta = { source = \"hashicorp/google-beta\", version = \"~> 8.0\" }\n  }\n}\n", holdlist.Default(), `version = "~> 8.0, <= 8.12.0"`, ""},
 		"hold lifted":   {aliased, holdlist.Policy{Lifted: true}, `configuration_aliases`, ""},
 		"not an object": {"terraform {\n  required_providers {\n    google-beta = local.p\n  }\n}\n", holdlist.Default(), "", "--lift-hashicorp-hold"},
 		"not a literal": {"terraform {\n  required_providers {\n    google-beta = {\n      source = var.s\n    }\n  }\n}\n", holdlist.Default(), "", "--lift-hashicorp-hold"},
@@ -147,6 +153,12 @@ func TestInitSeesBoundedFiles(t *testing.T) {
 			}
 			if tc.policy.Lifted && strings.Contains(seen[0], "<=") {
 				t.Errorf("bounded with the hold lifted:\n%s", seen[0])
+			}
+			if _, err := os.Stat(filepath.Join(dir, tfrun.HoldOverrideFile)); err == nil {
+				t.Error("the override is left after the init")
+			}
+			if after := read(t, dir, "main.tf"); name == "versioned" && after != tc.main {
+				t.Errorf("a person's constraint was rewritten:\n%s", after)
 			}
 		})
 	}

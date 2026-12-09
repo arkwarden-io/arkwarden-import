@@ -45,6 +45,8 @@ func (f *fakeTerraform) in(dir string) (tfrun.Terraform, error) {
 	return f, nil
 }
 
+func (f *fakeTerraform) InstallModules(context.Context) (string, error) { return "", nil }
+
 func (f *fakeTerraform) Init(context.Context, ...tfexec.InitOption) error { return nil }
 
 // WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.

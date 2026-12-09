@@ -135,6 +135,8 @@ type mergeFake struct {
 	overrides *[]string
 }
 
+func (f *mergeFake) InstallModules(context.Context) (string, error) { return "", nil }
+
 func (f *mergeFake) Init(context.Context, ...tfexec.InitOption) error { return nil }
 
 // WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
