@@ -17,6 +17,7 @@ const toolVersionsScript = ".github/scripts/tool-versions.sh"
 var toolVersionFiles = []string{
 	".github/workflows/release.yml",
 	".github/workflows/release-check.yml",
+	"action/action.yml",
 	".github/workflows/test.yml",
 	".github/actions/setup-engines/action.yml",
 	".mega-linter.yml",
@@ -69,7 +70,7 @@ esac
 	repo.env = append(repo.env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	out := repo.commandAt(repo.dir, 0, "bash", toolVersionsScript)
 
-	for _, tool := range []string{"GoReleaser", "conftest", "TFLint", "Trivy", "golangci-lint", "MegaLinter", "govulncheck", "benchstat", "markdownlint-cli2"} {
+	for _, tool := range []string{"GoReleaser", "cosign", "cosign (Action)", "conftest", "TFLint", "Trivy", "golangci-lint", "MegaLinter", "govulncheck", "benchstat", "markdownlint-cli2"} {
 		if !strings.Contains(out, "| "+tool+" | ") {
 			t.Errorf("no row for %s:\n%s", tool, out)
 		}

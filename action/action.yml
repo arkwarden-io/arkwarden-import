@@ -38,6 +38,9 @@ inputs:
   verify:
     description: Run arkwarden-import verify, which checks the roots in the out directory again, with config and engine, instead of importing. The roots must be in the repository already. Needs import false; not with discover, drift, pull-request, commit or sign-evidence.
     default: "false"
+  verify-root:
+    description: With verify, check only the roots whose path in the out directory, or a directory it is in, matches a pattern (--root), such as aws/*/eu-west-2; one pattern a line. Needs verify true. Without it, every root in out is checked.
+    default: ""
   provider:
     description: The provider command, aws, azure or google. Required when importing or discovering, and when installing a release (no binary), which has one build per cloud, to choose the build to install, also for a drift-only or verify run.
     required: false
@@ -198,6 +201,7 @@ runs:
         IMPORT: ${{ inputs.import }}
         DISCOVER: ${{ inputs.discover }}
         VERIFY: ${{ inputs.verify }}
+        VERIFY_ROOT: ${{ inputs.verify-root }}
         INCREMENTAL: ${{ inputs.incremental }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
         DRIFT: ${{ inputs.drift }}
@@ -249,6 +253,9 @@ runs:
           off | report | accept) ;;
           *) fail "drift must be off, report or accept, got '$DRIFT'" ;;
         esac
+        if [[ -n "$VERIFY_ROOT" && "$VERIFY" != true ]]; then
+          fail "verify-root chooses the roots verify checks: set verify to true"
+        fi
         if [[ "$IMPORT" == false && "$DRIFT" == off && "$DISCOVER" == false && "$VERIFY" == false ]]; then
           fail "nothing to do: set import to true, or drift to report or accept, or discover or verify to true"
         fi
@@ -359,6 +366,8 @@ runs:
     - name: Install Cosign
       uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       if: inputs.binary == '' || inputs.sign-evidence == 'true'
+      with:
+        cosign-release: v3.1.5
     - name: Install arkwarden-import
       if: inputs.binary == ''
       shell: bash
@@ -592,6 +601,7 @@ runs:
         # Not an older drift.json the repository has: the Control plane step
         # sends only what this check wrote.
         discard "$OUT/_reports/drift.json"
+        discard "$OUT/_reports/drift-rejected.diff"
         # drift.json goes to a file, not the log: its values are redacted,
         # but the job summary gets drift.md, which is written for people.
         json="$RUNNER_TEMP/arkwarden-import-drift.json"
@@ -714,6 +724,7 @@ runs:
       env:
         BINARY: ${{ inputs.binary }}
         ENGINE: ${{ inputs.engine }}
+        VERIFY_ROOT: ${{ inputs.verify-root }}
         OUT: ${{ inputs.out }}
         CONFIG: ${{ inputs.config }}
         ENVIRONMENT: ${{ inputs.environment }}
@@ -727,6 +738,14 @@ runs:
         args=(verify "$OUT")
         [[ -n "$ENGINE" ]] && args+=("--engine=$ENGINE")
         [[ -n "$CONFIG" ]] && args+=("--config=$CONFIG")
+        # One pattern a line, each as --root=pattern, so that none is taken
+        # for a flag.
+        while IFS= read -r line; do
+          line="${line#"${line%%[![:space:]]*}"}"
+          line="${line%"${line##*[![:space:]]}"}"
+          [[ -z "$line" ]] && continue
+          args+=("--root=$line")
+        done <<< "$VERIFY_ROOT"
         # Only the environments the job has credentials for: a root
         # environments share is planned once per environment, and one the
         # job can't reach would fail. verify checks every environment

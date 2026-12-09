@@ -137,7 +137,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
           selection: selection.yaml
 ```
 
-`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs. The roots must be in the repository the job checked out: it fails if `out` isn't there, and exits 0, saying there is nothing to check, if `out` holds no roots. With `environment`, a root environments share is planned as those environments only, as drift's is, for a job that has the credentials of some of them. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
+`verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs, and only the roots the `verify-root` patterns match when it is set. The roots must be in the repository the job checked out: it fails if `out` isn't there, and exits 0, saying there is nothing to check, if `out` holds no roots. With `environment`, a root environments share is planned as those environments only, as drift's is, for a job that has the credentials of some of them. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
 
 ```yaml
       - uses: arkwarden-io/arkwarden-import/action@<sha>
@@ -509,6 +509,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `import` | `true` | Import resources; `false` only checks [drift](#drift), or runs `discover` or `verify` |
 | `discover` | `false` | List resources into the selection file, instead of importing, with `provider`, `services`, `regions`, `config` and `args` (see [Discover and verify](#discover-and-verify)). Needs `import: "false"`; with `pull-request` or `commit`, the selection file is what they carry |
 | `verify` | `false` | Check the roots in `out` again, instead of importing, with `config` and `engine`. Needs `import: "false"` |
+| `verify-root` | | With `verify`, check only the roots whose path in `out`, or a directory it is in, matches a pattern such as `aws/*/eu-west-2` (`--root`); one pattern a line. Without it, every root in `out` is checked. Needs `verify: "true"` |
 | `provider` | | The provider command: `aws`, `azure` or `google`. Required when importing or discovering, and with no `binary`, to choose the build of the release to install |
 | `services` | | Services to import, comma-separated. Required when importing, unless the `config` file sets them or `--cfn-stack` in `args` leaves them to the stacks |
 | `regions` | | Regions, comma-separated |

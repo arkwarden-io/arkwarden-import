@@ -22,6 +22,10 @@ import (
 const (
 	DriftJSONFile     = "drift.json"
 	DriftMarkdownFile = "drift.md"
+	// DriftRejectedDiffFile holds the edits that were refused (outcomes
+	// rejected_by_plan and rejected_by_check), as diffs, for the user to
+	// inspect why; it is there only when a run refused some.
+	DriftRejectedDiffFile = "drift-rejected.diff"
 )
 
 // What became of a change in the cloud (DriftChange.Outcome).
@@ -181,6 +185,10 @@ type DriftChange struct {
 	// IDs are what the state records the resource as, which the audit log
 	// is searched for; not written.
 	IDs []string `json:"-"`
+	// RejectedDiff is, for a change whose edit was refused, that edit as a
+	// diff of the root's files; written to DriftRejectedDiffFile, not to
+	// drift.json.
+	RejectedDiff string `json:"-"`
 }
 
 // DriftLastChange is a change of a resource that a cloud's audit log, such
@@ -302,7 +310,35 @@ func (d *Drift) WriteFiles(outputDir string) error {
 	if err := fsutil.WriteFile(filepath.Join(dir, DriftJSONFile), content, 0o644); err != nil {
 		return err
 	}
-	return fsutil.WriteFile(filepath.Join(dir, DriftMarkdownFile), []byte(d.Markdown()), 0o644)
+	if err := fsutil.WriteFile(filepath.Join(dir, DriftMarkdownFile), []byte(d.Markdown()), 0o644); err != nil {
+		return err
+	}
+	return d.writeRejectedDiffs(dir)
+}
+
+// writeRejectedDiffs writes the diffs of the edits that were refused into
+// DriftRejectedDiffFile in dir, each under a line that says which change
+// it is of and why it was refused, and removes the file an earlier run
+// wrote when this one refused none.
+func (d *Drift) writeRejectedDiffs(dir string) error {
+	var b strings.Builder
+	for _, c := range d.Changes {
+		if c.RejectedDiff == "" {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("# The edits arkwarden-import drift refused to write, as diffs of each root's files (paths are relative to the root).\n")
+		}
+		fmt.Fprintf(&b, "\n# %s: %s %s: %s\n%s", c.Name(), c.Address, c.Attribute, strings.Join(strings.Fields(c.Reason), " "), c.RejectedDiff)
+	}
+	path := filepath.Join(dir, DriftRejectedDiffFile)
+	if b.Len() == 0 {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return fsutil.WriteFile(path, []byte(b.String()), 0o644)
 }
 
 // WriteJSON writes the drift report as one JSON document, as drift.json
@@ -405,6 +441,9 @@ func driftLine(c DriftChange) string {
 	}
 	if c.Reason != "" {
 		fmt.Fprintf(&b, "; %s", mdtext.Prose(c.Reason))
+	}
+	if c.RejectedDiff != "" {
+		fmt.Fprintf(&b, "; the edit that was refused is in `%s`", DriftRejectedDiffFile)
 	}
 	if l := c.LastChange; l != nil {
 		fmt.Fprintf(&b, "; last changed by %s with %s at %s (%s)", mdtext.Code(l.By), mdtext.Code(l.Call), l.At, mdtext.Prose(l.Log))

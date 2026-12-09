@@ -122,6 +122,13 @@ func TestDriftAcceptDropsAnEditThePlanRejects(t *testing.T) {
 	if c := got["aws_s3_bucket.data tags.Env"]; c.Outcome != RejectedByPlan || !strings.Contains(c.Reason, "still changes tags.Env") {
 		t.Errorf("data: %s: %s", c.Outcome, c.Reason)
 	}
+	// The refused edit is kept to be inspected; what was written has none.
+	if d := got["aws_s3_bucket.data tags.Env"].Diff; !strings.Contains(d, "--- a/main.tf\n+++ b/main.tf\n") || !strings.Contains(d, "-    Env = \"prod\"\n+    Env = \"dev\"\n") {
+		t.Errorf("data's diff:\n%s", d)
+	}
+	if d := got["aws_s3_bucket.logs tags.Env"].Diff; d != "" {
+		t.Errorf("logs was written but has the diff:\n%s", d)
+	}
 	want := strings.Replace(taggedBuckets, `Env = "prod"`, `Env = "dev"`, 1)
 	if got := readFile(t, dir, "main.tf"); got != want {
 		t.Errorf("main.tf:\n%s\nwant:\n%s", got, want)
@@ -282,6 +289,9 @@ func TestDriftAcceptChecksTheEditedCode(t *testing.T) {
 	}
 	if c := outcomes(result)["aws_s3_bucket.logs tags.Env"]; c.Outcome != RejectedByCheck || !strings.Contains(c.Reason, gate.CheckFormat) {
 		t.Errorf("logs: %s: %s", c.Outcome, c.Reason)
+	}
+	if d := outcomes(result)["aws_s3_bucket.logs tags.Env"].Diff; !strings.Contains(d, "+    Env = \"dev\"\n") {
+		t.Errorf("the check's rejection keeps no diff of the edit:\n%s", d)
 	}
 	if got := readFile(t, dir, "main.tf"); got != taggedBuckets {
 		t.Errorf("main.tf changed:\n%s", got)

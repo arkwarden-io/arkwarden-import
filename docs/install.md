@@ -66,7 +66,12 @@ AWS CloudShell, Azure Cloud Shell and Google Cloud Shell don't include cosign, s
 
 ```sh
 mkdir -p ~/.local/bin
-curl -fsSLo ~/.local/bin/cosign "https://github.com/sigstore/cosign/releases/latest/download/cosign-linux-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+case "$(uname -m)" in
+  x86_64) arch=amd64 sum=912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6 ;;
+  aarch64) arch=arm64 sum=516893301e9ec0f2594edfcf8f943ec3b3ba96f3aad2b507eff2b71e644e5fca ;;
+esac
+curl -fsSLo ~/.local/bin/cosign "https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-$arch"
+echo "$sum  $HOME/.local/bin/cosign" | sha256sum --check
 chmod +x ~/.local/bin/cosign
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws sh

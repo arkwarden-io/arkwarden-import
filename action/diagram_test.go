@@ -468,6 +468,8 @@ func TestCheckInputsStep(t *testing.T) {
 		{"diagram with hash-ids and no key", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true"}, "control-plane-hash-ids needs a key"},
 		{"diagram with a bad hash-ids", map[string]string{"DIAGRAM": "true", "HASH_IDS": "yes"}, "control-plane-hash-ids must be true or false, got 'yes'"},
 		{"diagram with a bad drop-addresses", map[string]string{"DIAGRAM": "true", "DROP_ADDRESSES": "1"}, "control-plane-drop-addresses must be true or false, got '1'"},
+		{"verify-root with verify", map[string]string{"IMPORT": "false", "VERIFY": "true", "VERIFY_ROOT": "aws/*/eu-west-2\naws/*/us-east-1"}, ""},
+		{"verify-root without verify", map[string]string{"VERIFY_ROOT": "aws/*/eu-west-2"}, "verify-root chooses the roots verify checks: set verify to true"},
 		{"redaction without diagram is the control plane's to check", map[string]string{"HASH_IDS": "yes"}, ""},
 	}
 	actionPath, err := filepath.Abs(".")

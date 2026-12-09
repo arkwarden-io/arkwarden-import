@@ -122,6 +122,7 @@ func acceptDrift(ctx context.Context, in acceptInput) error {
 	if !passed {
 		// Only the bound, which no round reaches, leaves changes pending.
 		for _, c := range a.pending {
+			c.Diff = a.rejectedDiff(c)
 			c.Outcome, c.Reason = RejectedByPlan, fmt.Sprintf("the edits weren't settled in %d plans", rounds)
 		}
 		return nil
@@ -294,10 +295,27 @@ func (a *acceptance) drop(rejected map[*Change]driftRejection) {
 		case c.shared != nil:
 			left = append(left, unshare(c, r.reason)...)
 		default:
+			c.Diff = a.rejectedDiff(c)
 			c.Outcome, c.Reason = r.outcome, r.reason
 		}
 	}
 	a.pending = left
+}
+
+// rejectedDiff is the edit of c, as the staged copy's files as they were
+// take it, as a unified diff with the secrets redacted, for the report to
+// keep what was refused; empty when the edit can't be made on its own.
+func (a *acceptance) rejectedDiff(c *Change) string {
+	contents := maps.Clone(a.staged)
+	names, _, failed, err := a.editor.apply(contents, []*Change{c})
+	if err != nil || len(failed) > 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, name := range names {
+		b.WriteString(unifiedDiff(name, a.staged[name], contents[name]))
+	}
+	return secret.RedactText(b.String(), a.editor.secretForms)
 }
 
 // writeAccepted makes the edits of pending, which the plan and the checks

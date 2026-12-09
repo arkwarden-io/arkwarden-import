@@ -228,6 +228,11 @@ type Change struct {
 	// Secret.
 	Outcome string
 	Reason  string
+	// Diff is, for a change the plan or a check rejected, the edit that was
+	// refused, as a unified diff of the root's files, with secrets
+	// redacted: what the user inspects to see why. Empty for the others,
+	// and when the edit can't be shown.
+	Diff string
 	// ForcesReplacement says the next apply would replace the resource
 	// to put the code's value back: keeping the code replaces it.
 	ForcesReplacement bool
