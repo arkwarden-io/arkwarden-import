@@ -1,0 +1,37 @@
+[
+  {
+    "rule": "owner-tag",
+    "level": "deny",
+    "message": "aws_s3_bucket scratch has no owner tag",
+    "resource": "aws/123456789012/eu-west-2 aws_s3_bucket scratch",
+    "stage": "inventory"
+  },
+  {
+    "rule": "inventory",
+    "level": "deny",
+    "message": "no rule name",
+    "resource": "aws/123456789012/us-east-1 aws_sqs_queue https://sqs.us-east-1.amazonaws.com/123456789012/jobs",
+    "stage": "inventory"
+  },
+  {
+    "rule": "owner-tag",
+    "level": "deny",
+    "message": "aws_sqs_queue https://sqs.us-east-1.amazonaws.com/123456789012/jobs has no owner tag",
+    "resource": "aws/123456789012/us-east-1 aws_sqs_queue https://sqs.us-east-1.amazonaws.com/123456789012/jobs",
+    "stage": "inventory"
+  },
+  {
+    "rule": "region",
+    "level": "warn",
+    "message": "outside eu-west-2: aws/123456789012/us-east-1",
+    "resource": "aws/123456789012/us-east-1 aws_sqs_queue https://sqs.us-east-1.amazonaws.com/123456789012/jobs",
+    "stage": "inventory"
+  },
+  {
+    "rule": "owner-tag",
+    "level": "deny",
+    "message": "azurerm_resource_group /subscriptions/s/resourceGroups/rg has no owner tag",
+    "resource": "azurerm_resource_group /subscriptions/s/resourceGroups/rg",
+    "stage": "inventory"
+  }
+]

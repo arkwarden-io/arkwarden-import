@@ -84,3 +84,10 @@ var conftestCapabilities = sync.OnceValues(func() ([]byte, error) {
 	capabilities["allow_net"] = json.RawMessage("[]")
 	return json.Marshal(capabilities)
 })
+
+// ConftestCapabilities returns the capabilities conftest runs policies
+// with, as conftestCapabilities works them out, for the checks outside
+// the gate that run policies the same way (see internal/policycheck).
+func ConftestCapabilities() ([]byte, error) {
+	return conftestCapabilities()
+}
