@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -38,6 +39,9 @@ type Input struct {
 	// Listings say how each saved inventory listed; none when discover
 	// saved none, or the ranking is of a selection file alone.
 	Listings []InventoryListing
+	// Naming is the selection file's naming convention, which a selection
+	// file of the ranking keeps so an import from it is judged the same way.
+	Naming *nomenclature.Policy
 }
 
 // InventoryListing is how one provider call of a discover run listed. It
@@ -83,7 +87,7 @@ func Load(path, dir string) (*Input, error) {
 	if err != nil {
 		return nil, fmt.Errorf("selection file: %w", err)
 	}
-	in := &Input{Entries: f.Resources}
+	in := &Input{Entries: f.Resources, Naming: f.Naming}
 	if dir == "" {
 		return in, nil
 	}

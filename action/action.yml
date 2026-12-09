@@ -746,7 +746,7 @@ runs:
           exit 0
         fi
         estate="$RUNNER_TEMP/arkwarden-import-estate"
-        if ! "$bin" estate "$OUT" "--selection=$SELECTION_FILE" > "$estate.md" 2> "$estate.err"; then
+        if ! "$bin" estate "--out=$OUT" "--selection=$SELECTION_FILE" > "$estate.md" 2> "$estate.err"; then
           annotation warning "estate-summary: $(head -c 1000 "$estate.err")"
           exit 0
         fi

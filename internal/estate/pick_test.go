@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -99,5 +100,17 @@ func TestSelectionOfNothing(t *testing.T) {
 	t.Parallel()
 	if f := fixtureReport(t, Options{Scopes: []string{"nothing/*"}, Top: 5}).Selection(); len(f.Resources) != 0 {
 		t.Errorf("resources %+v", f.Resources)
+	}
+}
+
+func TestSelectionKeepsTheNamingConvention(t *testing.T) {
+	t.Parallel()
+	in := &Input{
+		Entries: []selection.Resource{{Type: "aws_s3_bucket", ID: "logs", Scope: "aws/123456789012/eu-west-2", Include: true}},
+		Naming:  &nomenclature.Policy{Preset: nomenclature.StringList{"azure-caf"}},
+	}
+	f := Build(in, Options{Top: DefaultBatch}).Selection()
+	if f.Naming != in.Naming {
+		t.Errorf("naming %+v, want the ranked file's %+v", f.Naming, in.Naming)
 	}
 }

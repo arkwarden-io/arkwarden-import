@@ -359,8 +359,11 @@ func (r *Run) finish(err error) error {
 		if r.options.Report {
 			// Of the selection file just written, and the inventories saved.
 			var viewErr error
+			// The selection file is written: a view that fails is a warning, so
+			// the summary and the exit code still say how discover went.
 			if view, viewErr = r.options.EstateReport(r.selectionPath(), r.options.Out); viewErr != nil {
-				return couldNotRun(nil, fmt.Errorf("--report: %w", viewErr))
+				logging.Warnf("--report: the estate view: %v", viewErr)
+				view = nil
 			}
 		}
 		if r.options.Format == FormatJSON {

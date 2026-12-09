@@ -41,7 +41,7 @@ func TestEstateSummaryStep(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "args: estate out --selection=selection.yaml\n") {
+	if !strings.Contains(out, "args: estate --out=out --selection=selection.yaml\n") {
 		t.Errorf("arguments:\n%s", out)
 	}
 	summary, err := os.ReadFile(filepath.Join(dir, "summary"))

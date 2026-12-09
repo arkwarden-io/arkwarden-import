@@ -65,7 +65,7 @@ arkwarden-import estate --select-top 50 --out-selection first-batch.yaml
 arkwarden-import aws --selection first-batch.yaml --config import.yaml
 ```
 
-It has `version: 1`, `defaults: {include: false}`, and an entry for each resource picked, with its `type`, `id` and `scope`, `include: true` and the note `from estate ranking`. Nothing of the resource's name, tags or settings is in it. The defaults leave out everything the file does not name, so the import takes exactly those resources and nothing created since. The same ranking always writes the same file.
+It has `version: 1`, `defaults: {include: false}`, and an entry for each resource picked, with its `type`, `id` and `scope`, `include: true` and the note `from estate ranking`. Nothing of the resource's name, tags or settings is in it; the `naming` convention of the file it ranked is kept, so the import judges names the same way. The defaults leave out everything the file does not name, so the import takes exactly those resources and nothing created since. The same ranking always writes the same file.
 
 - `--select-top <n>` is how many of the ranking it takes: 50 unless given, at most 500, so that each batch is small enough to review in one pull request. `--top` only limits what is printed.
 - The picks are the first of the ranking in the order above, each scope in turn, so a batch spans your accounts and clouds rather than filling with one. `--scope` limits the picks to the scopes it matches, as it limits the ranking; a pattern that matches no scope is an error, and nothing is written.

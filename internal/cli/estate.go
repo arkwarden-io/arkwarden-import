@@ -139,7 +139,17 @@ func writeEstateSelection(in *estate.Input, scopes []string, batch int, path str
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := picked.Selection().Save(path); err != nil {
+	// Written beside it, then linked into place: a link, unlike a rename,
+	// fails if a file appeared at path since the check above.
+	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
+	if err := picked.Selection().Save(tmp); err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	if err := os.Link(tmp, path); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("--out-selection %s: the file exists; give a new one, or remove it", path)
+		}
 		return err
 	}
 	logging.Infof("wrote %s with %d of the %d unmanaged resources, for review; then import with --selection %s", path, len(picked.Ranking), picked.Totals.Unmanaged, path)

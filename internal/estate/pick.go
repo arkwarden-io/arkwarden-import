@@ -33,11 +33,12 @@ func CheckBatch(n int) error {
 // ranking and nothing else: its defaults leave out whatever it doesn't
 // name, and each resource has an entry that includes it, by type, ID and
 // scope as the selection file discover wrote has them. Nothing of the
-// resource but that is in it. Make the ranking with Options.Top set to the
+// resource but that is in it; the naming convention of the file it was
+// ranked from is kept. Make the ranking with Options.Top set to the
 // batch (see CheckBatch); the file is in the order of the ranking, which
 // Save sorts again, so the same ranking always gives the same file.
 func (r *Report) Selection() *selection.File {
-	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: false}}
+	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: false}, Naming: r.naming}
 	for _, x := range r.Ranking {
 		f.Resources = append(f.Resources, selection.Resource{Type: x.Type, ID: x.ID, Scope: x.Scope, Include: true, Note: SelectionNote})
 	}
