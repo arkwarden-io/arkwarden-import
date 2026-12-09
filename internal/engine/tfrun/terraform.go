@@ -352,7 +352,27 @@ func BeforeInit(ctx context.Context, tf any) error {
 	if preInit == nil {
 		return errors.New("terraform init: no step is registered to bound the HashiCorp providers of the root before it runs, and init would choose releases held back since the breach of HashiCorp's CI")
 	}
+	if installer, ok := tf.(interface {
+		InstallModules(context.Context) (string, error)
+	}); ok {
+		ctx = context.WithValue(ctx, moduleInstallerKey{}, installer.InstallModules)
+	}
 	return preInit(ctx, rooted.WorkingDir())
+}
+
+type moduleInstallerKey struct{}
+
+// InstallModules installs the modules of the root the pre-init step runs
+// for, as terraform get does, without installing its providers: the step
+// needs them to read which providers the modules require. It returns the
+// directory Terraform keeps its working files in (see Terraform), and
+// fails where the Terraform of the init can't (see BeforeInit).
+func InstallModules(ctx context.Context) (string, error) {
+	install, ok := ctx.Value(moduleInstallerKey{}).(func(context.Context) (string, error))
+	if !ok {
+		return "", errors.New("this Terraform can't install modules without their providers")
+	}
+	return install(ctx)
 }
 
 // initRetryDelay is how long Init waits before it runs an init that
@@ -435,6 +455,15 @@ func (t *timedTerraform) bounded(ctx context.Context, command func(context.Conte
 		return &timeoutError{timeout: t.timeout}
 	}
 	return err
+}
+
+func (t *timedTerraform) InstallModules(ctx context.Context) (string, error) {
+	var dataDir string
+	err := t.bounded(ctx, func(ctx context.Context) (err error) {
+		dataDir, err = t.Terraform.InstallModules(ctx)
+		return err
+	})
+	return dataDir, err
 }
 
 func (t *timedTerraform) Init(ctx context.Context, opts ...tfexec.InitOption) error {

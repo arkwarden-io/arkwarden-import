@@ -71,8 +71,14 @@ func IsMarker(ctx context.Context, requirement cty.Value, source string) bool {
 }
 
 // Dir bounds the requirements of the files of the root in dir (see Files),
-// writing those it changed.
+// writing those it changed, and then the HashiCorp providers that only the
+// modules it calls require, or that its resources imply, which no
+// requirement of the root names (see boundTree). It fails where it can't
+// bound one, as init would choose its release with no bound.
 func Dir(ctx context.Context, dir string) error {
+	if holdlist.From(ctx).Lifted {
+		return nil
+	}
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
 		return err
@@ -86,7 +92,7 @@ func Dir(ctx context.Context, dir string) error {
 			return err
 		}
 	}
-	return nil
+	return boundTree(ctx, dir)
 }
 
 // Files gives every requirement of a HashiCorp provider in the

@@ -1,0 +1,228 @@
+// Copyright 2026 Gabriel Ignat
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package holdbound
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-exec/tfexec"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+)
+
+const awsRequired = "terraform {\n  required_providers {\n    aws = {\n      source = \"hashicorp/aws\"\n      configuration_aliases = [aws.west]\n    }\n  }\n}\n\nresource \"aws_s3_bucket\" \"b\" {}\n"
+
+// writeTree writes files, by their paths relative to a new directory,
+// which it returns.
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for rel, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// requirement is the pattern of the bound written for source's type.
+func requirement(name string) *regexp.Regexp {
+	return regexp.MustCompile(name + `\s*=\s*\{\s*source\s*=\s*"hashicorp/` + name + `"\s*version\s*=\s*"<= \d+\.\d+\.\d+"`)
+}
+
+// A provider that only a module requires is bounded in the root, which no
+// requirement names it in, and a second pass changes nothing.
+func TestChildModuleProviderIsBounded(t *testing.T) {
+	dir := writeTree(t, map[string]string{"main.tf": "module \"net\" {\n  source = \"./net\"\n}\n", "net/main.tf": awsRequired})
+	if err := Dir(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, dir, "versions.tf")
+	if !requirement("aws").MatchString(got) || !strings.Contains(got, "<= "+holdlist.Default().LastGood("hashicorp/aws").String()) {
+		t.Fatalf("aws isn't bounded in the root:\n%s", got)
+	}
+	if err := Dir(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if again := read(t, dir, "versions.tf"); again != got {
+		t.Errorf("a second pass changed it:\n%s", again)
+	}
+	if _, err := hclfile.Load(filepath.Join(dir, "versions.tf")); err != nil {
+		t.Errorf("does not parse: %v", err)
+	}
+}
+
+// A resource of a provider that nothing requires implies HashiCorp's, in
+// the root or in a module: it is bounded in the root's existing
+// required_providers block, or in a new one.
+func TestImpliedProviderIsBounded(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"root, no block": {"main.tf": "resource \"aws_s3_bucket\" \"b\" {}\n"},
+		"root, a block of another provider": {
+			"main.tf":     "resource \"aws_s3_bucket\" \"b\" {}\n",
+			"versions.tf": "terraform {\n  required_providers {\n    random = {\n      source  = \"hashicorp/random\"\n      version = \"~> 3.0\"\n    }\n  }\n}\n",
+		},
+		"root, a terraform block without one": {
+			"main.tf":     "resource \"aws_s3_bucket\" \"b\" {}\n",
+			"versions.tf": "terraform {\n  required_version = \">= 1.5\"\n}\n",
+		},
+		"provider block":    {"main.tf": "provider \"aws\" {}\n"},
+		"provider meta":     {"main.tf": "resource \"null_resource\" \"n\" {\n  provider = aws.west\n}\n"},
+		"module's provider": {"main.tf": "module \"m\" {\n  source = \"./m\"\n  providers = {\n    aws = aws.east\n  }\n}\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			withLookup(t, "9.9.9", nil)
+			dir := writeTree(t, files)
+			if name == "module's provider" {
+				if err := os.Mkdir(filepath.Join(dir, "m"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Dir(t.Context(), dir); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, dir, "versions.tf"); !requirement("aws").MatchString(got) {
+				t.Fatalf("aws isn't bounded:\n%s", got)
+			}
+			// It stays one block, which Terraform requires.
+			if got := read(t, dir, "versions.tf"); strings.Count(got, "required_providers") != 1 {
+				t.Errorf("not one required_providers block:\n%s", got)
+			}
+			if _, err := hclfile.ConfigFiles(dir); err != nil {
+				t.Errorf("does not parse: %v", err)
+			}
+		})
+	}
+}
+
+// What the root requires itself, with a version, or from another publisher,
+// is left as it is, and a name it uses for another provider isn't reused.
+func TestRootRequirementsStay(t *testing.T) {
+	withLookup(t, "", errors.New("registry down"))
+	versioned := "terraform {\n  required_providers {\n    aws = { source = \"hashicorp/aws\", version = \"~> 5.0\" }\n  }\n}\n"
+	dir := writeTree(t, map[string]string{"main.tf": versioned + "module \"m\" {\n  source = \"./m\"\n}\n", "m/main.tf": awsRequired})
+	if err := Dir(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, dir, "main.tf"); !strings.HasPrefix(got, versioned) || strings.Contains(got, "<=") {
+		t.Errorf("the root's own requirement changed:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "versions.tf")); err == nil {
+		t.Error("wrote a requirement the root has")
+	}
+
+	taken := "terraform {\n  required_providers {\n    aws = { source = \"acme/aws\" }\n  }\n}\nmodule \"m\" {\n  source = \"./m\"\n}\n"
+	dir = writeTree(t, map[string]string{"main.tf": taken, "m/main.tf": awsRequired})
+	if err := Dir(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, dir, "main.tf")
+	if !strings.Contains(got, "acme/aws") || !regexp.MustCompile(`aws-held\s*=\s*\{\s*source\s*=\s*"hashicorp/aws"\s*version\s*=\s*"<= `).MatchString(got) {
+		t.Errorf("hashicorp/aws isn't bounded under another name:\n%s", got)
+	}
+}
+
+// A HashiCorp provider that can't be bounded stops the run, wherever it is
+// required from.
+func TestUnboundableProviderFails(t *testing.T) {
+	module := func(source string) string { return "module \"m\" {\n  source = \"" + source + "\"\n}\n" }
+	for name, tc := range map[string]struct {
+		files   map[string]string
+		wantErr string
+	}{
+		"no release known, in a module": {map[string]string{"main.tf": module("./m"), "m/main.tf": "resource \"zzz_thing\" \"t\" {}\n"}, "registry down"},
+		"no release known, implied":     {map[string]string{"main.tf": "resource \"zzz_thing\" \"t\" {}\n"}, "registry down"},
+		"JSON configuration":            {map[string]string{"main.tf": module("./m"), "m/main.tf.json": "{}", "m/extra.tf.json": "{}"}, "--lift-hashicorp-hold"},
+		"module not a directory":        {map[string]string{"main.tf": module("./missing")}, "--lift-hashicorp-hold"},
+		"module source not a literal":   {map[string]string{"main.tf": "module \"m\" {\n  source = var.s\n}\n"}, "--lift-hashicorp-hold"},
+		"module from a registry":        {map[string]string{"main.tf": module("terraform-aws-modules/vpc/aws")}, "can't install modules"},
+		"source not a literal":          {map[string]string{"main.tf": module("./m"), "m/main.tf": "terraform {\n  required_providers {\n    aws = {\n      source = var.s\n    }\n  }\n}\n"}, "--lift-hashicorp-hold"},
+		"module calls itself":           {map[string]string{"main.tf": module("./m"), "m/main.tf": module("../m")}, "calls itself"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			withLookup(t, "", errors.New("registry down"))
+			dir := writeTree(t, tc.files)
+			err := Dir(t.Context(), dir)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error %v, want one with %q", err, tc.wantErr)
+			}
+			if _, statErr := os.Stat(filepath.Join(dir, "versions.tf")); statErr == nil {
+				t.Error("wrote requirements although it failed")
+			}
+		})
+	}
+}
+
+// moduleInit is a root whose terraform get installs a module that requires
+// aws, in a TF_DATA_DIR of its own, and records its init.
+type moduleInit struct {
+	dir      string
+	skip     bool // get installs nothing
+	inits    *int
+	installs *int
+}
+
+func (m moduleInit) WorkingDir() string { return m.dir }
+
+func (m moduleInit) Init(context.Context, ...tfexec.InitOption) error {
+	*m.inits++
+	return nil
+}
+
+func (m moduleInit) InstallModules(context.Context) (string, error) {
+	*m.installs++
+	if m.skip {
+		return "data", nil
+	}
+	modules := filepath.Join(m.dir, "data", "modules")
+	if err := os.MkdirAll(filepath.Join(modules, "vpc"), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(modules, "vpc", "main.tf"), []byte(awsRequired), 0o644); err != nil {
+		return "", err
+	}
+	manifest := `{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"vpc","Source":"registry.terraform.io/terraform-aws-modules/vpc/aws","Dir":"data/modules/vpc"}]}`
+	return "data", os.WriteFile(filepath.Join(modules, "modules.json"), []byte(manifest), 0o644)
+}
+
+// A module from a registry is installed, without its providers, before
+// init, so that what it requires is bounded too; one that isn't installed
+// stops the run before init.
+func TestRegistryModuleProviderIsBounded(t *testing.T) {
+	const call = "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"5.0.0\"\n}\n"
+	var inits, installs int
+	dir := writeRoot(t, map[string]string{"main.tf": call})
+	if err := tfrun.Init(t.Context(), moduleInit{dir: dir, inits: &inits, installs: &installs}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, dir, "versions.tf"); !requirement("aws").MatchString(got) || inits != 1 || installs != 1 {
+		t.Fatalf("inits %d, installs %d, versions.tf:\n%s", inits, installs, got)
+	}
+
+	inits, installs = 0, 0
+	dir = writeRoot(t, map[string]string{"main.tf": call})
+	err := tfrun.Init(t.Context(), moduleInit{dir: dir, skip: true, inits: &inits, installs: &installs})
+	if err == nil || !strings.Contains(err.Error(), "didn't install") || inits != 0 {
+		t.Fatalf("error %v, inits %d, want an error and no init", err, inits)
+	}
+
+	// With the hold lifted nothing is installed or written.
+	inits, installs = 0, 0
+	dir = writeRoot(t, map[string]string{"main.tf": call})
+	if err := tfrun.Init(holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true}), moduleInit{dir: dir, inits: &inits, installs: &installs}); err != nil || installs != 0 || inits != 1 {
+		t.Fatalf("error %v, installs %d, inits %d", err, installs, inits)
+	}
+}
