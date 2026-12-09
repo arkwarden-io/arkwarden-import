@@ -39,6 +39,10 @@ updates:
         patterns: ["*"]
     cooldown:
       default-days: 7
+    # HashiCorp CI breach (5 Dec 2026): held until HashiCorp confirms it has rotated
+    # its signing keys; setup-terraform installs a pinned Terraform.
+    ignore:
+      - dependency-name: "hashicorp/*"
 
   # The images the Dockerfile pins by tag and digest: the base images, and
   # Terraform and OpenTofu, whose binaries the release image copies.
@@ -50,6 +54,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # HashiCorp CI breach (5 Dec 2026): hold hashicorp/terraform at 1.17.2, built
+    # before the breach, until HashiCorp confirms it has rotated its signing keys.
+    ignore:
+      - dependency-name: "hashicorp/terraform"
 
   # The documentation site's build: docs/requirements.in, compiled with
   # hashes into docs/requirements.txt.
@@ -73,3 +81,8 @@ updates:
         patterns: ["*"]
     cooldown:
       default-days: 7
+    # HashiCorp CI breach (5 Dec 2026): the HashiCorp providers are pinned and
+    # locked to releases before it, and held until HashiCorp confirms it has
+    # rotated its signing keys.
+    ignore:
+      - dependency-name: "hashicorp/*"

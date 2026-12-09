@@ -217,14 +217,16 @@ func TestAWSOptionsFilters(t *testing.T) {
 
 // TestAWSOptionsExitCodes checks the exit codes of a partial import,
 // which a --catalogue overlay makes partial by giving the topics an
-// import ID that names none: 1 without --allow-partial and 3 with it,
-// with the topics left out into rejected.hcl and the queues in a root
-// that plans as imports with no changes. And that --engine-timeout fails
+// import ID the provider refuses to parse: 1 without --allow-partial and
+// 3 with it, with the topics left out into rejected.hcl and the queues in
+// a root that plans as imports with no changes. An import ID that parses
+// but names no topic is no failure: the topics are left out as gone, with
+// exit code 0 and nothing in rejected.hcl. And that --engine-timeout fails
 // a root whose Terraform command takes longer: with 1ms, every root.
 func TestAWSOptionsExitCodes(t *testing.T) {
 	e := seedOptions(t)
-	gone := optionsCatalogue(t, "gone")
-	topics := sortedIDs(e.id(t, "aws_sns_topic", "events")+"-gone", e.id(t, "aws_sns_topic", "legacy")+"-gone")
+	badID := optionsCatalogue(t, "bad-id")
+	topics := sortedIDs("no-arn-"+e.id(t, "aws_sns_topic", "events"), "no-arn-"+e.id(t, "aws_sns_topic", "legacy"))
 	queues := sortedIDs(e.id(t, "aws_sqs_queue", "orders"), e.id(t, "aws_sqs_queue", "jobs"))
 	for _, c := range []struct {
 		flags []string
@@ -233,8 +235,8 @@ func TestAWSOptionsExitCodes(t *testing.T) {
 		{nil, report.ExitIncomplete},
 		{[]string{"--allow-partial"}, report.ExitPartial},
 	} {
-		flags := strings.Join(append([]string{"--catalogue=testdata/catalogue/gone"}, c.flags...), " ")
-		out, _, _ := e.importAWS(t, c.want, append([]string{"--services=sqs,sns", "--catalogue=" + gone}, c.flags...)...)
+		flags := strings.Join(append([]string{"--catalogue=testdata/catalogue/bad-id"}, c.flags...), " ")
+		out, _, _ := e.importAWS(t, c.want, append([]string{"--services=sqs,sns", "--catalogue=" + badID}, c.flags...)...)
 		r := optionsReport(t, out)
 		if r.ExitCode != c.want {
 			t.Errorf("%s: the report says exit code %d, want %d", flags, r.ExitCode, c.want)
@@ -264,8 +266,29 @@ func TestAWSOptionsExitCodes(t *testing.T) {
 		}
 	}
 
-	out, _, _ := e.importAWS(t, report.ExitIncomplete, "--services=sqs", "--engine-timeout=1ms")
+	// An import ID that parses but names no topic is no failure: the topics
+	// were deleted since they were listed, so the import leaves them out
+	// as gone, exits with 0, and keeps nothing of them in rejected.hcl.
+	out, _, _ := e.importAWS(t, report.ExitOK, "--services=sqs,sns", "--catalogue="+optionsCatalogue(t, "missing"))
 	r := optionsReport(t, out)
+	reasons := map[string]string{}
+	for _, x := range r.Excluded {
+		reasons[x.Type+" "+x.ID] = x.Reason
+	}
+	for _, name := range []string{"events", "legacy"} {
+		if reason := reasons["aws_sns_topic "+e.id(t, "aws_sns_topic", name)+"-gone"]; !strings.Contains(reason, "its import found no object") {
+			t.Errorf("a topic whose import finds no object: the %s topic is left out with %q, want it gone; excluded %+v", name, reason, r.Excluded)
+		}
+	}
+	if r.ExitCode != report.ExitOK || r.Totals.LeftOut != 0 || r.Totals.Failed != 0 {
+		t.Errorf("a topic whose import finds no object: exit code %d, totals %+v, want 0 with nothing left out or failed", r.ExitCode, r.Totals)
+	}
+	if rejected, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(optionsRoot), rootfile.RejectedFileName)); err == nil && strings.Contains(string(rejected), "aws_sns_topic") {
+		t.Errorf("%s holds the topics whose import finds no object:\n%s", rootfile.RejectedFileName, rejected)
+	}
+
+	out, _, _ = e.importAWS(t, report.ExitIncomplete, "--services=sqs", "--engine-timeout=1ms")
+	r = optionsReport(t, out)
 	if len(r.Directories) != 1 || !strings.Contains(r.Directories[0].Error, "timed out after 1ms") || r.Totals.Imported != 0 || r.Totals.Failed == 0 {
 		t.Errorf("--engine-timeout=1ms: totals %+v, directories %+v, want the root failed on the timeout", r.Totals, r.Directories)
 	}

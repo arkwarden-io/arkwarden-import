@@ -43,6 +43,7 @@ Then add a pipeline schedule for the default branch.
 | `ARKWARDEN_IMPORT_PROVIDER` | `aws`, `azure` or `google`. |
 | `ARKWARDEN_IMPORT_ARGS` | The import's flags, as on the command line: the services, the scope, and `--selection=<file>` or `--all`. They are split at spaces and not globbed, so `--services=*` needs no quotes. |
 | `ARKWARDEN_IMPORT_OUT` | Where the roots and the report go; `infrastructure` by default. |
+| `ARKWARDEN_IMPORT_MODE` | `auto` (the default), `import` or `incremental`. An import refuses roots an earlier import generated, so every run after the first needs `--incremental`, which adds what is new to them. `auto` runs incremental when the out directory holds roots, and a plain import when it doesn't. |
 | `ARKWARDEN_IMPORT_ALLOW_PARTIAL` | `true`: a partial import (exit code 3, with `--allow-partial` in the flags) still opens the merge request. |
 | `ARKWARDEN_IMPORT_MR_TOKEN` | A project access token with the `write_repository` scope, as a masked, protected CI/CD variable. Without one, the job imports and keeps the result as an artifact, and opens no merge request. |
 | `ARKWARDEN_IMPORT_MR_BRANCH` | The branch the merge request comes from; `arkwarden-import/import` by default. Each run replaces it. |
@@ -101,6 +102,7 @@ steps:
 | `provider` | `aws`, `azure` or `google`. |
 | `args` | The import's flags, as for GitLab's `ARKWARDEN_IMPORT_ARGS`. |
 | `out` | Where the roots and the report go; `infrastructure` by default. |
+| `mode` | `auto` (the default), `import` or `incremental`. As GitLab's `ARKWARDEN_IMPORT_MODE`: `auto` runs `--incremental` when the out directory holds roots. |
 | `allowPartial` | `true`: a partial import (exit code 3) still opens the pull request. |
 | `pullRequest` | `false` to only import. With `true`, the default, the project's build service needs Contribute, Create branch and Contribute to pull requests on the repository, and the checkout `persistCredentials: true`. |
 | `pullRequestBranch` | The branch the pull request comes from; `arkwarden-import/import` by default. |

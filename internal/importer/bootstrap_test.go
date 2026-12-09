@@ -38,7 +38,7 @@ func TestWriteBootstrap(t *testing.T) {
 	}{
 		{name: "s3", config: s3},
 		{name: "gcs", config: "version: 1\nbackend:\n  gcs:\n    bucket: acme-state\n"},
-		{name: "keeps the .gitignore there is", config: s3, gitignore: "mine\n"},
+		{name: "adds to the .gitignore there is", config: s3, gitignore: "mine\n"},
 		{name: "no configuration file", want: "config.yaml"},
 		{name: "configuration that doesn't load", config: "version: 2\n", want: "version 2 isn't supported"},
 		{name: "no backend", config: "version: 1\n", want: "has no backend to bootstrap"},
@@ -73,7 +73,7 @@ func TestWriteBootstrap(t *testing.T) {
 			if tc.failWrite {
 				w = failingWriter{}
 			}
-			err := WriteBootstrap(configFile, out, w, nil)
+			err := WriteBootstrap(t.Context(), configFile, out, w, nil)
 			if tc.want != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("err = %v, want one about %q", err, tc.want)
@@ -101,7 +101,8 @@ func TestWriteBootstrap(t *testing.T) {
 			}
 			wantIgnore := engine.GitignoreFile
 			if tc.gitignore != "" {
-				wantIgnore = tc.gitignore
+				// Its lines stay first; what it lacks follows.
+				wantIgnore = tc.gitignore + engine.GitignoreFile
 			}
 			if string(gitignore) != wantIgnore {
 				t.Errorf(".gitignore = %q, want %q", gitignore, wantIgnore)
@@ -145,7 +146,7 @@ func TestWriteBootstrapRefusesLinks(t *testing.T) {
 			if err := os.Symlink(link.to, at); err != nil {
 				t.Fatal(err)
 			}
-			if err := WriteBootstrap(configFile, out, io.Discard, nil); err == nil || !strings.Contains(err.Error(), at+" is a symbolic link") {
+			if err := WriteBootstrap(t.Context(), configFile, out, io.Discard, nil); err == nil || !strings.Contains(err.Error(), at+" is a symbolic link") {
 				t.Errorf("got %v, want %s refused", err, at)
 			}
 			if got, err := os.ReadFile(bashrc); err != nil || string(got) != "mine\n" {

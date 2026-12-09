@@ -41,6 +41,10 @@ type listed struct {
 	Records  []struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
+		// Service is the service that listed it, which names the scope the
+		// selection file keeps it in (see Options.ScopeOfService); "" in an
+		// inventory saved before it was recorded.
+		Service string `json:"service"`
 		// ImportID is the ID the report, the findings and the selection
 		// file know the resource by (importer.record), which for some
 		// types isn't the ID the lister found; "" in an inventory
@@ -55,7 +59,14 @@ type listed struct {
 // call that listed it.
 type listedResource struct {
 	Scope, Type, ID, Name string
-	Tags                  map[string]string
+	// Provider is the provider of the inventory it is in, and Service the
+	// service that listed it (see Options.ScopeOfService).
+	Provider, Service string
+	Tags              map[string]string
+	// Owner is what manages the resource, one of the report package's Owner
+	// constants, as the selection file's reason for it says (see
+	// selectionOwners); "" for a resource the inventories alone list.
+	Owner string
 }
 
 // readInventories reads the inventories discover saved in the output
@@ -145,7 +156,7 @@ func readDiscovery(out string) (*discovery, error) {
 		d.failed = d.failed || len(l.Failures) > 0
 		d.content = append(d.content, content...)
 		for _, rec := range l.Records {
-			d.resources = append(d.resources, listedResource{Scope: l.Scope, Type: rec.Type, ID: listedID(rec.ID, rec.ImportID), Name: rec.Name, Tags: rec.Tags})
+			d.resources = append(d.resources, listedResource{Scope: l.Scope, Provider: l.Provider, Service: rec.Service, Type: rec.Type, ID: listedID(rec.ID, rec.ImportID), Name: rec.Name, Tags: rec.Tags})
 		}
 	}
 	return d, nil

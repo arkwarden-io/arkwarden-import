@@ -131,13 +131,33 @@ func TestListCallRegeneratesAMergedRoot(t *testing.T) {
 // what earlier imports left, as main's import loop did.
 func TestDecideRoot(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	importPath(t, pathOptions(out, &fakeEngine{}, "alpha"))
+	importPath(t, pathOptions(out, &fakeEngine{}, "alpha", "grown"))
 	alpha := filepath.Join(out, "fake", "alpha")
 	if err := os.WriteFile(filepath.Join(alpha, rootfile.GeneratedFileName), []byte("resource \"fake_thing\" \"alpha\" {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	foreign := filepath.Join(out, "fake", "foreign")
 	writeRootFiles(t, foreign, map[string]string{"main.tf": "# someone's\n"})
+	// Roots with what Terraform reads that no import wrote, and no .tf file.
+	planted := map[string]string{}
+	for name, files := range map[string]map[string]string{
+		"json":   {"main.tf.json": "{}\n"},
+		"tofu":   {"main.tofu": "# someone's\n"},
+		"mirror": {"main.tf.bak": "x"},
+	} {
+		dir := filepath.Join(out, "fake", "planted-"+name)
+		writeRootFiles(t, dir, files)
+		planted[name] = dir
+		if name == "mirror" {
+			if err := os.MkdirAll(filepath.Join(dir, "terraform.d", "plugins"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// A finished root to add to, that also holds what no import wrote:
+	// --incremental runs Terraform there too.
+	grown := filepath.Join(out, "fake", "grown")
+	writeRootFiles(t, grown, map[string]string{rootfile.GeneratedFileName: "resource \"fake_thing\" \"grown\" {}\n", "extra.tf.json": "{}\n"})
 	// A root whose generation started, and didn't finish.
 	unfinished := filepath.Join(out, "fake", "unfinished")
 	writeRootFiles(t, unfinished, map[string]string{rootfile.GeneratedFileName: "resource \"fake_thing\" \"unfinished\" {}\n"})
@@ -177,6 +197,12 @@ func TestDecideRoot(t *testing.T) {
 	}{
 		{name: "new", dir: filepath.Join(out, "fake", "new"), set: func(*Options) {}, want: rootFresh},
 		{name: "foreign", dir: foreign, set: func(*Options) {}, want: rootRefused, reason: "no import by arkwarden-import wrote"},
+		{name: "planted json", dir: planted["json"], set: func(*Options) {}, want: rootRefused, reason: "main.tf.json"},
+		{name: "planted tofu", dir: planted["tofu"], set: func(*Options) {}, want: rootRefused, reason: "main.tofu"},
+		{name: "planted mirror", dir: planted["mirror"], set: func(*Options) {}, want: rootRefused, reason: "terraform.d"},
+		{name: "planted json, regenerate", dir: planted["json"], set: func(o *Options) { o.Roots = RootsRegenerate }, want: rootRefused, reason: "main.tf.json"},
+		{name: "planted json, incremental", dir: planted["json"], set: func(o *Options) { o.Roots = RootsIncremental }, want: rootRefused, reason: "main.tf.json"},
+		{name: "planted json, incremental, with resources", dir: grown, set: func(o *Options) { o.Roots = RootsIncremental }, want: rootRefused, reason: "extra.tf.json"},
 		{name: "in use", dir: alpha, set: func(*Options) {}, want: rootRefused, reason: "--regenerate"},
 		{name: "regenerate", dir: alpha, set: func(o *Options) { o.Roots = RootsRegenerate }, want: rootRegenerated},
 		{name: "resume", dir: alpha, set: func(o *Options) { o.Resume = true }, want: rootResumed},

@@ -283,9 +283,27 @@ func TestDriftOptionsChecked(t *testing.T) {
 			t.Errorf("%s: checked roots anyway", name)
 		}
 	}
-	err := Drift(context.Background(), driftOptions(t.TempDir(), &fakeDriftCheck{}), &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "no generated roots") {
-		t.Errorf("got %v, want no roots", err)
+	// An output directory with no roots has nothing to check: it isn't a root
+	// that couldn't be checked, so a scheduled run before the first import
+	// is merged doesn't fail.
+	dir := t.TempDir()
+	var w bytes.Buffer
+	f := &fakeDriftCheck{}
+	if err := Drift(context.Background(), driftOptions(dir, f), &w); err != nil || !strings.Contains(w.String(), "nothing to check") || len(f.checked) > 0 {
+		t.Errorf("got %v, %q, checked %v; want no error, and nothing to check", err, w.String(), f.checked)
+	}
+	if _, err := os.Stat(filepath.Join(dir, report.Dir)); err == nil {
+		t.Errorf("wrote a report for no roots")
+	}
+	w.Reset()
+	options := driftOptions(dir, f)
+	options.Format = FormatJSON
+	if err := Drift(context.Background(), options, &w); err != nil || !strings.Contains(w.String(), `"drift_found": false`) {
+		t.Errorf("got %v, %q, want drift_found false", err, w.String())
+	}
+	// A directory that isn't there is still an error, as a mistyped --out is.
+	if err := Drift(context.Background(), driftOptions(filepath.Join(dir, "missing"), f), &bytes.Buffer{}); err == nil || ExitCode(err) != report.ExitCouldNotRun {
+		t.Errorf("got %v, want a missing output directory refused", err)
 	}
 }
 
@@ -869,5 +887,38 @@ func TestDriftUsesTheRegistryItIsGiven(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Source != own.Source {
 		t.Errorf("adapters %+v, want the registry's alone", got)
+	}
+}
+
+// Roots the user confirmed that are gone when drift runs are not "nothing
+// to check": with RootsDigest, drift refuses, and exits 2, where without
+// one an output directory with no roots exits 0.
+func TestDriftRefusesConfirmedRootsThatAreGone(t *testing.T) {
+	out := driftOutput(t, "aws/1/eu-west-2")
+	digest, err := driftpolicy.ReadRoots(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(out, "aws")); err != nil {
+		t.Fatal(err)
+	}
+	// The digest of no roots at all, as a confirmation of an empty output
+	// directory would have it.
+	empty, err := driftpolicy.ReadRoots(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, d := range map[string]string{"the digest of the roots": digest, "the digest of none": empty} {
+		f := &fakeDriftCheck{out: out}
+		options := driftOptions(out, f)
+		options.RootsDigest = d
+		var w bytes.Buffer
+		err := Drift(context.Background(), options, &w)
+		if err == nil || ExitCode(err) != report.ExitCouldNotRun || strings.Contains(w.String(), "nothing to check") {
+			t.Errorf("%s: got %v, %q, want the run refused", name, err, w.String())
+		}
+		if len(f.checked) != 0 {
+			t.Errorf("%s: checked %v", name, f.checked)
+		}
 	}
 }

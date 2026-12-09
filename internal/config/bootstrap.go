@@ -10,6 +10,8 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 )
 
 // BootstrapDir is where arkwarden-import bootstrap writes the root that creates
@@ -21,16 +23,17 @@ const BootstrapDir = "bootstrap"
 // README. People apply it once, with rights to create storage, before
 // planning the generated roots. The storage is versioned, encrypted, not
 // public, only reachable over TLS (1.2 or later, for S3), and protected
-// from terraform destroy.
-func (b *Backend) Bootstrap() (map[string][]byte, error) {
+// from terraform destroy. Under policy's hold, the providers' ranges stop at
+// their last release before the breach of HashiCorp's CI (see holdlist).
+func (b *Backend) Bootstrap(policy holdlist.Policy) (map[string][]byte, error) {
 	var files map[string]string
 	switch {
 	case b.S3 != nil:
-		files = s3Bootstrap(b.S3)
+		files = s3Bootstrap(policy, b.S3)
 	case b.AzureRM != nil:
-		files = azureRMBootstrap(b.AzureRM)
+		files = azureRMBootstrap(policy, b.AzureRM)
 	case b.GCS != nil:
-		files = gcsBootstrap(b.GCS)
+		files = gcsBootstrap(policy, b.GCS)
 	default:
 		return nil, errors.New("no backend to bootstrap")
 	}
@@ -74,9 +77,12 @@ const bootstrapTerraform = ">= 1.10, < 2.0"
 
 // bootstrapVersions returns the versions.tf of the bootstrap root of the
 // backend.
-func bootstrapVersions(backend string) string {
+func bootstrapVersions(policy holdlist.Policy, backend string) string {
 	p := bootstrapProviders[backend]
-	return versionsTF(bootstrapTerraform, p.name, p.source, p.version)
+	// The range stops at the provider's last release before the breach
+	// of HashiCorp's CI (see holdlist), until the hold is lifted.
+	constraint := holdlist.Bounded(p.version, policy.LastGood(p.source))
+	return versionsTF(bootstrapTerraform, p.name, p.source, constraint)
 }
 
 func versionsTF(requiredVersion, provider, source, version string) string {
@@ -103,14 +109,14 @@ Its own state stays local: keep terraform.tfstate safe, or move it into the new 
 `, what, backend)
 }
 
-func s3Bootstrap(s *S3) map[string]string {
+func s3Bootstrap(policy holdlist.Policy, s *S3) map[string]string {
 	encryption := `sse_algorithm = "AES256"`
 	if s.KMSKeyID != "" {
 		encryption = `sse_algorithm     = "aws:kms"
       kms_master_key_id = ` + q(s.KMSKeyID)
 	}
 	return map[string]string{
-		"versions.tf": bootstrapVersions("s3"),
+		"versions.tf": bootstrapVersions(policy, "s3"),
 		"main.tf": fmt.Sprintf(`provider "aws" {
   region = %s
 }
@@ -186,9 +192,9 @@ resource "aws_s3_bucket_policy" "state" {
 	}
 }
 
-func azureRMBootstrap(a *AzureRM) map[string]string {
+func azureRMBootstrap(policy holdlist.Policy, a *AzureRM) map[string]string {
 	return map[string]string{
-		"versions.tf": bootstrapVersions("azurerm"),
+		"versions.tf": bootstrapVersions(policy, "azurerm"),
 		"variables.tf": `variable "location" {
   description = "Azure region of the state storage, such as uksouth."
   type        = string
@@ -242,9 +248,9 @@ resource "azurerm_storage_container" "state" {
 	}
 }
 
-func gcsBootstrap(g *GCS) map[string]string {
+func gcsBootstrap(policy holdlist.Policy, g *GCS) map[string]string {
 	return map[string]string{
-		"versions.tf": bootstrapVersions("gcs"),
+		"versions.tf": bootstrapVersions(policy, "gcs"),
 		"variables.tf": `variable "project" {
   description = "Google Cloud project of the state bucket."
   type        = string

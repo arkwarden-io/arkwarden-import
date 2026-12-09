@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdbound"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
@@ -30,7 +33,7 @@ import (
 // root's resource types are named after, such as google for a root of
 // google-beta, also applies the root's default tags, tags (see
 // shareDefaultTags).
-func writeModuleProviders(ws *run.Workspace, trials []*trial, configured map[string]rootfile.Provider, tags *DefaultTags) error {
+func writeModuleProviders(ctx context.Context, ws *run.Workspace, trials []*trial, configured map[string]rootfile.Provider, tags *DefaultTags) error {
 	var names []string
 	for _, t := range trials {
 		for _, name := range t.adapter.Providers {
@@ -39,7 +42,7 @@ func writeModuleProviders(ws *run.Workspace, trials []*trial, configured map[str
 			}
 		}
 	}
-	if err := requireProviders(ws, names, configured); err != nil {
+	if err := requireProviders(ctx, ws, names, configured); err != nil {
 		return err
 	}
 	return shareDefaultTags(ws, names, tags)
@@ -101,9 +104,15 @@ func shareDefaultTags(ws *run.Workspace, names []string, tags *DefaultTags) erro
 // the sources, of the providers of configured that names names, unless
 // the root has them: those of a module call (see writeModuleProviders)
 // or of resources whose type another provider implies (see
-// resourceProviders). It sets no version: pinModuleProviders pins each
-// to the release init selected.
-func requireProviders(ws *run.Workspace, names []string, configured map[string]rootfile.Provider) error {
+// resourceProviders). Under ctx's hold, a HashiCorp provider it adds gets
+// only an upper bound (see holdbound.Of), so that init can't install a held
+// release; pinModuleProviders then pins it to the release init selected. It
+// fails where that bound can't be known. It first bounds the requirements the
+// root already has (see boundRequirements), whether or not it adds any.
+func requireProviders(ctx context.Context, ws *run.Workspace, names []string, configured map[string]rootfile.Provider) error {
+	if err := boundRequirements(ctx, ws); err != nil {
+		return err
+	}
 	if len(names) == 0 {
 		return nil
 	}
@@ -133,7 +142,15 @@ func requireProviders(ws *run.Workspace, names []string, configured map[string]r
 	for _, name := range names {
 		p := configured[name]
 		if required.GetAttribute(name) == nil {
-			required.SetAttributeValue(name, cty.ObjectVal(map[string]cty.Value{"source": cty.StringVal(p.Source)}))
+			requirement := map[string]cty.Value{"source": cty.StringVal(p.Source)}
+			bound, err := holdbound.Of(ctx, p.Source)
+			if err != nil {
+				return fmt.Errorf("provider %s: %w", name, err)
+			}
+			if bound != nil {
+				requirement["version"] = cty.StringVal(holdbound.Marker(bound))
+			}
+			required.SetAttributeValue(name, cty.ObjectVal(requirement))
 		}
 		if providers.Edit().Body().FirstMatchingBlock("provider", []string{name}) != nil {
 			continue
@@ -151,8 +168,11 @@ func requireProviders(ws *run.Workspace, names []string, configured map[string]r
 
 // pinModuleProviders pins each provider of configured that versions.tf
 // requires without a version to the major and minor version the lock file
-// selected for it, as the root's own provider is pinned.
-func pinModuleProviders(ws *run.Workspace, configured map[string]rootfile.Provider) error {
+// selected for it, as the root's own provider is pinned; a HashiCorp
+// provider's constraint also stops at the newer of its last release before
+// the breach of HashiCorp's CI and the selected one (see holdlist), under
+// ctx's hold.
+func pinModuleProviders(ctx context.Context, ws *run.Workspace, configured map[string]rootfile.Provider) error {
 	if len(configured) == 0 {
 		return nil
 	}
@@ -187,7 +207,7 @@ func pinModuleProviders(ws *run.Workspace, configured map[string]rootfile.Provid
 					continue
 				}
 				requirement, ok := literalObject(attr.Expr().BuildTokens(nil))
-				if !ok || requirement.Type().HasAttribute("version") {
+				if !ok || requirement.Type().HasAttribute("version") && !holdbound.IsMarker(ctx, requirement, configured[name].Source) {
 					continue
 				}
 				selected := lockedVersion(lock, configured[name].Source)
@@ -196,7 +216,7 @@ func pinModuleProviders(ws *run.Workspace, configured map[string]rootfile.Provid
 				}
 				required.Body().SetAttributeValue(name, cty.ObjectVal(map[string]cty.Value{
 					"source":  cty.StringVal(configured[name].Source),
-					"version": cty.StringVal(rootfile.ProviderConstraint(selected)),
+					"version": cty.StringVal(holdlist.Bounded(rootfile.ProviderConstraint(selected), holdlist.From(ctx).ExistingBound(configured[name].Source, selected))),
 				}))
 				changed = true
 			}
@@ -273,4 +293,23 @@ func setProvider(resources []adapters.Resource, provider hclwrite.Tokens) {
 			r.Body.SetAttributeRaw("provider", provider)
 		}
 	}
+}
+
+// boundRequirements bounds the HashiCorp requirements of the workspace's
+// files that have no version (see holdbound.Files) before init: what a
+// terraform init in the directory runs also does (see tfrun.BeforeInit),
+// but the workspace holds its files in memory until it is flushed.
+func boundRequirements(ctx context.Context, ws *run.Workspace) error {
+	files, err := ws.ConfigFiles()
+	if err != nil {
+		return err
+	}
+	changed, err := holdbound.Files(ctx, files)
+	if err != nil {
+		return err
+	}
+	for _, f := range changed {
+		ws.Save(f)
+	}
+	return nil
 }

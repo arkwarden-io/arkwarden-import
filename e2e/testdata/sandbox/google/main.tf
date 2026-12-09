@@ -20,15 +20,15 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "8.12.0"
+      version = "= 8.12.0"
     }
     archive = {
       source  = "hashicorp/archive"
-      version = "2.8.1"
+      version = "= 2.8.1"
     }
     random = {
       source  = "hashicorp/random"
-      version = "3.9.1"
+      version = "= 3.9.1"
     }
   }
 }

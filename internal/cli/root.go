@@ -6,17 +6,37 @@
 package cli
 
 import (
+	"context"
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
 // verboseFlag is the name of the flag that makes the logs more detailed.
 const verboseFlag = "verbose"
+
+// The flags, and the environment variables that set them where they aren't
+// given, of the release hold (see holdlist).
+const (
+	liftHoldFlag      = "lift-hashicorp-hold"
+	minReleaseAgeFlag = "min-release-age"
+	liftHoldEnv       = "ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD"
+	minReleaseAgeEnv  = "ARKWARDEN_IMPORT_MIN_RELEASE_AGE"
+	// lockedEnv is set to 1 by the MCP server on the children it runs: they
+	// take the hold from the server's environment (liftHoldEnv and
+	// minReleaseAgeEnv) and ignore the hold's flags, which a tool call's
+	// arguments could otherwise smuggle in.
+	lockedEnv = "ARKWARDEN_IMPORT_HOLD_LOCKED"
+)
 
 // The groups of the root's commands in its help: the providers, whose
 // command is the import itself, and the rest.
@@ -53,12 +73,26 @@ func NewCmdRoot() *cobra.Command {
 		// provider commands have a flag of that name of their own too
 		// (-v), which a configuration file can set (see
 		// providers.BaseFlags), and which wins on them.
-		PersistentPreRun: func(c *cobra.Command, _ []string) {
+		PersistentPreRunE: func(c *cobra.Command, _ []string) error {
 			verbose, _ := c.Flags().GetBool(verboseFlag)
 			logging.SetVerbose(verbose)
+			policy, err := holdPolicy(c, os.Getenv)
+			if err != nil {
+				return err
+			}
+			// The command's own, on its context: nothing a command
+			// does changes what another runs under.
+			ctx := c.Context()
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			c.SetContext(holdlist.WithPolicy(ctx, policy))
+			return nil
 		},
 	}
 	cmd.PersistentFlags().Bool(verboseFlag, false, "log more, such as the requests to the cloud's APIs")
+	cmd.PersistentFlags().Bool(liftHoldFlag, false, "use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also "+liftHoldEnv+"=true; see "+providers.DocsURL+"versions/)")
+	cmd.PersistentFlags().Duration(minReleaseAgeFlag, holdlist.DefaultMinAge, "how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also "+minReleaseAgeEnv+"; see "+providers.DocsURL+"versions/)")
 	cmd.AddGroup(
 		&cobra.Group{ID: providerGroup, Title: "Providers (import from one):"},
 		&cobra.Group{ID: commandGroup, Title: "Commands:"},
@@ -92,6 +126,55 @@ func NewCmdRoot() *cobra.Command {
 	}
 	cmd.AddCommand(others...)
 	return cmd
+}
+
+// holdPolicy returns the policy of the release hold (see holdlist) the
+// command c runs under, from its flags, and from the environment for those
+// not given. A setting neither gives is the policy c's context has, the default
+// without one: the checks the MCP server runs for a tool call keep what the
+// server was started with, which the arguments of a call can't change (the
+// server refuses them).
+func holdPolicy(c *cobra.Command, getenv func(string) string) (holdlist.Policy, error) {
+	ctx := c.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	policy := holdlist.From(ctx)
+	inherited := policy
+	flags := c.Flags()
+	// Under an MCP server the policy is the server's alone: the flags of
+	// the call are ignored, not trusted to have been filtered out.
+	locked := getenv(lockedEnv) == "1"
+	if locked {
+		if flags.Changed(liftHoldFlag) || flags.Changed(minReleaseAgeFlag) {
+			logging.Warnf("--%s and --%s are ignored: the release hold is the MCP server's", liftHoldFlag, minReleaseAgeFlag)
+		}
+	}
+	if flags.Changed(liftHoldFlag) && !locked {
+		policy.Lifted, _ = flags.GetBool(liftHoldFlag)
+	} else if env := getenv(liftHoldEnv); env != "" {
+		lifted, err := strconv.ParseBool(env)
+		if err != nil {
+			return inherited, fmt.Errorf("%s: %q is not true or false", liftHoldEnv, env)
+		}
+		policy.Lifted = lifted
+	}
+	if flags.Changed(minReleaseAgeFlag) && !locked {
+		policy.MinAge, _ = flags.GetDuration(minReleaseAgeFlag)
+	} else if env := getenv(minReleaseAgeEnv); env != "" {
+		age, err := time.ParseDuration(env)
+		if err != nil {
+			return inherited, fmt.Errorf("%s: %q is not a duration such as 168h", minReleaseAgeEnv, env)
+		}
+		policy.MinAge = age
+	}
+	if policy.MinAge < 0 {
+		return inherited, fmt.Errorf("the minimum release age %s is negative", policy.MinAge)
+	}
+	if policy.Lifted && !inherited.Lifted {
+		logging.Warnf("the hold on HashiCorp releases published after %s is lifted", holdlist.Incident)
+	}
+	return policy, nil
 }
 
 // Execute runs the command the process's arguments name, profiled as the

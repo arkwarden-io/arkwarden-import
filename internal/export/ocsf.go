@@ -333,7 +333,10 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 		if e.name != "" && secret.CredentialFormat(e.name) == "" {
 			res.Name = red.hash(e.name)
 		}
-		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud {
+		// What the cloud manages itself and what people left out are
+		// unmanaged but not by neglect: the label tells them from the
+		// resources nothing manages, which a coverage figure counts.
+		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud || e.owner == report.OwnerSelection {
 			res.Labels = append(res.Labels, "owner:"+e.owner)
 		}
 		if res.IaC, err = iacOf(e, tool, opts, red); err != nil {

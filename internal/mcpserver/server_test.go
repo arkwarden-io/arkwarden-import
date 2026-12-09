@@ -97,7 +97,7 @@ func needProviders(t *testing.T, names ...string) {
 // newTools returns the tools, whose files stay under root, running and
 // checking with runner.
 func newTools(runner *fakeRunner, root string) *tools {
-	return &tools{run: runner.run, check: runner.check, providers: compiled, root: root}
+	return newToolSet(runner.run, runner.check, compiled, root)
 }
 
 func (f *fakeRunner) run(_ context.Context, args []string, _ func(string)) ([]byte, []byte, int, error) {

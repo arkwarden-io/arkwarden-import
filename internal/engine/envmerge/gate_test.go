@@ -137,6 +137,9 @@ type mergeFake struct {
 
 func (f *mergeFake) Init(context.Context, ...tfexec.InitOption) error { return nil }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (f *mergeFake) WorkingDir() string { return "" }
+
 func (f *mergeFake) PlanJSON(_ context.Context, w io.Writer, _ ...tfexec.PlanOption) (bool, error) {
 	content, _ := os.ReadFile(filepath.Join(f.dir, credentialsOverrideFileName))
 	*f.overrides = append(*f.overrides, f.env+":"+string(content))

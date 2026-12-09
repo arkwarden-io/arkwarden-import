@@ -282,14 +282,14 @@ func (g *generation) write(ctx context.Context) (restoreAccess func() error, err
 	// before init, which selects its newest release, pinned as the
 	// root's own provider is.
 	others := resourceProviders(g.imports, opts.ModuleProviders)
-	if err := requireProviders(ws, others, opts.ModuleProviders); err != nil {
+	if err := requireProviders(ctx, ws, others, opts.ModuleProviders); err != nil {
 		return nil, err
 	}
 	if err := tfrun.Init(ctx, ws.Terraform(g.tf)); err != nil {
 		return nil, fmt.Errorf("terraform init: %w", err)
 	}
 	if len(others) > 0 {
-		if err := pinModuleProviders(ws, opts.ModuleProviders); err != nil {
+		if err := pinModuleProviders(ctx, ws, opts.ModuleProviders); err != nil {
 			return nil, err
 		}
 	}
@@ -341,20 +341,17 @@ func (g *generation) planGenerated(ctx context.Context) ([]string, error) {
 }
 
 // leaveGone leaves out of the root the resources whose import found no
-// object, as the errors of the last plan say, with that error, and reports
-// whether it did. Terraform generates nothing for them, so the root's next
-// plan would fail on their import blocks instead, for want of
-// configuration, and say nothing of why. Such a resource may have been
-// deleted since it was listed, or its import ID may be wrong: the import
-// can't tell, so it is left out like any other, but for those
-// Options.MayBeGone names, which go in Result.Gone.
+// object, as the errors of the last plan say, and reports whether it did.
+// Terraform generates nothing for them, so the root's next plan would fail
+// on their import blocks instead, for want of configuration, and say
+// nothing of why. Such a resource was deleted since it was listed, or is
+// being deleted: it goes in Result.Gone, not among the rejected.
 func (g *generation) leaveGone() (bool, error) {
-	rejections, gone, rest, err := dropGone(g.dir, g.diags, &g.rejected, g.opts.MayBeGone)
-	if err != nil || len(rejections)+len(gone) == 0 {
+	gone, rest, err := dropGone(g.dir, g.diags)
+	if err != nil || len(gone) == 0 {
 		return false, err
 	}
 	g.diags = rest
-	g.result.Rejected = append(g.result.Rejected, rejections...)
 	g.result.Gone = append(g.result.Gone, gone...)
 	return true, nil
 }

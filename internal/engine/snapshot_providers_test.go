@@ -78,6 +78,9 @@ func optionPath(opt any) (string, bool) {
 	return v.Elem().FieldByName("path").String(), true
 }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (m *modelRunner) WorkingDir() string { return "" }
+
 func (m *modelRunner) PlanJSON(_ context.Context, w io.Writer, opts ...tfexec.PlanOption) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

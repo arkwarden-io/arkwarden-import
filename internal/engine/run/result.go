@@ -50,8 +50,7 @@ type Result struct {
 	// tool manages them (see OwnedBy).
 	Owned []OwnedResource `json:",omitempty"`
 	// Gone are the resources left out because their import found no
-	// object where Options.MayBeGone says the listing can lag behind the
-	// cloud: they were deleted since they were listed.
+	// object: they were deleted since they were listed.
 	Gone []Rejection `json:",omitempty"`
 	// Gate is the result of the verification gate (see runGate).
 	Gate gate.Gate

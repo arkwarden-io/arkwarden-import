@@ -75,6 +75,11 @@
     # The import's flags, as on the command line: the services, the scope,
     # and --selection=<file> or --all.
     ARKWARDEN_IMPORT_ARGS: ""
+    # auto, import or incremental. An import refuses roots an earlier import
+    # generated, so a pipeline that runs again needs incremental, which adds
+    # what is new to them. auto, the default, runs incremental when the out
+    # directory already holds roots, and import when it doesn't.
+    ARKWARDEN_IMPORT_MODE: auto
     # true: a partial import (exit code 3) still opens the merge request.
     ARKWARDEN_IMPORT_ALLOW_PARTIAL: "false"
     # The branch the merge request comes from; each run replaces it.
@@ -84,10 +89,21 @@
     # job only imports and keeps the result as an artifact.
   script:
     - |
+      mode="$ARKWARDEN_IMPORT_MODE"
+      if [ "$mode" = auto ]; then
+        # A root has a providers.tf, which a checkout of an earlier import's merge request holds.
+        if [ -n "$(find "$ARKWARDEN_IMPORT_OUT" -name providers.tf -not -path '*/.terraform/*' 2> /dev/null | head -n 1)" ]; then mode=incremental; else mode=import; fi
+      fi
+      case "$mode" in
+        import) set -- ;;
+        incremental) set -- --incremental ;;
+        *) echo "arkwarden-import: ARKWARDEN_IMPORT_MODE must be auto, import or incremental, not $mode" >&2; exit 2 ;;
+      esac
+      echo "arkwarden-import: $mode"
       set -f   # ARKWARDEN_IMPORT_ARGS is split into flags, not globbed: --services=*
       code=0
       # shellcheck disable=SC2086
-      arkwarden-import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" $ARKWARDEN_IMPORT_ARGS || code=$?
+      arkwarden-import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" "$@" $ARKWARDEN_IMPORT_ARGS || code=$?
       set +f
       report="$ARKWARDEN_IMPORT_OUT/_reports/report.md"
       [ -f "$report" ] && cat "$report"

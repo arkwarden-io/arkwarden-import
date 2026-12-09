@@ -20,6 +20,9 @@ type failingInits struct {
 	inits int
 }
 
+// WorkingDir is none: it has no root.
+func (f *failingInits) WorkingDir() string { return "" }
+
 func (f *failingInits) Init(context.Context, ...tfexec.InitOption) error {
 	f.inits++
 	if f.inits <= len(f.errs) {

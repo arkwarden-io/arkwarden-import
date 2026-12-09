@@ -561,7 +561,7 @@ func TestAdding(t *testing.T) {
   constraints = "~> 6.30"
 }
 `)
-	pinned := rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Version: "~> 6.30"})
+	pinned := rootfile.VersionsFile(">= 1.5, < 2.0", rootfile.Provider{Name: "aws", Source: "hashicorp/aws", Version: "~> 6.30, <= 6.75.0"})
 	local := adapters.Adapter{Source: "../modules/queue"}
 	absolute := adapters.Adapter{Source: filepath.Join(t.TempDir(), "queue")}
 	vpc := run.External{Type: "aws_vpc", ID: "vpc-0abc1234"}
@@ -584,7 +584,7 @@ func TestAdding(t *testing.T) {
 				External:   []run.External{vpc},
 			}
 
-			r, err := adding(opts, tc.lock, nil, existing)
+			r, err := adding(t.Context(), opts, tc.lock, nil, existing)
 			if err != nil {
 				t.Fatal(err)
 			}

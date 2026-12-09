@@ -28,7 +28,7 @@ func TestVerifyConfig(t *testing.T) {
 		// the directory: either way, the setting applied.
 		"the policies apply":       {"version: 1\nsettings: { policy: [no-such-policies] }\n", "polic"},
 		"a provider's engine":      {"version: 1\nproviders: { aws: { engine: tofu } }\n", "under settings"},
-		"the command line decides": {"version: 1\nsettings: { engine: pulumi }\n", "no generated roots"},
+		"the command line decides": {"version: 1\nsettings: { engine: pulumi }\n", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cmd := newVerifyCmd()
@@ -39,8 +39,11 @@ func TestVerifyConfig(t *testing.T) {
 				args = append(args, "--engine=terraform")
 			}
 			cmd.SetArgs(args)
-			if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("got %v, want %s", err, tc.want)
+			// No want: the command line's engine applies, so the run gets as far as an
+			// output directory with nothing to check.
+			err := cmd.Execute()
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("got %v, want %q", err, tc.want)
 			}
 		})
 	}

@@ -40,6 +40,9 @@ func (f *fakeState) Init(context.Context, ...tfexec.InitOption) error {
 	return nil
 }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (f *fakeState) WorkingDir() string { return "" }
+
 func (f *fakeState) PlanJSON(_ context.Context, w io.Writer, opts ...tfexec.PlanOption) (bool, error) {
 	f.planOpts = len(opts)
 	fmt.Fprintf(w, `{"@level":"info","@message":"Plan","type":"change_summary","changes":{"add":0,"change":1,"import":%d,"remove":0,"operation":"plan"}}`+"\n", f.imports)

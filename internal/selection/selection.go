@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -27,6 +28,8 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
+	"github.com/arkwarden-io/arkwarden-import/pkg/secretscan"
 )
 
 // Version is the selection file format's version.
@@ -462,6 +465,9 @@ func (f *File) Save(path string) error {
 	// Sort a copy: callers hold pointers into f.Resources, and f's indexes
 	// point into it, so it keeps its order.
 	sorted := slices.Clone(f.Resources)
+	for i := range sorted {
+		sorted[i].Tags = maskTags(sorted[i].Tags)
+	}
 	sort.SliceStable(sorted, func(i, j int) bool {
 		a, b := sorted[i], sorted[j]
 		if a.Type != b.Type {
@@ -484,6 +490,44 @@ func (f *File) Save(path string) error {
 		return err
 	}
 	return fsutil.WriteFile(path, out.Bytes(), 0o644)
+}
+
+// RedactedTag is what stands in the file for the value of a tag that looks
+// like a secret (see maskTags).
+const RedactedTag = "<redacted>"
+
+// maskTags returns tags as they are written to the selection file: a tag
+// whose value looks like a secret (see secretscan.LooksSecret) keeps its
+// key and has RedactedTag for its value, and one whose key is itself a
+// credential is left out, as the key would give it away. It returns tags
+// itself if none changes: the tags in memory, which rules match, are never
+// altered.
+func maskTags(tags map[string]string) map[string]string {
+	var masked map[string]string
+	for k, v := range tags {
+		if v == RedactedTag {
+			continue
+		}
+		drop := secretdetect.CredentialFormat(k) != ""
+		if !drop && !secretscan.LooksSecret(k, v) {
+			continue
+		}
+		if masked == nil {
+			masked = maps.Clone(tags)
+		}
+		if drop {
+			delete(masked, k)
+		} else {
+			masked[k] = RedactedTag
+		}
+	}
+	if masked == nil {
+		return tags
+	}
+	if len(masked) == 0 {
+		return nil
+	}
+	return masked
 }
 
 // ErrNoSelection explains that an import must say what to import.

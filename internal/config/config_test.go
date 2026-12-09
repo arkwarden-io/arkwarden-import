@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/pflag"
 )
@@ -79,13 +80,17 @@ func TestApplyRejectsUnknownSettings(t *testing.T) {
 }
 
 // check and config are flags of the command line alone: check in a file
-// would make every run that reads it import nothing.
+// would make every run that reads it import nothing. The release hold's
+// flags are too: a file in a repository must not lift the hold for whoever
+// runs it.
 func TestApplyRejectsCommandLineFlags(t *testing.T) {
 	t.Parallel()
 	for _, content := range []string{
 		"version: 1\nsettings:\n  check: true\n",
 		"version: 1\nproviders:\n  aws:\n    check: true\n",
 		"version: 1\nsettings:\n  config: other.yaml\n",
+		"version: 1\nsettings:\n  lift-hashicorp-hold: true\n",
+		"version: 1\nproviders:\n  aws:\n    min-release-age: 0s\n",
 	} {
 		f, err := Load(write(t, content), testProfiles)
 		if err != nil {
@@ -94,10 +99,12 @@ func TestApplyRejectsCommandLineFlags(t *testing.T) {
 		fs, _, _, _, _ := flags()
 		fs.Bool("check", false, "")
 		fs.String("config", "", "")
+		fs.Bool("lift-hashicorp-hold", false, "")
+		fs.Duration("min-release-age", time.Hour, "")
 		if err := f.Apply(fs, "aws"); err == nil || !strings.Contains(err.Error(), "for the command line") {
 			t.Errorf("%q: got %v, want it rejected", content, err)
 		}
-		if fs.Changed("check") || fs.Changed("config") {
+		if fs.Changed("check") || fs.Changed("config") || fs.Changed("lift-hashicorp-hold") || fs.Changed("min-release-age") {
 			t.Errorf("%q: set a flag of the command line", content)
 		}
 	}

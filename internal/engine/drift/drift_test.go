@@ -64,6 +64,9 @@ func (f *fakeDriftTerraform) Init(_ context.Context, opts ...tfexec.InitOption) 
 	return nil
 }
 
+// WorkingDir is none: the pre-init bound (see tfrun.BeforeInit) has no root to read.
+func (f *fakeDriftTerraform) WorkingDir() string { return "" }
+
 func (f *fakeDriftTerraform) PlanJSON(_ context.Context, w io.Writer, opts ...tfexec.PlanOption) (bool, error) {
 	f.record("plan")
 	f.planOpts = append(f.planOpts, opts)

@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -25,7 +26,7 @@ import (
 // module calls, makes references to them use the modules' outputs,
 // imports into the modules, and configures the other providers the
 // modules use, of moduleProviders, with the root's tags of tags.
-func writeCalls(ws *run.Workspace, trials []*trial, moduleProviders map[string]rootfile.Provider, tags *DefaultTags) error {
+func writeCalls(ctx context.Context, ws *run.Workspace, trials []*trial, moduleProviders map[string]rootfile.Provider, tags *DefaultTags) error {
 	generated, err := ws.Load(rootfile.GeneratedFileName)
 	if err != nil {
 		return err
@@ -89,7 +90,7 @@ func writeCalls(ws *run.Workspace, trials []*trial, moduleProviders map[string]r
 		generated.AppendBlocks(block)
 	}
 	ws.Save(generated)
-	if err := writeModuleProviders(ws, trials, moduleProviders, tags); err != nil {
+	if err := writeModuleProviders(ctx, ws, trials, moduleProviders, tags); err != nil {
 		return err
 	}
 	var added []moduleImport

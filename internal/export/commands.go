@@ -33,11 +33,15 @@ func withTimes(doc *driftRunDoc, started, finished time.Time) *driftRunDoc {
 
 // buildFromDiscover builds the document of opts from the inventories discover
 // saved in the output directory: the run document, or the OCSF inventory of
-// the resources it listed. The inventories hold no owner, so the OCSF
-// inventory says nothing of who manages a resource: each is unmanaged, with
-// no basis, and the selection file is where discover says which the default
-// rules leave out. Its run_id is made from the inventories' bytes, as an
-// import's is from report.json.
+// the resources it listed. The inventories hold no owner: the selection
+// file is where discover says which resources the default rules leave out
+// and why, so with opts.SelectionFile the OCSF inventory joins its reasons
+// to the resources by scope (the one the provider keeps the service in, see
+// Options.ScopeOfService), type and ID, and sets each resource's status
+// and basis from what manages it (see report.OwnerOf and report.StatusOf).
+// A resource the file doesn't list, or lists without a reason, and every
+// resource when there is no file, is unmanaged with no basis. Its run_id is
+// made from the inventories' bytes, as an import's is from report.json.
 func buildFromDiscover(opts Options) (any, error) {
 	d, err := readDiscovery(opts.Out)
 	if err != nil {
@@ -49,6 +53,13 @@ func buildFromDiscover(opts Options) (any, error) {
 	runID := runID(d.content)
 	if opts.Document == DocRun {
 		return buildDiscoverRun(d, opts, runID), nil
+	}
+	if opts.SelectionFile != "" {
+		owners, err := readSelectionOwners(opts.SelectionFile)
+		if err != nil {
+			return nil, err
+		}
+		owners.stamp(d.resources, opts.ScopeOfService)
 	}
 	// What the OCSF inventory takes of a report: the tool's version, and the
 	// cloud, which the scopes of the resources say, or else the provider.

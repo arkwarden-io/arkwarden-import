@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
@@ -197,7 +198,11 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 	if err != nil {
 		return fmt.Errorf("%s at %s: %w", b.Name, execPath, err)
 	}
-	if !b.downloads().Check(v) {
+	policy := holdlist.From(ctx)
+	if !b.downloadsUnder(policy).Check(v) {
+		if last := b.heldAt(policy); last != nil && b.downloadsUnder(holdlist.Policy{Lifted: true}).Check(v) {
+			return fmt.Errorf("%s at %s is %s, newer than %s, the last release before %s", b.Name, execPath, v, last, holdlist.Incident)
+		}
 		return fmt.Errorf("%s at %s is %s, newer than the %s arkwarden-import is tested with", b.Name, execPath, v, b.Tested)
 	}
 	return nil
@@ -206,8 +211,28 @@ func (b Binary) checkTested(ctx context.Context, execPath string, versionOf vers
 // downloads returns the releases arkwarden-import downloads of b: from
 // b.Minimum up to b.Tested's minor release.
 func (b Binary) downloads() version.Constraints {
+	return b.downloadsUnder(holdlist.Default())
+}
+
+// downloadsUnder is downloads under policy: Terraform's stop at the last
+// release before the breach of HashiCorp's CI while the hold is on (see
+// holdlist).
+func (b Binary) downloadsUnder(policy holdlist.Policy) version.Constraints {
 	s := b.Tested.Segments()
-	return version.MustConstraints(version.NewConstraint(fmt.Sprintf(">= %s, < %d.%d.0", b.Minimum, s[0], s[1]+1)))
+	constraint := fmt.Sprintf(">= %s, < %d.%d.0", b.Minimum, s[0], s[1]+1)
+	if last := b.heldAt(policy); last != nil {
+		constraint += ", <= " + last.String()
+	}
+	return version.MustConstraints(version.NewConstraint(constraint))
+}
+
+// heldAt returns the newest release of b before the breach while policy
+// holds it back, else nil. OpenTofu isn't HashiCorp's.
+func (b Binary) heldAt(policy holdlist.Policy) *version.Version {
+	if b.Name == "terraform" {
+		return policy.TerraformLastGood()
+	}
+	return nil
 }
 
 func (b Binary) fileName() string {
@@ -229,7 +254,7 @@ func BinaryVersion(ctx context.Context, execPath string) (*version.Version, erro
 }
 
 func installLatestTerraform(ctx context.Context, b Binary, dir string) (string, error) {
-	src := &releases.LatestVersion{Product: product.Terraform, Constraints: b.downloads(), InstallDir: dir}
+	src := &releases.LatestVersion{Product: product.Terraform, Constraints: b.downloadsUnder(holdlist.From(ctx)), InstallDir: dir}
 	if err := src.Validate(); err != nil {
 		return "", err
 	}
@@ -268,13 +293,16 @@ type Initer interface {
 	Init(ctx context.Context, opts ...tfexec.InitOption) error
 }
 
-// Init runs terraform init in tf's working directory, one at a
-// time (see initSlot). An init that fails reaching a registry or a
+// Init runs terraform init in tf's working directory, after the pre-init
+// step (see BeforeInit), one at a time (see initSlot). An init that fails reaching a registry or a
 // download, such as on a timeout, runs once more after initRetryDelay: an
 // init downloads every provider and module of a root, and one slow answer
 // would otherwise fail the root. One that fails for anything else, such
 // as the configuration, doesn't.
 func Init(ctx context.Context, tf Initer, opts ...tfexec.InitOption) error {
+	if err := BeforeInit(ctx, tf); err != nil {
+		return err
+	}
 	select {
 	case initSlot <- struct{}{}:
 	case <-ctx.Done():
@@ -293,6 +321,38 @@ func Init(ctx context.Context, tf Initer, opts ...tfexec.InitOption) error {
 		return err
 	}
 	return tf.Init(ctx, opts...)
+}
+
+// preInit is the step that runs before every init (see BeforeInit): it
+// bounds the HashiCorp providers a root requires without a version while the
+// hold is on (see package holdbound, which registers it). Set once, by that
+// package's init.
+var preInit func(ctx context.Context, dir string) error
+
+// SetPreInit registers the step that runs in a root's directory before
+// every init, under the hold on HashiCorp releases (see BeforeInit).
+func SetPreInit(step func(ctx context.Context, dir string) error) { preInit = step }
+
+// BeforeInit runs the pre-init step in the working directory of tf, a
+// Terraform that has one, where ctx's hold on HashiCorp releases is on: init
+// would choose the newest release of a provider whose requirement has no
+// upper bound, held or not. It fails where the step can't bound a
+// requirement, and where none is registered, as an init that can't be
+// bounded must not run. Init calls it; a Terraform that flushes an in-memory
+// root first (see run.Workspace) calls it after the flush, and reports no
+// directory to Init.
+func BeforeInit(ctx context.Context, tf any) error {
+	if holdlist.From(ctx).Lifted {
+		return nil
+	}
+	rooted, ok := tf.(interface{ WorkingDir() string })
+	if !ok || rooted.WorkingDir() == "" {
+		return nil
+	}
+	if preInit == nil {
+		return errors.New("terraform init: no step is registered to bound the HashiCorp providers of the root before it runs, and init would choose releases held back since the breach of HashiCorp's CI")
+	}
+	return preInit(ctx, rooted.WorkingDir())
 }
 
 // initRetryDelay is how long Init waits before it runs an init that

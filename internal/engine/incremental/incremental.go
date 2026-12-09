@@ -24,6 +24,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
@@ -211,7 +212,7 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 	if err != nil {
 		return nil, err
 	}
-	r, err := adding(opts, lock, files, existing)
+	r, err := adding(ctx, opts, lock, files, existing)
 	if err != nil {
 		return nil, err
 	}
@@ -291,11 +292,11 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 // generated.tf, whose resources merge then puts after the blocks of the
 // file of their type, or into a file of their own. The caller's opts stay
 // as they are.
-func adding(opts run.Options, lock []byte, root []*hclfile.File, existing map[run.External]string) (*run.Run, error) {
+func adding(ctx context.Context, opts run.Options, lock []byte, root []*hclfile.File, existing map[run.External]string) (*run.Run, error) {
 	r := run.Generating(opts)
 	o := &r.Opts
 	if required, ok := opts.Config[rootfile.VersionsFileName]; ok && lock != nil {
-		pinned, err := versions.PinnedToLock(required, lock)
+		pinned, err := versions.PinnedToLock(holdlist.From(ctx), required, lock)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", rootfile.VersionsFileName, err)
 		}
