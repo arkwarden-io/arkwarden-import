@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/estate"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 const estateSelectionFile = `version: 1
@@ -200,5 +203,107 @@ func TestEstateProvider(t *testing.T) {
 	}
 	if estateProvider("nothing") != nil {
 		t.Error("a provider no build has")
+	}
+}
+
+func TestEstateSelectTop(t *testing.T) {
+	out := writeEstate(t)
+	file := filepath.Join(t.TempDir(), "nested", "picked.yaml")
+
+	stdout, err := runEstate(t, out, "--select-top", "1", "--out-selection", file)
+	if err != nil || !strings.HasPrefix(stdout, "# Unmanaged estate\n") {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	f, err := selection.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The one resource of the highest tier, and nothing else, whatever the
+	// size of the printed ranking.
+	want := []selection.Resource{{Type: "aws_iam_role", ID: "deploy", Scope: "aws/123456789012/global", Include: true, Note: estate.SelectionNote}}
+	if f.Version != 1 || f.Defaults.Include || !reflect.DeepEqual(f.Resources, want) {
+		t.Errorf("selection %+v", f)
+	}
+
+	// The default batch takes all there is here, and --scope narrows it.
+	all := filepath.Join(t.TempDir(), "all.yaml")
+	if _, err := runEstate(t, out, "--out-selection", all, "--top", "1"); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := selection.Load(all); err != nil || len(f.Resources) != 2 {
+		t.Errorf("default batch: %v, %+v", err, f)
+	}
+	scoped := filepath.Join(t.TempDir(), "scoped.yaml")
+	if _, err := runEstate(t, out, "--out-selection", scoped, "--scope", "*/eu-west-2"); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := selection.Load(scoped); err != nil || len(f.Resources) != 1 || f.Resources[0].Type != "aws_s3_bucket" {
+		t.Errorf("--scope: %v, %+v", err, f)
+	}
+
+	// With JSON the output stays one document.
+	if stdout, err := runEstate(t, out, "--format", "json", "--out-selection", filepath.Join(t.TempDir(), "j.yaml")); err != nil || json.Unmarshal([]byte(stdout), &map[string]any{}) != nil {
+		t.Errorf("json: %v\n%s", err, stdout)
+	}
+}
+
+func TestEstateSelectTopRejects(t *testing.T) {
+	out := writeEstate(t)
+	dir := t.TempDir()
+	taken := filepath.Join(dir, "taken.yaml")
+	if err := os.WriteFile(taken, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, args := range map[string][]string{
+		"no file":              {out, "--select-top", "5"},
+		"zero":                 {out, "--select-top", "0", "--out-selection", filepath.Join(dir, "a.yaml")},
+		"negative":             {out, "--select-top", "-3", "--out-selection", filepath.Join(dir, "b.yaml")},
+		"over the cap":         {out, "--select-top", "501", "--out-selection", filepath.Join(dir, "c.yaml")},
+		"a file that is there": {out, "--out-selection", taken},
+		"discover's own file":  {out, "--out-selection", filepath.Join(out, "selection.yaml")},
+		"no unmanaged":         {out, "--scope", "nothing/*", "--out-selection", filepath.Join(dir, "d.yaml")},
+	} {
+		if _, err := runEstate(t, args...); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	if content, _ := os.ReadFile(taken); string(content) != "mine" {
+		t.Errorf("a file that was there is now %q", content)
+	}
+	if content, _ := os.ReadFile(filepath.Join(out, "selection.yaml")); string(content) != estateSelectionFile {
+		t.Errorf("discover's selection file was changed:\n%s", content)
+	}
+	for _, name := range []string{"a", "b", "c", "d"} {
+		if _, err := os.Stat(filepath.Join(dir, name+".yaml")); err == nil {
+			t.Errorf("%s.yaml was written for a refused run", name)
+		}
+	}
+}
+
+// discover --report prints the view estate makes of the same files.
+func TestEstateView(t *testing.T) {
+	out := writeEstate(t)
+	view, err := estateView(filepath.Join(out, "selection.yaml"), out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed, err := runEstate(t, out)
+	if err != nil || view.Markdown() != printed {
+		t.Errorf("--report prints %q, estate prints %q (%v)", view.Markdown(), printed, err)
+	}
+	if _, err := estateView(filepath.Join(out, "none.yaml"), out); err == nil {
+		t.Error("a selection file that isn't there")
+	}
+}
+
+func TestDiscoverHasReport(t *testing.T) {
+	for _, provider := range providers.Names() {
+		cmd, _, err := NewCmdRoot().Find([]string{"discover", provider})
+		if err != nil || cmd.PersistentFlags().Lookup("report") == nil {
+			t.Errorf("discover %s has no --report: %v", provider, err)
+		}
+		if cmd, _, err := NewCmdRoot().Find([]string{"import", provider}); err == nil && cmd.PersistentFlags().Lookup("report") != nil {
+			t.Errorf("import %s has --report", provider)
+		}
 	}
 }

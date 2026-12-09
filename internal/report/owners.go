@@ -100,6 +100,10 @@ type Discovery struct {
 	// Failures are what couldn't be listed, or listed only in part: the
 	// counts miss what they would have found.
 	Failures []string `json:"failures,omitempty"`
+	// Estate is the ranked view of what nothing manages, which discover
+	// --report adds (see importer.EstateView); the same document as
+	// arkwarden-import estate --format json prints.
+	Estate any `json:"estate,omitempty"`
 
 	tagKeys   []string
 	ownerKeys []string

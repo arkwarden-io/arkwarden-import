@@ -444,7 +444,7 @@ func TestCheckInputsStep(t *testing.T) {
 		"VERSION": "v0.1.0", "IMPORT": "true", "DISCOVER": "false", "VERIFY": "false", "INCREMENTAL": "true",
 		"ALLOW_PARTIAL": "false", "DRIFT": "off", "PULL_REQUEST": "false", "COMMIT": "false", "OUT": "infrastructure",
 		"DROP_TAGS": "false", "HASH_IDS": "false", "DROP_ADDRESSES": "false", "OPTIONAL": "false",
-		"SIGN_EVIDENCE": "false", "DIAGRAM": "false",
+		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false",
 	}
 	tests := []struct {
 		name string
@@ -468,6 +468,11 @@ func TestCheckInputsStep(t *testing.T) {
 		{"diagram with hash-ids and no key", map[string]string{"DIAGRAM": "true", "HASH_IDS": "true"}, "control-plane-hash-ids needs a key"},
 		{"diagram with a bad hash-ids", map[string]string{"DIAGRAM": "true", "HASH_IDS": "yes"}, "control-plane-hash-ids must be true or false, got 'yes'"},
 		{"diagram with a bad drop-addresses", map[string]string{"DIAGRAM": "true", "DROP_ADDRESSES": "1"}, "control-plane-drop-addresses must be true or false, got '1'"},
+		{"estate summary with discover", map[string]string{"ESTATE_SUMMARY": "true", "IMPORT": "false", "DISCOVER": "true"}, ""},
+		{"estate summary off with discover", map[string]string{"IMPORT": "false", "DISCOVER": "true"}, ""},
+		{"estate summary with an import", map[string]string{"ESTATE_SUMMARY": "true"}, "estate-summary ranks what discover listed: set discover to true"},
+		{"estate summary with verify", map[string]string{"ESTATE_SUMMARY": "true", "IMPORT": "false", "VERIFY": "true"}, "estate-summary ranks what discover listed: set discover to true"},
+		{"estate summary not true or false", map[string]string{"ESTATE_SUMMARY": "yes", "IMPORT": "false", "DISCOVER": "true"}, "estate-summary must be true or false, got 'yes'"},
 		{"verify-root with verify", map[string]string{"IMPORT": "false", "VERIFY": "true", "VERIFY_ROOT": "aws/*/eu-west-2\naws/*/us-east-1"}, ""},
 		{"verify-root without verify", map[string]string{"VERIFY_ROOT": "aws/*/eu-west-2"}, "verify-root chooses the roots verify checks: set verify to true"},
 		{"redaction without diagram is the control plane's to check", map[string]string{"HASH_IDS": "yes"}, ""},

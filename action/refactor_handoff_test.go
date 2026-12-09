@@ -26,7 +26,7 @@ func checkInputsWith(t *testing.T, env map[string]string) (string, error) {
 		"VERSION": "v0.1.0", "IMPORT": "true", "DISCOVER": "false", "VERIFY": "false", "INCREMENTAL": "true",
 		"ALLOW_PARTIAL": "false", "DRIFT": "off", "PULL_REQUEST": "true", "COMMIT": "false", "OUT": "infrastructure",
 		"DROP_TAGS": "false", "HASH_IDS": "false", "DROP_ADDRESSES": "false", "OPTIONAL": "false",
-		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "REFACTOR_STAGE": "tidy",
+		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false", "REFACTOR_STAGE": "tidy",
 	}
 	for k, v := range env {
 		vars[k] = v

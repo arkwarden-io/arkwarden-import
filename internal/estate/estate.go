@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/nomenclature"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
@@ -153,6 +154,8 @@ type Ranked struct {
 // Report is the ranked view of what nothing manages.
 type Report struct {
 	SchemaVersion int `json:"schema_version"`
+	// naming is the read selection file's naming convention, for Selection.
+	naming *nomenclature.Policy
 	// Totals count every scope the view covers.
 	Totals          Counts         `json:"totals"`
 	UnmanagedByTier TierCounts     `json:"unmanaged_by_tier"`
@@ -214,7 +217,7 @@ func (c *Counts) finish() {
 // Build ranks what in lists. The same input gives the same report.
 func Build(in *Input, opts Options) *Report {
 	scopes := selection.Patterns(opts.Scopes)
-	r := &Report{SchemaVersion: SchemaVersion, Scopes: []ScopeSummary{}, UnmanagedByType: []TypeCount{}, Ranking: []Ranked{}}
+	r := &Report{SchemaVersion: SchemaVersion, naming: in.Naming, Scopes: []ScopeSummary{}, UnmanagedByType: []TypeCount{}, Ranking: []Ranked{}}
 	byScope := map[string]*ScopeSummary{}
 	byType := map[string]int{}
 	var unmanaged []candidate

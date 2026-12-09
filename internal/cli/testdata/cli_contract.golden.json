@@ -1094,6 +1094,13 @@
         "persistent": true
       },
       {
+        "name": "report",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -1420,6 +1427,13 @@
       },
       {
         "name": "remove-gone",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "report",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",
@@ -1776,6 +1790,13 @@
         "persistent": true
       },
       {
+        "name": "report",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "report-tags",
         "type": "stringSlice",
         "default": "[]",
@@ -2029,9 +2050,21 @@
         "persistent": false
       },
       {
+        "name": "out-selection",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
         "name": "scope",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": false
+      },
+      {
+        "name": "select-top",
+        "type": "int",
+        "default": "0",
         "persistent": false
       },
       {
