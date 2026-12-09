@@ -2007,6 +2007,48 @@
     ]
   },
   {
+    "path": "arkwarden-import estate",
+    "use": "estate [output-directory]",
+    "run_e": true,
+    "run": false,
+    "args": "0,1",
+    "silence_usage": true,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "format",
+        "type": "string",
+        "default": "markdown",
+        "persistent": false
+      },
+      {
+        "name": "out",
+        "shorthand": "o",
+        "type": "string",
+        "default": "infrastructure",
+        "persistent": false
+      },
+      {
+        "name": "scope",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": false
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "default": "",
+        "persistent": false
+      },
+      {
+        "name": "top",
+        "type": "int",
+        "default": "20",
+        "persistent": false
+      }
+    ]
+  },
+  {
     "path": "arkwarden-import export",
     "use": "export [output-directory]",
     "run_e": true,

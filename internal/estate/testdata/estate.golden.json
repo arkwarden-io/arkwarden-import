@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "totals": {
+    "listed": 18,
+    "managed": 4,
+    "other_iac": 2,
+    "unmanaged": 9,
+    "cloud_managed": 2,
+    "excluded": 1,
+    "coverage_percent": 26.7
+  },
+  "unmanaged_by_tier": {
+    "critical": 5,
+    "high": 2,
+    "medium": 1,
+    "low": 1
+  },
+  "scopes": [
+    {
+      "scope": "aws/123456789012/eu-west-2",
+      "listed": 11,
+      "managed": 2,
+      "other_iac": 2,
+      "unmanaged": 5,
+      "cloud_managed": 1,
+      "excluded": 1,
+      "coverage_percent": 22.2,
+      "unmanaged_by_tier": {
+        "critical": 2,
+        "high": 1,
+        "medium": 1,
+        "low": 1
+      },
+      "listing": {
+        "status": "partial",
+        "unlisted_types": 2
+      }
+    },
+    {
+      "scope": "aws/123456789012/global",
+      "listed": 4,
+      "managed": 1,
+      "other_iac": 0,
+      "unmanaged": 2,
+      "cloud_managed": 1,
+      "excluded": 0,
+      "coverage_percent": 33.3,
+      "unmanaged_by_tier": {
+        "critical": 2,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "listing": {
+        "status": "complete",
+        "unlisted_types": 1
+      }
+    },
+    {
+      "scope": "google/acme-prod/europe-west2",
+      "listed": 3,
+      "managed": 1,
+      "other_iac": 0,
+      "unmanaged": 2,
+      "cloud_managed": 0,
+      "excluded": 0,
+      "coverage_percent": 33.3,
+      "unmanaged_by_tier": {
+        "critical": 1,
+        "high": 1,
+        "medium": 0,
+        "low": 0
+      },
+      "listing": {
+        "status": "unknown"
+      }
+    }
+  ],
+  "unmanaged_by_type": [
+    {
+      "type": "aws_iam_role",
+      "tier": "critical",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_iam_user",
+      "tier": "critical",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_kms_key",
+      "tier": "critical",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_security_group",
+      "tier": "critical",
+      "unmanaged": 1
+    },
+    {
+      "type": "google_service_account",
+      "tier": "critical",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_s3_bucket",
+      "tier": "high",
+      "unmanaged": 1
+    },
+    {
+      "type": "google_storage_bucket",
+      "tier": "high",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_vpc",
+      "tier": "medium",
+      "unmanaged": 1
+    },
+    {
+      "type": "aws_cloudwatch_log_group",
+      "tier": "low",
+      "unmanaged": 1
+    }
+  ],
+  "ranking": [
+    {
+      "rank": 1,
+      "scope": "aws/123456789012/global",
+      "type": "aws_iam_role",
+      "id": "deploy-role",
+      "name": "deploy-role",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:iam"
+      ]
+    },
+    {
+      "rank": 2,
+      "scope": "aws/123456789012/global",
+      "type": "aws_iam_user",
+      "id": "alice",
+      "name": "alice",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:iam"
+      ]
+    },
+    {
+      "rank": 3,
+      "scope": "aws/123456789012/eu-west-2",
+      "type": "aws_kms_key",
+      "id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+      "name": "alias/data",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:keys"
+      ]
+    },
+    {
+      "rank": 4,
+      "scope": "aws/123456789012/eu-west-2",
+      "type": "aws_security_group",
+      "id": "sg-0aaa",
+      "name": "web",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:network_edge"
+      ]
+    },
+    {
+      "rank": 5,
+      "scope": "google/acme-prod/europe-west2",
+      "type": "google_service_account",
+      "id": "projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com",
+      "name": "ci",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:iam"
+      ]
+    },
+    {
+      "rank": 6,
+      "scope": "aws/123456789012/eu-west-2",
+      "type": "aws_s3_bucket",
+      "id": "acme-data",
+      "name": "acme-data",
+      "tier": "high",
+      "score": 3,
+      "reasons": [
+        "tier:data"
+      ]
+    }
+  ]
+}
