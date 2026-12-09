@@ -412,7 +412,7 @@ func TestAddUndoesTheProvidersItAdded(t *testing.T) {
 	if _, err := Add(context.Background(), tf, &fakeTerraform{dir: root}, staging, root, []rootfile.Import{{Type: "aws_sqs_queue", Name: "jobs", ID: "jobs"}}, opts, nil); err != nil {
 		t.Fatal(err)
 	}
-	if versions := squashed(readFile(t, root, rootfile.VersionsFileName)); !strings.Contains(versions, `awscc = { source = "hashicorp/awscc" version = "~> 1.0, <= 1.112.0" }`) {
+	if versions := squashed(readFile(t, root, rootfile.VersionsFileName)); !strings.Contains(versions, `awscc = { source = "hashicorp/awscc" version = "~> 1.0" }`) {
 		t.Errorf("versions.tf:\n%s", versions)
 	}
 	if providers := readFile(t, root, rootfile.ProvidersFileName); strings.Count(providers, "provider ") != 2 || !strings.Contains(providers, `provider "awscc"`) {

@@ -300,16 +300,18 @@ type Initer interface {
 // would otherwise fail the root. One that fails for anything else, such
 // as the configuration, doesn't.
 func Init(ctx context.Context, tf Initer, opts ...tfexec.InitOption) error {
-	if err := BeforeInit(ctx, tf); err != nil {
+	release, err := BeforeInit(ctx, tf)
+	if err != nil {
 		return err
 	}
+	defer release()
 	select {
 	case initSlot <- struct{}{}:
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 	defer func() { <-initSlot }()
-	err := tf.Init(ctx, opts...)
+	err = tf.Init(ctx, opts...)
 	var timedOut *timeoutError
 	if err == nil || ctx.Err() != nil || errors.As(err, &timedOut) || !networkInitError(err) {
 		return err
@@ -323,41 +325,60 @@ func Init(ctx context.Context, tf Initer, opts ...tfexec.InitOption) error {
 	return tf.Init(ctx, opts...)
 }
 
+// HoldOverrideFile is the override file the pre-init step writes (see
+// BeforeInit) to bound the providers of a root while terraform init runs:
+// Terraform merges it over the root's required_providers, and the step's
+// release function removes it again, so it is never part of a root's files.
+const HoldOverrideFile = "zz_arkwarden_hold_override.tf"
+
 // preInit is the step that runs before every init (see BeforeInit): it
-// bounds the HashiCorp providers a root requires without a version while the
-// hold is on (see package holdbound, which registers it). Set once, by that
-// package's init.
-var preInit func(ctx context.Context, dir string) error
+// bounds the HashiCorp providers of a root while the hold is on, for the
+// length of the init (see package holdbound, which registers it). Set once,
+// by that package's init.
+var preInit func(ctx context.Context, dir string) (release func(), err error)
 
 // SetPreInit registers the step that runs in a root's directory before
-// every init, under the hold on HashiCorp releases (see BeforeInit).
-func SetPreInit(step func(ctx context.Context, dir string) error) { preInit = step }
+// every init, under the hold on HashiCorp releases (see BeforeInit). The
+// function it returns undoes what the step wrote, once the init is done.
+func SetPreInit(step func(ctx context.Context, dir string) (release func(), err error)) {
+	preInit = step
+}
 
 // BeforeInit runs the pre-init step in the working directory of tf, a
 // Terraform that has one, where ctx's hold on HashiCorp releases is on: init
 // would choose the newest release of a provider whose requirement has no
 // upper bound, held or not. It fails where the step can't bound a
 // requirement, and where none is registered, as an init that can't be
-// bounded must not run. Init calls it; a Terraform that flushes an in-memory
-// root first (see run.Workspace) calls it after the flush, and reports no
-// directory to Init.
-func BeforeInit(ctx context.Context, tf any) error {
+// bounded must not run. On success it returns the function that undoes the
+// step, never nil: the caller runs it after the init, so that what the step
+// wrote bounds the init alone and stays out of the root's files. Init calls
+// it; a Terraform that flushes an in-memory root first (see run.Workspace)
+// calls it after the flush, and reports no directory to Init.
+func BeforeInit(ctx context.Context, tf any) (release func(), err error) {
+	nothing := func() {}
 	if holdlist.From(ctx).Lifted {
-		return nil
+		return nothing, nil
 	}
 	rooted, ok := tf.(interface{ WorkingDir() string })
 	if !ok || rooted.WorkingDir() == "" {
-		return nil
+		return nothing, nil
 	}
 	if preInit == nil {
-		return errors.New("terraform init: no step is registered to bound the HashiCorp providers of the root before it runs, and init would choose releases held back since the breach of HashiCorp's CI")
+		return nil, errors.New("terraform init: no step is registered to bound the HashiCorp providers of the root before it runs, and init would choose releases held back since the breach of HashiCorp's CI")
 	}
 	if installer, ok := tf.(interface {
 		InstallModules(context.Context) (string, error)
 	}); ok {
 		ctx = context.WithValue(ctx, moduleInstallerKey{}, installer.InstallModules)
 	}
-	return preInit(ctx, rooted.WorkingDir())
+	release, err = preInit(ctx, rooted.WorkingDir())
+	if err != nil {
+		return nil, err
+	}
+	if release == nil {
+		release = nothing
+	}
+	return release, nil
 }
 
 type moduleInstallerKey struct{}

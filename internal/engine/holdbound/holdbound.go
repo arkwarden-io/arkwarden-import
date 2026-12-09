@@ -3,8 +3,10 @@
 
 // Package holdbound gives the providers of a root that terraform init would
 // choose the newest release of, with no upper bound, the bound of the hold
-// on HashiCorp releases (see package holdlist): before every init, as
-// tfrun.Init runs it, and when the engine writes a root.
+// on HashiCorp releases (see package holdlist): for every init, as
+// tfrun.Init runs it, and when the engine writes a root. A constraint the
+// root already has keeps the text it was written with: the cap on it is an
+// override file that exists while init runs.
 package holdbound
 
 import (
@@ -70,29 +72,60 @@ func IsMarker(ctx context.Context, requirement cty.Value, source string) bool {
 	return err == nil && bound != nil && v.AsString() == Marker(bound)
 }
 
-// Dir bounds the requirements of the files of the root in dir (see Files),
-// writing those it changed, and then the HashiCorp providers that only the
-// modules it calls require, or that its resources imply, which no
-// requirement of the root names (see boundTree). It fails where it can't
-// bound one, as init would choose its release with no bound.
-func Dir(ctx context.Context, dir string) error {
+// Dir bounds the providers of the root in dir for the init that follows:
+// it gives a requirement of a HashiCorp provider without a version the
+// upper bound of Marker (see Files), writing the files it changed, and
+// writes, to the override file tfrun.HoldOverrideFile, the caps of the
+// constraints the root has (see capped) and the bounds of the HashiCorp
+// providers that only the modules it calls require, or that its resources
+// imply, which no requirement of the root names (see treeRequirements).
+// Terraform merges the override over the root's own requirements. The
+// function it returns removes the override: the bound holds the init alone,
+// so the root's files, and any copy of them, keep the constraints as they
+// were written. It fails where it can't bound a provider, as init would
+// choose its release with no bound.
+func Dir(ctx context.Context, dir string) (release func(), err error) {
+	nothing := func() {}
 	if holdlist.From(ctx).Lifted {
-		return nil
+		return nothing, nil
+	}
+	// What a run that was stopped left behind isn't the root's.
+	if err := removeOverride(dir); err != nil {
+		return nil, err
+	}
+	if err := refuseRequirementOverrides(dir); err != nil {
+		return nil, err
 	}
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	changed, err := Files(ctx, files)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	requirements, err := capped(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	more, err := treeRequirements(ctx, dir, requirements)
+	if err != nil {
+		return nil, err
 	}
 	for _, f := range changed {
 		if err := f.Save(); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return boundTree(ctx, dir)
+	requirements = append(requirements, more...)
+	if len(requirements) == 0 {
+		return nothing, nil
+	}
+	if err := writeOverride(dir, requirements); err != nil {
+		_ = removeOverride(dir)
+		return nil, err
+	}
+	return func() { _ = removeOverride(dir) }, nil
 }
 
 // Files gives every requirement of a HashiCorp provider in the
@@ -141,27 +174,23 @@ func Files(ctx context.Context, files []*hclfile.File) ([]*hclfile.File, error) 
 // it did.
 func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite.Attribute) (bool, error) {
 	tokens := attr.Expr().BuildTokens(nil)
-	cantBound := func(why string) error {
-		return fmt.Errorf("required_providers %s %s, so which release terraform init installs for it can't be held below the breach of HashiCorp's CI: pin its version in the file, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", name, why, versions.VersionsDocs)
-	}
+	cantBound := func(why string) error { return unboundable(name, why) }
 	expr, diags := hclsyntax.ParseExpression(tokens.Bytes(), "", hcl.InitialPos)
 	if diags.HasErrors() {
 		return false, cantBound("can't be read")
 	}
 	if v, diags := expr.Value(nil); !diags.HasErrors() && v.Type() == cty.String {
-		// The shorthand: a version, of the implied source.
-		return tightened(ctx, body, name, tokens, expr, "hashicorp/"+name, v.AsString())
+		return false, nil // the shorthand: a version, of the implied source
 	}
 	object, ok := expr.(*hclsyntax.ObjectConsExpr)
 	if !ok || len(tokens) == 0 || tokens[0].Type != hclsyntax.TokenOBrace {
 		return false, cantBound("isn't an object with a source")
 	}
 	source := "hashicorp/" + name
-	var versionExpr hclsyntax.Expression
 	for _, item := range object.Items {
 		switch hcl.ExprAsKeyword(item.KeyExpr) {
 		case "version":
-			versionExpr = item.ValueExpr
+			return false, nil
 		case "source":
 			v, diags := item.ValueExpr.Value(nil)
 			if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
@@ -169,16 +198,6 @@ func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite
 			}
 			source = v.AsString()
 		}
-	}
-	if versionExpr != nil {
-		v, diags := versionExpr.Value(nil)
-		if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
-			if holdlist.IsHashiCorp(source) {
-				return false, cantBound("has a version that isn't a literal")
-			}
-			return false, nil
-		}
-		return tightened(ctx, body, name, tokens, versionExpr, source, v.AsString())
 	}
 	limit, err := Of(ctx, source)
 	if err != nil {
@@ -207,38 +226,6 @@ func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite
 		item = append(hclwrite.Tokens{newline}, item...)
 	}
 	edited := slices.Concat(tokens[:at], item, tokens[at:])
-	body.SetAttributeRaw(name, edited)
-	return true, nil
-}
-
-// tightened holds the version constraint of the requirement name, the
-// literal string value of the expression valueExpr within tokens, at the
-// bound of the provider at source: a constraint that admits a release above
-// it gets the cap (see holdlist.Bounded), one that then admits none stops
-// the run, and one that doesn't admit one stays. It reports whether it
-// edited the requirement.
-func tightened(ctx context.Context, body *hclwrite.Body, name string, tokens hclwrite.Tokens, valueExpr hclsyntax.Expression, source, constraint string) (bool, error) {
-	limit, err := Of(ctx, source)
-	if err != nil {
-		return false, fmt.Errorf("provider %s: %w", name, err)
-	}
-	if limit == nil {
-		return false, nil
-	}
-	held, err := tighten(constraint, limit, holdlist.Bounded)
-	if err != nil {
-		return false, fmt.Errorf("required_providers %s has the version %q, which %w, so no release terraform init installs for it can be held below the breach of HashiCorp's CI: loosen it in the file, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", name, constraint, err, versions.VersionsDocs)
-	}
-	if held == constraint {
-		return false, nil
-	}
-	src := tokens.Bytes()
-	rng := valueExpr.Range()
-	edited := hclfile.ParseExpr(string(src[:rng.Start.Byte]) + string(hclwrite.TokensForValue(cty.StringVal(held)).Bytes()) + string(src[rng.End.Byte:]))
-	if edited == nil {
-		return false, fmt.Errorf("required_providers %s can't be rewritten with the version %q", name, held)
-	}
-	edited[0].SpacesBefore = tokens[0].SpacesBefore
 	body.SetAttributeRaw(name, edited)
 	return true, nil
 }

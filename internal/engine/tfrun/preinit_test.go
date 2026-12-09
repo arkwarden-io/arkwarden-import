@@ -35,7 +35,7 @@ func (r rootInit) Init(context.Context, ...tfexec.InitOption) error {
 
 // withPreInit registers fn as the pre-init step for a test, which can't
 // run in parallel.
-func withPreInit(t *testing.T, fn func(ctx context.Context, dir string) error) {
+func withPreInit(t *testing.T, fn func(ctx context.Context, dir string) (func(), error)) {
 	t.Helper()
 	old := preInit
 	t.Cleanup(func() { preInit = old })
@@ -43,34 +43,44 @@ func withPreInit(t *testing.T, fn func(ctx context.Context, dir string) error) {
 }
 
 // Every init runs the pre-init step, which bounds the HashiCorp provider
-// requirements of the root's files, first, under the hold: an init that
+// requirements of the root for the init, first, under the hold, and releases
+// them after it: an init that
 // can't be bounded doesn't run, and no step registered is no init.
 func TestInitBoundsBeforeInit(t *testing.T) {
 	boom := errors.New("can't be bounded")
 	for name, tc := range map[string]struct {
 		dir     string
 		policy  holdlist.Policy
-		step    func(*[]string) func(context.Context, string) error // nil: none registered
+		step    func(*[]string) func(context.Context, string) (func(), error) // nil: none registered
 		want    []string
 		wantErr string
 	}{
-		"before init": {"/root", holdlist.Default(), func(c *[]string) func(context.Context, string) error {
-			return func(_ context.Context, dir string) error { *c = append(*c, "bound "+dir); return nil }
-		}, []string{"bound /root", "init"}, ""},
-		"it fails": {"/root", holdlist.Default(), func(*[]string) func(context.Context, string) error {
-			return func(context.Context, string) error { return boom }
+		"before init": {"/root", holdlist.Default(), func(c *[]string) func(context.Context, string) (func(), error) {
+			return func(_ context.Context, dir string) (func(), error) {
+				*c = append(*c, "bound "+dir)
+				return func() { *c = append(*c, "released") }, nil
+			}
+		}, []string{"bound /root", "init", "released"}, ""},
+		"it fails": {"/root", holdlist.Default(), func(*[]string) func(context.Context, string) (func(), error) {
+			return func(context.Context, string) (func(), error) { return nil, boom }
 		}, nil, "can't be bounded"},
-		"hold lifted": {"/root", holdlist.Policy{Lifted: true}, func(c *[]string) func(context.Context, string) error {
-			return func(_ context.Context, dir string) error { *c = append(*c, "bound "+dir); return nil }
+		"hold lifted": {"/root", holdlist.Policy{Lifted: true}, func(c *[]string) func(context.Context, string) (func(), error) {
+			return func(_ context.Context, dir string) (func(), error) {
+				*c = append(*c, "bound "+dir)
+				return func() { *c = append(*c, "released") }, nil
+			}
 		}, []string{"init"}, ""},
-		"no directory": {"", holdlist.Default(), func(c *[]string) func(context.Context, string) error {
-			return func(_ context.Context, dir string) error { *c = append(*c, "bound "+dir); return nil }
+		"no directory": {"", holdlist.Default(), func(c *[]string) func(context.Context, string) (func(), error) {
+			return func(_ context.Context, dir string) (func(), error) {
+				*c = append(*c, "bound "+dir)
+				return func() { *c = append(*c, "released") }, nil
+			}
 		}, []string{"init"}, ""},
 		"no step registered": {"/root", holdlist.Default(), nil, nil, "no step is registered"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var calls []string
-			var step func(context.Context, string) error
+			var step func(context.Context, string) (func(), error)
 			if tc.step != nil {
 				step = tc.step(&calls)
 			}

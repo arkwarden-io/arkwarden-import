@@ -15,7 +15,6 @@ import (
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
@@ -23,10 +22,6 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 )
-
-// versionsFile is the file a bound is written to for a root without a
-// required_providers block.
-const versionsFile = "versions.tf"
 
 // unreadable is the error of a module whose providers can't be known, and
 // so can't be bounded: init would choose their releases with no bound.
@@ -256,18 +251,19 @@ func absoluteDataDir(dir, dataDir string) string {
 	return filepath.Join(dir, dataDir)
 }
 
-// boundTree gives the root in dir a bound for every HashiCorp provider that
-// its modules need, and it has no requirement for: a provider that only a
-// module requires, or that a resource implies, which no requirement of the
-// root names, and which init would otherwise choose the newest release of,
-// since a constraint is the root's alone to hold the whole configuration
-// under. It writes each as a requirement in the root's required_providers
-// block, or a new one in versions.tf, and fails where a module's providers
-// aren't known.
-func boundTree(ctx context.Context, dir string) error {
+// treeRequirements returns the overrides that give the root in dir a bound
+// for every HashiCorp provider that its modules need, and it has no
+// requirement for: a provider that only a module requires, or that a
+// resource implies, which no requirement of the root names, and which init
+// would otherwise choose the newest release of, since a constraint is the
+// root's alone to hold the whole configuration under. Each is a requirement
+// of the override file, named for its type unless the root, or one of
+// have, uses that name for another provider. It fails where a module's
+// providers aren't known.
+func treeRequirements(ctx context.Context, dir string, have []requirement) ([]requirement, error) {
 	tree, required, err := treeSources(ctx, dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var missing []string
 	for key, source := range tree {
@@ -276,66 +272,47 @@ func boundTree(ctx context.Context, dir string) error {
 		}
 	}
 	if len(missing) == 0 {
-		return nil
+		return nil, nil
 	}
 	slices.Sort(missing)
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var target *hclwrite.Body
-	var targetFile *hclfile.File
 	taken := map[string]bool{}
+	for _, r := range have {
+		taken[r.name] = true
+	}
 	for _, f := range files {
-		for _, b := range f.Edit().Body().Blocks() {
-			if b.Type() != "terraform" {
+		for _, b := range f.Syntax.Blocks {
+			if b.Type != "terraform" {
 				continue
 			}
-			for _, nested := range b.Body().Blocks() {
-				if nested.Type() != "required_providers" {
-					continue
-				}
-				target, targetFile = nested.Body(), f
-				for name := range nested.Body().Attributes() {
-					taken[name] = true
+			for _, nested := range b.Body.Blocks {
+				if nested.Type == "required_providers" {
+					for name := range nested.Body.Attributes {
+						taken[name] = true
+					}
 				}
 			}
 		}
 	}
-	if target == nil {
-		targetFile, err = hclfile.LoadOptional(filepath.Join(dir, versionsFile))
-		if err != nil {
-			return err
-		}
-		if targetFile == nil {
-			targetFile = hclfile.New(filepath.Join(dir, versionsFile))
-		}
-		if len(targetFile.Bytes()) > 0 {
-			targetFile.Edit().Body().AppendNewline()
-		}
-		block := targetFile.Edit().Body().AppendNewBlock("terraform", nil)
-		target = block.Body().AppendNewBlock("required_providers", nil).Body()
-	}
+	var out []requirement
 	for _, key := range missing {
 		source := tree[key]
 		bound, err := Of(ctx, source)
 		if err != nil {
-			return fmt.Errorf("provider %s: %w", source, err)
+			return nil, fmt.Errorf("provider %s: %w", source, err)
 		}
 		if bound == nil {
 			continue
 		}
-		// Named for its type, unless the root uses that name for another
-		// provider.
 		name := key[strings.LastIndex(key, "/")+1:]
 		for taken[name] {
 			name += "-held"
 		}
 		taken[name] = true
-		target.SetAttributeValue(name, cty.ObjectVal(map[string]cty.Value{
-			"source":  cty.StringVal(source),
-			"version": cty.StringVal(Marker(bound)),
-		}))
+		out = append(out, requirement{name: name, source: source, version: Marker(bound)})
 	}
-	return targetFile.Save()
+	return out, nil
 }

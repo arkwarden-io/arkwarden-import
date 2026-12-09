@@ -67,8 +67,8 @@ func OpenWorkspace(dir string) (*Workspace, error) {
 		if err != nil {
 			return nil, err
 		}
-		if info.IsDir() {
-			continue
+		if info.IsDir() || filepath.Base(path) == tfrun.HoldOverrideFile {
+			continue // the hold's override isn't part of the root (see tfrun.BeforeInit)
 		}
 		content, err := os.ReadFile(path)
 		if err != nil {
@@ -229,17 +229,19 @@ func (f flushingTerraform) flush() error {
 	return nil
 }
 
-// WorkingDir is none: tfrun.Init would bound the root's files before this
-// flush writes the workspace over them. Init bounds them after it.
+// WorkingDir is none: tfrun.Init would bound the root before this flush
+// writes the workspace over it. Init bounds it after the flush.
 func (f flushingTerraform) WorkingDir() string { return "" }
 
 func (f flushingTerraform) Init(ctx context.Context, opts ...tfexec.InitOption) error {
 	if err := f.flush(); err != nil {
 		return err
 	}
-	if err := tfrun.BeforeInit(ctx, f.Terraform); err != nil {
+	release, err := tfrun.BeforeInit(ctx, f.Terraform)
+	if err != nil {
 		return err
 	}
+	defer release()
 	return f.Terraform.Init(ctx, opts...)
 }
 

@@ -78,7 +78,7 @@ func TestGenerateRequiresTheProvidersOfItsResources(t *testing.T) {
 			if !strings.Contains(squashed(atInit), squashed(`azapi = { source = "Azure/azapi" }`)) || !strings.Contains(squashed(atInit), `provider "azapi"`) {
 				t.Errorf("azapi not required and configured before init:\n%s", atInit)
 			}
-			if !strings.Contains(versions, squashed(`azapi = { source = "Azure/azapi" version = "~> 2.13" }`)) || !strings.Contains(versions, squashed(`azurerm = { source = "hashicorp/azurerm" version = "~> 5.10, <= 5.16.0" }`)) {
+			if !strings.Contains(versions, squashed(`azapi = { source = "Azure/azapi" version = "~> 2.13" }`)) || !strings.Contains(versions, squashed(`azurerm = { source = "hashicorp/azurerm" version = "~> 5.10" }`)) {
 				t.Errorf("versions.tf:\n%s", versions)
 			}
 			if !strings.Contains(providers, squashed(`provider "azapi" { subscription_id = "00000000-0000-0000-0000-000000000001" }`)) || !strings.Contains(providers, `provider "azurerm"`) {
