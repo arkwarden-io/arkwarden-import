@@ -114,6 +114,7 @@ func NewCmdRoot() *cobra.Command {
 		newVerifyCmd(),
 		newDriftCmd(),
 		newReportCmd(),
+		newEstateCmd(),
 		newExportCmd(),
 		newBootstrapCmd(),
 		newFoldCmd(),

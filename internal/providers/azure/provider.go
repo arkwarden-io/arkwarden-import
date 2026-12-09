@@ -36,6 +36,7 @@ var (
 	_ harvest.ProviderWithListedByOthers  = (*Provider)(nil)
 	_ harvest.ProviderWithModuleProviders = (*Provider)(nil)
 	_ harvest.ProviderWithPartialTypes    = (*Provider)(nil)
+	_ harvest.ProviderWithNarrowing       = (*Provider)(nil)
 	_ harvest.ProviderWithScope           = (*Provider)(nil)
 	_ harvest.ProviderWithCatalogue       = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope      = (*Provider)(nil)
@@ -449,6 +450,15 @@ func (p *Provider) QueryConfig() map[string]string {
 		return nil
 	}
 	return map[string]string{"resource_group_name": p.resourceGroup}
+}
+
+// Narrowing names --resource-group when it is set: the rest of the
+// subscription is not listed (see harvest.ProviderWithNarrowing).
+func (p *Provider) Narrowing() []string {
+	if p.resourceGroup == "" {
+		return nil
+	}
+	return []string{"--resource-group=" + p.resourceGroup}
 }
 
 // InQueryScope keeps, of what Terraform's list resources return, what is

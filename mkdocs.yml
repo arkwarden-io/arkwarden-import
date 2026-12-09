@@ -71,6 +71,7 @@ nav:
       - Usage: usage.md
       - Audit: audit.md
       - Drift: drift.md
+      - Estate: estate.md
       - Export: export.md
       - GitLab CI and Azure Pipelines: ci.md
       - Configuration: configuration.md

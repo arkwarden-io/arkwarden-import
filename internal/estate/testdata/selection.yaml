@@ -1,0 +1,119 @@
+# A selection file as discover writes it, for the estate golden tests: every
+# kind of manager, resources in an account's region and global scope, and a
+# Google project whose listing no inventory describes.
+version: 1
+defaults:
+  include: true
+resources:
+  - type: aws_iam_role
+    id: deploy-role
+    name: deploy-role
+    scope: aws/123456789012/global
+    service: iam
+    include: true
+  - type: aws_iam_role
+    id: ci-role
+    name: ci-role
+    scope: aws/123456789012/global
+    service: iam
+    include: false
+    reason: already managed by Terraform (prod.tfstate)
+  - type: aws_iam_user
+    id: alice
+    name: alice
+    scope: aws/123456789012/global
+    service: iam
+    include: true
+  - type: aws_iam_service_linked_role
+    id: AWSServiceRoleForSupport
+    scope: aws/123456789012/global
+    service: iam
+    include: false
+    reason: service-linked role, which AWS creates and manages
+  - type: aws_kms_key
+    id: 1234abcd-12ab-34cd-56ef-1234567890ab
+    name: alias/data
+    scope: aws/123456789012/eu-west-2
+    service: kms
+    include: true
+  - type: aws_security_group
+    id: sg-0aaa
+    name: web
+    scope: aws/123456789012/eu-west-2
+    service: vpc
+    include: true
+  - type: aws_security_group
+    id: sg-0bbb
+    name: default
+    scope: aws/123456789012/eu-west-2
+    service: vpc
+    include: false
+    reason: default security group, which AWS creates with every VPC
+  - type: aws_vpc
+    id: vpc-0111
+    name: main
+    scope: aws/123456789012/eu-west-2
+    service: vpc
+    include: false
+    reason: 'already managed by Terraform (per its tag terraform-managed=true; state not read)'
+  - type: aws_vpc
+    id: vpc-0222
+    name: legacy
+    scope: aws/123456789012/eu-west-2
+    service: vpc
+    include: true
+  - type: aws_s3_bucket
+    id: acme-data
+    name: acme-data
+    scope: aws/123456789012/eu-west-2
+    service: s3
+    tags:
+      team: data
+    include: true
+  - type: aws_s3_bucket
+    id: acme-state
+    name: acme-state
+    scope: aws/123456789012/eu-west-2
+    service: s3
+    include: false
+    reason: already managed by Terraform (prod.tfstate)
+  - type: aws_s3_bucket
+    id: acme-pulumi
+    scope: aws/123456789012/eu-west-2
+    service: s3
+    include: false
+    reason: managed by Pulumi (per its tag ManagedBy=pulumi)
+  - type: aws_s3_bucket
+    id: acme-scratch
+    name: acme-scratch
+    scope: aws/123456789012/eu-west-2
+    service: s3
+    include: false
+    reason: excluded in the selection file
+  - type: aws_cloudwatch_log_group
+    id: /aws/lambda/export
+    name: /aws/lambda/export
+    scope: aws/123456789012/eu-west-2
+    service: logs
+    include: true
+  - type: aws_cloudwatch_log_group
+    id: /aws/lambda/stack
+    scope: aws/123456789012/eu-west-2
+    service: logs
+    include: false
+    reason: managed by CloudFormation (stack backend)
+  - type: google_storage_bucket
+    id: acme-exports
+    name: acme-exports
+    scope: google/acme-prod/europe-west2
+    include: true
+  - type: google_service_account
+    id: projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com
+    name: ci
+    scope: google/acme-prod/europe-west2
+    include: true
+  - type: google_compute_firewall
+    id: allow-ssh
+    scope: google/acme-prod/europe-west2
+    include: false
+    reason: 'already managed by Terraform (per its label goog-terraform-provisioned=true; state not read)'

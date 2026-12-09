@@ -104,6 +104,10 @@ type Discovery struct {
 	// Policy is what the policies said about the selected resources, when
 	// discover ran with --policy (see DiscoveryPolicy); omitted otherwise.
 	Policy *DiscoveryPolicy `json:"policy,omitempty"`
+	// Estate is the ranked view of what nothing manages, which discover
+	// --report adds (see importer.EstateView); the same document as
+	// arkwarden-import estate --format json prints.
+	Estate any `json:"estate,omitempty"`
 
 	tagKeys   []string
 	ownerKeys []string

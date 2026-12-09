@@ -7,6 +7,7 @@ arkwarden-import <provider> [flags]              generate configuration for what
 arkwarden-import services <provider>             list the provider's services
 arkwarden-import verify [output-directory]       run the verification gate on generated roots again
 arkwarden-import drift [output-directory]        find what changed in the cloud since the roots were applied
+arkwarden-import estate [output-directory]       rank what nothing manages, from what discover listed
 arkwarden-import report [output-directory]       print an import's report again
 arkwarden-import bootstrap --config <file>       write a root that creates the state storage
 arkwarden-import mcp                             serve arkwarden-import to AI agents over MCP

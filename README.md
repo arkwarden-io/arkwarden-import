@@ -133,6 +133,7 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Import what `discover` just listed | `--reuse-inventory`, instead of listing again |
 | Check roots after editing them | `arkwarden-import verify`, before deleting `imports.tf` |
 | See what changed in the cloud since applying | `arkwarden-import drift`: which changes the next apply would revert (see [Drift](docs/drift.md)) |
+| Rank what nothing manages | `arkwarden-import estate`, after `discover` (see [Estate](docs/estate.md)) |
 | Print the report again | `arkwarden-import report`, with `--format json` for JSON |
 | Import faster | `--parallel` for accounts and regions (default 1), `--list-parallel` for services (default 4) |
 | Lay out the roots | `--layout`, and `--env-tags` for roots per environment |

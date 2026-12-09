@@ -1,5 +1,6 @@
 cloud number
 cloudformation number
+estate any omitempty
 excluded number
 failures array of string omitempty
 included number

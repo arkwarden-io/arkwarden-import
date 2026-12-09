@@ -255,6 +255,7 @@ arkwarden-import discover aws
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--regions` |  | regions to import, each into roots of its own, such as eu-west-1,us-east-1 (default: the region of the profile or the environment) |
 | `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
+| `--report` |  | after the selection file is written, print the estate ranking of what nothing manages, as arkwarden-import estate does (Markdown; with --format json, under the estate key of the summary); reads the selection file and the saved inventories and makes no request to the cloud (see https://arkwarden-io.github.io/arkwarden-import/estate/) |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `--resource-explorer` |  | don't list the services that AWS Resource Explorer's index shows have nothing in a region (needs an index and a default view; the index can miss resources created in the last hours, see https://arkwarden-io.github.io/arkwarden-import/aws/#resource-explorer) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
@@ -320,6 +321,7 @@ arkwarden-import discover azure
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
+| `--report` |  | after the selection file is written, print the estate ranking of what nothing manages, as arkwarden-import estate does (Markdown; with --format json, under the estate key of the summary); reads the selection file and the saved inventories and makes no request to the cloud (see https://arkwarden-io.github.io/arkwarden-import/estate/) |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `-g`, `--resource-group` |  | resource groups to import, each into roots of its own, such as web,data (default: the whole subscription) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
@@ -388,6 +390,7 @@ arkwarden-import discover google
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
 | `--regions` | `[global]` | regions to import, each into roots of its own, such as global,europe-west1; global holds the resources that belong to no region |
 | `--remove-gone` |  | with --incremental, remove from the roots the resources they have that the run found no longer in the cloud, where it listed every resource of their type and the roots aren't merged across environments: a removed block with destroy = false in moves.tf, so a plan makes state forget each without destroying anything (Terraform 1.7 or OpenTofu 1.10), and its resource and import blocks deleted; a resource another block still refers to is kept and reported |
+| `--report` |  | after the selection file is written, print the estate ranking of what nothing manages, as arkwarden-import estate does (Markdown; with --format json, under the estate key of the summary); reads the selection file and the saved inventories and makes no request to the cloud (see https://arkwarden-io.github.io/arkwarden-import/estate/) |
 | `--report-tags` |  | tag keys, such as owner,team, to count what was discovered, imported and managed by in the report, one table per key (discover: in its log and JSON summary) |
 | `--resume` |  | skip the roots a previous run generated from the same resources and options, and generate again those it didn't finish, such as after a run that failed part way |
 | `--reuse-inventory` |  | import from the resources arkwarden-import discover listed into the same --out, instead of listing them again |
@@ -435,6 +438,27 @@ arkwarden-import drift [output-directory] [flags]
 | `--untrusted-roots` |  | Terraform ignores the roots' .terraform directories and any filesystem mirror, such as a terraform.d directory, and installs providers from their registries alone, as the MCP server runs drift; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--write-decisions` |  | write this run's changes into the decisions file, --write-decisions=<file>, else --decisions, else drift.yaml in the output directory, which isn't applied unless --decisions names it: entries whose change is unchanged keep their decisions, new changes and those that changed again are undecided, and changes no longer found are dropped |
+
+## arkwarden-import estate
+
+Rank what nothing manages, from what discover listed (default directory: infrastructure)
+
+```
+arkwarden-import estate [output-directory] [flags]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--format` | `markdown` | markdown prints the ranking as Markdown; json as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
+| `--out-selection` |  | write a selection file that imports the highest of the ranking, and nothing else, to this file, which must not exist yet, to review and import with --selection |
+| `--scope` |  | scope to rank, such as aws/123456789012/eu-west-2, with * for any text; repeat or comma-separate for several (default: all) |
+| `--select-top` | `0` | with --out-selection, how many of the ranking the selection file takes, 1 to 500 (default 50) |
+| `--selection` |  | selection file discover wrote (default: selection.yaml in the output directory, or in the current directory if no output directory is given) |
+| `--top` | `20` | how many of the ranking to keep, 0 for all |
+| `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import export
 

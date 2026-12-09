@@ -18,8 +18,9 @@ import "embed"
 // which describes import's report.json; and selection-v1.schema.json, which
 // describes the selection file discover writes (YAML, validated as JSON);
 // verify-v1.schema.json, which describes the verify.json that verify writes;
-// and policy-input-v1.schema.json, which describes the input a policy sees
-// about each selection entry (see internal/policycheck).
+// policy-input-v1.schema.json, which describes the input a policy sees
+// about each selection entry (see internal/policycheck); and
+// estate-v1.schema.json, which describes what estate prints with --format json.
 //
 //go:embed *.schema.json
 var FS embed.FS

@@ -332,3 +332,41 @@ func TestInventoryReuseHonoursQueryTypes(t *testing.T) {
 		}
 	}
 }
+
+// narrowedProvider lists in part, as a provider with --resource-group does.
+type narrowedProvider struct {
+	fakeProvider
+	narrowing []string
+}
+
+func (p *narrowedProvider) Narrowing() []string { return p.narrowing }
+
+// discover saves what the provider's settings left out of the listing, apart
+// from the filter, which an import compares: a narrowed inventory is still
+// reused by an import that is narrowed the same way.
+func TestInventoryKeepsTheNarrowing(t *testing.T) {
+	args := testSettings{"eu-west-2", "default"}
+	saved := func(p harvest.Provider) []string {
+		out := t.TempDir()
+		if _, _, err := listResources(t.Context(), p, callOf(Options{Mode: ModeDiscover, Out: out, Services: []string{"good"}}, ""), args); err != nil {
+			t.Fatal(err)
+		}
+		inv, err := loadInventory(inventoryPath(out, "fake", args), []string{"good"}, nil, nil)
+		if err != nil || inv == nil {
+			t.Fatalf("no inventory: %v, %v", inv, err)
+		}
+		if len(inv.Filter) != 0 {
+			t.Errorf("the narrowing is in the filter: %v", inv.Filter)
+		}
+		return inv.Narrowed
+	}
+	if got := saved(&narrowedProvider{narrowing: []string{"--resource-group=rg1", "--resource-explorer"}}); !slices.Equal(got, []string{"--resource-explorer", "--resource-group=rg1"}) {
+		t.Errorf("narrowed: %v", got)
+	}
+	if got := saved(&narrowedProvider{}); got != nil {
+		t.Errorf("a provider that lists in full: %v", got)
+	}
+	if got := saved(&fakeProvider{}); got != nil {
+		t.Errorf("a provider that can't say: %v", got)
+	}
+}

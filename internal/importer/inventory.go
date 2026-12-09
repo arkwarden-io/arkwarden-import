@@ -47,6 +47,11 @@ type inventory struct {
 	// Filter is the --id, --tag and --where the resources were listed with (see
 	// Options.filterArgs).
 	Filter []string `json:"filter,omitempty"`
+	// Narrowed is what the provider's own settings left out of the listing, as
+	// flags (see harvest.ProviderWithNarrowing), such as --resource-group=rg1:
+	// not part of Filter, which --reuse-inventory compares. An inventory an
+	// earlier release wrote has none, and reads as not narrowed.
+	Narrowed []string `json:"narrowed,omitempty"`
 	// QueryTypes are the --query-types the query service listed, sorted:
 	// what it lists is only those types.
 	QueryTypes []string `json:"query_types,omitempty"`
@@ -331,7 +336,7 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 		failures = append(failures, tagsErr)
 	}
 	if options.discovers() {
-		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}
+		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), Narrowed: narrowingOf(provider), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}
 		for _, f := range failures {
 			inv.Failures = append(inv.Failures, f.Error())
 		}
@@ -380,3 +385,15 @@ func readTags(ctx context.Context, provider harvest.Provider, resources map[stri
 // tagsFailure starts the failure of a provider call whose tags couldn't
 // be read; an inventory keeps it, for an import that reuses it.
 const tagsFailure = "tags:"
+
+// narrowingOf returns what the provider's settings leave out of what it
+// lists, sorted, nil if it lists in full (see harvest.ProviderWithNarrowing).
+func narrowingOf(provider harvest.Provider) []string {
+	p, ok := provider.(harvest.ProviderWithNarrowing)
+	if !ok {
+		return nil
+	}
+	narrowed := slices.Clone(p.Narrowing())
+	slices.Sort(narrowed)
+	return narrowed
+}
