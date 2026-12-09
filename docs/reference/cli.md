@@ -436,6 +436,25 @@ arkwarden-import drift [output-directory] [flags]
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--write-decisions` |  | write this run's changes into the decisions file, --write-decisions=<file>, else --decisions, else drift.yaml in the output directory, which isn't applied unless --decisions names it: entries whose change is unchanged keep their decisions, new changes and those that changed again are undecided, and changes no longer found are dropped |
 
+## arkwarden-import estate
+
+Rank what nothing manages, from what discover listed (default directory: infrastructure)
+
+```
+arkwarden-import estate [output-directory] [flags]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--format` | `markdown` | markdown prints the ranking as Markdown; json as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
+| `--scope` |  | scope to rank, such as aws/123456789012/eu-west-2, with * for any text; repeat or comma-separate for several (default: all) |
+| `--selection` |  | selection file discover wrote (default: selection.yaml in the output directory, else in the current directory) |
+| `--top` | `20` | how many of the ranking to keep, 0 for all |
+| `--verbose` |  | log more, such as the requests to the cloud's APIs |
+
 ## arkwarden-import export
 
 Write the metadata of an import that a control plane may receive (default directory: infrastructure)
