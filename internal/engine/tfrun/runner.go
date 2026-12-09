@@ -129,7 +129,7 @@ func (r *Runner) Init(ctx context.Context, opts ...tfexec.InitOption) error {
 // InstallModules runs terraform get, which installs the modules of the
 // root and no provider, and returns the TF_DATA_DIR the runner has them in.
 func (r *Runner) InstallModules(ctx context.Context) (string, error) {
-	return r.dataDir, r.Terraform.Get(ctx)
+	return r.dataDir, r.Get(ctx)
 }
 
 // terraformEnviron is the environment Terraform runs with: the process's,
