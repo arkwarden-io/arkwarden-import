@@ -579,7 +579,8 @@ func (r *Run) writeSelection(partial bool) error {
 			logging.Info(line)
 		}
 	}
-	return r.judgeListed()
+	r.judgeListed()
+	return nil
 }
 
 // summary summarises what discover listed, each resource once, as the

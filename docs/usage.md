@@ -324,7 +324,7 @@ arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incrementa
 
 `discover --policy <dir>` judges each entry of the selection file against your own [OPA](https://www.openpolicyagent.org/) policies, with [conftest](https://www.conftest.dev/) on `PATH`, once the file is written. It makes no cloud call: a policy sees what the file says about an entry, and nothing the cloud would say. That is enough for rules about tags, owners, regions and types. It is not enough for rules about attributes such as encryption, which the provider reads only at import: check those in the generated roots with [`--policy` on `import` and `verify`](output.md#your-own-policies).
 
-A policy is Rego in `package inventory`. It sees one entry as `input.resource` (`type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
+A policy is Rego in `package inventory`. It sees one entry as `input.resource` (`key`, `provider`, `type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
 
 ```rego
 package inventory
@@ -345,11 +345,12 @@ arkwarden-import discover aws --services=s3,sqs --regions=eu-west-2 --policy=pol
 # policy: 12 of 340 selected resources break policy (4 failure, 8 warning)
 ```
 
-The findings go on the entries, as a `policy` list sorted by rule and message, and a `policy:` block in the header of the file holds a digest of the policy files and of the conftest and OPA releases, so a result that an edited policy or a new conftest would change can be told:
+The findings go on the entries, as a `policy` list sorted by rule and message, and a `policy:` block in the header of the file holds a digest of the policy files and of the conftest and OPA releases, so a result that an edited policy or a new conftest would change can be told, and a digest of what the policies saw of the entries (`inputs`), so a hand edit of an entry after the judgement can be told:
 
 ```yaml
 policy:
   digest: sha256:9f2c...
+  inputs: sha256:41ab...
   engine: conftest 0.71.1, OPA 1.21.1
 resources:
   - type: aws_s3_bucket
@@ -370,7 +371,11 @@ After editing the file or the policies, judge again, offline: it lists nothing a
 arkwarden-import policy --selection selection.yaml --policy policies
 ```
 
-`--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Running `discover` without `--policy` leaves the findings of an earlier run as they were.
+`policy`, like `discover`, rewrites the whole file, so YAML comments you wrote in it are dropped.
+
+Findings are about an entry as the policies saw it, so they don't outlive a change to it. When `discover` lists again, an entry whose tags, scope, service, `include` or reason changed loses its `policy` list, and the `policy:` block is dropped from the header if any entry was added, changed or dropped; with `--policy` the file is then judged again as a whole. A hand edit of an entry is told by `inputs`, which no longer matches what the policies would see, and `arkwarden-import policy` judges again whatever the header says. Tags whose values look like secrets reach the policies, and so the findings, as `<redacted>`, as they are written to the file. A finding's message is cut to 1000 characters and has no control characters.
+
+`--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Policies that don't compile stop `discover` before it lists. Once the listing is written, the findings are advice and nothing more: if conftest then fails while judging, `discover` logs a warning, says `could not judge` in the summary (`policy.error` with `--format json`), leaves the file as it listed it and exits as it would without `--policy`.
 
 ## Services
 

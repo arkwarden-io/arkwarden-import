@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/policycheck"
@@ -55,23 +56,35 @@ func judgeSelection(ctx context.Context, path string, dirs []string) (*report.Di
 	return summary, nil
 }
 
+// judgeTimeout bounds judging the listed selection: conftest's version
+// and its run, each of which has the scanner time limit as well.
+const judgeTimeout = 20 * time.Minute
+
 // judgeListed judges what discover just wrote into the selection file
 // (see judgeSelection), and says what the policies found: in a line of
-// the log, and in the summary --format json prints.
-func (r *Run) judgeListed() error {
+// the log, and in the summary --format json prints. The findings are
+// advice and the listing is done and written: a policy run that fails now
+// (conftest or OPA failing at run time) is a warning and "could not judge"
+// in the summary, and discover still succeeds. Policies that don't compile
+// are caught before the listing (see verifyPolicies).
+func (r *Run) judgeListed() {
 	if len(r.options.Policies) == 0 {
-		return nil
+		return
 	}
-	// The policies are local and bounded by the scanner's time limit, so
-	// that an interrupt, which still writes the selection file, doesn't
-	// leave the file without them.
-	summary, err := judgeSelection(context.Background(), r.selectionPath(), r.options.Policies)
+	// The policies are local and bounded by a time limit of their own, and
+	// don't take the interrupt's context, so that an interrupt, which still
+	// writes the selection file, doesn't leave the file without them.
+	ctx, cancel := context.WithTimeout(context.Background(), judgeTimeout)
+	defer cancel()
+	summary, err := judgeSelection(ctx, r.selectionPath(), r.options.Policies)
 	if err != nil {
-		return fmt.Errorf("--policy: %w", err)
+		logging.Warnf("--policy: could not judge the selection file's entries: %v", err)
+		r.policy = &report.DiscoveryPolicy{Error: err.Error(), Findings: []report.DiscoveryPolicyFinding{}}
+		logging.Info(r.policy.Line())
+		return
 	}
 	r.policy = summary
 	logging.Info(summary.Line())
-	return nil
 }
 
 // PolicyOptions are the options of the policy command.

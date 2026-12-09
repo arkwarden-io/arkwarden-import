@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -82,8 +83,17 @@ func Digest(engine string, policies []string) (string, error) {
 	for _, dir := range policies {
 		h := sha256.New()
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || !d.Type().IsRegular() || filepath.Ext(path) != ".rego" {
+			if err != nil || d.IsDir() || filepath.Ext(path) != ".rego" {
 				return err
+			}
+			// Follows a symlink, as conftest does: an edited target is an
+			// edited policy.
+			info, err := os.Stat(path)
+			if err != nil {
+				return err
+			}
+			if !info.Mode().IsRegular() {
+				return nil
 			}
 			content, err := os.ReadFile(path) //nolint:gosec // G122: walks the user's own directory and reads regular files; no untrusted concurrent writer
 			if err != nil {
@@ -109,6 +119,20 @@ func Digest(engine string, policies []string) (string, error) {
 		fmt.Fprintf(h, "dir %s\x00", d)
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// InputsDigest returns the digest of what the policies see of the entries
+// of f: sha256 over their inputs, in the order Inputs gives them. The
+// findings on the entries and the notes don't enter it, so it changes
+// when an entry is edited in what a policy sees, and not when it is judged
+// again.
+func InputsDigest(f *selection.File) (string, error) {
+	content, err := json.Marshal(Inputs(f))
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(content)
+	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
 // Verify checks that the policies in the directories policies can run:
@@ -145,11 +169,15 @@ func Evaluate(ctx context.Context, engine Engine, f *selection.File, policies []
 	if err != nil {
 		return nil, err
 	}
+	inputs, err := InputsDigest(f)
+	if err != nil {
+		return nil, err
+	}
 	findings, err := Check(ctx, engine, f, policies)
 	if err != nil {
 		return nil, err
 	}
-	Apply(f, findings, selection.PolicyRun{Digest: digest, Engine: version})
+	Apply(f, findings, selection.PolicyRun{Digest: digest, Inputs: inputs, Engine: version})
 	return Summarize(f), nil
 }
 

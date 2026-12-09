@@ -24,7 +24,10 @@ import (
 // whose scope is outside eu-west-2. It records how often it ran.
 type ownerEngine struct {
 	runs int
-	err  error
+	// failAfter, if above zero, makes every run after that many fail with
+	// err: a policy that compiled, and then failed on the entries.
+	failAfter int
+	err       error
 }
 
 func (e *ownerEngine) Version(context.Context) (string, error) {
@@ -33,7 +36,7 @@ func (e *ownerEngine) Version(context.Context) (string, error) {
 
 func (e *ownerEngine) Run(_ context.Context, req policycheck.Request) ([]byte, error) {
 	e.runs++
-	if e.err != nil {
+	if e.err != nil && e.runs > e.failAfter {
 		return nil, e.err
 	}
 	entries, err := os.ReadDir(req.Dir)
@@ -139,7 +142,7 @@ func TestDiscoverJudgesTheSelectionItWrote(t *testing.T) {
 	if got := f.Resources[0].Policy; len(got) != 1 || got[0] != (selection.PolicyFinding{Rule: "owner", Level: "deny", Message: "id-1 has no owner", Stage: "inventory"}) {
 		t.Errorf("findings %+v", got)
 	}
-	if f.Policy == nil || f.Policy.Engine != "conftest 1.0.0, OPA 2.0.0" || !strings.HasPrefix(f.Policy.Digest, "sha256:") {
+	if f.Policy == nil || f.Policy.Engine != "conftest 1.0.0, OPA 2.0.0" || !strings.HasPrefix(f.Policy.Digest, "sha256:") || !strings.HasPrefix(f.Policy.Inputs, "sha256:") {
 		t.Errorf("header %+v", f.Policy)
 	}
 	var summary report.Discovery
@@ -322,5 +325,56 @@ func TestPolicyCommandErrors(t *testing.T) {
 				t.Errorf("the file changed:\n%s", after)
 			}
 		})
+	}
+}
+
+// The findings are advice: conftest failing on the entries after the
+// listing is written (the policies compiled, as the first run showed) is
+// a warning and "could not judge" in the summary, and discover still
+// succeeds with the file as listed.
+func TestDiscoverSucceedsWhenTheEngineFailsAfterTheListing(t *testing.T) {
+	engine := &ownerEngine{err: errors.New("conftest: signal: killed"), failAfter: 1}
+	policies := withPolicies(t, engine)
+	dir := t.TempDir()
+	var stdout bytes.Buffer
+	options := Options{
+		Mode:         ModeDiscover,
+		Out:          filepath.Join(dir, "out"),
+		Selection:    filepath.Join(dir, "selection.yaml"),
+		Services:     []string{"good"},
+		ListParallel: 1,
+		Policies:     []string{policies},
+		Format:       FormatJSON,
+		Stdout:       &stdout,
+	}
+	run := NewRun()
+	cmd := Command{
+		Options:  options,
+		Provider: &knownProvider{services: options.Services},
+		Plan: func(context.Context, Options) (Plan, error) {
+			return oneScope([]Call{{Provider: &fakeProvider{}, Options: options, Settings: testSettings{"eu-west-2"}}}), nil
+		},
+	}
+	err := run.finish(run.Import(t.Context(), cmd))
+	if err != nil || ExitCode(err) != 0 {
+		t.Fatalf("got %v (exit %d), want success", err, ExitCode(err))
+	}
+	if engine.runs != 2 {
+		t.Errorf("the engine ran %d times, want 2", engine.runs)
+	}
+	f, loadErr := selection.Load(options.Selection)
+	if loadErr != nil {
+		t.Fatal(loadErr)
+	}
+	if len(f.Resources) != 1 || !f.Resources[0].Include || f.Resources[0].Policy != nil || f.Policy != nil {
+		t.Errorf("the listing wasn't kept as it was: %+v, header %+v", f.Resources, f.Policy)
+	}
+	var summary report.Discovery
+	if err := json.Unmarshal(stdout.Bytes(), &summary); err != nil {
+		t.Fatalf("%v\n%s", err, &stdout)
+	}
+	p := summary.Policy
+	if p == nil || !strings.Contains(p.Error, "signal: killed") || len(p.Findings) != 0 || !strings.Contains(p.Line(), "could not judge") {
+		t.Errorf("summary policy %+v", p)
 	}
 }

@@ -61,7 +61,7 @@ func everyField(t *testing.T) string {
 	t.Helper()
 	f := &File{
 		Version:  Version,
-		Policy:   &PolicyRun{Digest: "sha256:" + strings.Repeat("a", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
+		Policy:   &PolicyRun{Digest: "sha256:" + strings.Repeat("a", 64), Inputs: "sha256:" + strings.Repeat("b", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
 		Defaults: Defaults{Include: true},
 		Rules: []Rule{
 			{Exclude: &Match{Type: Patterns{"aws_cloudwatch_log_group"}, ID: Patterns{"/aws/lambda/*"}, Name: Patterns{"*"}, Tags: map[string]Patterns{"env": {"dev"}}}},
@@ -127,7 +127,7 @@ func TestSelectionSchemaRejectsWhatLoadRejects(t *testing.T) {
 	schema := selectionSchema(t)
 	// Load is more lenient about these: it fills in what a file leaves out
 	// and reads the text of a scalar, which the schema asks for properly.
-	schemaOnly := []string{"no id", "no include", "include as text", "patterns as number", "policy header without digest", "policy digest not sha256", "finding without a message", "finding of another level", "finding of another stage"}
+	schemaOnly := []string{"no id", "no include", "include as text", "patterns as number", "policy header without digest", "policy digest not sha256", "policy header without inputs", "policy inputs not sha256", "finding without a message", "finding of another level", "finding of another stage"}
 	for name, content := range map[string]string{
 		"unknown field":                "version: 1\ndefaults:\n  include: true\nresources:\n  - type: aws_vpc\n    id: a\n    includ: true\n",
 		"other version":                "version: 2\nresources: []\n",
@@ -148,9 +148,11 @@ func TestSelectionSchemaRejectsWhatLoadRejects(t *testing.T) {
 		"env with a space":             "version: 1\nnaming: { env: [\"a b\"] }\n",
 		"region code":                  "version: 1\nnaming: { regions: { uksouth: \"u-k\" } }\n",
 		"naming field":                 "version: 1\nnaming: { regex: x }\n",
-		"policy header without digest": "version: 1\npolicy:\n  engine: conftest\n",
-		"policy digest not sha256":     "version: 1\npolicy:\n  digest: abc\n  engine: conftest\n",
-		"policy header field":          "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n  paths: x\n",
+		"policy header without digest": "version: 1\npolicy:\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy digest not sha256":     "version: 1\npolicy:\n  digest: abc\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy header field":          "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n  paths: x\n",
+		"policy header without inputs": "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy inputs not sha256":     "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  inputs: abc\n  engine: conftest\n",
 		"finding without a message":    "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, stage: inventory }\n",
 		"finding of another level":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: fail, message: m, stage: inventory }\n",
 		"finding of another stage":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: generated }\n",

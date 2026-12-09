@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -849,20 +850,24 @@ func TestSaveMasksTagsThatLookSecret(t *testing.T) {
 	}
 }
 
-// What the policies said about an entry, and the file's policy header,
-// survive Save, Load and a discover that merges the listing again: they
-// are advice discover doesn't redo, and never touch include.
-func TestPolicyFindingsSurviveSaveLoadAndMerge(t *testing.T) {
-	t.Parallel()
+func policyFile() (*File, PolicyFinding) {
 	finding := PolicyFinding{Rule: "owner-tag", Level: "deny", Message: "no owner tag", Stage: "inventory"}
-	f := &File{
+	return &File{
 		Version: Version,
-		Policy:  &PolicyRun{Digest: "sha256:" + strings.Repeat("b", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
+		Policy:  &PolicyRun{Digest: "sha256:" + strings.Repeat("b", 64), Inputs: "sha256:" + strings.Repeat("c", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
 		Resources: []Resource{
-			{Type: "aws_s3_bucket", ID: "a", Include: true, Policy: []PolicyFinding{finding}},
+			{Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}, Policy: []PolicyFinding{finding}},
 			{Type: "aws_s3_bucket", ID: "b", Include: true},
 		},
-	}
+	}, finding
+}
+
+// What the policies said about an entry, and the file's policy header,
+// survive Save, Load and a discover that lists the same again: they are
+// advice discover doesn't redo, and never touch include.
+func TestPolicyFindingsSurviveSaveLoadAndMerge(t *testing.T) {
+	t.Parallel()
+	f, finding := policyFile()
 	path := filepath.Join(t.TempDir(), "selection.yaml")
 	if err := f.Save(path); err != nil {
 		t.Fatal(err)
@@ -874,16 +879,126 @@ func TestPolicyFindingsSurviveSaveLoadAndMerge(t *testing.T) {
 	if !reflect.DeepEqual(loaded.Policy, f.Policy) || !reflect.DeepEqual(loaded.Resources[0].Policy, []PolicyFinding{finding}) || loaded.Resources[1].Policy != nil {
 		t.Errorf("Load: %+v, %+v", loaded.Policy, loaded.Resources)
 	}
-	loaded.Merge([]Resource{{Type: "aws_s3_bucket", ID: "a", Include: true}, {Type: "aws_s3_bucket", ID: "c", Include: true}}, nil)
-	if loaded.Policy == nil {
-		t.Error("Merge lost the header")
+	added, dropped := loaded.Merge([]Resource{
+		{Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}},
+		{Type: "aws_s3_bucket", ID: "b", Include: true},
+	}, nil)
+	if added != 0 || dropped != 0 {
+		t.Fatalf("added %d, dropped %d", added, dropped)
 	}
-	for _, r := range loaded.Resources {
-		switch {
-		case r.ID == "a" && !reflect.DeepEqual(r.Policy, []PolicyFinding{finding}):
-			t.Errorf("an entry discover found again lost its findings: %+v", r)
-		case r.ID == "c" && r.Policy != nil:
-			t.Errorf("a new entry has findings: %+v", r)
+	if !reflect.DeepEqual(loaded.Policy, f.Policy) {
+		t.Errorf("Merge changed the header: %+v", loaded.Policy)
+	}
+	if got := loaded.Resources[0].Policy; !reflect.DeepEqual(got, []PolicyFinding{finding}) {
+		t.Errorf("an entry discover found unchanged lost its findings: %+v", got)
+	}
+}
+
+// Findings are about the entry as the policies saw it: when discover
+// finds its tags, scope, service, include or reason changed, they go, and
+// the header with them; the entries that didn't change keep theirs.
+func TestMergeClearsFindingsOfAnEntryThatChanged(t *testing.T) {
+	t.Parallel()
+	for name, listed := range map[string]Resource{
+		"tags":    {Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "nobody"}},
+		"no tags": {Type: "aws_s3_bucket", ID: "a", Include: true},
+		"scope":   {Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}, Scope: "aws/1/us-east-1"},
+		"service": {Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}, Service: "s3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, _ := policyFile()
+			f.Merge([]Resource{listed, {Type: "aws_s3_bucket", ID: "b", Include: true}}, nil)
+			if got := f.Resources[0]; got.ID != "a" || got.Policy != nil {
+				t.Errorf("an entry whose %s changed kept its findings: %+v", name, got)
+			}
+			if f.Policy != nil {
+				t.Errorf("the header stayed: %+v", f.Policy)
+			}
+		})
+	}
+
+	t.Run("include and reason", func(t *testing.T) {
+		t.Parallel()
+		f, _ := policyFile()
+		// Another tool manages the resource now: refresh excludes the entry.
+		f.Merge([]Resource{
+			{Type: "aws_s3_bucket", ID: "a", Include: false, Reason: "managed by CloudFormation stack app", Tags: map[string]string{"owner": "platform"}},
+			{Type: "aws_s3_bucket", ID: "b", Include: true},
+		}, nil)
+		if got := f.Resources[0]; got.Include || got.Policy != nil {
+			t.Errorf("an entry excluded since kept its findings: %+v", got)
 		}
+		if f.Policy != nil {
+			t.Errorf("the header stayed: %+v", f.Policy)
+		}
+	})
+
+	t.Run("only the changed entry loses them", func(t *testing.T) {
+		t.Parallel()
+		f, finding := policyFile()
+		f.Resources[1].Policy = []PolicyFinding{finding}
+		f.Merge([]Resource{
+			{Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}},
+			{Type: "aws_s3_bucket", ID: "b", Include: true, Tags: map[string]string{"owner": "x"}},
+		}, nil)
+		if f.Resources[0].Policy == nil || f.Resources[1].Policy != nil {
+			t.Errorf("findings %+v / %+v", f.Resources[0].Policy, f.Resources[1].Policy)
+		}
+	})
+
+	t.Run("a secret tag in the file isn't a change", func(t *testing.T) {
+		t.Parallel()
+		f, _ := policyFile()
+		f.Resources[0].Tags = map[string]string{"db_password": RedactedTag}
+		f.Merge([]Resource{
+			{Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"db_password": "hunter2-real-secret-value"}},
+			{Type: "aws_s3_bucket", ID: "b", Include: true},
+		}, nil)
+		if f.Resources[0].Policy == nil || f.Policy == nil {
+			t.Errorf("a tag the file masks cleared the findings: %+v, %+v", f.Resources[0], f.Policy)
+		}
+	})
+}
+
+// The header says every entry was judged as it is: an entry added or
+// dropped makes that untrue, and the header goes.
+func TestMergeDropsThePolicyHeaderWhenAnEntryIsAddedOrDropped(t *testing.T) {
+	t.Parallel()
+	same := []Resource{
+		{Type: "aws_s3_bucket", ID: "a", Include: true, Tags: map[string]string{"owner": "platform"}},
+		{Type: "aws_s3_bucket", ID: "b", Include: true},
 	}
+	t.Run("added", func(t *testing.T) {
+		t.Parallel()
+		f, finding := policyFile()
+		added, _ := f.Merge(append(slices.Clone(same), Resource{Type: "aws_s3_bucket", ID: "c", Include: true}), nil)
+		if added != 1 || f.Policy != nil {
+			t.Errorf("added %d, header %+v", added, f.Policy)
+		}
+		if got := f.Resources[0].Policy; !reflect.DeepEqual(got, []PolicyFinding{finding}) {
+			t.Errorf("an unchanged entry lost its findings: %+v", got)
+		}
+		for _, r := range f.Resources {
+			if r.ID == "c" && r.Policy != nil {
+				t.Errorf("a new entry has findings: %+v", r)
+			}
+		}
+	})
+	t.Run("dropped", func(t *testing.T) {
+		t.Parallel()
+		f, _ := policyFile()
+		_, dropped := f.Merge(same[:1], nil)
+		if dropped != 1 || f.Policy != nil {
+			t.Errorf("dropped %d, header %+v", dropped, f.Policy)
+		}
+	})
+	t.Run("an entry another run didn't cover stays", func(t *testing.T) {
+		t.Parallel()
+		f, _ := policyFile()
+		f.Merge(same[:1], func(Resource) bool { return false })
+		if f.Policy == nil {
+			t.Error("the header went although nothing changed")
+		}
+	})
 }

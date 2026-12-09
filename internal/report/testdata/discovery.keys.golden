@@ -19,6 +19,7 @@ policy object omitempty
 policy.breaking number
 policy.digest string
 policy.engine string
+policy.error string omitempty
 policy.failures number
 policy.findings array of object
 policy.findings[].level string

@@ -293,3 +293,164 @@ func TestConftestVerifyAndVersion(t *testing.T) {
 		t.Errorf("a policy of another package: got %v", err)
 	}
 }
+
+// A policy sees the tags as the selection file writes them: a hand edit
+// that put a secret in a tag reaches neither conftest's input nor the
+// findings, which a policy that prints tags would carry into the file and
+// the summary.
+func TestInputsMaskSecretTags(t *testing.T) {
+	t.Parallel()
+	const secret = "hunter2-Zq83-real-secret-value"
+	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{
+		{Type: "aws_s3_bucket", ID: "logs", Include: true, Tags: map[string]string{"owner": "platform", "db_password": secret}},
+	}}
+	// A policy that puts every tag into its message.
+	echo := func(files map[string]Input) any {
+		var results []conftestResult
+		for name, in := range files {
+			var failures []conftestEntry
+			for k, v := range in.Resource.Tags {
+				failures = append(failures, conftestEntry{Msg: k + "=" + v})
+			}
+			results = append(results, conftestResult{Filename: name, Namespace: Namespace, Successes: 1, Failures: failures})
+		}
+		return results
+	}
+	runner := &fakeRunner{report: echo}
+	policies := t.TempDir()
+	writePolicy(t, policies, "p.rego", "package inventory\n")
+	if _, err := Evaluate(t.Context(), fakeEngine{runner, "conftest 1"}, f, []string{policies}); err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.seen) != 1 {
+		t.Fatalf("the engine saw %d inputs", len(runner.seen))
+	}
+	if got := runner.seen[0].Resource.Tags; got["db_password"] != selection.RedactedTag || got["owner"] != "platform" || len(got) != 2 {
+		t.Errorf("tags in the input: %v", got)
+	}
+	var all strings.Builder
+	for _, r := range f.Resources {
+		for _, p := range r.Policy {
+			all.WriteString(p.Message + "\n")
+		}
+	}
+	if len(f.Resources[0].Policy) != 2 || strings.Contains(all.String(), secret) {
+		t.Errorf("findings %q", all.String())
+	}
+	// The tags in memory, which the file's rules match, stay as they were.
+	if f.Resources[0].Tags["db_password"] != secret {
+		t.Errorf("the tags of the entry were masked: %v", f.Resources[0].Tags)
+	}
+}
+
+// The header says what the policies saw: a hand edit of what a policy
+// sees changes it, a finding or a note doesn't.
+func TestInputsDigest(t *testing.T) {
+	t.Parallel()
+	digest := func(f *selection.File) string {
+		t.Helper()
+		d, err := InputsDigest(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(d, "sha256:") || len(d) != len("sha256:")+64 {
+			t.Fatalf("digest %q isn't sha256:<64 hex>", d)
+		}
+		return d
+	}
+	base := digest(sample())
+	if again := digest(sample()); again != base {
+		t.Errorf("the same file gives %s, then %s", base, again)
+	}
+	reversed := sample()
+	slices.Reverse(reversed.Resources)
+	if got := digest(reversed); got != base {
+		t.Error("the order of the entries changes the digest")
+	}
+	noted := sample()
+	noted.Resources[0].Note = "looked at"
+	noted.Resources[1].Policy = []selection.PolicyFinding{{Rule: "r", Level: "deny", Message: "m", Stage: StageInventory}}
+	if got := digest(noted); got != base {
+		t.Error("a note or a finding changes the digest")
+	}
+	for name, edit := range map[string]func(*selection.File){
+		"tag":     func(f *selection.File) { f.Resources[0].Tags["owner"] = "someone" },
+		"include": func(f *selection.File) { f.Resources[1].Include = false },
+		"reason":  func(f *selection.File) { f.Resources[2].Reason = "managed by Terraform" },
+		"added": func(f *selection.File) {
+			f.Resources = append(f.Resources, selection.Resource{Type: "aws_vpc", ID: "v"})
+		},
+		"dropped": func(f *selection.File) { f.Resources = f.Resources[1:] },
+	} {
+		f := sample()
+		edit(f)
+		if got := digest(f); got == base {
+			t.Errorf("a hand edit (%s) gives the same digest", name)
+		}
+	}
+}
+
+// discover --policy and the policy command write the inputs digest into
+// the header, and it is the one InputsDigest gives for the file, whose
+// findings it doesn't cover.
+func TestEvaluateWritesTheInputsDigest(t *testing.T) {
+	t.Parallel()
+	policies := t.TempDir()
+	writePolicy(t, policies, "p.rego", "package inventory\n")
+	f := sample()
+	want, err := InputsDigest(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := fakeEngine{&fakeRunner{report: ownerPolicy}, "conftest 1"}
+	if _, err := Evaluate(t.Context(), engine, f, []string{policies}); err != nil {
+		t.Fatal(err)
+	}
+	if f.Policy == nil || f.Policy.Inputs != want {
+		t.Errorf("header %+v, want inputs %s", f.Policy, want)
+	}
+	if now, _ := InputsDigest(f); now != want {
+		t.Error("the findings changed the inputs digest")
+	}
+	f.Resources[1].Tags = map[string]string{"owner": "me"}
+	if now, _ := InputsDigest(f); now == f.Policy.Inputs {
+		t.Error("a hand edit isn't told by the header")
+	}
+}
+
+// A symlinked .rego file is a policy, as it is for conftest: an edit of
+// its target changes the digest.
+func TestDigestFollowsSymlinks(t *testing.T) {
+	t.Parallel()
+	targets, dir := t.TempDir(), t.TempDir()
+	writePolicy(t, targets, "real.rego", "package inventory\n")
+	if err := os.Symlink(filepath.Join(targets, "real.rego"), filepath.Join(dir, "linked.rego")); err != nil {
+		t.Skipf("no symlinks: %v", err)
+	}
+	before, err := Digest("conftest 1", []string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := Digest("conftest 1", []string{t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before == empty {
+		t.Error("a symlinked policy isn't in the digest")
+	}
+	writePolicy(t, targets, "real.rego", "package inventory\n\n# edited\n")
+	after, err := Digest("conftest 1", []string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after == before {
+		t.Error("an edited target gives the same digest")
+	}
+	// A link to nowhere is an error, not a policy left out of the digest.
+	if err := os.Symlink(filepath.Join(targets, "missing.rego"), filepath.Join(dir, "broken.rego")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Digest("conftest 1", []string{dir}); err == nil {
+		t.Error("a broken link is no error")
+	}
+}

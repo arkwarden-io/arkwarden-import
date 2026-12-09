@@ -91,7 +91,7 @@ func parseReport(out []byte, keys []string) ([]Finding, error) {
 		if named, ok := r.Metadata["rule"].(string); ok && strings.TrimSpace(named) != "" {
 			rule = strings.TrimSpace(named)
 		}
-		findings = append(findings, Finding{Rule: rule, Level: level, Message: r.Msg, Resource: keys[i], Stage: StageInventory})
+		findings = append(findings, Finding{Rule: rule, Level: level, Message: cleanMessage(r.Msg), Resource: keys[i], Stage: StageInventory})
 		return nil
 	}
 	// No rule of the namespace evaluated, such as a policy in another
@@ -117,4 +117,28 @@ func parseReport(out []byte, keys []string) ([]Finding, error) {
 	}
 	sortFindings(findings)
 	return findings, nil
+}
+
+// maxMessageRunes caps a finding's message: a policy's text lands in the
+// selection file and the summary.
+const maxMessageRunes = 1000
+
+// cleanMessage returns a policy's message with every control character
+// (U+0000 to U+001F, U+007F) removed, so that it can't move the cursor or
+// start a line of its own in a terminal or in the file, and cut to
+// maxMessageRunes.
+func cleanMessage(msg string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range msg {
+		if r <= 0x1f || r == 0x7f {
+			continue
+		}
+		if n == maxMessageRunes {
+			break
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return b.String()
 }

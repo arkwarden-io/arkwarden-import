@@ -327,6 +327,10 @@ type DiscoveryPolicy struct {
 	// engine the findings are of.
 	Digest string `json:"digest"`
 	Engine string `json:"engine"`
+	// Error says why the policies could not judge the entries, after the
+	// listing was written: the findings are advice, so discover still
+	// succeeds. It is empty when they judged.
+	Error string `json:"error,omitempty"`
 	// Selected counts the entries that include a resource, and Breaking
 	// those of them with a finding. Failures counts the breaking entries
 	// with a deny finding, Warnings those with warn findings alone.
@@ -351,6 +355,9 @@ type DiscoveryPolicyFinding struct {
 // Line is the summary of d in one line, such as "policy: 12 of 340
 // selected resources break policy (4 failure, 8 warning)".
 func (d DiscoveryPolicy) Line() string {
+	if d.Error != "" {
+		return "policy: could not judge the selection file's entries: " + d.Error
+	}
 	switch {
 	case d.Selected == 0:
 		return "policy: no resource is selected, so none was judged"

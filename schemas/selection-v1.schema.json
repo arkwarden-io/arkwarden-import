@@ -12,9 +12,10 @@
       "description": "Which policies judged the entries last, when arkwarden-import discover --policy or arkwarden-import policy did: the findings are on the entries.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["digest", "engine"],
+      "required": ["digest", "inputs", "engine"],
       "properties": {
         "digest": {"description": "sha256 over the policy files and the engine's release. A policy that changes, or another conftest or OPA, gives another digest: findings under the old one are stale.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "inputs": {"description": "sha256 over what the policies saw of the entries: their tags (as written to the file), scope, service, include, reason and the rest of the policy input. A hand edit of an entry that a policy sees changes it: findings under the old one are stale, and arkwarden-import policy judges again.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
         "engine": {"description": "The conftest and OPA releases that judged, for people.", "type": "string"}
       }
     },
