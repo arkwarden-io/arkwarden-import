@@ -5,6 +5,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,10 +13,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
@@ -200,5 +204,97 @@ func TestProviderAndImportCheckAlike(t *testing.T) {
 		if direct == nil || alias == nil || direct.Error() != alias.Error() {
 			t.Errorf("%s: got %v, want the error import %s gives, %v", name, direct, name, alias)
 		}
+	}
+}
+
+// The release hold is on, with a minimum age of seven days, unless a flag
+// or the environment says otherwise; a command that gives neither keeps the
+// policy its context has (the MCP server's own, for the checks it runs).
+func TestHoldPolicy(t *testing.T) {
+	t.Parallel()
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	for name, tc := range map[string]struct {
+		args    []string
+		env     map[string]string
+		before  holdlist.Policy
+		want    holdlist.Policy
+		wantErr string
+	}{
+		"nothing given":               {nil, nil, holdlist.Default(), holdlist.Default(), ""},
+		"nothing given keeps":         {nil, nil, holdlist.Policy{Lifted: true, MinAge: time.Hour}, holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
+		"flag lifts":                  {[]string{"--lift-hashicorp-hold"}, nil, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"flag age":                    {[]string{"--min-release-age=72h"}, nil, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
+		"flag no age":                 {[]string{"--min-release-age=0"}, nil, holdlist.Default(), holdlist.Policy{}, ""},
+		"env lifts":                   {nil, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+		"env age":                     {nil, map[string]string{minReleaseAgeEnv: "24h"}, holdlist.Default(), holdlist.Policy{MinAge: 24 * time.Hour}, ""},
+		"flag beats env":              {[]string{"--lift-hashicorp-hold=false"}, map[string]string{liftHoldEnv: "true"}, holdlist.Default(), holdlist.Default(), ""},
+		"bad env":                     {nil, map[string]string{liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
+		"bad age env":                 {nil, map[string]string{minReleaseAgeEnv: "a week"}, holdlist.Default(), holdlist.Default(), "not a duration"},
+		"negative age":                {[]string{"--min-release-age=-1h"}, nil, holdlist.Default(), holdlist.Default(), "negative"},
+		"locked ignores the flag":     {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "168h0m0s"}, holdlist.Default(), holdlist.Default(), ""},
+		"locked ignores the age":      {[]string{"--min-release-age=0"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "168h0m0s"}, holdlist.Default(), holdlist.Default(), ""},
+		"locked ignores both":         {[]string{"--lift-hashicorp-hold=true", "--min-release-age=0"}, map[string]string{lockedEnv: "1", liftHoldEnv: "false", minReleaseAgeEnv: "72h"}, holdlist.Default(), holdlist.Policy{MinAge: 72 * time.Hour}, ""},
+		"locked uses the servers":     {nil, map[string]string{lockedEnv: "1", liftHoldEnv: "true", minReleaseAgeEnv: "1h"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: time.Hour}, ""},
+		"locked without a policy":     {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "1"}, holdlist.Policy{MinAge: time.Hour}, holdlist.Policy{MinAge: time.Hour}, ""},
+		"locked, bad env":             {nil, map[string]string{lockedEnv: "1", liftHoldEnv: "maybe"}, holdlist.Default(), holdlist.Default(), "not true or false"},
+		"not locked by another value": {[]string{"--lift-hashicorp-hold"}, map[string]string{lockedEnv: "0"}, holdlist.Default(), holdlist.Policy{Lifted: true, MinAge: holdlist.DefaultMinAge}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cmd := NewCmdRoot()
+			if err := cmd.ParseFlags(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			cmd.SetContext(holdlist.WithPolicy(t.Context(), tc.before))
+			got, err := holdPolicy(cmd, env(tc.env))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Lifted != tc.want.Lifted || got.MinAge != tc.want.MinAge {
+				t.Errorf("policy %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The policy is the command's own, on its context: a command that lifts the
+// hold doesn't lift it for the next, nor for the context it ran under (the
+// MCP server's), which no tool call's arguments can change.
+func TestHoldPolicyIsPerCommand(t *testing.T) {
+	t.Parallel()
+	server := holdlist.WithPolicy(t.Context(), holdlist.Default())
+	run := func(ctx context.Context, args ...string) holdlist.Policy {
+		t.Helper()
+		var got holdlist.Policy
+		cmd := NewCmdRoot()
+		cmd.AddCommand(&cobra.Command{Use: "probe", RunE: func(c *cobra.Command, _ []string) error {
+			got = holdlist.From(c.Context())
+			return nil
+		}})
+		cmd.SetArgs(append([]string{"probe"}, args...))
+		if err := cmd.ExecuteContext(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := run(server, "--lift-hashicorp-hold", "--min-release-age=0"); !got.Lifted || got.MinAge != 0 {
+		t.Errorf("the flags: %+v, want the hold lifted and no age", got)
+	}
+	if got := run(server); got.Lifted || got.MinAge != holdlist.DefaultMinAge {
+		t.Errorf("the next command: %+v, want the default policy", got)
+	}
+	if got := holdlist.From(server); got.Lifted || got.MinAge != holdlist.DefaultMinAge {
+		t.Errorf("the server's context: %+v, want the default policy", got)
+	}
+	// A check the MCP server runs under its own policy keeps it.
+	lifted := holdlist.WithPolicy(t.Context(), holdlist.Policy{Lifted: true, MinAge: time.Hour})
+	if got := run(lifted); !got.Lifted || got.MinAge != time.Hour {
+		t.Errorf("under the server's policy: %+v", got)
 	}
 }

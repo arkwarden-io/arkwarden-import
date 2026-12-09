@@ -91,6 +91,17 @@ func TestRootFilesMatched(t *testing.T) {
 			t.Errorf("provider constraint %q, want ours: a wider one lets the first init install what the module rules out", f.provider.Version)
 		}
 	})
+	t.Run("a held provider keeps its bound whatever the repository requires", func(t *testing.T) {
+		f := rootFilesFor(t)
+		f.bound = goversion.Must(goversion.NewVersion("6.75.0"))
+		f.matched(matchRepo(t, map[string]string{"main.tf": repoVersions}))
+		if want := "~> 6.0, <= 6.75.0"; f.provider.Version != want {
+			t.Errorf("provider constraint %q, want %q", f.provider.Version, want)
+		}
+		if got := string(f.files[rootfile.VersionsFileName]); !strings.Contains(got, `version = "~> 6.0, <= 6.75.0"`) {
+			t.Errorf("versions.tf:\n%s", got)
+		}
+	})
 	t.Run("a repository whose versions the roots can't take", func(t *testing.T) {
 		f := rootFilesFor(t)
 		before := string(f.files[rootfile.VersionsFileName])

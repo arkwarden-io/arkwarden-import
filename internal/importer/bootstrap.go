@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +13,12 @@ import (
 	"sort"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
-func WriteBootstrap(configFile, out string, w io.Writer, profiles []harvest.Profile) error {
+func WriteBootstrap(ctx context.Context, configFile, out string, w io.Writer, profiles []harvest.Profile) error {
 	f, err := config.Load(configFile, profiles)
 	if err != nil {
 		return err
@@ -24,7 +26,7 @@ func WriteBootstrap(configFile, out string, w io.Writer, profiles []harvest.Prof
 	if f.Backend == nil {
 		return errors.New(configFile + " has no backend to bootstrap")
 	}
-	files, err := f.Backend.Bootstrap()
+	files, err := f.Backend.Bootstrap(holdlist.From(ctx))
 	if err != nil {
 		return err
 	}

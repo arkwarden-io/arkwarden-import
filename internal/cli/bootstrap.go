@@ -24,7 +24,7 @@ func newBootstrapCmd() *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return importer.WriteBootstrap(configFile, out, cmd.OutOrStdout(), providers.Profiles())
+			return importer.WriteBootstrap(cmd.Context(), configFile, out, cmd.OutOrStdout(), providers.Profiles())
 		},
 	}
 	cmd.Flags().StringVar(&configFile, "config", "", "configuration file with the backend (required)")

@@ -16,6 +16,7 @@ import (
 	goversion "github.com/hashicorp/go-version"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
@@ -43,6 +44,13 @@ type rootFiles struct {
 	// capped says the provider is held below its newest release by a cap
 	// (see capOf), rather than by what the modules accept.
 	capped bool
+	// bounded says the provider's constraint stops at the last release
+	// before the breach of HashiCorp's CI (see holdlist), so that a
+	// later terraform init installs none after it.
+	bounded bool
+	// bound is the release that constraint stops at, if bounded, which
+	// matched writes again after it settles the constraint.
+	bound *goversion.Version
 	// required, if set, is how the repository --match reads bounds the
 	// Terraform releases the roots require (see matched).
 	required *rootfile.VersionStyle
@@ -78,7 +86,12 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		all = append(all, c.constraint)
 	}
 	limit, capped := capOf(source)
-	capped = capped && limit.excludes(latest)
+	// The cap applies when the newest release is one it keeps out, and
+	// also when the newest release the hold or the minimum release age
+	// leaves is under it but its minor line, which ~> admits, reaches it:
+	// the cap's release then is what terraform init would install.
+	capExcludes := capped && limit.excludes(latest)
+	capped = capped && (capExcludes || limit.admittedBy(rootfile.ProviderConstraint(latest)))
 	if capped {
 		all = append(all, limit.constraint())
 	}
@@ -103,7 +116,7 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 			logging.Warnf("%s: %v; pinning the newest release, %s", p.Source, err, latest)
 		case v.LessThan(latest):
 			chosen, held = v, heldBack(latest, constraints)
-			if capped {
+			if capExcludes {
 				held = strings.TrimPrefix(held+"; ", "; ") + p.Source + " " + limit.reason
 			}
 			logging.Infof("%s: pinning %s: %s", p.Source, v, held)
@@ -114,6 +127,17 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		// ~> 6.73 would let terraform init install the release the cap
 		// keeps out: pin the patch releases of the chosen minor only.
 		p.Version = rootfile.PatchConstraint(chosen)
+	}
+	// A HashiCorp provider's constraint stops at its last release before
+	// the breach (see holdlist), whatever ~> would admit.
+	bound, err := versions.HoldBound(ctx, client, registryURL, source)
+	if err != nil {
+		return nil, err
+	}
+	p.Version = holdlist.Bounded(p.Version, bound)
+	isBounded := bound != nil
+	if isBounded {
+		held = strings.TrimPrefix(held+"; ", "; ") + "releases after the last one before " + holdlist.Incident + " are held back (see " + versions.VersionsDocs + ")"
 	}
 	providers, err := rootfile.ProvidersFile(p)
 	if err != nil {
@@ -130,6 +154,8 @@ func rootConfig(ctx context.Context, client *http.Client, registry, registryURL,
 		refused:       refused,
 		version:       chosen,
 		capped:        capped,
+		bounded:       isBounded,
+		bound:         bound,
 	}, nil
 }
 
@@ -143,8 +169,9 @@ func (f *rootFiles) matched(m *match.Match) {
 	if m == nil {
 		return
 	}
-	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.heldBack != "", f.provider.Version); ok {
-		f.provider.Version = c
+	if c, ok := m.Provider(f.provider.Source, f.version, f.capped || f.bounded || f.heldBack != "", f.provider.Version); ok {
+		// Whatever the repository requires, the hold's bound stays.
+		f.provider.Version = holdlist.Bounded(c, f.bound)
 	}
 	minimum := rootfile.MinimumVersion()
 	required := rootfile.RequiredVersion(minimum)

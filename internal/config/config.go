@@ -266,8 +266,9 @@ func required(values map[string]string) []string {
 
 // commandLineOnly are the flags that aren't settings: config names the
 // file itself, and check, set in it, would make every run that reads it
-// check its flags and import nothing.
-var commandLineOnly = []string{"check", "config"}
+// check its flags and import nothing; so are the release hold's flags, which
+// a file in a repository must not set for whoever runs it (see holdlist).
+var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age"}
 
 // Apply sets the flags the command line didn't, from the provider's section
 // and the file's settings: a key of the provider's section replaces the

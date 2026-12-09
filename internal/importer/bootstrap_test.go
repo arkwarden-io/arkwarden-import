@@ -73,7 +73,7 @@ func TestWriteBootstrap(t *testing.T) {
 			if tc.failWrite {
 				w = failingWriter{}
 			}
-			err := WriteBootstrap(configFile, out, w, nil)
+			err := WriteBootstrap(t.Context(), configFile, out, w, nil)
 			if tc.want != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("err = %v, want one about %q", err, tc.want)
@@ -146,7 +146,7 @@ func TestWriteBootstrapRefusesLinks(t *testing.T) {
 			if err := os.Symlink(link.to, at); err != nil {
 				t.Fatal(err)
 			}
-			if err := WriteBootstrap(configFile, out, io.Discard, nil); err == nil || !strings.Contains(err.Error(), at+" is a symbolic link") {
+			if err := WriteBootstrap(t.Context(), configFile, out, io.Discard, nil); err == nil || !strings.Contains(err.Error(), at+" is a symbolic link") {
 				t.Errorf("got %v, want %s refused", err, at)
 			}
 			if got, err := os.ReadFile(bashrc); err != nil || string(got) != "mine\n" {
