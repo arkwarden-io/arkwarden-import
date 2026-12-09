@@ -80,6 +80,7 @@ nav:
       - Catalogue: catalogue.md
       - Troubleshooting: troubleshooting.md
       - Provider errors: provider-errors.md
+      - Provider and Terraform releases: versions.md
       - Privacy: privacy.md
   - Coming from another tool:
       - Comparison: compare.md

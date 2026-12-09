@@ -23,6 +23,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/hashicorp/go-version"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 )
 
@@ -75,7 +76,7 @@ func installLatestTofu(ctx context.Context, b Binary, dir string) (string, error
 		return "", fmt.Errorf("install tofu: %w", err)
 	}
 	client := &http.Client{Timeout: tofuRequestTimeout}
-	v, archive, err := latestTofu(ctx, client, b.downloads(), runtime.GOOS, runtime.GOARCH)
+	v, archive, err := latestTofu(ctx, client, b.downloadsUnder(holdlist.From(ctx)), runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return "", fmt.Errorf("install tofu: %w", err)
 	}

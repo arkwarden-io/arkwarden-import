@@ -22,6 +22,9 @@ import (
 
 // Terraform is the subset of *tfexec.Terraform the engine uses.
 type Terraform interface {
+	// WorkingDir is the directory the commands run in: the pre-init step
+	// (see BeforeInit) bounds the providers of the root there.
+	WorkingDir() string
 	Init(ctx context.Context, opts ...tfexec.InitOption) error
 	PlanJSON(ctx context.Context, w io.Writer, opts ...tfexec.PlanOption) (bool, error)
 	Validate(ctx context.Context) (*tfjson.ValidateOutput, error)

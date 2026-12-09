@@ -116,7 +116,7 @@ What the tools return holds text from the cloud and from Terraform: resource nam
 // decisions files.
 func New(version, root string, run Runner, check Checker, compiled Providers) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "arkwarden-import", Version: version}, &mcp.ServerOptions{Instructions: instructions})
-	t := &tools{run: run, check: check, providers: compiled, root: root}
+	t := newToolSet(run, check, compiled, root)
 	help := scopeHelp(compiled)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "discover",
@@ -172,6 +172,13 @@ func New(version, root string, run Runner, check Checker, compiled Providers) *m
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// newToolSet returns the tools, which run with run and check with check,
+// neither of them for arguments that set the release hold (see
+// refuseHoldFlags).
+func newToolSet(run Runner, check Checker, compiled Providers, root string) *tools {
+	return &tools{run: refuseHoldFlags(run), check: refuseHoldFlagsInChecks(check), providers: compiled, root: root}
+}
 
 type tools struct {
 	run Runner

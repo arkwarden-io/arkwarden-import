@@ -38,6 +38,11 @@ func (c *countingApply) Apply(ctx context.Context, opts ...tfexec.ApplyOption) e
 //
 //	go test -tags integration -run TestReconcileMovesWithTerraform ./internal/engine/tfrun/
 func TestReconcileMovesWithTerraform(t *testing.T) {
+	// Its root requires no provider to bound, and the step that bounds them
+	// lives in a package that imports this one.
+	old := preInit
+	t.Cleanup(func() { preInit = old })
+	preInit = func(context.Context, string) error { return nil }
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	cache := t.TempDir()

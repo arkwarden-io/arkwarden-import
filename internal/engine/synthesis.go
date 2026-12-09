@@ -73,7 +73,7 @@ func (t *tidying) synthesize() (*tidyEdit, error) {
 		return nil, err
 	}
 	write := func(ts []*trial) error {
-		return writeCalls(ws, ts, opts.ModuleProviders, opts.DefaultTags)
+		return writeCalls(t.ctx, ws, ts, opts.ModuleProviders, opts.DefaultTags)
 	}
 	// written are the calls the root has now. kept are the calls a plan
 	// accepted together, and keptPlan is that plan.
@@ -190,7 +190,7 @@ func (t *tidying) synthesize() (*tidyEdit, error) {
 					return tidyDecision{}, err
 				}
 			}
-			if err := pinModuleProviders(ws, opts.ModuleProviders); err != nil {
+			if err := pinModuleProviders(t.ctx, ws, opts.ModuleProviders); err != nil {
 				return tidyDecision{}, err
 			}
 			return tidyDecision{outcome: tidyAccept, plan: &keptPlan}, nil
