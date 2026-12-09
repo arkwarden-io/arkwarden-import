@@ -226,3 +226,76 @@ func TestRegistryModuleProviderIsBounded(t *testing.T) {
 		t.Fatalf("error %v, installs %d, inits %d", err, installs, inits)
 	}
 }
+
+// A constraint of a HashiCorp provider that admits releases above the bound,
+// loose or pessimistic, written as an object or as the shorthand, gets the
+// cap; an exact pin at or below it, or a range that already ends there,
+// stays; and a second pass changes nothing.
+func TestLooseConstraintsAreCapped(t *testing.T) {
+	// 6.75.0 is the last good release of hashicorp/aws.
+	for name, tc := range map[string]struct{ entry, want string }{
+		"loose":              {`{ source = "hashicorp/aws", version = ">= 5.0" }`, `version = ">= 5.0, <= 6.75.0"`},
+		"pessimistic":        {`{ source = "hashicorp/aws", version = "~> 6.0" }`, `version = "~> 6.0, <= 6.75.0"`},
+		"above the bound":    {`{ source = "hashicorp/aws", version = "~> 6.80" }`, ""},
+		"open above":         {`{ source = "hashicorp/aws", version = "> 6.0, < 7.0" }`, `version = "> 6.0, < 7.0, <= 6.75.0"`},
+		"shorthand":          {`"~> 6.0"`, `aws = "~> 6.0, <= 6.75.0"`},
+		"exact pin":          {`{ source = "hashicorp/aws", version = "6.70.0" }`, `version = "6.70.0"`},
+		"exact pin with =":   {`{ source = "hashicorp/aws", version = "= 6.70.0" }`, `version = "= 6.70.0"`},
+		"pin at the bound":   {`{ source = "hashicorp/aws", version = "6.75.0" }`, `version = "6.75.0"`},
+		"an older bound":     {`{ source = "hashicorp/aws", version = ">= 5.0, <= 6.0.0" }`, `version = ">= 5.0, <= 6.0.0"`},
+		"already capped":     {`{ source = "hashicorp/aws", version = "~> 6.0, <= 6.75.0" }`, `version = "~> 6.0, <= 6.75.0"`},
+		"aliases, version":   {"{\n    source = \"hashicorp/aws\"\n    version = \"~> 6.0\" # lower\n    configuration_aliases = [aws.west]\n  }", `"~> 6.0, <= 6.75.0" # lower`},
+		"another publisher":  {`{ source = "acme/aws", version = "~> 6.0" }`, `version = "~> 6.0" }`},
+		"exact pin above":    {`{ source = "hashicorp/aws", version = "6.80.0" }`, ""},
+		"pessimistic beyond": {`{ source = "hashicorp/aws", version = "~> 7.0" }`, ""},
+		"not a literal":      {`{ source = "hashicorp/aws", version = var.v }`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			withLookup(t, "", errors.New("registry down"))
+			original := "terraform {\n  required_providers {\n    aws = " + tc.entry + "\n  }\n}\n"
+			dir := writeTree(t, map[string]string{"main.tf": original})
+			err := Dir(t.Context(), dir)
+			if tc.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "--lift-hashicorp-hold") {
+					t.Fatalf("error %v, want one that names --lift-hashicorp-hold", err)
+				}
+				if read(t, dir, "main.tf") != original {
+					t.Error("changed the file although it failed")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := read(t, dir, "main.tf")
+			if !strings.Contains(got, tc.want) {
+				t.Fatalf("lacks %q:\n%s", tc.want, got)
+			}
+			if tc.want == `version = "~> 6.0" }` && strings.Contains(got, "<=") {
+				t.Errorf("capped another publisher's provider:\n%s", got)
+			}
+			if name == "aliases, version" && !strings.Contains(got, "configuration_aliases = [aws.west]") {
+				t.Errorf("lost the aliases:\n%s", got)
+			}
+			if _, err := hclfile.Load(filepath.Join(dir, "main.tf")); err != nil {
+				t.Errorf("does not parse: %v", err)
+			}
+			if err := Dir(t.Context(), dir); err != nil {
+				t.Fatal(err)
+			}
+			if again := read(t, dir, "main.tf"); again != got {
+				t.Errorf("a second pass changed it:\n%s", again)
+			}
+		})
+	}
+}
+
+// A constraint that the cap leaves admitting nothing names the flag that
+// lifts the hold, and the version that can't be held.
+func TestImpossibleConstraintError(t *testing.T) {
+	dir := writeTree(t, map[string]string{"main.tf": "terraform {\n  required_providers {\n    aws = { source = \"hashicorp/aws\", version = \"~> 7.0\" }\n  }\n}\n"})
+	err := Dir(t.Context(), dir)
+	if err == nil || !strings.Contains(err.Error(), "--lift-hashicorp-hold") || !strings.Contains(err.Error(), "~> 7.0") || !strings.Contains(err.Error(), "6.75.0") {
+		t.Fatalf("error %v", err)
+	}
+}

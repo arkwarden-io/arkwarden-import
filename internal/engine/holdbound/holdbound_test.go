@@ -125,7 +125,7 @@ func TestInitSeesBoundedFiles(t *testing.T) {
 		wantErr string
 	}{
 		"unversioned":   {aliased, holdlist.Default(), `"<= 8.12.0"`, ""},
-		"versioned":     {"terraform {\n  required_providers {\n    google-beta = { source = \"hashicorp/google-beta\", version = \"~> 8.0\" }\n  }\n}\n", holdlist.Default(), `version = "~> 8.0" }`, ""},
+		"versioned":     {"terraform {\n  required_providers {\n    google-beta = { source = \"hashicorp/google-beta\", version = \"~> 8.0\" }\n  }\n}\n", holdlist.Default(), `version = "~> 8.0, <= 8.12.0" }`, ""},
 		"hold lifted":   {aliased, holdlist.Policy{Lifted: true}, `configuration_aliases`, ""},
 		"not an object": {"terraform {\n  required_providers {\n    google-beta = local.p\n  }\n}\n", holdlist.Default(), "", "--lift-hashicorp-hold"},
 		"not a literal": {"terraform {\n  required_providers {\n    google-beta = {\n      source = var.s\n    }\n  }\n}\n", holdlist.Default(), "", "--lift-hashicorp-hold"},

@@ -149,17 +149,19 @@ func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite
 		return false, cantBound("can't be read")
 	}
 	if v, diags := expr.Value(nil); !diags.HasErrors() && v.Type() == cty.String {
-		return false, nil // the shorthand: a version, of the implied source
+		// The shorthand: a version, of the implied source.
+		return tightened(ctx, body, name, tokens, expr, "hashicorp/"+name, v.AsString())
 	}
 	object, ok := expr.(*hclsyntax.ObjectConsExpr)
 	if !ok || len(tokens) == 0 || tokens[0].Type != hclsyntax.TokenOBrace {
 		return false, cantBound("isn't an object with a source")
 	}
 	source := "hashicorp/" + name
+	var versionExpr hclsyntax.Expression
 	for _, item := range object.Items {
 		switch hcl.ExprAsKeyword(item.KeyExpr) {
 		case "version":
-			return false, nil
+			versionExpr = item.ValueExpr
 		case "source":
 			v, diags := item.ValueExpr.Value(nil)
 			if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
@@ -167,6 +169,16 @@ func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite
 			}
 			source = v.AsString()
 		}
+	}
+	if versionExpr != nil {
+		v, diags := versionExpr.Value(nil)
+		if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
+			if holdlist.IsHashiCorp(source) {
+				return false, cantBound("has a version that isn't a literal")
+			}
+			return false, nil
+		}
+		return tightened(ctx, body, name, tokens, versionExpr, source, v.AsString())
 	}
 	limit, err := Of(ctx, source)
 	if err != nil {
@@ -195,6 +207,38 @@ func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite
 		item = append(hclwrite.Tokens{newline}, item...)
 	}
 	edited := slices.Concat(tokens[:at], item, tokens[at:])
+	body.SetAttributeRaw(name, edited)
+	return true, nil
+}
+
+// tightened holds the version constraint of the requirement name, the
+// literal string value of the expression valueExpr within tokens, at the
+// bound of the provider at source: a constraint that admits a release above
+// it gets the cap (see holdlist.Bounded), one that then admits none stops
+// the run, and one that doesn't admit one stays. It reports whether it
+// edited the requirement.
+func tightened(ctx context.Context, body *hclwrite.Body, name string, tokens hclwrite.Tokens, valueExpr hclsyntax.Expression, source, constraint string) (bool, error) {
+	limit, err := Of(ctx, source)
+	if err != nil {
+		return false, fmt.Errorf("provider %s: %w", name, err)
+	}
+	if limit == nil {
+		return false, nil
+	}
+	held, err := tighten(constraint, limit, holdlist.Bounded)
+	if err != nil {
+		return false, fmt.Errorf("required_providers %s has the version %q, which %w, so no release terraform init installs for it can be held below the breach of HashiCorp's CI: loosen it in the file, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", name, constraint, err, versions.VersionsDocs)
+	}
+	if held == constraint {
+		return false, nil
+	}
+	src := tokens.Bytes()
+	rng := valueExpr.Range()
+	edited := hclfile.ParseExpr(string(src[:rng.Start.Byte]) + string(hclwrite.TokensForValue(cty.StringVal(held)).Bytes()) + string(src[rng.End.Byte:]))
+	if edited == nil {
+		return false, fmt.Errorf("required_providers %s can't be rewritten with the version %q", name, held)
+	}
+	edited[0].SpacesBefore = tokens[0].SpacesBefore
 	body.SetAttributeRaw(name, edited)
 	return true, nil
 }
