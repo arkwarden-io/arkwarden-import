@@ -31,9 +31,10 @@
 // and without the built-in functions that reach the network or read files
 // (see gate.ConftestCapabilities).
 //
-// The package is not used yet. The CLI wiring (B2 of the plan) is next:
-// discover --policy and a policy subcommand call Check, and the results
-// go inline on the selection entries; B3 then adds --policy-fail-on and
-// exit code 6. Until then findings are advisory by nature: nothing here
-// decides an exit code or changes an entry's include.
+// Evaluate is what discover --policy and the policy command call: it
+// judges the entries and records the findings on them, with a header that
+// digests the policies and the engine's releases (see Apply). Findings
+// are advice by nature: nothing here decides an exit code or changes an
+// entry's include. Gating an import on them (--policy-fail-on, exit code
+// 6) is a later step.
 package policycheck

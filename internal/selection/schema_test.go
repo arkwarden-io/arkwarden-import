@@ -61,13 +61,15 @@ func everyField(t *testing.T) string {
 	t.Helper()
 	f := &File{
 		Version:  Version,
+		Policy:   &PolicyRun{Digest: "sha256:" + strings.Repeat("a", 64), Inputs: "sha256:" + strings.Repeat("b", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
 		Defaults: Defaults{Include: true},
 		Rules: []Rule{
 			{Exclude: &Match{Type: Patterns{"aws_cloudwatch_log_group"}, ID: Patterns{"/aws/lambda/*"}, Name: Patterns{"*"}, Tags: map[string]Patterns{"env": {"dev"}}}},
 			{Include: &Match{Type: Patterns{"aws_s3_bucket"}}},
 		},
 		Resources: []Resource{
-			{Type: "aws_s3_bucket", ID: "logs", Name: "logs", Scope: "aws/123456789012/eu-west-2", Service: "s3", Tags: map[string]string{"env": "dev"}, Include: false, Reason: "managed by CloudFormation stack app", Note: "to delete", New: true},
+			{Type: "aws_s3_bucket", ID: "logs", Name: "logs", Scope: "aws/123456789012/eu-west-2", Service: "s3", Tags: map[string]string{"env": "dev"}, Include: false, Reason: "managed by CloudFormation stack app", Note: "to delete", New: true,
+				Policy: []PolicyFinding{{Rule: "owner-tag", Level: "deny", Message: "no owner tag", Stage: "inventory"}, {Rule: "region", Level: "warn", Message: "outside eu-west-2", Stage: "inventory"}}},
 			{Type: "aws_vpc", ID: "vpc-1", Include: true},
 		},
 		Naming: &nomenclature.Policy{
@@ -125,27 +127,36 @@ func TestSelectionSchemaRejectsWhatLoadRejects(t *testing.T) {
 	schema := selectionSchema(t)
 	// Load is more lenient about these: it fills in what a file leaves out
 	// and reads the text of a scalar, which the schema asks for properly.
-	schemaOnly := []string{"no id", "no include", "include as text", "patterns as number"}
+	schemaOnly := []string{"no id", "no include", "include as text", "patterns as number", "policy header without digest", "policy digest not sha256", "policy header without inputs", "policy inputs not sha256", "finding without a message", "finding of another level", "finding of another stage"}
 	for name, content := range map[string]string{
-		"unknown field":        "version: 1\ndefaults:\n  include: true\nresources:\n  - type: aws_vpc\n    id: a\n    includ: true\n",
-		"other version":        "version: 2\nresources: []\n",
-		"no version":           "resources: []\n",
-		"rule without verb":    "version: 1\nrules:\n  - {}\nresources: []\n",
-		"rule with both verbs": "version: 1\nrules:\n  - include: { type: a }\n    exclude: { type: b }\n",
-		"tag match":            "version: 1\nrules:\n  - exclude: { tag: { ManagedBy: cloudformation } }\nresources: []\n",
-		"top-level field":      "version: 1\nextra: true\n",
-		"defaults field":       "version: 1\ndefaults:\n  exclude: true\n",
-		"no id":                "version: 1\nresources:\n  - type: aws_vpc\n    include: true\n",
-		"no include":           "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n",
-		"include as text":      "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: maybe\n",
-		"tags as list":         "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    tags: [a]\n",
-		"patterns as number":   "version: 1\nrules:\n  - exclude: { type: [1] }\n",
-		"unknown preset":       "version: 1\nnaming: { preset: nope }\n",
-		"unknown placeholder":  "version: 1\nnaming: { pattern: \"{abbr}-{team}\" }\n",
-		"no placeholder":       "version: 1\nnaming: { pattern: fixed }\n",
-		"env with a space":     "version: 1\nnaming: { env: [\"a b\"] }\n",
-		"region code":          "version: 1\nnaming: { regions: { uksouth: \"u-k\" } }\n",
-		"naming field":         "version: 1\nnaming: { regex: x }\n",
+		"unknown field":                "version: 1\ndefaults:\n  include: true\nresources:\n  - type: aws_vpc\n    id: a\n    includ: true\n",
+		"other version":                "version: 2\nresources: []\n",
+		"no version":                   "resources: []\n",
+		"rule without verb":            "version: 1\nrules:\n  - {}\nresources: []\n",
+		"rule with both verbs":         "version: 1\nrules:\n  - include: { type: a }\n    exclude: { type: b }\n",
+		"tag match":                    "version: 1\nrules:\n  - exclude: { tag: { ManagedBy: cloudformation } }\nresources: []\n",
+		"top-level field":              "version: 1\nextra: true\n",
+		"defaults field":               "version: 1\ndefaults:\n  exclude: true\n",
+		"no id":                        "version: 1\nresources:\n  - type: aws_vpc\n    include: true\n",
+		"no include":                   "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n",
+		"include as text":              "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: maybe\n",
+		"tags as list":                 "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    tags: [a]\n",
+		"patterns as number":           "version: 1\nrules:\n  - exclude: { type: [1] }\n",
+		"unknown preset":               "version: 1\nnaming: { preset: nope }\n",
+		"unknown placeholder":          "version: 1\nnaming: { pattern: \"{abbr}-{team}\" }\n",
+		"no placeholder":               "version: 1\nnaming: { pattern: fixed }\n",
+		"env with a space":             "version: 1\nnaming: { env: [\"a b\"] }\n",
+		"region code":                  "version: 1\nnaming: { regions: { uksouth: \"u-k\" } }\n",
+		"naming field":                 "version: 1\nnaming: { regex: x }\n",
+		"policy header without digest": "version: 1\npolicy:\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy digest not sha256":     "version: 1\npolicy:\n  digest: abc\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy header field":          "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  inputs: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n  paths: x\n",
+		"policy header without inputs": "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  engine: conftest\n",
+		"policy inputs not sha256":     "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  inputs: abc\n  engine: conftest\n",
+		"finding without a message":    "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, stage: inventory }\n",
+		"finding of another level":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: fail, message: m, stage: inventory }\n",
+		"finding of another stage":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: generated }\n",
+		"finding field":                "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: inventory, fix: x }\n",
 	} {
 		if err := validateYAML(t, schema, content); err == nil {
 			t.Errorf("%s: the schema accepts it", name)
@@ -180,16 +191,32 @@ func TestSelectionSchemaHasTheKeysOfTheTypes(t *testing.T) {
 	if err := json.Unmarshal(root.Properties["defaults"], &defaults); err != nil {
 		t.Fatal(err)
 	}
+	var policyRun struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(root.Properties["policy"], &policyRun); err != nil {
+		t.Fatal(err)
+	}
+	var finding struct {
+		Items struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(root.Defs["resource"].Properties["policy"], &finding); err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
 		typ  reflect.Type
 		have map[string]json.RawMessage
 	}{
-		"file":     {reflect.TypeFor[File](), root.Properties},
-		"defaults": {reflect.TypeFor[Defaults](), defaults.Properties},
-		"naming":   {reflect.TypeFor[nomenclature.Policy](), root.Defs["naming"].Properties},
-		"rule":     {reflect.TypeFor[Rule](), root.Defs["rule"].Properties},
-		"match":    {reflect.TypeFor[Match](), root.Defs["match"].Properties},
-		"resource": {reflect.TypeFor[Resource](), root.Defs["resource"].Properties},
+		"file":       {reflect.TypeFor[File](), root.Properties},
+		"defaults":   {reflect.TypeFor[Defaults](), defaults.Properties},
+		"naming":     {reflect.TypeFor[nomenclature.Policy](), root.Defs["naming"].Properties},
+		"rule":       {reflect.TypeFor[Rule](), root.Defs["rule"].Properties},
+		"match":      {reflect.TypeFor[Match](), root.Defs["match"].Properties},
+		"resource":   {reflect.TypeFor[Resource](), root.Defs["resource"].Properties},
+		"policy run": {reflect.TypeFor[PolicyRun](), policyRun.Properties},
+		"finding":    {reflect.TypeFor[PolicyFinding](), finding.Items.Properties},
 	} {
 		var want, have []string
 		for i := range c.typ.NumField() {

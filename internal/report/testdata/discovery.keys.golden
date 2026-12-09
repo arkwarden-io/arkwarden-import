@@ -15,6 +15,20 @@ owners[].other_tool number
 owners[].owner string
 owners[].terraform_state number
 owners[].terraform_tag number
+policy object omitempty
+policy.breaking number
+policy.digest string
+policy.engine string
+policy.error string omitempty
+policy.failures number
+policy.findings array of object
+policy.findings[].level string
+policy.findings[].message string
+policy.findings[].resource string
+policy.findings[].rule string
+policy.findings[].stage string
+policy.selected number
+policy.warnings number
 schema_version number
 scopes array of object omitempty
 scopes[].cloud number

@@ -579,6 +579,7 @@ func (r *Run) writeSelection(partial bool) error {
 			logging.Info(line)
 		}
 	}
+	r.judgeListed()
 	return nil
 }
 
@@ -598,6 +599,7 @@ func (r *Run) summary() *report.Discovery {
 	for _, err := range r.failures {
 		d.Failures = append(d.Failures, err.Error())
 	}
+	d.Policy = r.policy
 	d.Finish()
 	return d
 }

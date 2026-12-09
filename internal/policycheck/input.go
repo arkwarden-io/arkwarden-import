@@ -59,8 +59,11 @@ func Inputs(f *selection.File) []Input {
 }
 
 func inputOf(r selection.Resource) Input {
+	// As the file is written: a policy, its findings and the report that
+	// carries them never see a tag that looks like a secret, whatever a
+	// hand edit left in the file.
 	tags := map[string]string{}
-	for k, v := range r.Tags {
+	for k, v := range selection.MaskTags(r.Tags) {
 		tags[k] = v
 	}
 	unread := []string{}

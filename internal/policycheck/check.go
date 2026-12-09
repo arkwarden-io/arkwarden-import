@@ -47,18 +47,27 @@ type Conftest struct {
 // left out quietly.
 var ErrNoConftest = errors.New("conftest isn't installed, and the policy check needs it on PATH")
 
+// path returns the conftest binary to run.
+func (c Conftest) path() (string, error) {
+	if c.Path != "" {
+		return c.Path, nil
+	}
+	path, err := exec.LookPath(gate.ConftestBinary)
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", ErrNoConftest
+	}
+	if err != nil {
+		return "", fmt.Errorf("finding %s: %w", gate.ConftestBinary, err)
+	}
+	return path, nil
+}
+
 // Run runs conftest on the input files of req, in the namespace
 // "inventory".
 func (c Conftest) Run(ctx context.Context, req Request) ([]byte, error) {
-	path := c.Path
-	if path == "" {
-		var err error
-		if path, err = exec.LookPath(gate.ConftestBinary); err != nil {
-			if errors.Is(err, exec.ErrNotFound) {
-				return nil, ErrNoConftest
-			}
-			return nil, fmt.Errorf("finding %s: %w", gate.ConftestBinary, err)
-		}
+	path, err := c.path()
+	if err != nil {
+		return nil, err
 	}
 	content, err := gate.ConftestCapabilities()
 	if err != nil {
@@ -105,6 +114,11 @@ func Check(ctx context.Context, runner Runner, f *selection.File, policies []str
 	if len(inputs) == 0 {
 		return nil, nil
 	}
+	return run(ctx, runner, inputs, policies)
+}
+
+// run runs the policies on inputs and returns their findings.
+func run(ctx context.Context, runner Runner, inputs []Input, policies []string) ([]Finding, error) {
 	dir, err := os.MkdirTemp("", "arkwarden-import-policy-input-*")
 	if err != nil {
 		return nil, err

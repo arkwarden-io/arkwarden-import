@@ -4,6 +4,7 @@
 package report
 
 import (
+	"fmt"
 	"io"
 	"slices"
 	"sort"
@@ -100,6 +101,9 @@ type Discovery struct {
 	// Failures are what couldn't be listed, or listed only in part: the
 	// counts miss what they would have found.
 	Failures []string `json:"failures,omitempty"`
+	// Policy is what the policies said about the selected resources, when
+	// discover ran with --policy (see DiscoveryPolicy); omitted otherwise.
+	Policy *DiscoveryPolicy `json:"policy,omitempty"`
 
 	tagKeys   []string
 	ownerKeys []string
@@ -313,4 +317,63 @@ func StatusOf(owner string) (status, basis string) {
 		return StatusOtherIaC, BasisTag
 	}
 	return StatusUnmanaged, BasisNone
+}
+
+// DiscoveryPolicy is the outcome of judging the selection file's entries
+// with OPA policies (see policycheck): advice only, it decides nothing
+// about what is imported.
+type DiscoveryPolicy struct {
+	// Digest and Engine are the file's policy header: the policy files and
+	// engine the findings are of.
+	Digest string `json:"digest"`
+	Engine string `json:"engine"`
+	// Error says why the policies could not judge the entries, after the
+	// listing was written: the findings are advice, so discover still
+	// succeeds. It is empty when they judged.
+	Error string `json:"error,omitempty"`
+	// Selected counts the entries that include a resource, and Breaking
+	// those of them with a finding. Failures counts the breaking entries
+	// with a deny finding, Warnings those with warn findings alone.
+	Selected int `json:"selected"`
+	Breaking int `json:"breaking"`
+	Failures int `json:"failures"`
+	Warnings int `json:"warnings"`
+	// Findings are the findings on the selected entries, by resource (its
+	// scope, type and ID), rule and message.
+	Findings []DiscoveryPolicyFinding `json:"findings"`
+}
+
+// DiscoveryPolicyFinding is one finding about a selected resource.
+type DiscoveryPolicyFinding struct {
+	Resource string `json:"resource"`
+	Rule     string `json:"rule"`
+	Level    string `json:"level"`
+	Message  string `json:"message"`
+	Stage    string `json:"stage"`
+}
+
+// Line is the summary of d in one line, such as "policy: 12 of 340
+// selected resources break policy (4 failure, 8 warning)".
+func (d DiscoveryPolicy) Line() string {
+	if d.Error != "" {
+		return "policy: could not judge the selection file's entries: " + d.Error
+	}
+	switch {
+	case d.Selected == 0:
+		return "policy: no resource is selected, so none was judged"
+	case d.Breaking == 0:
+		return fmt.Sprintf("policy: none of %d selected resources breaks policy", d.Selected)
+	}
+	return fmt.Sprintf("policy: %d of %d selected resources break policy (%d failure, %d warning)", d.Breaking, d.Selected, d.Failures, d.Warnings)
+}
+
+// WriteJSON writes d as JSON, as the summary of discover has it under
+// policy.
+func (d DiscoveryPolicy) WriteJSON(w io.Writer) error {
+	content, err := marshal(d)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(content)
+	return err
 }

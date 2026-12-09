@@ -491,3 +491,40 @@ func TestConftestPolicyInAnotherPackageFails(t *testing.T) {
 		t.Errorf("got %v, want an error that no rule ran", err)
 	}
 }
+
+// A policy's message can't carry control characters into the selection
+// file or a terminal, and is cut to 1000 characters.
+func TestParseReportCleansMessages(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("é", 1500)
+	report, err := json.Marshal([]conftestResult{{
+		Filename: inputFile(0), Namespace: Namespace, Successes: 1,
+		Failures: []conftestEntry{
+			{Msg: "a\x00b\x1b[31mred\x1b[0m\r\nc\td\x7fe"},
+			{Msg: long},
+			{Msg: strings.Repeat("x", 1000)},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, err := parseReport(report, []string{"k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, f := range findings {
+		got[f.Message] = true
+		for _, r := range f.Message {
+			if r <= 0x1f || r == 0x7f {
+				t.Errorf("message %q has the control character %U", f.Message, r)
+			}
+		}
+	}
+	if !got["ab[31mred[0mcde"] {
+		t.Errorf("messages %v", got)
+	}
+	if !got[strings.Repeat("é", 1000)] || !got[strings.Repeat("x", 1000)] || len(got) != 3 {
+		t.Errorf("the long messages weren't cut to 1000 characters: %d messages", len(got))
+	}
+}
