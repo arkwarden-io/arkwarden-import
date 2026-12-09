@@ -54,7 +54,10 @@ func (c Conftest) Run(ctx context.Context, req Request) ([]byte, error) {
 	if path == "" {
 		var err error
 		if path, err = exec.LookPath(gate.ConftestBinary); err != nil {
-			return nil, ErrNoConftest
+			if errors.Is(err, exec.ErrNotFound) {
+				return nil, ErrNoConftest
+			}
+			return nil, fmt.Errorf("finding %s: %w", gate.ConftestBinary, err)
 		}
 	}
 	content, err := gate.ConftestCapabilities()

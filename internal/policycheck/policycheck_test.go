@@ -263,7 +263,7 @@ func ownerPolicy(files map[string]Input) any {
 	var results []conftestResult
 	for _, name := range names {
 		r := files[name].Resource
-		res := conftestResult{Filename: name, Namespace: Namespace}
+		res := conftestResult{Filename: name, Namespace: Namespace, Successes: 1}
 		if !slices.Contains(r.Unread, "tags") && r.Tags["owner"] == "" {
 			res.Failures = append(res.Failures, conftestEntry{Msg: r.Type + " " + r.ID + " has no owner tag", Metadata: map[string]any{"query": "data.inventory.deny", "rule": "owner-tag"}})
 		}
@@ -382,6 +382,7 @@ func TestCheckErrors(t *testing.T) {
 		"not json":      {rawRunner("nope"), sample(), abs, "conftest output"},
 		"stray file":    {rawRunner(`[{"filename":"other.json","failures":[{"msg":"x"}]}]`), sample(), abs, "not an input file"},
 		"out of range":  {rawRunner(`[{"filename":"00000099.json","failures":[{"msg":"x"}]}]`), sample(), abs, "not an input file"},
+		"no rule ran":   {rawRunner(`[{"filename":"00000000.json","namespace":"inventory","successes":0}]`), sample(), abs, "no rule in package inventory"},
 	} {
 		_, err := Check(t.Context(), c.runner, c.file, c.policies)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -471,5 +472,22 @@ warn contains sprintf("%s is outside eu-west-2", [input.resource.id]) if {
 	}
 	if _, err := Check(t.Context(), Conftest{Path: path}, sample(), []string{denied}); err == nil || !strings.Contains(err.Error(), "undefined function opa.runtime") {
 		t.Errorf("a policy that calls opa.runtime: got %v, want it not to compile", err)
+	}
+}
+
+// A policy written in another package, such as with a typo, runs no rule of
+// the namespace: conftest passes, but the check fails instead of looking clean.
+func TestConftestPolicyInAnotherPackageFails(t *testing.T) {
+	path, err := exec.LookPath(gate.ConftestBinary)
+	if err != nil {
+		t.Skip("conftest isn't installed")
+	}
+	policies := t.TempDir()
+	if err := os.WriteFile(filepath.Join(policies, "p.rego"), []byte("package invntory\n\nimport rego.v1\n\ndeny contains \"x\" if { input.resource.include }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Check(t.Context(), Conftest{Path: path}, sample(), []string{policies})
+	if err == nil || !strings.Contains(err.Error(), "no rule in package inventory") {
+		t.Errorf("got %v, want an error that no rule ran", err)
 	}
 }

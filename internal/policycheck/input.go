@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -67,7 +66,7 @@ func inputOf(r selection.Resource) Input {
 	unread := []string{}
 	// The query service lists through list resources, which return no
 	// tags: an empty set is unknown there.
-	if r.Service == harvest.QueryService {
+	if r.TagsUnread() {
 		unread = append(unread, "tags")
 	}
 	return Input{Version: InputVersion, Resource: Resource{

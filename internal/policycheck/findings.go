@@ -72,9 +72,10 @@ func parseReport(out []byte, keys []string) ([]Finding, error) {
 		Metadata map[string]any `json:"metadata"`
 	}
 	var results []struct {
-		Filename string   `json:"filename"`
-		Warnings []result `json:"warnings"`
-		Failures []result `json:"failures"`
+		Filename  string   `json:"filename"`
+		Successes int      `json:"successes"`
+		Warnings  []result `json:"warnings"`
+		Failures  []result `json:"failures"`
 	}
 	if err := json.Unmarshal(out, &results); err != nil {
 		return nil, fmt.Errorf("conftest output: %w", err)
@@ -92,6 +93,15 @@ func parseReport(out []byte, keys []string) ([]Finding, error) {
 		}
 		findings = append(findings, Finding{Rule: rule, Level: level, Message: r.Msg, Resource: keys[i], Stage: StageInventory})
 		return nil
+	}
+	// No rule of the namespace evaluated, such as a policy in another
+	// package: conftest passes, but nothing was checked.
+	evaluated := 0
+	for _, r := range results {
+		evaluated += r.Successes + len(r.Failures) + len(r.Warnings)
+	}
+	if len(keys) > 0 && evaluated == 0 {
+		return nil, fmt.Errorf("no rule in package %s evaluated: check the policies' package name", Namespace)
 	}
 	for _, r := range results {
 		for _, f := range r.Failures {

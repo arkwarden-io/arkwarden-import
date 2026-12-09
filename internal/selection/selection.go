@@ -171,10 +171,10 @@ type Resource struct {
 	New bool `yaml:"new,omitempty"`
 }
 
-// tagsUnread reports whether r's tags aren't read: the query service
+// TagsUnread reports whether r's tags aren't read: the query service
 // lists through Terraform's list resources, which return none (see
 // harvest.ListedByIdentity).
-func (r Resource) tagsUnread() bool {
+func (r Resource) TagsUnread() bool {
 	return r.Service == harvest.QueryService
 }
 
@@ -665,10 +665,10 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 			merged = append(merged, m)
 			continue
 		}
-		if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.tagsUnread(), l.Reason); ok {
+		if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), l.Reason); ok {
 			l.Include, l.Reason = d.Include, d.Reason
 		} else if l.Include {
-			d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.tagsUnread())
+			d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.TagsUnread())
 			l.Include, l.Reason = d.Include, d.Reason
 		}
 		l.New = true
@@ -725,7 +725,7 @@ func (f *File) refresh(m *Resource, l Resource) {
 		}
 		m.Reason = l.Reason
 	default:
-		d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.tagsUnread(), "")
+		d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), "")
 		if !ok {
 			d = Decision{Include: f.Defaults.Include}
 			if !d.Include {
@@ -804,7 +804,7 @@ func (f *File) Summary() Summary {
 			c = &TypeCount{Type: r.Type}
 			byType[r.Type] = c
 		}
-		d := f.decideIn(r.Scope, r.Type, r.ID, r.Name, r.Tags, r.tagsUnread())
+		d := f.decideIn(r.Scope, r.Type, r.ID, r.Name, r.Tags, r.TagsUnread())
 		if d.Include {
 			c.Included++
 			s.Included++

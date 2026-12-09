@@ -16,7 +16,7 @@
       "additionalProperties": false,
       "required": ["key", "provider", "scope", "type", "id", "name", "service", "tags", "reason", "include", "unread"],
       "properties": {
-        "key": {"description": "Names the entry: its scope, type and id, as a finding refers to it. A rule that returns an object may give it as resource.", "type": "string", "minLength": 1},
+        "key": {"description": "Names the entry: its scope, type and id, as a finding refers to it.", "type": "string", "minLength": 1},
         "provider": {"description": "The provider that lists it: the first part of its scope, such as aws, or, when the entry has no scope, the part of its type before the first underscore.", "type": "string"},
         "scope": {"description": "Where discover listed it: provider, account and region, such as aws/123456789012/eu-west-2. Empty when the entry has none.", "type": "string"},
         "type": {"description": "The Terraform resource type, such as aws_s3_bucket.", "type": "string"},
