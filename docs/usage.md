@@ -320,6 +320,58 @@ arkwarden-import discover aws --regions=eu-west-2 --selection=selection.yaml   #
 arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
 ```
 
+## Policy before import
+
+`discover --policy <dir>` judges each entry of the selection file against your own [OPA](https://www.openpolicyagent.org/) policies, with [conftest](https://www.conftest.dev/) on `PATH`, once the file is written. It makes no cloud call: a policy sees what the file says about an entry, and nothing the cloud would say. That is enough for rules about tags, owners, regions and types. It is not enough for rules about attributes such as encryption, which the provider reads only at import: check those in the generated roots with [`--policy` on `import` and `verify`](output.md#your-own-policies).
+
+A policy is Rego in `package inventory`. It sees one entry as `input.resource` (`type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
+
+```rego
+package inventory
+
+import rego.v1
+
+deny contains {"msg": sprintf("%s has no owner tag", [input.resource.id]), "rule": "owner-tag"} if {
+    input.resource.include
+    not "tags" in input.resource.unread
+    not input.resource.tags.owner
+}
+```
+
+`unread` lists what the entry has no value for: the tags of a resource the `query` service listed, so a rule on tags skips it rather than fail it, as above.
+
+```sh
+arkwarden-import discover aws --services=s3,sqs --regions=eu-west-2 --policy=policies
+# policy: 12 of 340 selected resources break policy (4 failure, 8 warning)
+```
+
+The findings go on the entries, as a `policy` list sorted by rule and message, and a `policy:` block in the header of the file holds a digest of the policy files and of the conftest and OPA releases, so a result that an edited policy or a new conftest would change can be told:
+
+```yaml
+policy:
+  digest: sha256:9f2c...
+  engine: conftest 0.71.1, OPA 1.21.1
+resources:
+  - type: aws_s3_bucket
+    id: scratch
+    include: true
+    policy:
+      - rule: owner-tag
+        level: deny
+        message: scratch has no owner tag
+        stage: inventory
+```
+
+`deny` rules count as failures and `warn` rules as warnings; a resource counts once, as a failure if any of its findings is. The summary counts the entries that are included, and `--format json` prints the same data under `policy`. The findings are advice: they never change `include` and never change the exit code. You decide what to leave out.
+
+After editing the file or the policies, judge again, offline: it lists nothing and calls no cloud.
+
+```sh
+arkwarden-import policy --selection selection.yaml --policy policies
+```
+
+`--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Running `discover` without `--policy` leaves the findings of an earlier run as they were.
+
 ## Services
 
 A provider lists its resources service by service, and `--services` (`-s`) says which services: `--services=vpc,subnet,sg,s3`. Every provider command and `discover` needs it, on the command line or in the [configuration file](configuration.md). `--services='*'` stands for all of the provider's services except the opt-in ones (quote the `*` so the shell leaves it alone). `--skip` then leaves services out, whether they were named one by one or through `*`:
@@ -468,6 +520,7 @@ Once the roots are applied (see [Applying the roots](output.md#applying-the-root
 | Generate the roots again, such as after an upgrade | The provider command with `--regenerate`: resources at other addresses get moved blocks, those that go to another root it generates get removed blocks, and a root whose resources go where neither can follow them is left as it was (see [Choosing what to import](#choosing-what-to-import)) |
 | Import what `discover` just listed, without listing again | `--reuse-inventory`, with the same `--out`, services and filters |
 | Check roots after editing them | `arkwarden-import verify [output-directory]`, before deleting `imports.tf` (see [Verification gate](output.md#verification-gate)); `--root aws/*/eu-west-2` checks only the roots that match. An AI agent calls the MCP server's `verify` tool, which accepts its edit only if the plan is still clean (see [AI agents](mcp.md)) |
+| Judge the selection file against your own rules, before importing | `discover --policy <dir>`, then `arkwarden-import policy --selection <file> --policy <dir>` after edits: findings go on the entries, offline and advisory (see [Policy before import](#policy-before-import)) |
 | Check the roots against your own rules | `--policy <dir>` on a provider command or `verify`, with conftest installed: your OPA policies run in G5, and what they find is listed, without failing the check (see [Your own policies](output.md#your-own-policies)) |
 | See what changed in the cloud since applying | `arkwarden-import drift [output-directory]`: one refresh per root, with read access to the state; it reports which changes the next apply would revert, and changes nothing (see [Drift](drift.md)) |
 | Keep what changed in the cloud | `arkwarden-import drift [output-directory] --accept <rule>`, such as `--accept 'attribute=tags.*'`: the cloud's values of the changes the rules accept are written into the code, once a plan of the edited code shows them taken (see [Accepting changes](drift.md#accepting-changes)) |

@@ -579,7 +579,7 @@ func (r *Run) writeSelection(partial bool) error {
 			logging.Info(line)
 		}
 	}
-	return nil
+	return r.judgeListed()
 }
 
 // summary summarises what discover listed, each resource once, as the
@@ -598,6 +598,7 @@ func (r *Run) summary() *report.Discovery {
 	for _, err := range r.failures {
 		d.Failures = append(d.Failures, err.Error())
 	}
+	d.Policy = r.policy
 	d.Finish()
 	return d
 }

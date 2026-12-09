@@ -38,6 +38,10 @@ const Version = 1
 // File is a selection file.
 type File struct {
 	Version int `yaml:"version"`
+	// Policy says which policies judged the entries last, when
+	// arkwarden-import discover --policy or arkwarden-import policy did; the
+	// findings are on the entries (see Resource.Policy).
+	Policy *PolicyRun `yaml:"policy,omitempty"`
 	// Defaults decide resources that neither Resources nor Rules decide,
 	// such as resources created since discover ran.
 	Defaults Defaults `yaml:"defaults"`
@@ -164,6 +168,9 @@ type Resource struct {
 	Include bool              `yaml:"include"`
 	// Reason says why the default rules exclude the resource.
 	Reason string `yaml:"reason,omitempty"`
+	// Policy is what the policies said about the entry the last time they
+	// judged it (see File.Policy): advisory, never a reason to exclude.
+	Policy []PolicyFinding `yaml:"policy,omitempty"`
 	// Note is for people; arkwarden-import keeps it.
 	Note string `yaml:"note,omitempty"`
 	// New marks a resource discover found after the file was first written.
@@ -482,7 +489,7 @@ func (f *File) Save(path string) error {
 	out.WriteString(header)
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
-	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming}
+	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming, Policy: f.Policy}
 	if err := encoder.Encode(file); err != nil {
 		return err
 	}
@@ -819,4 +826,27 @@ func (f *File) Summary() Summary {
 	}
 	sort.Slice(s.Types, func(i, j int) bool { return s.Types[i].Type < s.Types[j].Type })
 	return s
+}
+
+// PolicyRun is the header of a file whose entries were judged by OPA
+// policies (see Resource.Policy): which policies and which engine, so
+// that findings an edited policy or another engine would not give again
+// are noticed.
+type PolicyRun struct {
+	// Digest covers the policy files and the engine: it changes when
+	// either does.
+	Digest string `yaml:"digest"`
+	// Engine names the conftest and OPA releases that judged, for people.
+	Engine string `yaml:"engine"`
+}
+
+// PolicyFinding is one thing a policy said about an entry: the rule that
+// made it, its level (deny or warn, the Rego rule's kind), the policy's
+// message, and the stage that judged (inventory: the entry alone, before
+// any provider read).
+type PolicyFinding struct {
+	Rule    string `yaml:"rule"`
+	Level   string `yaml:"level"`
+	Message string `yaml:"message"`
+	Stage   string `yaml:"stage"`
 }

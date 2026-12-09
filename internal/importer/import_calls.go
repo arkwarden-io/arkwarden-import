@@ -90,9 +90,22 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if err := config.CheckMergeEnvironments(r.environments, options.MergeEnvironments, options.MergeEnvironmentsChosen); err != nil {
 		return err
 	}
-	// Discover runs no gate, and takes --policy only as the configuration
-	// file it shares with import may set it.
-	if !options.discovers() {
+	// Import and verify check the roots against --policy in the gate (see
+	// resolvePolicies); discover judges the selection file's entries with it
+	// once it is written, and checks now that the policies can run, so that
+	// a policy that doesn't compile costs no listing (see verifyPolicies).
+	if options.discovers() {
+		policies, err := resolveSelectionPolicies(options.Policies)
+		if err != nil {
+			return err
+		}
+		if len(policies) > 0 {
+			if err := verifyPolicies(ctx, policies); err != nil {
+				return err
+			}
+		}
+		options.Policies = policies
+	} else {
 		policies, err := resolvePolicies(options.Policies)
 		if err != nil {
 			return err

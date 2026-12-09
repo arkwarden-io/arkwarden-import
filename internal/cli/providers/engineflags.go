@@ -34,6 +34,8 @@ type EngineFlags struct {
 	CatalogueHelp string
 	// EnvironmentHelp is --environment's help.
 	EnvironmentHelp string
+	// PolicyHelp is --policy's help, when it isn't the gate's.
+	PolicyHelp string
 }
 
 // AddEngineFlags adds f's flags to flags.
@@ -49,6 +51,10 @@ func AddEngineFlags(flags *pflag.FlagSet, f EngineFlags) {
 		flags.StringSliceVar(f.Environments, "environment", nil, f.EnvironmentHelp)
 	}
 	if f.Policies != nil {
-		flags.StringSliceVar(f.Policies, "policy", nil, "directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see "+DocsURL+"output/#your-own-policies)")
+		help := "directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see " + DocsURL + "output/#your-own-policies)"
+		if f.PolicyHelp != "" {
+			help = f.PolicyHelp
+		}
+		flags.StringSliceVar(f.Policies, "policy", nil, help)
 	}
 }

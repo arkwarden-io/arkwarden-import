@@ -848,3 +848,42 @@ func TestSaveMasksTagsThatLookSecret(t *testing.T) {
 		t.Errorf("the tags in memory were masked: %v", f.Resources[0].Tags)
 	}
 }
+
+// What the policies said about an entry, and the file's policy header,
+// survive Save, Load and a discover that merges the listing again: they
+// are advice discover doesn't redo, and never touch include.
+func TestPolicyFindingsSurviveSaveLoadAndMerge(t *testing.T) {
+	t.Parallel()
+	finding := PolicyFinding{Rule: "owner-tag", Level: "deny", Message: "no owner tag", Stage: "inventory"}
+	f := &File{
+		Version: Version,
+		Policy:  &PolicyRun{Digest: "sha256:" + strings.Repeat("b", 64), Engine: "conftest 0.71.1, OPA 1.21.1"},
+		Resources: []Resource{
+			{Type: "aws_s3_bucket", ID: "a", Include: true, Policy: []PolicyFinding{finding}},
+			{Type: "aws_s3_bucket", ID: "b", Include: true},
+		},
+	}
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(loaded.Policy, f.Policy) || !reflect.DeepEqual(loaded.Resources[0].Policy, []PolicyFinding{finding}) || loaded.Resources[1].Policy != nil {
+		t.Errorf("Load: %+v, %+v", loaded.Policy, loaded.Resources)
+	}
+	loaded.Merge([]Resource{{Type: "aws_s3_bucket", ID: "a", Include: true}, {Type: "aws_s3_bucket", ID: "c", Include: true}}, nil)
+	if loaded.Policy == nil {
+		t.Error("Merge lost the header")
+	}
+	for _, r := range loaded.Resources {
+		switch {
+		case r.ID == "a" && !reflect.DeepEqual(r.Policy, []PolicyFinding{finding}):
+			t.Errorf("an entry discover found again lost its findings: %+v", r)
+		case r.ID == "c" && r.Policy != nil:
+			t.Errorf("a new entry has findings: %+v", r)
+		}
+	}
+}

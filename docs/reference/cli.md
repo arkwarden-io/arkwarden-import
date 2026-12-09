@@ -21,7 +21,7 @@ arkwarden-import aws
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
 | `--cfn-ignore` |  | with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see https://arkwarden-io.github.io/arkwarden-import/aws/#custom-resources) |
 | `--cfn-stack` |  | import the resources of this CloudFormation stack, and of the stacks nested in it, and nothing else, by name or stack ID (ARN; a deleted stack's for 90 days); repeat for other stacks. The report says whether each stack can be deleted once its resources are in Terraform, and writes a copy of its template with Retain added (see https://arkwarden-io.github.io/arkwarden-import/aws/#migrating-a-cloudformation-stack) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -87,7 +87,7 @@ arkwarden-import azure
 | `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
 | `--azapi` |  | import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -218,7 +218,7 @@ arkwarden-import discover aws
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
 | `--cfn-ignore` |  | with --cfn-stack: acknowledge that the stacks may be deleted without this resource, which Terraform can't import, such as a custom resource, by its logical ID, or as <stack>/<logical ID> where several stacks have it; repeat for others. It still needs Retain, as the copy of the template with Retain added gives it, so that deleting the stack never calls its handler. The CDK's Custom::S3AutoDeleteObjects and the like, which destroy what the stack's resources hold, can't be acknowledged (see https://arkwarden-io.github.io/arkwarden-import/aws/#custom-resources) |
 | `--cfn-stack` |  | import the resources of this CloudFormation stack, and of the stacks nested in it, and nothing else, by name or stack ID (ARN; a deleted stack's for 90 days); repeat for other stacks. The report says whether each stack can be deleted once its resources are in Terraform, and writes a copy of its template with Retain added (see https://arkwarden-io.github.io/arkwarden-import/aws/#migrating-a-cloudformation-stack) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -247,7 +247,7 @@ arkwarden-import discover aws
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many accounts of --accounts or --organization and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
-| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--policy` |  | directory of your own OPA policies (Rego, package inventory) that conftest judges each entry of the selection file with, once it is written: the findings go on the entries as a policy list, with a digest of the policies and of conftest and OPA in the file's header, and are advice, never changing include or the exit code; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/usage/#policy-before-import) |
 | `--policy-style` | `jsonencode` | how the generated roots write IAM policy documents, such as a role's assume_role_policy and a bucket policy: jsonencode keeps the jsonencode({...}) call Terraform writes; document writes each as an aws_iam_policy_document data source, the argument reading its json, where the data source writes exactly the same policy, and keeps jsonencode, with the reason in the report, for one it can't (see https://arkwarden-io.github.io/arkwarden-import/aws/#policy-documents) |
 | `--profile` | `default` | AWS profile, from the shared configuration and credentials files, whose credentials the import uses |
 | `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
@@ -287,7 +287,7 @@ arkwarden-import discover azure
 | `--app-dependents` |  | with --app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer |
 | `--azapi` |  | import what Resource Graph lists that azurerm has no resource type for as azapi_resource, through the Azure/azapi provider, instead of leaving it out |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -315,7 +315,7 @@ arkwarden-import discover azure
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many subscriptions of --subscriptions or --management-group to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
-| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--policy` |  | directory of your own OPA policies (Rego, package inventory) that conftest judges each entry of the selection file with, once it is written: the findings go on the entries as a policy list, with a digest of the policies and of conftest and OPA in the file's header, and are advice, never changing include or the exit code; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/usage/#policy-before-import) |
 | `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
 | `--regenerate` |  | generate the roots earlier imports generated in --out again, from scratch, with moved blocks for resources at other addresses, and removed blocks for those that go to another root it generates; a root whose resources would go where neither can follow them, or be left out, is left as it was and reported as failed |
@@ -352,7 +352,7 @@ arkwarden-import discover google
 | `--app-dependents` |  | with --app, include the resources that refer to the seeds too, and those that refer to them in turn, such as the listeners of a load balancer |
 | `--beta` |  | generate configuration for the google-beta provider instead of google, for resources and arguments only it has |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -381,7 +381,7 @@ arkwarden-import discover google
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, for the report's owner and the selection file's owner rules; read from the tags the listing returned, with no request of their own (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--parallel` | `1` | how many projects of --projects, --organization or --folders and regions of --regions to import at once, in all; each runs its own Terraform, so memory use grows with it |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
-| `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
+| `--policy` |  | directory of your own OPA policies (Rego, package inventory) that conftest judges each entry of the selection file with, once it is written: the findings go on the entries as a policy list, with a digest of the policies and of conftest and OPA in the file's header, and are advice, never changing include or the exit code; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/usage/#policy-before-import) |
 | `--projects` |  | projects to import |
 | `--query-types` |  | resource types for the query service to list through Terraform's own list resources (terraform query, Terraform 1.14 or later), for types no other service lists; with --services query (see https://arkwarden-io.github.io/arkwarden-import/usage/#listing-through-terraform) |
 | `--rate-limit` | `20` | most requests a second to each cloud API: per API host, and for AWS and Azure per account or subscription too (0: no limit) |
@@ -501,7 +501,7 @@ arkwarden-import google
 | `--allow-partial` |  | keep going when some services or resources fail to import, leaving them out of the output, and exit 3 instead of 1 |
 | `--beta` |  | generate configuration for the google-beta provider instead of google, for resources and arguments only it has |
 | `--catalogue` |  | directory of catalogue files (YAML) that add to or override what the built-in catalogue says about resource types: import IDs, arguments to leave out, default skips, data sources (see https://arkwarden-io.github.io/arkwarden-import/catalogue/) |
-| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name |
+| `--check` |  | check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource) |
 | `--config` |  | configuration file, which sets flags not given on the command line and the state backend of the generated roots |
 | `--default-env` |  | environment, such as dev, of the resources no --env-tags tag places, which otherwise go to {out}/envs/shared/ |
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
@@ -579,6 +579,23 @@ arkwarden-import pick [flags]
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, to show it and search by it (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--selection` | `selection.yaml` | selection file to edit, from arkwarden-import discover |
+| `--verbose` |  | log more, such as the requests to the cloud's APIs |
+
+## arkwarden-import policy
+
+Judge a selection file's entries against your OPA policies, offline
+
+```
+arkwarden-import policy [flags]
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--format` | `text` | text prints the summary and each finding; json prints the summary and the findings as JSON |
+| `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--policy` |  | directory of your own OPA policies (Rego, package inventory) to judge the entries with; repeat or comma-separate for several (required) |
+| `--selection` | `selection.yaml` | selection file to judge and update, from arkwarden-import discover |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import report

@@ -87,11 +87,17 @@ func checkFilters(options Options) error {
 // which checks the roots against them, isn't on PATH: an explicit
 // request isn't skipped quietly, as a scanner nobody asked for is.
 func resolvePolicies(dirs []string) ([]string, error) {
+	return resolvePolicyDirs(dirs, "checking the roots against policies")
+}
+
+// resolvePolicyDirs is resolvePolicies for a command that does something
+// else with the policies, which the error says (see resolvePolicies).
+func resolvePolicyDirs(dirs []string, doing string) ([]string, error) {
 	if len(dirs) == 0 {
 		return nil, nil
 	}
 	if _, err := exec.LookPath(gate.ConftestBinary); err != nil {
-		return nil, fmt.Errorf("--policy: checking the roots against policies needs %s on PATH (see https://www.conftest.dev/install/): %w", gate.ConftestBinary, err)
+		return nil, fmt.Errorf("--policy: %s needs %s on PATH (see https://www.conftest.dev/install/): %w", doing, gate.ConftestBinary, err)
 	}
 	resolved := make([]string, 0, len(dirs))
 	for _, dir := range dirs {
