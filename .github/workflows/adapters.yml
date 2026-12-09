@@ -14,9 +14,12 @@ name: Adapters
 #
 # Alongside, the list-coverage job counts the resource types and the list
 # resources (the types `terraform query` can discover) of the newest
-# release of each provider, and names the list resources no arkwarden-import
-# lister lists, in the run's summary and the artifact list-coverage. It
-# opens no issue: the counts are for watching, not for acting on.
+# release of each provider and of the release provider_caps.json pins it
+# to, and names the list resources no arkwarden-import lister lists, with
+# how many of those need arguments, are in the catalogue or, for azurerm,
+# are reached by Resource Graph, in the run's summary and the artifact
+# list-coverage. It opens no issue: the counts are for watching, not for
+# acting on.
 #
 # The opa-capabilities job checks the OPA capabilities arkwarden-import gives
 # conftest (internal/engine/gate/conftest_capabilities.json) against the OPA

@@ -13,7 +13,8 @@
       },
       "list_resource_schemas": {
         "aws_vpc": {"version": 0, "block": {"attributes": {"region": {"type": "string", "optional": true}}}},
-        "aws_iam_role": {"version": 0, "block": {}}
+        "aws_iam_role": {"version": 0, "block": {"attributes": {"path_prefix": {"type": "string", "required": true}}}},
+        "aws_subnet": {"version": 0, "block": {"block_types": {"filter": {"nesting_mode": "list", "min_items": 1, "block": {}}}}}
       }
     },
     "registry.terraform.io/hashicorp/google": {
