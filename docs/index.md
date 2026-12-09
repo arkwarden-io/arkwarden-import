@@ -6,7 +6,7 @@ ArkWarden Import generates Terraform configuration for infrastructure that alrea
 
 ## What you get
 
-- **Roots that plan with no changes.** Every change ArkWarden Import makes to the generated configuration is kept only if a new plan shows no extra changes, and every root goes through a verification gate: format, validate, a zero-change plan, the output standard, scanners, secrets and determinism.
+- **Roots that plan with no changes.** Every change ArkWarden Import makes to the generated configuration is kept only if a new plan shows no extra changes, and every root goes through the verification gate, eight checks: format, validate, a zero-change plan, the output standard, scanners, secrets, determinism and moved blocks.
 - **Configuration people would write.** References instead of hard-coded IDs, shared tags as a local, secrets as variables, and clusters of resources as calls of curated public modules, such as terraform-aws-modules or terraform-google-modules, or of your own.
 - **Only what you choose.** `discover` lists what is there into a selection file; you review it, and the provider command brings in what it includes. The default selection leaves out what the cloud creates on its own and what another tool already manages.
 - **An audit first.** `discover`, with `--managed-state`, shows what in an account no Terraform state or other tool manages, without importing or applying anything (see [Audit](audit.md)).
@@ -16,9 +16,9 @@ ArkWarden Import generates Terraform configuration for infrastructure that alrea
 
 1. The provider's listers call the cloud's APIs and record each resource's type, ID and attributes. The [catalogue](catalogue.md) turns them into the ID Terraform imports the resource by, and says what the default selection leaves out.
 2. The selection decides what to import (see [Usage](usage.md)).
-3. ArkWarden Import writes an `import` block for each resource into a root, one per account (or subscription, or project) and region, and runs `terraform plan -generate-config-out`, so the provider itself reads every resource.
+3. ArkWarden Import writes an `import` block for each resource into a root, and runs `terraform plan -generate-config-out`, so the provider itself reads every resource.
 4. It tidies the generated configuration (see [Output](output.md) and [Modules](modules.md)).
-5. It runs the verification gate on every root and writes a report.
+5. It runs the verification gate (eight checks) on every root and writes a report.
 
 AWS, Azure and Google Cloud are the supported providers: inventory APIs, the catalogue, curated modules and end-to-end tests on an emulator for each.
 

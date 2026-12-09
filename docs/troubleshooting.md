@@ -7,7 +7,7 @@ Find the message you see, or the exit code, below. ArkWarden Import logs to stde
 | Code | What happened | Where to look |
 |---|---|---|
 | 0 | Everything found was imported | Nothing to do |
-| 1 | Something couldn't be imported; the log ends with `output is incomplete; rerun with --allow-partial to accept partial output` | `report.json`, below |
+| 1 | Something couldn't be imported; the log ends with `output is incomplete` and says what to pass. Most often it is `output is incomplete; rerun with --allow-partial to accept partial output`. When roots were left as they were, it says to pass what each one names | `report.json`, below |
 | 2 | The import couldn't run: no credentials, no Terraform, a registry out of reach, state that can't be read | The last line of the log |
 | 3 | Something couldn't be imported, `--allow-partial` is set (`output is incomplete (--allow-partial is set)`), and the output has the rest | `report.json`, below |
 | 4 | `arkwarden-import drift --detailed-exitcode` found drift the code doesn't take yet | `_reports/drift.md` (see [Drift](drift.md)) |
@@ -32,6 +32,69 @@ jq -r '.failures[]?' infrastructure/_reports/report.json
 jq -r '.directories[] | .path as $dir | .left_out[]? | "\($dir): \(.address): \(.errors | join("; "))"' infrastructure/_reports/report.json
 jq -r '.directories[] | .path as $dir | .checks[]? | select(.passed | not) | "\($dir): \(.name): \(.details // [] | join("; "))"' infrastructure/_reports/report.json
 ```
+
+## Nothing runs (exit 2)
+
+The run stops at once, usually before it lists anything, with one line. These are the lines you will meet first. They are the real messages; your account, region and IDs will differ.
+
+| Message | Cause and fix |
+|---|---|
+| `--services is required (flag or config file)` | Name the services, such as `--services=vpc,subnet,sg,s3`, or `'*'` for all but the opt-in ones. |
+| `--services: aws has no service ec2 (arkwarden-import services aws lists them); ec2: did you mean ec2_instance, ecr, ecs, acm, ebs?` | `ec2` is not a service name; the message names the nearest ones. EC2 instances are `ec2_instance`. Run `arkwarden-import services aws` for the names (`azure` and `google` have their own). |
+| `say what to import: --selection with a file from arkwarden-import discover, or --all for everything the default rules select` | A provider command needs one of the two. Run `discover` first, or pass `--all`. |
+| `use either --selection or --all` | Pass one, not both. |
+| `aws: which account and region the resources are in: failed to refresh cached credentials, no EC2 IMDS role found, ...` | AWS found no credentials. Set `AWS_PROFILE` or `--profile`, or the `AWS_ACCESS_KEY_ID` variables, and check with `aws sts get-caller-identity`. |
+| `... find the AWS account: operation error STS: GetCallerIdentity, ... api error InvalidClientTokenId: The security token included in the request is invalid.` | The credentials exist but AWS refuses them: a wrong or revoked key. An expired session token or SSO login gives a similar STS error: sign in again, then rerun `aws sts get-caller-identity`. |
+| `... Post "https://sts.eu-west-99.amazonaws.com/": dial tcp: lookup sts.eu-west-99.amazonaws.com ...: no such host` | A DNS error that names `sts.<region>` means the region name is wrong. Check `--regions`. |
+| `no Azure subscription to import: set ARM_SUBSCRIPTION_ID, or name subscriptions with --subscriptions or --management-group` | Azure needs a scope. `az login`, then `export ARM_SUBSCRIPTION_ID=<subscription ID>`. |
+| `say which projects to import: --projects, --organization or --folders` | Google Cloud has no default project. Pass `--projects=<project ID>`. |
+| `the picker needs a terminal: edit the selection file instead` | `pick` and `discover`'s picker need a terminal. Edit `selection.yaml`, or pass `--pick=false` to `discover`. |
+| `--managed-state=backend needs an S3, GCS or azurerm backend in the configuration file` | Add a `backend` to the file `--config` names, or name the state with a path or URL. It fails before anything is listed, and `--check` catches it. |
+| `mkdir infrastructure: permission denied` | The output directory is not writable. In a container started with a bind mount, see [The container user](install.md#the-container-user). |
+| `install terraform: ...` or `install tofu: ...` | No engine, and the download failed. See [Terraform can't be found or downloaded](#terraform-cant-be-found-or-downloaded). |
+
+`--check` runs the flag and file checks without listing anything. It does not test credentials.
+
+## Some resources fail on the first run (exit 1)
+
+An import into a real account can end with a few resources Terraform could not import or generate valid configuration for. Those go to the root's `rejected.hcl`, with Terraform's errors, and the log ends with `output is incomplete`. The rest of the root is fine. You can plan and apply it, and decide later what to do about the rest. [Provider errors](provider-errors.md) explains each message. `--allow-partial` accepts this and exits 3, which is useful in CI.
+
+## A root already exists
+
+```text
+infrastructure/aws/123456789012/eu-west-2 is a root an earlier import generated, which may be in use: pass --regenerate to generate it again, or --incremental to add what is new to it
+output is incomplete: roots were left as they were; pass what each one above names to generate it
+```
+
+This is exit 1. Importing again into a root an earlier import finished is refused, so the run can't overwrite a root that is in use. Pass `--incremental` to add what is new, or `--regenerate` to generate the root again (see [Usage](usage.md#choosing-what-to-import)).
+
+## The state already has the resource
+
+You may meet this after the import, when you run Terraform.
+
+- **`imports.tf` is still there after you applied.** This is harmless. Terraform ignores an import block for an address that is already in state, so the next plan says `No changes`. This was checked with Terraform 1.16 on a test resource: even a different `id` in the block was ignored. Delete the file when you like.
+- **You applied twice.** The second apply has nothing to do. The first one wrote the state.
+- **`imports.tf` is still there, and a resource was deleted in the cloud.** The plan fails with `Cannot import non-existent remote object`. Delete that import block, and the resource's block too (see [Provider errors](provider-errors.md)).
+- **The same resource is in two states.** Terraform can't tell: each state believes it owns the object. Import with `--managed-state` pointing at the other state, so ArkWarden Import leaves it out. If it is already in two, run `terraform state rm <address>` in one of them (that changes only the state, not the cloud).
+- **A later `--incremental` import doesn't know what a root has.** Once `imports.tf` is deleted, pass `--managed-state` too, such as `--managed-state=infrastructure` for local state (see [Quickstart](quickstart.md#5-keep-it-up-to-date)).
+
+## Throttling and rate limits
+
+A cloud that throttles you answers with its own message, typically `Throttling` or `Rate exceeded` on AWS, a `429` or `TooManyRequests` on Azure, a `429` with `RESOURCE_EXHAUSTED` on Google Cloud. ArkWarden Import retries first:
+
+- AWS calls back off and retry, up to 10 attempts in the SDK's adaptive mode (`AWS_RETRY_MODE` and `AWS_MAX_ATTEMPTS` change that).
+- Google Cloud calls that return `429` or a temporary `5xx` are tried up to 10 times, waiting longer each time, up to 30 seconds.
+
+When retries run out, the service fails and is reported (`service <name>: ...`), and the run does not pass as complete. To lower the load:
+
+| Flag | Default | Lower it to ease |
+|---|---|---|
+| `--rate-limit` | 20 | requests a second per API, while listing |
+| `--list-parallel` | 4 | services listed at once |
+| `--parallel` | 1 | accounts, subscriptions, projects and regions imported at once |
+| `--engine-parallelism` | 0 (Terraform's own 10) | resources Terraform plans at once, which is where the provider's read calls come from |
+
+Then run the same command again with `--resume`, which keeps what finished. See [Performance](performance.md).
 
 ## Access denied
 

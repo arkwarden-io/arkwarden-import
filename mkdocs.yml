@@ -64,6 +64,9 @@ nav:
   - Getting started:
       - Install: install.md
       - Quickstart: quickstart.md
+      - Glossary: glossary.md
+      - FAQ: faq.md
+      - Windows and PowerShell: windows.md
   - Guide:
       - Usage: usage.md
       - Audit: audit.md
@@ -79,6 +82,8 @@ nav:
       - AI agents (MCP): mcp.md
       - Catalogue: catalogue.md
       - Troubleshooting: troubleshooting.md
+      - Terraform or OpenTofu: terraform-or-opentofu.md
+      - Coverage and limits: limits.md
       - Provider errors: provider-errors.md
       - Provider and Terraform releases: versions.md
       - Privacy: privacy.md

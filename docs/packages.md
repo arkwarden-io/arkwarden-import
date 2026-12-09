@@ -10,7 +10,7 @@ ArkWarden Import's code is under `internal/`, which no other Go module can impor
 
 ## What is promised
 
-- **Semver-tracked.** These packages follow the module's version. Until the first tagged release everything under `pkg/` is unstable; from it, a change that breaks an importer waits for a new major version. The module's path changes once, with the move to its organisation.
+- **Semver-tracked.** These packages follow the module's version, and the module's path is `github.com/arkwarden-io/arkwarden-import`. A change that breaks an importer waits for a new major version.
 - **Additive.** The fields of the types, the forms of location `tfstate.Read` takes and the answers of the detectors only grow. A detector may learn a new credential format and never forgets one. A hash never changes for the same key and value.
 - **Small.** Each package has a doc comment that says what it promises, and every exported name is documented. Nothing in a signature is an internal type. What the catalogue knows about generating configuration (the arguments to leave out, the defaults) and the YAML it is written in stay internal.
 - **Light.** `pkg/` never links the engine, Terraform's execution libraries (`terraform-exec`, `hc-install`) or the providers' listers. Two checks enforce it: depguard rules in `.golangci.json` for the imports in the source, and `pkg/boundary_test.go` for what a package links, with a budget of packages of ArkWarden Import's own for each. Adding a package to `pkg/` means adding its budget there.

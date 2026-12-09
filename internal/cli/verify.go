@@ -24,7 +24,7 @@ func newVerifyCmd() *cobra.Command {
 	var configFile string
 	cmd := &cobra.Command{
 		Use:   "verify [output-directory]",
-		Short: "Check generated roots again: format, validate, plan, standards, scanners, secrets, determinism",
+		Short: "Check generated roots again: format, validate, plan, standards, scanners, secrets, determinism, moves",
 		Long: "Run the verification gate again on every root an import generated (default\n" +
 			"directory: " + report.DefaultOut + "), for example after editing them. Roots are\n" +
 			"initialised without their backend, so no access to the state is needed; the\n" +
