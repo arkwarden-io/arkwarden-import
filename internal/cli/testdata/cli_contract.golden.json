@@ -3642,6 +3642,35 @@
     ]
   },
   {
+    "path": "arkwarden-import policy",
+    "use": "policy",
+    "run_e": true,
+    "run": false,
+    "args": "0",
+    "silence_usage": true,
+    "silence_errors": false,
+    "flags": [
+      {
+        "name": "format",
+        "type": "string",
+        "default": "text",
+        "persistent": false
+      },
+      {
+        "name": "policy",
+        "type": "stringSlice",
+        "default": "[]",
+        "persistent": false
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "default": "selection.yaml",
+        "persistent": false
+      }
+    ]
+  },
+  {
     "path": "arkwarden-import report",
     "use": "report [output-directory]",
     "run_e": true,

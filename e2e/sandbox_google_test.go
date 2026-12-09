@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -46,9 +47,10 @@ const sandboxNamePrefix = "ih-sbx-"
 
 // How long the test waits for Cloud Asset Inventory to find what the
 // estate created, and how often it searches meanwhile: the search lags
-// behind changes by a few minutes.
+// behind changes by minutes, and for a new service account by up to
+// twenty or more.
 const (
-	inventoryWait = 10 * time.Minute
+	inventoryWait = 30 * time.Minute
 	inventoryPoll = time.Minute
 )
 
@@ -350,6 +352,7 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 // this run's name.
 func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.Catalogue, project string, assetTypes, estateTypes []string, want []*tfjson.StateResource, managed []googleManaged, name string) (missing, earlier []string, err error) {
 	found := map[string]bool{}
+	foundOfType := map[string][]string{}
 	foundManaged := make([]bool, len(managed))
 	err = svc.V1.SearchAllResources("projects/"+project).
 		AssetTypes(assetTypes...).
@@ -364,6 +367,7 @@ func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.C
 				for _, k := range keys {
 					found[k] = true
 				}
+				foundOfType[r.AssetType] = append(foundOfType[r.AssetType], strings.Join(keys, ", "))
 				id := strings.TrimPrefix(keys[0], r.AssetType+" id:")
 				for i, m := range managed {
 					if m.assetType == r.AssetType && m.match(id) {
@@ -382,8 +386,8 @@ func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.C
 	}
 	for _, r := range want {
 		e, _ := cat.Entry(r.Type)
-		if !slices.ContainsFunc(stateKeys(r, e.Inventory.Type), func(k string) bool { return found[k] }) {
-			missing = append(missing, r.Address)
+		if keys := stateKeys(r, e.Inventory.Type); !slices.ContainsFunc(keys, func(k string) bool { return found[k] }) {
+			missing = append(missing, fmt.Sprintf("%s (none of %q among %q)", r.Address, keys, foundOfType[e.Inventory.Type]))
 		}
 	}
 	for i, m := range managed {
@@ -398,7 +402,9 @@ func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.C
 // found, each after its asset type: its ID, the full name without the
 // API's host and with the project's ID for its number, as the import
 // records it; its display name, such as a managed zone's name, whose full
-// name ends with its numeric ID; and its email, for a service account.
+// name ends with its numeric ID; and, for a service account, its email and
+// its unique ID, which ends its full name: the search can return the
+// account without its email.
 func assetKeys(r *cloudasset.ResourceSearchResult, project string) []string {
 	path := strings.TrimPrefix(r.Name, "//")
 	_, path, _ = strings.Cut(path, "/")
@@ -417,15 +423,18 @@ func assetKeys(r *cloudasset.ResourceSearchResult, project string) []string {
 			keys = append(keys, r.AssetType+" email:"+email)
 		}
 	}
+	if r.AssetType == "iam.googleapis.com/ServiceAccount" {
+		keys = append(keys, r.AssetType+" unique_id:"+path[strings.LastIndex(path, "/")+1:])
+	}
 	return keys
 }
 
 // stateKeys are the keys (see assetKeys) of a resource the estate created,
-// of assetType: its ID, its name and its email, those it has, and the ID
-// the import records for it (see googleImportID).
+// of assetType: its ID, its name, its email and its unique ID, those it
+// has, and the ID the import records for it (see googleImportID).
 func stateKeys(r *tfjson.StateResource, assetType string) []string {
 	var keys []string
-	for _, k := range []string{"id", "name", "email"} {
+	for _, k := range []string{"id", "name", "email", "unique_id"} {
 		if v, _ := r.AttributeValues[k].(string); v != "" {
 			keys = append(keys, assetType+" "+k+":"+v)
 		}

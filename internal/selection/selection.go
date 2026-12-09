@@ -38,6 +38,10 @@ const Version = 1
 // File is a selection file.
 type File struct {
 	Version int `yaml:"version"`
+	// Policy says which policies judged the entries last, when
+	// arkwarden-import discover --policy or arkwarden-import policy did; the
+	// findings are on the entries (see Resource.Policy).
+	Policy *PolicyRun `yaml:"policy,omitempty"`
 	// Defaults decide resources that neither Resources nor Rules decide,
 	// such as resources created since discover ran.
 	Defaults Defaults `yaml:"defaults"`
@@ -164,6 +168,9 @@ type Resource struct {
 	Include bool              `yaml:"include"`
 	// Reason says why the default rules exclude the resource.
 	Reason string `yaml:"reason,omitempty"`
+	// Policy is what the policies said about the entry the last time they
+	// judged it (see File.Policy): advisory, never a reason to exclude.
+	Policy []PolicyFinding `yaml:"policy,omitempty"`
 	// Note is for people; arkwarden-import keeps it.
 	Note string `yaml:"note,omitempty"`
 	// New marks a resource discover found after the file was first written.
@@ -171,10 +178,10 @@ type Resource struct {
 	New bool `yaml:"new,omitempty"`
 }
 
-// tagsUnread reports whether r's tags aren't read: the query service
+// TagsUnread reports whether r's tags aren't read: the query service
 // lists through Terraform's list resources, which return none (see
 // harvest.ListedByIdentity).
-func (r Resource) tagsUnread() bool {
+func (r Resource) TagsUnread() bool {
 	return r.Service == harvest.QueryService
 }
 
@@ -466,7 +473,7 @@ func (f *File) Save(path string) error {
 	// point into it, so it keeps its order.
 	sorted := slices.Clone(f.Resources)
 	for i := range sorted {
-		sorted[i].Tags = maskTags(sorted[i].Tags)
+		sorted[i].Tags = MaskTags(sorted[i].Tags)
 	}
 	sort.SliceStable(sorted, func(i, j int) bool {
 		a, b := sorted[i], sorted[j]
@@ -482,7 +489,7 @@ func (f *File) Save(path string) error {
 	out.WriteString(header)
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
-	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming}
+	file := &File{Version: f.Version, Defaults: f.Defaults, Rules: f.Rules, Resources: sorted, Naming: f.Naming, Policy: f.Policy}
 	if err := encoder.Encode(file); err != nil {
 		return err
 	}
@@ -493,16 +500,16 @@ func (f *File) Save(path string) error {
 }
 
 // RedactedTag is what stands in the file for the value of a tag that looks
-// like a secret (see maskTags).
+// like a secret (see MaskTags).
 const RedactedTag = "<redacted>"
 
-// maskTags returns tags as they are written to the selection file: a tag
+// MaskTags returns tags as they are written to the selection file: a tag
 // whose value looks like a secret (see secretscan.LooksSecret) keeps its
 // key and has RedactedTag for its value, and one whose key is itself a
 // credential is left out, as the key would give it away. It returns tags
 // itself if none changes: the tags in memory, which rules match, are never
 // altered.
-func maskTags(tags map[string]string) map[string]string {
+func MaskTags(tags map[string]string) map[string]string {
 	var masked map[string]string
 	for k, v := range tags {
 		if v == RedactedTag {
@@ -640,11 +647,14 @@ func NewFile(listed []Resource) *File {
 // that this run listed everything that would list it, such as its service
 // in its scope; any other stays with its decision, as an entry of another
 // region, account or service does, or of a listing that failed in part.
-// A nil covered covers every entry. It returns how many were added and
-// dropped.
+// A nil covered covers every entry. An entry changed in what the policies
+// see (see judgedDifferently) loses its policy findings, and any entry
+// added, dropped or so changed drops the file's policy header. It returns
+// how many were added and dropped.
 func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dropped int) {
 	f.index()
 	seen := map[string]bool{}
+	changed := false
 	kept := map[string]bool{}
 	var merged []Resource
 	for _, l := range listed {
@@ -662,16 +672,22 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 				m.Service = l.Service
 			}
 			f.refresh(&m, l)
+			if judgedDifferently(*r, m) {
+				// What the policies said was about the entry as it was.
+				m.Policy = nil
+				changed = true
+			}
 			merged = append(merged, m)
 			continue
 		}
-		if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.tagsUnread(), l.Reason); ok {
+		if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), l.Reason); ok {
 			l.Include, l.Reason = d.Include, d.Reason
 		} else if l.Include {
-			d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.tagsUnread())
+			d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.TagsUnread())
 			l.Include, l.Reason = d.Include, d.Reason
 		}
 		l.New = true
+		changed = true
 		merged = append(merged, l)
 		added++
 	}
@@ -684,10 +700,28 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 			continue
 		}
 		dropped++
+		changed = true
 	}
 	f.Resources = merged
+	if changed {
+		// The header vouches for every entry having been judged as it
+		// is: not any longer.
+		f.Policy = nil
+	}
 	f.byKey, f.anyScope, f.included = nil, nil, nil
 	return added, dropped
+}
+
+// judgedDifferently reports whether what the policies see of an entry
+// differs between before and after: its tags (as the policies see them,
+// see MaskTags), scope, service, include or reason. Findings on an entry
+// that does are no longer about it.
+func judgedDifferently(before, after Resource) bool {
+	return before.Scope != after.Scope ||
+		before.Service != after.Service ||
+		before.Include != after.Include ||
+		before.Reason != after.Reason ||
+		!maps.Equal(MaskTags(before.Tags), MaskTags(after.Tags))
 }
 
 // refresh brings the decision of entry m up to date with l, the same
@@ -725,7 +759,7 @@ func (f *File) refresh(m *Resource, l Resource) {
 		}
 		m.Reason = l.Reason
 	default:
-		d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.tagsUnread(), "")
+		d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), "")
 		if !ok {
 			d = Decision{Include: f.Defaults.Include}
 			if !d.Include {
@@ -804,7 +838,7 @@ func (f *File) Summary() Summary {
 			c = &TypeCount{Type: r.Type}
 			byType[r.Type] = c
 		}
-		d := f.decideIn(r.Scope, r.Type, r.ID, r.Name, r.Tags, r.tagsUnread())
+		d := f.decideIn(r.Scope, r.Type, r.ID, r.Name, r.Tags, r.TagsUnread())
 		if d.Include {
 			c.Included++
 			s.Included++
@@ -819,4 +853,32 @@ func (f *File) Summary() Summary {
 	}
 	sort.Slice(s.Types, func(i, j int) bool { return s.Types[i].Type < s.Types[j].Type })
 	return s
+}
+
+// PolicyRun is the header of a file whose entries were judged by OPA
+// policies (see Resource.Policy): which policies and which engine, so
+// that findings an edited policy or another engine would not give again
+// are noticed.
+type PolicyRun struct {
+	// Digest covers the policy files and the engine: it changes when
+	// either does.
+	Digest string `yaml:"digest"`
+	// Inputs is a digest of what the policies saw of the entries (see
+	// policycheck.InputsDigest): it changes when an entry is edited by
+	// hand after the judgement, so that findings that are no longer
+	// about the entries can be told.
+	Inputs string `yaml:"inputs"`
+	// Engine names the conftest and OPA releases that judged, for people.
+	Engine string `yaml:"engine"`
+}
+
+// PolicyFinding is one thing a policy said about an entry: the rule that
+// made it, its level (deny or warn, the Rego rule's kind), the policy's
+// message, and the stage that judged (inventory: the entry alone, before
+// any provider read).
+type PolicyFinding struct {
+	Rule    string `yaml:"rule"`
+	Level   string `yaml:"level"`
+	Message string `yaml:"message"`
+	Stage   string `yaml:"stage"`
 }

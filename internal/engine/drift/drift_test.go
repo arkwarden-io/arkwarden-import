@@ -55,6 +55,8 @@ type fakeDriftTerraform struct {
 
 func (f *fakeDriftTerraform) record(call string) { *f.calls = append(*f.calls, f.name+":"+call) }
 
+func (f *fakeDriftTerraform) InstallModules(context.Context) (string, error) { return "", nil }
+
 func (f *fakeDriftTerraform) Init(_ context.Context, opts ...tfexec.InitOption) error {
 	f.record("init")
 	f.initOpts = append(f.initOpts, opts)

@@ -108,6 +108,7 @@ func NewCmdRoot() *cobra.Command {
 		newImportCmd(),
 		newDiscoverCmd(),
 		newPickCmd(),
+		newPolicyCmd(),
 		newMCPCmd(),
 		newServicesCmd(),
 		newVerifyCmd(),

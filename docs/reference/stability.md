@@ -58,6 +58,7 @@ Each JSON document ArkWarden Import writes or prints has a version, in `schema_v
 | The drift report | `_reports/drift.json`, `drift --format json` | `drift-v1.schema.json` |
 | The estate ranking | `estate --format json` | `estate-v1.schema.json` |
 | The drift decisions file | the decisions file (`drift.yaml` by default), YAML read as JSON | `drift-decisions-v1.schema.json` |
+| The policy input | what an OPA policy in package `inventory` sees about one selection entry | `policy-input-v1.schema.json` |
 | The exports | `arkwarden-import export --schema <name>` | `inventory`, `run`, `gate`, `graph`, `drift-summary`, `ocsf-inventory` and `ocsf-findings`, each `<name>-v1.schema.json` (see [Export](../export.md)) |
 | The version | `version --format json` | the contract below |
 

@@ -86,6 +86,9 @@ type Run struct {
 type discoverState struct {
 	// listed are the resources discover lists into a selection file.
 	listed []selection.Resource
+	// policy is what the policies said about the selection file discover
+	// wrote, when it ran with --policy (see judgeListed).
+	policy *report.DiscoveryPolicy
 	// covered are the services discover listed, by scope and service (see
 	// coverKey), and filtered is whether it listed with --id, --tag or
 	// --where: the selection file drops only the entries of what discover

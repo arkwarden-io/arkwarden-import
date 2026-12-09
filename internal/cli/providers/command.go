@@ -183,7 +183,7 @@ func (d definition) command(options importer.Options) (*cobra.Command, RunFunc) 
 	ParallelFlag(cmd, &options, d.parallelScopes)
 	checkScopes, planScopes := d.flags(cmd.PersistentFlags(), &options)
 	var check bool
-	cmd.PersistentFlags().BoolVar(&check, CheckFlag, false, "check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name")
+	cmd.PersistentFlags().BoolVar(&check, CheckFlag, false, "check the flags and exit without listing anything: what the configuration file sets too, and the selection file, managed state sources and catalogue they name, and with --policy the policy directories, conftest, and that the policies compile (discover judges no resource)")
 	runE := func(c *cobra.Command, _ []string, run *importer.Run) error {
 		// The command's context reaches every Import call, so that an
 		// interrupt stops the import.
@@ -267,6 +267,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 		Format: &options.Format, Catalogue: &options.Catalogue, ForceUnlock: &options.ForceUnlock, Policies: &options.Policies,
 		FormatHelp:    "text, or json to also print the import report as JSON on stdout (discover: a summary of what it listed, by what manages it)",
 		CatalogueHelp: ": import IDs, arguments to leave out, default skips, data sources",
+		PolicyHelp:    policyHelp(options.Mode),
 	})
 
 	// Which resources to import, and how earlier runs count.
@@ -379,4 +380,14 @@ func appendMissing(scopes, found []string) []string {
 		}
 	}
 	return merged
+}
+
+// policyHelp is --policy's help for a command of mode: discover judges the
+// selection file's entries with the policies; the others check the
+// generated roots with them (it is "" for those, which have the gate's).
+func policyHelp(mode importer.Mode) string {
+	if mode != importer.ModeDiscover {
+		return ""
+	}
+	return "directory of your own OPA policies (Rego, package inventory) that conftest judges each entry of the selection file with, once it is written: the findings go on the entries as a policy list, with a digest of the policies and of conftest and OPA in the file's header, and are advice, never changing include or the exit code; repeat or comma-separate for several. Needs conftest on PATH (see " + DocsURL + "usage/#policy-before-import)"
 }

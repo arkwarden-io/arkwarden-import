@@ -42,7 +42,7 @@ func TestReconcileMovesWithTerraform(t *testing.T) {
 	// lives in a package that imports this one.
 	old := preInit
 	t.Cleanup(func() { preInit = old })
-	preInit = func(context.Context, string) error { return nil }
+	preInit = func(context.Context, string) (func(), error) { return func() {}, nil }
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	cache := t.TempDir()

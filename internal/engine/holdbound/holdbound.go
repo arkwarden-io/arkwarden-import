@@ -3,8 +3,10 @@
 
 // Package holdbound gives the providers of a root that terraform init would
 // choose the newest release of, with no upper bound, the bound of the hold
-// on HashiCorp releases (see package holdlist): before every init, as
-// tfrun.Init runs it, and when the engine writes a root.
+// on HashiCorp releases (see package holdlist): for every init, as
+// tfrun.Init runs it, and when the engine writes a root. A constraint the
+// root already has keeps the text it was written with: the cap on it is an
+// override file that exists while init runs.
 package holdbound
 
 import (
@@ -70,23 +72,60 @@ func IsMarker(ctx context.Context, requirement cty.Value, source string) bool {
 	return err == nil && bound != nil && v.AsString() == Marker(bound)
 }
 
-// Dir bounds the requirements of the files of the root in dir (see Files),
-// writing those it changed.
-func Dir(ctx context.Context, dir string) error {
+// Dir bounds the providers of the root in dir for the init that follows:
+// it gives a requirement of a HashiCorp provider without a version the
+// upper bound of Marker (see Files), writing the files it changed, and
+// writes, to the override file tfrun.HoldOverrideFile, the caps of the
+// constraints the root has (see capped) and the bounds of the HashiCorp
+// providers that only the modules it calls require, or that its resources
+// imply, which no requirement of the root names (see treeRequirements).
+// Terraform merges the override over the root's own requirements. The
+// function it returns removes the override: the bound holds the init alone,
+// so the root's files, and any copy of them, keep the constraints as they
+// were written. It fails where it can't bound a provider, as init would
+// choose its release with no bound.
+func Dir(ctx context.Context, dir string) (release func(), err error) {
+	nothing := func() {}
+	if holdlist.From(ctx).Lifted {
+		return nothing, nil
+	}
+	// What a run that was stopped left behind isn't the root's.
+	if err := removeOverride(dir); err != nil {
+		return nil, err
+	}
+	if err := refuseRequirementOverrides(dir); err != nil {
+		return nil, err
+	}
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	changed, err := Files(ctx, files)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	requirements, err := capped(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	more, err := treeRequirements(ctx, dir, requirements)
+	if err != nil {
+		return nil, err
 	}
 	for _, f := range changed {
 		if err := f.Save(); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	requirements = append(requirements, more...)
+	if len(requirements) == 0 {
+		return nothing, nil
+	}
+	if err := writeOverride(dir, requirements); err != nil {
+		_ = removeOverride(dir)
+		return nil, err
+	}
+	return func() { _ = removeOverride(dir) }, nil
 }
 
 // Files gives every requirement of a HashiCorp provider in the
@@ -135,9 +174,7 @@ func Files(ctx context.Context, files []*hclfile.File) ([]*hclfile.File, error) 
 // it did.
 func bound(ctx context.Context, body *hclwrite.Body, name string, attr *hclwrite.Attribute) (bool, error) {
 	tokens := attr.Expr().BuildTokens(nil)
-	cantBound := func(why string) error {
-		return fmt.Errorf("required_providers %s %s, so which release terraform init installs for it can't be held below the breach of HashiCorp's CI: pin its version in the file, or pass --lift-hashicorp-hold once HashiCorp has rotated its keys (see %s)", name, why, versions.VersionsDocs)
-	}
+	cantBound := func(why string) error { return unboundable(name, why) }
 	expr, diags := hclsyntax.ParseExpression(tokens.Bytes(), "", hcl.InitialPos)
 	if diags.HasErrors() {
 		return false, cantBound("can't be read")

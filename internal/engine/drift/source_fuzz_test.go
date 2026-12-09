@@ -118,8 +118,14 @@ func FuzzDriftReportsNoSecrets(f *testing.F) {
 			}
 			escaped := string(quoted[1 : len(quoted)-1])
 			// What a report shows besides the value mustn't hold it, as it
-			// is or as JSON has it.
-			if shown := key + string(quotedKey) + secret.Redacted + ` #1 keyed {"name":"value":"pairs":[]}`; strings.Contains(shown, v) || strings.Contains(shown, escaped) {
+			// is or as JSON has it: the key, the redaction and the JSON
+			// document with both in place of the value, whose structure
+			// can spell a short value (`:"0000` in "name":"0000token").
+			redactedDoc, err := json.Marshal(map[string]any{key: secret.Redacted, "pairs": []any{map[string]any{"name": key, "value": secret.Redacted}}})
+			if err != nil {
+				continue
+			}
+			if shown := key + string(quotedKey) + secret.Redacted + ` #1 keyed {"name":"value":"pairs":[]}` + string(redactedDoc); strings.Contains(shown, v) || strings.Contains(shown, escaped) {
 				continue
 			}
 			pairs := []any{map[string]any{"name": key, "value": v}}
