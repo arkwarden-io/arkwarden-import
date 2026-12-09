@@ -175,6 +175,15 @@ type Options struct {
 	App []string
 	// AppDependents, with App, includes what refers to the seeds too.
 	AppDependents bool
+	// Report, for discover, prints the estate ranking of the selection file it
+	// wrote after it (--report): as Markdown, or under the "estate" key of the
+	// JSON summary with Format json. It needs EstateReport, which the command
+	// sets, as this package can't make the view itself.
+	Report bool
+	// EstateReport makes the view Report prints, of the selection file at
+	// selection and the inventories saved in out: it reads files and makes no
+	// call to the cloud.
+	EstateReport func(selection, out string) (EstateView, error)
 	// AllowPartial accepts output some services or resources are missing
 	// from.
 	AllowPartial bool

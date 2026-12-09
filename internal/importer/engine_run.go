@@ -355,12 +355,29 @@ func (r *Run) finish(err error) error {
 		if err != nil {
 			return err
 		}
+		var view EstateView
+		if r.options.Report {
+			// Of the selection file just written, and the inventories saved.
+			var viewErr error
+			if view, viewErr = r.options.EstateReport(r.selectionPath(), r.options.Out); viewErr != nil {
+				return couldNotRun(nil, fmt.Errorf("--report: %w", viewErr))
+			}
+		}
 		if r.options.Format == FormatJSON {
 			// The summary goes to stdout, where the picker would draw.
-			if writeErr := r.summary().WriteJSON(r.stdout()); writeErr != nil {
+			d := r.summary()
+			if view != nil {
+				d.Estate = view
+			}
+			if writeErr := d.WriteJSON(r.stdout()); writeErr != nil {
 				return couldNotRun(nil, writeErr)
 			}
 		} else {
+			if view != nil {
+				if _, writeErr := io.WriteString(r.stdout(), view.Markdown()); writeErr != nil {
+					return couldNotRun(nil, writeErr)
+				}
+			}
 			r.toPick = r.selectionPath()
 		}
 		return checkFailures(r.failures, r.options.AllowPartial)

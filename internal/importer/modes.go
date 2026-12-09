@@ -85,6 +85,9 @@ func checkModes(options Options) error {
 	if err := checkApp(options); err != nil {
 		return err
 	}
+	if err := checkReport(options); err != nil {
+		return err
+	}
 	switch {
 	case options.discovers():
 		return nil
@@ -92,6 +95,20 @@ func checkModes(options Options) error {
 		return errors.New("use either --selection or --all")
 	case options.Selection == "" && options.Mode != ModeAll && !options.stackScoped():
 		return selection.ErrNoSelection
+	}
+	return nil
+}
+
+// checkReport refuses --report where it doesn't apply: it prints the view of
+// the selection file discover wrote, so an import has none.
+func checkReport(options Options) error {
+	switch {
+	case !options.Report:
+		return nil
+	case !options.discovers():
+		return errors.New("--report is for discover: it prints the estate ranking of the selection file it writes")
+	case options.EstateReport == nil:
+		return errors.New("--report: this command can't make the estate ranking")
 	}
 	return nil
 }
@@ -121,4 +138,11 @@ func checkApp(options Options) error {
 // --resume or --regenerate.
 func (o Options) readsEarlierRoots() bool {
 	return o.Roots != RootsFresh || o.Resume
+}
+
+// EstateView is the ranked view of what nothing manages that discover
+// --report prints (see Options.Report): Markdown for people, and the value
+// itself as JSON, under the estate key of the summary.
+type EstateView interface {
+	Markdown() string
 }
