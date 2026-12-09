@@ -48,13 +48,13 @@ arkwarden-import aws --profile prod --services=vpc,subnet,sg,s3 --regions=eu-wes
 
 Over MCP, the `import` tool asks the user to confirm; a client that can't ask returns the command for the user to run. Over the CLI, show the command and wait for the user's go-ahead. Later runs:
 
-- new resources: `discover` again, review what is `new`, then `import ... --selection=selection.yaml --incremental`, with `--managed-state` once `imports.tf` is deleted;
+- new resources: `discover` again, review what is `new`, then the provider command with `--selection=selection.yaml --incremental`, with `--managed-state` once `imports.tf` is deleted;
 - a run that failed part way: the same command with `--resume`;
 - generate the roots again: `--regenerate`.
 
 ### 4. Verify and read the report
 
-Each root goes through the verification gate (format, validate, a plan with no changes, the output standard, scanners, secrets, determinism). Read `infrastructure/_reports/report.md` (or the `report` tool, or `arkwarden-import report`) and tell the user what was imported, what was left out and why, and which secret variables each root needs. After any edit to a root, check it again before `imports.tf` is deleted: the `verify` tool (it asks the user to confirm, and returns `clean`), or `arkwarden-import verify [output-directory]`, with `roots` or `--root` to check only the roots you edited.
+Each root goes through the verification gate (eight checks: format, validate, a plan with no changes, the output standard, scanners, secrets, determinism and moved blocks). Read `infrastructure/_reports/report.md` (or the `report` tool, or `arkwarden-import report`) and tell the user what was imported, what was left out and why, and which secret variables each root needs. After any edit to a root, check it again before `imports.tf` is deleted: the `verify` tool (it asks the user to confirm, and returns `clean`), or `arkwarden-import verify [output-directory]`, with `roots` or `--root` to check only the roots you edited.
 
 - `clean: true`: every check passed and the plan imports the resources and changes nothing else. The edit is accepted.
 - `clean: false`: revert the edit now. Each failing root lists its failed checks and, for a plan, its `changes`: the first resources the plan would update, replace or delete besides the imports, with the arguments an update changes, which tells what the edit did. Fix the edit and verify again, or leave the code as it was; never apply it. A root that couldn't be checked (exit code 2) proves nothing either way: report why.

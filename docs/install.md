@@ -1,10 +1,17 @@
 # Install
 
-ArkWarden Import needs Terraform or OpenTofu to generate configuration. With the default `--engine=terraform`, it uses the Terraform on `PATH` if it is 1.5 or later, or else downloads the newest release of the minor version ArkWarden Import is tested with (the container image's, 1.17 at present) and verifies it. A Terraform you install yourself may be newer. `--engine=tofu` uses the OpenTofu on `PATH` if it is 1.6 or later, or else downloads the newest release of the minor version ArkWarden Import is tested with (1.13 at present) from the OpenTofu project's releases, and verifies it against the project's signed checksums. `--terraform-path` names a binary to use instead. Terraform downloads the providers itself, so there is nothing else to install.
+ArkWarden Import runs Terraform or OpenTofu to generate configuration. It finds an engine in this order:
+
+| Engine flag | Used if on `PATH` | Otherwise downloaded |
+|---|---|---|
+| `--engine=terraform` (default) | Terraform 1.5 or later | the newest 1.17 release, checked against HashiCorp's signed checksums |
+| `--engine=tofu` | OpenTofu 1.6 or later | the newest 1.13 release, checked against the OpenTofu project's signed checksums |
+
+`--terraform-path` names a binary to use instead. A Terraform you install yourself may be newer than 1.17. 1.17 and 1.13 are the releases ArkWarden Import is tested with, and the container image's. Terraform downloads the providers itself, so there is nothing else to install. [Terraform or OpenTofu](terraform-or-opentofu.md) says what differs between the two.
 
 ## From a release
 
-A release has one build for each cloud: `aws`, `azure` and `google`. Each has only its own cloud's SDK, so it is a third to a quarter of the size of a build with all three, and its `arkwarden-import` command is the same in all of them (the other clouds' commands are missing from `import` and `discover`). Pick the cloud you import. Each [release](https://github.com/arkwarden-io/arkwarden-import/releases) has archives for each, for Linux, macOS and Windows on amd64 and arm64. It also has one checksum file, signed with [cosign](https://github.com/sigstore/cosign) from the release workflow (keyless, no long-lived key), SBOMs and build provenance. To verify a download, check the checksum file's signature, then the archive's checksum:
+A release has one build for each cloud: `aws`, `azure` and `google`. Each has only its own cloud's SDK, so it is a third to a quarter of the size of a build with all three, and its `arkwarden-import` command is the same in all of them. The other clouds' commands are missing: in an `aws` build, `arkwarden-import azure` fails with `unknown command "azure"`, and `discover azure --services=resource_graph` fails with `unknown flag: --services`. `arkwarden-import --help` lists the clouds your build has. Pick the cloud you import. Each [release](https://github.com/arkwarden-io/arkwarden-import/releases) has archives for each, for Linux, macOS and Windows on amd64 and arm64. It also has one checksum file, signed with [cosign](https://github.com/sigstore/cosign) from the release workflow (keyless, no long-lived key), SBOMs and build provenance. To verify a download, check the checksum file's signature, then the archive's checksum:
 
 ```sh
 VERSION=0.1.0
@@ -29,16 +36,34 @@ grep -F " ${ARCHIVE}" "$SUMS" | sha256sum --check -
 
 The archives' build provenance is attested on GitHub; with the [GitHub CLI](https://cli.github.com/), `gh attestation verify "arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz" --repo arkwarden-io/arkwarden-import` checks it. The images' build provenance is attested too, in the registry beside each image: `gh attestation verify "oci://ghcr.io/arkwarden-io/arkwarden-import:v${VERSION}-aws" --repo arkwarden-io/arkwarden-import` checks it.
 
-Each archive is named after the release, the cloud, the system and the architecture, such as `arkwarden-import_0.1.0_aws_linux_amd64.tar.gz` or `arkwarden-import_0.1.0_azure_windows_amd64.zip`, and holds the `arkwarden-import` binary (`arkwarden-import.exe` on Windows) with the licence and the README. Extract it into a directory on your `PATH`. On Windows, which the install script doesn't cover, this, the container image and Go are the ways to install.
+Each archive is named after the release, the cloud, the system and the architecture, such as `arkwarden-import_0.1.0_aws_linux_amd64.tar.gz` or `arkwarden-import_0.1.0_azure_windows_amd64.zip`, and holds the `arkwarden-import` binary (`arkwarden-import.exe` on Windows) with the licence and the README. Extract it into a directory on your `PATH`. On Windows, which the install script doesn't cover, the zip, the container image and Go are the ways to install. [PowerShell equivalents](windows.md) shows how to unzip it and put it on `PATH`.
 
 ## Container image
 
-One image for each cloud, `ghcr.io/arkwarden-io/arkwarden-import:<version>-<cloud>`, such as `v0.1.0-aws`, `v0.1.0-azure` or `v0.1.0-google` (linux/amd64 and linux/arm64, signed with cosign). Each includes pinned Terraform and OpenTofu binaries, and git for registry modules. It runs as a non-root user in `/work`:
+One image for each cloud, `ghcr.io/arkwarden-io/arkwarden-import:<version>-<cloud>`, such as `v0.1.0-aws`, `v0.1.0-azure` or `v0.1.0-google` (linux/amd64 and linux/arm64, signed with cosign). Each includes pinned Terraform and OpenTofu binaries, and git for registry modules. The entry point is `arkwarden-import`, so the command starts with the provider (`aws`, `azure` or `google`):
 
 ```sh
 docker run --rm -v "$PWD:/work" -v "$HOME/.aws:/home/git/.aws:ro" -e AWS_PROFILE \
-  ghcr.io/arkwarden-io/arkwarden-import:latest-aws import aws --all --services=vpc --regions=eu-west-2
+  ghcr.io/arkwarden-io/arkwarden-import:latest-aws aws --all --services=vpc --regions=eu-west-2
 ```
+
+### The container user
+
+The image runs as a non-root user, uid 65532, in `/work`, with `HOME=/home/git`. That causes two problems on Linux when you bind-mount host directories:
+
+- `/work` is your directory, owned by you, so uid 65532 cannot write to it. The run stops at once with `mkdir infrastructure: permission denied`.
+- The files in `~/.aws` are usually mode 600 and owned by you, so uid 65532 cannot read them.
+
+Run the container as your own user instead, and give it a writable `HOME` and cache. The credentials file then mounts under that `HOME`:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp/home -e XDG_CACHE_HOME=/tmp/cache \
+  -v "$PWD:/work" -v "$HOME/.aws:/tmp/home/.aws:ro" -e AWS_PROFILE \
+  ghcr.io/arkwarden-io/arkwarden-import:latest-aws aws --all --services=vpc --regions=eu-west-2
+```
+
+What was checked, and what was not: the `permission denied` above, and the fix, were run on an image built from the same base, user, `HOME` and entry point as this one, with a Linux bind mount owned by uid 1000. The credentials file was read from `/tmp/home/.aws` that way. The published image itself was not run, so the Terraform and OpenTofu steps inside it are untested with `--user`. The cache is in `/tmp`, so each run downloads the providers again; mount a host directory on `/tmp/cache` to keep them.
 
 The release workflow signs each image the same way as the checksum file. To verify an image before running it:
 
@@ -58,7 +83,12 @@ For Linux and macOS, including AWS CloudShell, Azure Cloud Shell and Google Clou
 curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws sh
 ```
 
-`ARKWARDEN_IMPORT_CLOUD` is `aws`, `azure` or `google`, and the script stops without it. It installs the latest release: GitHub never counts a prerelease as the latest. To install a given release, prereleases included, name it: `curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION=v0.1.0 sh`. `ARKWARDEN_IMPORT_INSTALL_DIR` changes where the binary goes.
+`ARKWARDEN_IMPORT_CLOUD` is `aws`, `azure` or `google`, and the script stops without it. It installs the latest release: GitHub never counts a prerelease as the latest. Two more variables change that:
+
+- `ARKWARDEN_IMPORT_VERSION` names a release, prereleases included: `curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION=v0.1.0 sh`.
+- `ARKWARDEN_IMPORT_INSTALL_DIR` changes where the binary goes.
+
+When it finishes, the script prints `Installed ...`. If `~/.local/bin` is not on your `PATH`, it also says to add it, for example with `export PATH="$HOME/.local/bin:$PATH"` in your shell's startup file.
 
 ### In a cloud shell
 
@@ -108,7 +138,7 @@ go build -tags minimal,aws,google -o arkwarden-import .   # AWS and Google Cloud
 
 `make build-all` is the build with every cloud, for development.
 
-The other providers' commands are then missing from `import` and `discover`, and so is the way to read their clouds' state: `--managed-state` names the build tag a source needs, such as `-tags minimal,aws` for `s3://`. A configuration file's section of theirs, under `providers` or in an environment, is an error that names the build tag too, rather than going unread. HCP Terraform's state (`tfc://`) is read in every build. `drift` refuses roots whose backends are the other clouds', and reads `cloud` and `remote` in every build.
+The other providers' commands are then missing, and so is the way to read their clouds' state: `--managed-state` names the build tag a source needs, such as `-tags minimal,aws` for `s3://`. A configuration file's section of theirs, under `providers` or in an environment, is an error that names the build tag too, rather than going unread. HCP Terraform's state (`tfc://`) is read in every build. `drift` refuses roots whose backends are the other clouds', and reads `cloud` and `remote` in every build.
 
 ## In GitHub Actions
 
@@ -116,4 +146,4 @@ The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/a
 
 ## Check the install
 
-`arkwarden-import version` prints the version, and `arkwarden-import services aws` (or `azure`, `google`) the services an import can name.
+`arkwarden-import version` prints the version. `arkwarden-import version --format json` also lists the clouds in the build (`cloud`). `arkwarden-import services aws` (or `azure`, `google`) prints the services an import can name.

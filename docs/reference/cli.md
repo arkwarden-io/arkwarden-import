@@ -67,7 +67,7 @@ arkwarden-import aws
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -129,7 +129,7 @@ arkwarden-import azure
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -265,7 +265,7 @@ arkwarden-import discover aws
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -330,7 +330,7 @@ arkwarden-import discover azure
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -396,7 +396,7 @@ arkwarden-import discover google
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -431,7 +431,7 @@ arkwarden-import drift [output-directory] [flags]
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
 | `--rules` |  | accept and keep rules from this file, one a line: accept or keep, then a rule as --accept takes it, such as keep type=aws_security_group; a rule alone is accepted, and blank lines and lines starting with # are skipped (repeatable; the rules join those of --accept and --keep in the order given) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | Terraform ignores the roots' .terraform directories and any filesystem mirror, such as a terraform.d directory, and installs providers from their registries alone, as the MCP server runs drift; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--write-decisions` |  | write this run's changes into the decisions file, --write-decisions=<file>, else --decisions, else drift.yaml in the output directory, which isn't applied unless --decisions names it: entries whose change is unchanged keep their decisions, new changes and those that changed again are undecided, and changes no longer found are dropped |
@@ -544,7 +544,7 @@ arkwarden-import google
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
 | `-v`, `--verbose` |  | log more, such as the requests to the cloud's APIs |
 | `--where` |  | keep only the resources whose attribute at a dotted path has one of these values, as <path>[=<value>[,<value>...]], where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
@@ -613,7 +613,7 @@ arkwarden-import services <provider>
 
 ## arkwarden-import verify
 
-Check generated roots again: format, validate, plan, standards, scanners, secrets, determinism
+Check generated roots again: format, validate, plan, standards, scanners, secrets, determinism, moves
 
 ```
 arkwarden-import verify [output-directory] [flags]
@@ -635,7 +635,7 @@ arkwarden-import verify [output-directory] [flags]
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
-| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the latest release, downloaded and verified) |
+| `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | Terraform installs providers from their registries alone, never from a filesystem mirror, such as a terraform.d directory, and only those the roots are generated with, and a plan reads no TF_VAR_ environment variable, as the MCP server runs verify; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
