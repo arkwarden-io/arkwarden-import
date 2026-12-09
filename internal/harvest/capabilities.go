@@ -94,6 +94,17 @@ type ProviderWithServiceScope interface {
 	ScopeOfService(service, scope string) string
 }
 
+// ProviderWithNarrowing is a provider whose settings narrow what it lists
+// of its scope, such as AWS's --resource-explorer or Azure's
+// --resource-group, so that what it lists is not all the cloud has there.
+// Narrowing names each setting in force, as a flag; nil when the provider
+// lists in full. The importer saves it in the inventory (not in its filter,
+// which --reuse-inventory compares), for what reads the inventory to say that
+// the listing was not whole.
+type ProviderWithNarrowing interface {
+	Narrowing() []string
+}
+
 // ProviderWithTerraformEnv is a provider that gives the Terraform CLI
 // environment variables it needs to import the provider's resources, such
 // as credentials resolved from an SSO session or an MFA-assumed role that

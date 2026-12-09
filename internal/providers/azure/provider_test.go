@@ -486,3 +486,14 @@ func TestInQueryScope(t *testing.T) {
 		t.Errorf("config %v", got)
 	}
 }
+
+// --resource-group narrows the listing, which the saved inventory says.
+func TestNarrowing(t *testing.T) {
+	t.Parallel()
+	if got := (&Provider{}).Narrowing(); got != nil {
+		t.Errorf("the whole subscription: %v", got)
+	}
+	if got := (&Provider{resourceGroup: "rg1"}).Narrowing(); !slices.Equal(got, []string{"--resource-group=rg1"}) {
+		t.Errorf("one resource group: %v", got)
+	}
+}

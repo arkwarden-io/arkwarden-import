@@ -142,6 +142,9 @@ func TestRate(t *testing.T) {
 		"aws_vpc":                          {TierMedium, "tier:network"},
 		"aws_cloudwatch_log_group":         {TierLow, "tier:observability"},
 		"aws_route53_record":               {TierLow, "tier:dns"},
+		"aws_ssm_parameter":                {TierHigh, "tier:data"},
+		"aws_cloudtrail":                   {TierMedium, "tier:audit"},
+		"aws_efs_mount_target":             {TierMedium, "tier:network"},
 		"a_type_no_catalogue_has_ever_had": {TierLow, "tier:other"},
 	} {
 		got := Rate(typ)
@@ -151,6 +154,38 @@ func TestRate(t *testing.T) {
 	}
 	if Rate("aws_iam_role").Known != true || Rate("nothing").Known {
 		t.Error("Known says whether the table has the type")
+	}
+}
+
+// The types of one sort are in one kind: every parameter group of a database
+// is data, as aws_rds_cluster_parameter_group is.
+func TestParameterGroupsAreRatedAlike(t *testing.T) {
+	t.Parallel()
+	want := Rate("aws_rds_cluster_parameter_group")
+	for _, typ := range RatedTypes() {
+		if strings.HasSuffix(typ, "_parameter_group") && Rate(typ) != want {
+			t.Errorf("Rate(%s) = %+v, want %+v", typ, Rate(typ), want)
+		}
+	}
+}
+
+// Kinds has every kind there is, once, with its tiers in order.
+func TestKindsAreInOrder(t *testing.T) {
+	t.Parallel()
+	if len(Kinds) != len(kinds) {
+		t.Fatalf("%d kinds ordered, %d kinds", len(Kinds), len(kinds))
+	}
+	last := -1
+	for _, k := range Kinds {
+		tier, ok := kinds[k]
+		if !ok {
+			t.Fatalf("%s is in Kinds and has no tier", k)
+		}
+		if order := tierOrder(tier); order < last {
+			t.Errorf("%s (%s) comes after a kind of a lower tier", k, tier)
+		} else {
+			last = order
+		}
 	}
 }
 
@@ -242,10 +277,10 @@ func TestRankingOrder(t *testing.T) {
 	}
 	want := []string{
 		"critical aws_iam_role deploy-role",
+		"critical google_service_account projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com",
 		"critical aws_iam_user alice",
 		"critical aws_kms_key 1234abcd-12ab-34cd-56ef-1234567890ab",
 		"critical aws_security_group sg-0aaa",
-		"critical google_service_account projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com",
 		"high aws_s3_bucket acme-data",
 		"high google_storage_bucket acme-exports",
 		"medium aws_vpc vpc-0222",
@@ -408,5 +443,55 @@ func TestInventoryFormatIsTheImporters(t *testing.T) {
 	}
 	if want := filepath.Join(importer.CheckpointDir, "inventory"); inventoryDir != want {
 		t.Errorf("inventoryDir %s, want %s", inventoryDir, want)
+	}
+}
+
+// With --top, a ranking of one kind doesn't fill with one scope: each takes
+// a turn, by type and ID, before any has a second.
+func TestRankingTakesScopesInTurn(t *testing.T) {
+	t.Parallel()
+	entry := func(scope, typ, id string) selection.Resource {
+		return selection.Resource{Scope: scope, Type: typ, ID: id, Include: true}
+	}
+	in := &Input{Entries: []selection.Resource{
+		entry("aws/1/global", "aws_iam_role", "a"), entry("aws/1/global", "aws_iam_role", "b"), entry("aws/1/global", "aws_iam_role", "c"),
+		entry("aws/2/global", "aws_iam_role", "d"), entry("aws/2/global", "aws_iam_role", "e"),
+		entry("azure/sub/all", "azurerm_role_assignment", "f"),
+		entry("aws/1/eu-west-2", "aws_kms_key", "k"),
+		entry("aws/1/eu-west-2", "aws_s3_bucket", "s"),
+	}}
+	ids := func(top int) string {
+		var got []string
+		for _, x := range Build(in, Options{Top: top}).Ranking {
+			got = append(got, x.ID)
+		}
+		return strings.Join(got, " ")
+	}
+	// iam: a, d (type aws_iam_role) and f in the first turn, ordered by type
+	// then ID; b and e in the second; c in the third. Then keys, then data.
+	if got, want := ids(0), "a d f b e c k s"; got != want {
+		t.Errorf("ranking = %s, want %s", got, want)
+	}
+	if got, want := ids(3), "a d f"; got != want {
+		t.Errorf("top 3 = %s, want %s: every cloud and account in it", got, want)
+	}
+	// A kind comes before the turns of the next: the key follows the last
+	// of the roles.
+	if got := ids(7); !strings.HasSuffix(got, "c k") {
+		t.Errorf("top 7 = %s", got)
+	}
+}
+
+// In the fixture, the two highest of the ranking are of two clouds, where by
+// type and ID alone both would be AWS.
+func TestTopShowsMoreThanOneCloud(t *testing.T) {
+	t.Parallel()
+	r := fixtureReport(t, Options{Top: 2})
+	clouds := map[string]bool{}
+	for _, x := range r.Ranking {
+		clouds[strings.SplitN(x.Scope, "/", 2)[0]] = true
+	}
+	if len(r.Ranking) != 2 || len(clouds) != 2 {
+		t.Errorf("top 2 = %+v, want two clouds", r.Ranking)
 	}
 }

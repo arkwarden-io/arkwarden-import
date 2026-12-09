@@ -55,6 +55,18 @@ func TestListing(t *testing.T) {
 		"a failure that names no service": {
 			[]InventoryListing{inv(allServices, func(l *InventoryListing) { l.Failures = []string{"boom"} })}, fakeAWS, regional, ListingPartial, 7,
 		},
+		"narrowed by --resource-group": {
+			[]InventoryListing{inv(allServices, func(l *InventoryListing) { l.Narrowed = []string{"--resource-group=rg1"} })}, fakeAWS, regional, ListingPartial, 7,
+		},
+		"narrowed by --resource-explorer, and no provider to say more": {
+			[]InventoryListing{inv(allServices, func(l *InventoryListing) { l.Narrowed = []string{"--resource-explorer"} })}, nil, regional, ListingPartial, -1,
+		},
+		"narrowed in one inventory, whole in another": {
+			[]InventoryListing{
+				inv(allServices, func(l *InventoryListing) { l.Narrowed = []string{"--resource-explorer"} }),
+				inv(allServices, nil),
+			}, fakeAWS, regional, ListingComplete, 1,
+		},
 		"a failure to read tags": {
 			[]InventoryListing{inv(allServices, func(l *InventoryListing) { l.Failures = []string{"tags: couldn't read them: denied"} })}, fakeAWS, regional, ListingComplete, 1,
 		},
@@ -196,5 +208,32 @@ func TestOwnerOf(t *testing.T) {
 		if got := ownerOf(tc.e); got != tc.want {
 			t.Errorf("%s: ownerOf = %q, want %q", name, got, tc.want)
 		}
+	}
+}
+
+// A saved inventory's "narrowed" is read, and one without it, as an earlier
+// release wrote, reads as not narrowed.
+func TestLoadReadsTheNarrowing(t *testing.T) {
+	t.Parallel()
+	out := t.TempDir()
+	writeInventory(t, out, "aws-0.json", map[string]any{"provider": "aws", "scope": regional, "services": allServices, "narrowed": []string{"--resource-explorer"}})
+	writeInventory(t, out, "aws-1.json", map[string]any{"provider": "aws", "scope": global, "services": allServices})
+	in, err := Load("testdata/selection.yaml", out)
+	if err != nil || len(in.Listings) != 2 {
+		t.Fatalf("Load = %+v, %v", in.Listings, err)
+	}
+	if got := in.Listings[0].Narrowed; len(got) != 1 || got[0] != "--resource-explorer" {
+		t.Errorf("narrowed = %v", got)
+	}
+	if in.Listings[1].Narrowed != nil {
+		t.Errorf("an inventory without it is narrowed: %v", in.Listings[1].Narrowed)
+	}
+	r := Build(in, Options{Provider: fakeAWS})
+	got := map[string]string{}
+	for _, s := range r.Scopes {
+		got[s.Scope] = s.Listing.Status
+	}
+	if got[regional] != ListingPartial || got[global] != ListingComplete {
+		t.Errorf("listings = %v, want %s partial and %s complete", got, regional, global)
 	}
 }

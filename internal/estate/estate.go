@@ -23,11 +23,12 @@ const DefaultTop = 20
 
 // How whole the listing of a scope was (see ScopeSummary.Listing).
 const (
-	// ListingComplete: the saved inventories show no filter, no failure and
-	// every service the provider lists by default.
+	// ListingComplete: the saved inventories show no filter, no narrowing by
+	// the provider's settings (--resource-group, --resource-explorer), no
+	// failure and every service the provider lists by default.
 	ListingComplete = "complete"
-	// ListingPartial: they show a filter, a failure, or a service that
-	// didn't run, so that some resources may not be in the selection file.
+	// ListingPartial: they show a filter or a narrowing, a failure, or a
+	// service that didn't run, so that some resources may not be in the selection file.
 	ListingPartial = "partial"
 	// ListingUnknown: there is no saved inventory to say, or no provider to
 	// read it with. Treat the counts as of what was listed, not of what is
@@ -216,7 +217,7 @@ func Build(in *Input, opts Options) *Report {
 	r := &Report{SchemaVersion: SchemaVersion, Scopes: []ScopeSummary{}, UnmanagedByType: []TypeCount{}, Ranking: []Ranked{}}
 	byScope := map[string]*ScopeSummary{}
 	byType := map[string]int{}
-	var unmanaged []Ranked
+	var unmanaged []candidate
 	for _, e := range in.Entries {
 		if !scopes.Matches(e.Scope) {
 			continue
@@ -236,10 +237,10 @@ func Build(in *Input, opts Options) *Report {
 		s.UnmanagedByTier.add(rating.Tier)
 		r.UnmanagedByTier.add(rating.Tier)
 		byType[e.Type]++
-		unmanaged = append(unmanaged, Ranked{
+		unmanaged = append(unmanaged, candidate{kind: rating.Kind, Ranked: Ranked{
 			Scope: e.Scope, Type: e.Type, ID: e.ID, Name: e.Name, Tier: rating.Tier,
 			Score: Score(Signals{Tier: rating.Tier}), Reasons: []string{rating.Reason()},
-		})
+		}})
 	}
 	r.Totals.finish()
 	listings := listingsOf(in.Listings, opts.Provider)
@@ -259,27 +260,70 @@ func Build(in *Input, opts Options) *Report {
 			strings.Compare(a.Type, b.Type),
 		)
 	})
-	// The most important first: by score, then tier, then type, then ID,
-	// then scope, which is unique for a listed resource.
-	slices.SortFunc(unmanaged, func(a, b Ranked) int {
+	ranking := rank(unmanaged)
+	if top := opts.Top; top > 0 && len(ranking) > top {
+		ranking = ranking[:top]
+	}
+	if ranking != nil {
+		r.Ranking = ranking
+	}
+	return r
+}
+
+// candidate is an unmanaged resource, with the kind of its type, to rank.
+type candidate struct {
+	Ranked
+	kind  Kind
+	round int
+}
+
+// kindOrder is the position of a kind in Kinds.
+func kindOrder(k Kind) int {
+	if i := slices.Index(Kinds, k); i >= 0 {
+		return i
+	}
+	return len(Kinds)
+}
+
+// rank puts the most important first: by score, then by kind (see Kinds),
+// then across the scopes in turn, so that the first of the ranking is not
+// all of one cloud or account, then by type, ID and scope. Across the scopes
+// in turn: within a score and a kind, the first resource of each scope (by
+// type and ID) comes before the second of any, and so on. The scope comes last
+// as it is unique for a listed resource, so the same resources always give the
+// same ranking. It numbers the ranks from 1.
+func rank(unmanaged []candidate) []Ranked {
+	byScope := func(a, b candidate) int {
 		return cmp.Or(
 			cmp.Compare(b.Score, a.Score),
-			cmp.Compare(tierOrder(a.Tier), tierOrder(b.Tier)),
+			cmp.Compare(kindOrder(a.kind), kindOrder(b.kind)),
+			strings.Compare(a.Scope, b.Scope),
+			strings.Compare(a.Type, b.Type),
+			strings.Compare(a.ID, b.ID),
+		)
+	}
+	slices.SortFunc(unmanaged, byScope)
+	for i := range unmanaged {
+		if i > 0 && unmanaged[i].Score == unmanaged[i-1].Score && unmanaged[i].kind == unmanaged[i-1].kind && unmanaged[i].Scope == unmanaged[i-1].Scope {
+			unmanaged[i].round = unmanaged[i-1].round + 1
+		}
+	}
+	slices.SortFunc(unmanaged, func(a, b candidate) int {
+		return cmp.Or(
+			cmp.Compare(b.Score, a.Score),
+			cmp.Compare(kindOrder(a.kind), kindOrder(b.kind)),
+			cmp.Compare(a.round, b.round),
 			strings.Compare(a.Type, b.Type),
 			strings.Compare(a.ID, b.ID),
 			strings.Compare(a.Scope, b.Scope),
 		)
 	})
-	if top := opts.Top; top > 0 && len(unmanaged) > top {
-		unmanaged = unmanaged[:top]
+	var ranking []Ranked
+	for i, c := range unmanaged {
+		c.Rank = i + 1
+		ranking = append(ranking, c.Ranked)
 	}
-	for i := range unmanaged {
-		unmanaged[i].Rank = i + 1
-	}
-	if unmanaged != nil {
-		r.Ranking = unmanaged
-	}
-	return r
+	return ranking
 }
 
 // tierOrder is the position of a tier in Tiers.

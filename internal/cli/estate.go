@@ -19,6 +19,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/estate"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -35,18 +36,21 @@ func newEstateCmd() *cobra.Command {
 		Short: "Rank what nothing manages, from what discover listed (default directory: " + report.DefaultOut + ")",
 		Long: "Rank the resources no Terraform state or other tool manages, from what discover\n" +
 			"already listed: the selection file (--selection; default selection.yaml in the\n" +
-			"output directory, else in the current directory) and the inventories discover\n" +
-			"saved in the output directory (default: " + report.DefaultOut + "). It makes no cloud call and\n" +
-			"no network call, and reads no attribute of a resource.\n" +
+			"output directory, or, if no output directory is given, in the current directory)\n" +
+			"and the inventories discover saved in the output directory (default: " + report.DefaultOut + ").\n" +
+			"It makes no cloud call and no network call, and reads no attribute of a resource.\n" +
 			"For each scope (provider, account and region) it counts the resources listed, by\n" +
 			"what manages them, and says how much Terraform covers, and whether the listing\n" +
-			"was whole. It then ranks the unmanaged resources by what their type is: access\n" +
-			"and keys first, then network edge and secrets, then data, then what runs code, then\n" +
-			"the rest. The same listing always gives the same order.\n" +
+			"was whole. It then ranks the unmanaged resources by what their type is: by tier,\n" +
+			"then by kind (access, keys, network edge and secrets in the critical tier; then data,\n" +
+			"compute, messaging, network, observability, DNS, other), then taking each scope in\n" +
+			"turn within a kind, so that --top does not hide whole clouds or accounts, then by type\n" +
+			"and ID. The same listing always gives the same order.\n" +
 			"--scope limits it to scopes that match a pattern, * standing for any text, such as\n" +
-			"'aws/123456789012/*'; --top keeps that many of the ranking (0 keeps all);\n" +
-			"--format json prints it as JSON. Resources the selection file excludes by hand,\n" +
-			"and the cloud's own, are not counted as unmanaged.",
+			"'aws/123456789012/*'; a pattern that matches none is an error that lists the scopes\n" +
+			"there are. --top keeps that many of the ranking (0 keeps all); --format json prints\n" +
+			"it as JSON. Resources the selection file excludes by hand, and the cloud's own, are\n" +
+			"not counted as unmanaged.",
 		Args:         cobra.MaximumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,19 +64,23 @@ func newEstateCmd() *cobra.Command {
 			if !slices.Contains(estate.Formats, format) {
 				return fmt.Errorf("unknown --format %q: use %s", format, strings.Join(estate.Formats, " or "))
 			}
-			path, err := estateSelection(dir, selection)
+			path, err := estateSelection(dir, selection, len(args) > 0 || cmd.Flags().Changed("out"))
 			if err != nil {
 				return err
 			}
+			logging.Infof("estate: reading the selection file %s", path)
 			in, err := estate.Load(path, dir)
 			if err != nil {
+				return err
+			}
+			if err := estate.CheckScopes(in, scopes); err != nil {
 				return err
 			}
 			return estate.Build(in, estate.Options{Scopes: scopes, Top: top, Provider: estateProvider}).Write(cmd.OutOrStdout(), format)
 		},
 	}
 	addOutFlag(cmd, &out)
-	cmd.Flags().StringVar(&selection, "selection", "", "selection file discover wrote (default: selection.yaml in the output directory, else in the current directory)")
+	cmd.Flags().StringVar(&selection, "selection", "", "selection file discover wrote (default: selection.yaml in the output directory, or in the current directory if no output directory is given)")
 	cmd.Flags().StringVar(&format, "format", estate.FormatMarkdown, "markdown prints the ranking as Markdown; json as JSON")
 	cmd.Flags().StringSliceVar(&scopes, "scope", nil, "scope to rank, such as aws/123456789012/eu-west-2, with * for any text; repeat or comma-separate for several (default: all)")
 	cmd.Flags().IntVar(&top, "top", estate.DefaultTop, "how many of the ranking to keep, 0 for all")
@@ -80,13 +88,18 @@ func newEstateCmd() *cobra.Command {
 }
 
 // estateSelection returns the selection file estate reads: --selection,
-// which must be there, else selection.yaml in the output directory, else in
-// the current directory, where discover writes it by default.
-func estateSelection(out, flag string) (string, error) {
+// which must be there, else selection.yaml in the output directory, and, only
+// where no output directory was given (outGiven is false), else the one in the
+// current directory, where discover writes it by default. A file in the
+// current directory is not the one of an output directory the user named.
+func estateSelection(out, flag string, outGiven bool) (string, error) {
 	if flag != "" {
 		return flag, nil
 	}
-	candidates := []string{filepath.Join(out, importer.DefaultSelectionFile), importer.DefaultSelectionFile}
+	candidates := []string{filepath.Join(out, importer.DefaultSelectionFile)}
+	if !outGiven {
+		candidates = append(candidates, importer.DefaultSelectionFile)
+	}
 	for _, path := range candidates {
 		if _, err := os.Stat(path); err == nil {
 			return path, nil

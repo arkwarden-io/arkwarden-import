@@ -30,6 +30,7 @@ var (
 	_ harvest.ProviderWithTags              = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv      = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope        = (*Provider)(nil)
+	_ harvest.ProviderWithNarrowing         = (*Provider)(nil)
 )
 
 // providerName is the provider's name, in the generated configuration and
@@ -332,4 +333,13 @@ func (p *Provider) service(ctx context.Context) *Service {
 // left out. It is the provider's, so that each run says for itself.
 func (p *Provider) UseResourceExplorer(on bool) {
 	p.resourceExplorer = on
+}
+
+// Narrowing says --resource-explorer is on, which leaves out the services
+// Resource Explorer's index shows nothing of (see harvest.ProviderWithNarrowing).
+func (p *Provider) Narrowing() []string {
+	if p.resourceExplorer {
+		return []string{"--resource-explorer"}
+	}
+	return nil
 }

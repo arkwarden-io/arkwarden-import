@@ -59,10 +59,18 @@ const (
 	KindCompute       Kind = "compute"
 	KindMessaging     Kind = "messaging"
 	KindNetwork       Kind = "network"
+	KindAudit         Kind = "audit"
 	KindObservability Kind = "observability"
 	KindDNS           Kind = "dns"
 	KindOther         Kind = "other"
 )
+
+// Kinds are the kinds in the order the ranking puts them, within a score: the
+// order of their tiers, and in a tier the order they are listed in here.
+var Kinds = []Kind{
+	KindIAM, KindKeys, KindNetworkEdge, KindSecrets, KindData,
+	KindCompute, KindMessaging, KindNetwork, KindAudit, KindObservability, KindDNS, KindOther,
+}
 
 // kinds says each kind's tier.
 var kinds = map[Kind]Tier{
@@ -74,6 +82,7 @@ var kinds = map[Kind]Tier{
 	KindCompute:       TierMedium,
 	KindMessaging:     TierMedium,
 	KindNetwork:       TierMedium,
+	KindAudit:         TierMedium,
 	KindObservability: TierLow,
 	KindDNS:           TierLow,
 	KindOther:         TierLow,

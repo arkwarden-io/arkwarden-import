@@ -446,3 +446,21 @@ func TestExplorerTypesAreOfRegionalServices(t *testing.T) {
 		}
 	}
 }
+
+// --resource-explorer leaves services out of the listing, which the saved
+// inventory says; without it the provider lists in full.
+func TestNarrowing(t *testing.T) {
+	t.Parallel()
+	p := &Provider{}
+	if got := p.Narrowing(); got != nil {
+		t.Errorf("by default: %v", got)
+	}
+	p.UseResourceExplorer(true)
+	if got := p.Narrowing(); !slices.Equal(got, []string{"--resource-explorer"}) {
+		t.Errorf("with Resource Explorer: %v", got)
+	}
+	p.UseResourceExplorer(false)
+	if got := p.Narrowing(); got != nil {
+		t.Errorf("with it off again: %v", got)
+	}
+}

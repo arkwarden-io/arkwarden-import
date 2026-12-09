@@ -138,6 +138,18 @@
     },
     {
       "rank": 2,
+      "scope": "google/acme-prod/europe-west2",
+      "type": "google_service_account",
+      "id": "projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com",
+      "name": "ci",
+      "tier": "critical",
+      "score": 4,
+      "reasons": [
+        "tier:iam"
+      ]
+    },
+    {
+      "rank": 3,
       "scope": "aws/123456789012/global",
       "type": "aws_iam_user",
       "id": "alice",
@@ -149,7 +161,7 @@
       ]
     },
     {
-      "rank": 3,
+      "rank": 4,
       "scope": "aws/123456789012/eu-west-2",
       "type": "aws_kms_key",
       "id": "1234abcd-12ab-34cd-56ef-1234567890ab",
@@ -161,7 +173,7 @@
       ]
     },
     {
-      "rank": 4,
+      "rank": 5,
       "scope": "aws/123456789012/eu-west-2",
       "type": "aws_security_group",
       "id": "sg-0aaa",
@@ -170,18 +182,6 @@
       "score": 4,
       "reasons": [
         "tier:network_edge"
-      ]
-    },
-    {
-      "rank": 5,
-      "scope": "google/acme-prod/europe-west2",
-      "type": "google_service_account",
-      "id": "projects/acme-prod/serviceAccounts/ci@acme-prod.iam.gserviceaccount.com",
-      "name": "ci",
-      "tier": "critical",
-      "score": 4,
-      "reasons": [
-        "tier:iam"
       ]
     },
     {

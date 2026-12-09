@@ -96,11 +96,11 @@ func (r *Report) Markdown() string {
 		b.WriteString("\n## Ranking\n\n")
 		switch {
 		case len(r.Ranking) < t.Unmanaged:
-			fmt.Fprintf(&b, "The %d highest of the %s, by tier, then type and ID.\n\n", len(r.Ranking), plural(t.Unmanaged, "unmanaged resource"))
+			fmt.Fprintf(&b, "The %d highest of the %s, by score and kind, each scope in turn, then type and ID.\n\n", len(r.Ranking), plural(t.Unmanaged, "unmanaged resource"))
 		case t.Unmanaged == 1:
 			b.WriteString("The one unmanaged resource.\n\n")
 		default:
-			fmt.Fprintf(&b, "All %d unmanaged resources, by tier, then type and ID.\n\n", t.Unmanaged)
+			fmt.Fprintf(&b, "All %d unmanaged resources, by score and kind, each scope in turn, then type and ID.\n\n", t.Unmanaged)
 		}
 		b.WriteString("| # | Tier | Score | Type | Name | ID | Scope | Why |\n|---|---|---|---|---|---|---|---|\n")
 		for _, x := range r.Ranking {
@@ -115,7 +115,7 @@ func (r *Report) Markdown() string {
 
 	b.WriteString("\n## How to read this\n\n")
 	b.WriteString("- Coverage is what Terraform manages of what Terraform, another tool or nobody manages. What the cloud manages itself, such as a default VPC, and what the selection file leaves out by hand, are not counted.\n")
-	b.WriteString("- A resource ranks by its type: access and keys first, then networking that decides who can reach what, and secrets, then data, then what runs code, then the rest. Nothing about the resource's own settings is read.\n")
+	b.WriteString("- A resource ranks by its type, in this order: access, keys, networking that decides who can reach what, secrets, data, what runs code, queues and topics, other networking, audit trails and security services, logs and alarms, DNS, the rest. Within one of those it takes each scope in turn, so that a short ranking is not all of one cloud or account. Nothing about the resource's own settings is read.\n")
 	b.WriteString("- Only types the listing covers are here. \"Unlisted types\" counts the catalogue's types that the listing of a scope did not cover in full, so a high coverage of a partly listed scope is a guess.\n")
 	return b.String()
 }

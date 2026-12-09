@@ -4,7 +4,7 @@
 #
 #   critical  iam, keys, network_edge, secrets
 #   high      data
-#   medium    compute, messaging, network
+#   medium    compute, messaging, network, audit
 #   low       observability, dns, other
 #
 # iam is who may do what (roles, users, policies, role assignments, service
@@ -13,9 +13,13 @@
 # groups, firewall rules, internet gateways, load balancers, API entry
 # points, WAF, VPN); secrets are secret stores; data holds the state of the
 # estate (object storage, databases, disks, snapshots, registries); compute
-# is what runs code, clusters and pipelines; messaging is queues, topics and
-# buses; network is the plumbing (VPCs, subnets, routes, addresses); the
-# low kinds are logs, metrics and alarms, DNS, and the rest.
+# is what runs code, clusters and pipelines; messaging is queues, brokers,
+# topics and buses; network is the plumbing (VPCs, subnets, routes, addresses,
+# mount targets); audit is the audit trail and the cloud's security services
+# (CloudTrail, Config's recorder, GuardDuty, Security Hub, Defender plans);
+# the low kinds are logs, metrics and alarms, DNS, and the rest.
+#
+# A parameter group is data: it sets how the database behaves.
 #
 # A test fails when a type of the built-in catalogue has no line here.
 aws_accessanalyzer_analyzer iam
@@ -44,7 +48,7 @@ aws_apigatewayv2_stage compute
 aws_apigatewayv2_vpc_link network
 aws_appconfig_application compute
 aws_appflow_flow compute
-aws_appsync_graphql_api compute
+aws_appsync_graphql_api network_edge
 aws_athena_workgroup data
 aws_autoscaling_group compute
 aws_backup_plan data
@@ -59,7 +63,7 @@ aws_cloudformation_stack other
 aws_cloudformation_stack_set other
 aws_cloudfront_cache_policy other
 aws_cloudfront_distribution network_edge
-aws_cloudtrail observability
+aws_cloudtrail audit
 aws_cloudwatch_dashboard observability
 aws_cloudwatch_event_api_destination messaging
 aws_cloudwatch_event_archive messaging
@@ -80,21 +84,21 @@ aws_cognito_user_pool iam
 aws_cognito_user_pool_client iam
 aws_cognito_user_pool_domain iam
 aws_config_config_rule observability
-aws_config_configuration_recorder observability
-aws_config_delivery_channel observability
+aws_config_configuration_recorder audit
+aws_config_delivery_channel audit
 aws_customer_gateway network_edge
 aws_datapipeline_pipeline compute
 aws_db_event_subscription observability
 aws_db_instance data
 aws_db_option_group other
-aws_db_parameter_group other
+aws_db_parameter_group data
 aws_db_proxy data
 aws_db_subnet_group network
 aws_default_network_acl network_edge
 aws_devicefarm_project compute
 aws_docdb_cluster data
 aws_docdb_cluster_instance data
-aws_docdb_cluster_parameter_group other
+aws_docdb_cluster_parameter_group data
 aws_docdb_subnet_group network
 aws_dynamodb_table data
 aws_ebs_snapshot data
@@ -110,7 +114,7 @@ aws_ecs_service compute
 aws_ecs_task_definition compute
 aws_efs_access_point data
 aws_efs_file_system data
-aws_efs_mount_target compute
+aws_efs_mount_target network
 aws_eip network
 aws_eks_access_entry iam
 aws_eks_addon compute
@@ -121,7 +125,7 @@ aws_eks_pod_identity_association iam
 aws_elastic_beanstalk_application compute
 aws_elastic_beanstalk_environment compute
 aws_elasticache_cluster data
-aws_elasticache_parameter_group other
+aws_elasticache_parameter_group data
 aws_elasticache_replication_group data
 aws_elasticache_subnet_group network
 aws_elasticsearch_domain data
@@ -134,7 +138,7 @@ aws_glue_catalog_table data
 aws_glue_crawler compute
 aws_glue_job compute
 aws_glue_trigger compute
-aws_guardduty_detector observability
+aws_guardduty_detector audit
 aws_iam_access_key iam
 aws_iam_group iam
 aws_iam_instance_profile iam
@@ -175,7 +179,7 @@ aws_lexv2models_bot compute
 aws_main_route_table_association network
 aws_media_package_channel compute
 aws_media_store_container data
-aws_mq_broker compute
+aws_mq_broker messaging
 aws_msk_cluster data
 aws_nat_gateway network
 aws_neptune_cluster data
@@ -194,7 +198,7 @@ aws_rds_cluster_parameter_group data
 aws_rds_global_cluster data
 aws_redshift_cluster data
 aws_redshift_event_subscription observability
-aws_redshift_parameter_group other
+aws_redshift_parameter_group data
 aws_redshift_subnet_group network
 aws_resourcegroups_group other
 aws_route53_health_check dns
@@ -230,7 +234,7 @@ aws_secretsmanager_secret_policy iam
 aws_secretsmanager_secret_rotation secrets
 aws_security_group network_edge
 aws_security_group_rule network_edge
-aws_securityhub_account observability
+aws_securityhub_account audit
 aws_servicecatalog_portfolio compute
 aws_ses_configuration_set messaging
 aws_ses_email_identity messaging
@@ -245,7 +249,10 @@ aws_sns_topic_subscription messaging
 aws_sqs_queue messaging
 aws_sqs_queue_policy iam
 aws_ssm_association other
-aws_ssm_parameter secrets
+# Data, not secrets: the table sees the type and not whether a value is a
+# SecureString, and most parameters are settings. Parameter Store is not a
+# secret store (aws_secretsmanager_secret is).
+aws_ssm_parameter data
 aws_ssoadmin_permission_set iam
 aws_subnet network
 aws_synthetics_canary observability
@@ -296,7 +303,7 @@ azurerm_role_assignment iam
 azurerm_role_definition iam
 azurerm_route network
 azurerm_route_table network
-azurerm_security_center_subscription_pricing observability
+azurerm_security_center_subscription_pricing audit
 azurerm_servicebus_namespace_authorization_rule iam
 azurerm_servicebus_queue messaging
 azurerm_storage_account data
@@ -314,7 +321,7 @@ google_bigquery_table data
 google_cloud_run_v2_job compute
 google_cloud_run_v2_service compute
 google_cloud_run_v2_service_iam_member iam
-google_cloud_tasks_queue compute
+google_cloud_tasks_queue messaging
 google_cloudbuild_trigger compute
 google_cloudfunctions2_function compute
 google_cloudfunctions_function compute

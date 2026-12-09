@@ -451,7 +451,7 @@ arkwarden-import estate [output-directory] [flags]
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
 | `--scope` |  | scope to rank, such as aws/123456789012/eu-west-2, with * for any text; repeat or comma-separate for several (default: all) |
-| `--selection` |  | selection file discover wrote (default: selection.yaml in the output directory, else in the current directory) |
+| `--selection` |  | selection file discover wrote (default: selection.yaml in the output directory, or in the current directory if no output directory is given) |
 | `--top` | `20` | how many of the ranking to keep, 0 for all |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 

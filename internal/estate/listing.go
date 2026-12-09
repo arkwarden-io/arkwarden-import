@@ -29,6 +29,12 @@ func (c contribution) scopeOf(service string) string {
 	return c.info.ScopeOf(service, c.inv.Scope)
 }
 
+// narrowed says the listing was narrowed, by a filter or by the provider's
+// own settings: it left out resources of the services it ran.
+func (c contribution) narrowed() bool {
+	return c.inv.Filtered || len(c.inv.Narrowed) > 0
+}
+
 // failures returns the services the inventory's failures name, and whether
 // one names none, so that any service may have failed.
 func (c contribution) failures() (services []string, unnamed bool) {
@@ -49,11 +55,11 @@ func (c contribution) failures() (services []string, unnamed bool) {
 }
 
 // listedInFull says whether the inventory listed everything of service in
-// scope: it ran, with no filter, and neither it nor any failure that names
+// scope: it ran, not narrowed, and neither it nor any failure that names
 // none says otherwise.
 func (c contribution) listedInFull(service string) bool {
 	failed, unnamed := c.failures()
-	return !c.inv.Filtered && !unnamed && slices.Contains(c.inv.Services, service) && !slices.Contains(failed, service)
+	return !c.narrowed() && !unnamed && slices.Contains(c.inv.Services, service) && !slices.Contains(failed, service)
 }
 
 // complete says whether the inventory listed in scope every service the
@@ -103,7 +109,7 @@ func listingsOf(inventories []InventoryListing, provider func(name string) *Prov
 }
 
 // of says how whole the listing of scope was: complete if an inventory
-// shows no filter, no failure and every default service; partial if the
+// shows no filter, no narrowing, no failure and every default service; partial if the
 // inventories show what was left out; unknown if there is none, or the
 // provider can't read it.
 func (l listings) of(scope string) Listing {
@@ -117,7 +123,7 @@ func (l listings) of(scope string) Listing {
 		switch {
 		case c.complete(scope):
 			status = ListingComplete
-		case c.info == nil && !c.inv.Filtered && len(failed) == 0 && !unnamed && status != ListingComplete:
+		case c.info == nil && !c.narrowed() && len(failed) == 0 && !unnamed && status != ListingComplete:
 			status = ListingUnknown
 		}
 		if status == ListingComplete {

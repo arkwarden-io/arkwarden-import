@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
 const estateSelectionFile = `version: 1
@@ -127,6 +128,48 @@ func TestEstateSelectionFile(t *testing.T) {
 	}
 	if _, err := runEstate(t, out, "--selection", filepath.Join(t.TempDir(), "none.yaml")); err == nil {
 		t.Error("a selection file that isn't there")
+	}
+}
+
+// The selection file of the current directory is the fallback only when no
+// output directory was given: with one named, a file there is not its.
+func TestEstateSelectionFileInTheCurrentDirectory(t *testing.T) {
+	out := writeEstate(t)
+	cwd := t.TempDir()
+	if err := os.Rename(filepath.Join(out, "selection.yaml"), filepath.Join(cwd, "selection.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+	for name, args := range map[string][]string{"an argument": {out}, "--out": {"--out", out}} {
+		if _, err := runEstate(t, args...); err == nil || !strings.Contains(err.Error(), "no selection file") || strings.Contains(err.Error(), " and selection.yaml") {
+			t.Errorf("%s: a named output directory read the current directory's file: %v", name, err)
+		}
+	}
+	// No output directory: the default one has none, so the current directory's.
+	if stdout, err := runEstate(t); err != nil || !strings.Contains(stdout, "Unmanaged estate") {
+		t.Errorf("no output directory: %v\n%s", err, stdout)
+	}
+}
+
+// A scope that matches none is an error, not an empty estate, and it names
+// the scopes there are.
+func TestEstateUnmatchedScope(t *testing.T) {
+	out := writeEstate(t)
+	_, err := runEstate(t, out, "--scope", "azure/*")
+	if err == nil || report.ExitCode(err) != report.ExitCouldNotRun {
+		t.Fatalf("an unmatched scope: %v, exit code %d", err, report.ExitCode(err))
+	}
+	for _, want := range []string{`"azure/*"`, "aws/123456789012/eu-west-2", "aws/123456789012/global"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %s", err, want)
+		}
+	}
+	// Another that does match doesn't make up for it.
+	if _, err := runEstate(t, out, "--scope", "aws/*,azure/*"); err == nil {
+		t.Error("one pattern of two matched none")
+	}
+	if _, err := runEstate(t, out, "--scope", "aws/123456789012/*"); err != nil {
+		t.Errorf("a scope that matches: %v", err)
 	}
 }
 

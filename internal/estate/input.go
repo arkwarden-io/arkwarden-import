@@ -52,6 +52,10 @@ type InventoryListing struct {
 	Services []string
 	// Filtered is whether --id, --tag or --where narrowed it.
 	Filtered bool
+	// Narrowed is what the provider's own settings left out, as flags, such
+	// as --resource-group=rg1 or --resource-explorer: none in an inventory an
+	// earlier release saved, which reads as not narrowed.
+	Narrowed []string
 	// Failures are why it failed in part, as the inventory says; they are
 	// read for the service they name and never shown.
 	Failures []string
@@ -66,6 +70,7 @@ type savedInventory struct {
 	Scope    string   `json:"scope"`
 	Services []string `json:"services"`
 	Filter   []string `json:"filter"`
+	Narrowed []string `json:"narrowed"`
 	Failures []string `json:"failures"`
 }
 
@@ -102,7 +107,7 @@ func Load(path, dir string) (*Input, error) {
 			return nil, fmt.Errorf("%s: inventory version %d, want %d: run discover again", filepath.Base(file), inv.Version, inventoryVersion)
 		}
 		in.Listings = append(in.Listings, InventoryListing{
-			Provider: inv.Provider, Scope: inv.Scope, Services: inv.Services, Filtered: len(inv.Filter) > 0, Failures: inv.Failures,
+			Provider: inv.Provider, Scope: inv.Scope, Services: inv.Services, Filtered: len(inv.Filter) > 0, Narrowed: inv.Narrowed, Failures: inv.Failures,
 		})
 	}
 	return in, nil
@@ -136,4 +141,45 @@ func inventoryFiles(dir string) ([]string, error) {
 	}
 	sort.Strings(files)
 	return files, nil
+}
+
+// maxKnownScopes is how many scopes an error that lists them names.
+const maxKnownScopes = 20
+
+// CheckScopes returns an error if a pattern of Options.Scopes matches no
+// scope of the selection file, naming the scopes it has, so that a typo is
+// not read as an estate with nothing in it.
+func CheckScopes(in *Input, patterns []string) error {
+	known := map[string]bool{}
+	for _, e := range in.Entries {
+		known[e.Scope] = true
+	}
+	for _, pattern := range patterns {
+		matcher := selection.Patterns{pattern}
+		matched := false
+		for scope := range known {
+			if matcher.Matches(scope) {
+				matched = true
+				break
+			}
+		}
+		if matched {
+			continue
+		}
+		if len(known) == 0 {
+			return fmt.Errorf("--scope %q matches no scope: the selection file lists no resources", pattern)
+		}
+		names := make([]string, 0, len(known))
+		for scope := range known {
+			names = append(names, scopeText(scope))
+		}
+		sort.Strings(names)
+		more := ""
+		if len(names) > maxKnownScopes {
+			more = fmt.Sprintf(" and %d more", len(names)-maxKnownScopes)
+			names = names[:maxKnownScopes]
+		}
+		return fmt.Errorf("--scope %q matches no scope: the selection file has %s%s", pattern, strings.Join(names, ", "), more)
+	}
+	return nil
 }
