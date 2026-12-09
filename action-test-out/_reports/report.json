@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "arkwarden-import",
+    "version": "v0.0.0-20261209222745-7c8dd47510c8"
+  },
+  "engine": {
+    "name": "terraform",
+    "version": "1.17.2"
+  },
+  "provider": {
+    "source": "registry.terraform.io/hashicorp/aws",
+    "constraint": "~\u003e 6.73.0, \u003c= 6.75.0",
+    "version": "6.73.0",
+    "held_back": "hashicorp/aws 6.74.0 and later generate configuration with every attribute of the state, which Terraform rejects; releases after the last one before the 5 December 2026 HashiCorp CI breach are held back (see https://arkwarden-io.github.io/arkwarden-import/versions/)"
+  },
+  "types": [
+    {
+      "type": "aws_sqs_queue",
+      "discovered": 1,
+      "imported": 1,
+      "left_out": 0,
+      "skipped": 0,
+      "excluded": 0,
+      "failed": 0
+    }
+  ],
+  "directories": [
+    {
+      "path": "aws/000000000000/us-east-1",
+      "scope": "aws/000000000000/us-east-1",
+      "imported": [
+        {
+          "address": "aws_sqs_queue.main",
+          "id": "https://sqs.us-east-1.floci.invalid/000000000000/arkwarden-import-action",
+          "cloud_id": "arn:aws:sqs:us-east-1:000000000000:arkwarden-import-action"
+        }
+      ],
+      "checks": [
+        {
+          "name": "G1 format",
+          "passed": true
+        },
+        {
+          "name": "G2 validate",
+          "passed": true
+        },
+        {
+          "name": "G3 plan",
+          "passed": true
+        },
+        {
+          "name": "G4 standards",
+          "passed": true
+        },
+        {
+          "name": "G8 moves",
+          "passed": true
+        },
+        {
+          "name": "G5 scanners",
+          "passed": true,
+          "skipped": true,
+          "details": [
+            "no scanner installed (tflint, trivy, checkov)"
+          ],
+          "reason": "tool_missing"
+        },
+        {
+          "name": "G6 secrets",
+          "passed": true
+        },
+        {
+          "name": "G7 determinism",
+          "passed": true
+        }
+      ],
+      "plans": [
+        {
+          "step": "generate",
+          "plans": 1,
+          "shows": 0
+        },
+        {
+          "step": "prepare",
+          "plans": 1,
+          "shows": 1
+        },
+        {
+          "step": "snapshot",
+          "plans": 1,
+          "shows": 1
+        },
+        {
+          "step": "tidy",
+          "plans": 1,
+          "shows": 1
+        },
+        {
+          "step": "gate",
+          "plans": 1,
+          "shows": 1
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "discovered": 1,
+    "imported": 1,
+    "left_out": 0,
+    "skipped": 0,
+    "excluded": 0,
+    "failed": 0
+  },
+  "scopes": [
+    {
+      "scope": "aws/000000000000/us-east-1",
+      "discovered": 1,
+      "imported": 1,
+      "left_out": 0,
+      "skipped": 0,
+      "excluded": 0,
+      "failed": 0
+    }
+  ],
+  "listings": [
+    {
+      "scope": "aws/000000000000/us-east-1",
+      "complete": false,
+      "filters": [
+        "services"
+      ],
+      "complete_types": [
+        "aws_sqs_queue"
+      ]
+    }
+  ],
+  "exit_code": 0,
+  "names": {
+    "clouds": [
+      {
+        "cloud": "aws",
+        "imported": 1,
+        "judged": 1,
+        "not_judged": 0,
+        "convention_judged": 0,
+        "convention_not_judged": 0
+      }
+    ],
+    "invalid": [],
+    "off_convention": []
+  }
+}
