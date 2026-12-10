@@ -31,8 +31,9 @@ type Route53Lister struct {
 // health checks: once the zones are listed, the errors of their records
 // and of the health checks are returned together as a partial error (see
 // harvest.Partial), so what was listed is imported and the listing reads
-// as incomplete rather than as a zone with no records. A zone list that
-// fails fails the service.
+// as incomplete rather than as a zone with no records. A zone deleted since
+// it was listed is left out with its records, without a failure. A zone
+// list that fails fails the service.
 func (g *Route53Lister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -70,11 +71,15 @@ func (g *Route53Lister) listHostedZones(client *route53.Client, parts *harvest.P
 				"force_destroy": "false",
 			}
 			recordLinkedService(attributes, zone.LinkedService)
+			mark := len(g.Resources)
 			g.Resources = append(g.Resources, harvest.Record(zoneID, strings.TrimSuffix(domain, "."), "aws_route53_zone", "aws", attributes))
 			// A call or more per zone, for records the import may not
 			// keep.
 			if g.Wants("aws_route53_record") {
-				parts.Add(nil, "", g.listRecords(client, zoneID, domain, zone.LinkedService))
+				err := g.listRecords(client, zoneID, domain, zone.LinkedService)
+				if !dropIfGone(&g.Resources, mark, err) {
+					parts.Add(awsCodes, "", err)
+				}
 			}
 		}
 	}
