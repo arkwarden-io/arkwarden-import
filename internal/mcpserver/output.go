@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -221,4 +222,53 @@ func quoteLine(line string) string {
 		return line[:cutAt([]byte(line), maxLine)] + " [cut]"
 	}
 	return line
+}
+
+// maxResultList is the most entries of one list a result holds, for the
+// lists of an import's or a drift's findings: an estate's can be thousands,
+// too many for an agent's context, and the report has them all.
+const maxResultList = 200
+
+// quoteError is text, an error or a finding that holds what Terraform and
+// the clouds wrote, as a result quotes it: its first line, cut to maxLine
+// bytes, with where the rest is, which is the report see names, if there is
+// any.
+func quoteError(text, see string) string {
+	first, rest, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	first = strings.TrimSpace(first)
+	more := strings.TrimSpace(rest) != ""
+	if len(first) > maxLine {
+		first = first[:cutAt([]byte(first), maxLine)]
+		more = true
+	}
+	if more {
+		first += " [cut: " + see + " has it all]"
+	}
+	return first
+}
+
+// quoteErrors returns the first maxResultList of texts, each as quoteError
+// quotes it, and a last entry that says how many more the report see has.
+func quoteErrors(texts []string, see string) []string {
+	if len(texts) == 0 {
+		return texts
+	}
+	quoted := make([]string, 0, min(len(texts), maxResultList+1))
+	for _, text := range texts {
+		if len(quoted) == maxResultList {
+			quoted = append(quoted, fmt.Sprintf("and %d more in %s", len(texts)-maxResultList, see))
+			break
+		}
+		quoted = append(quoted, quoteError(text, see))
+	}
+	return quoted
+}
+
+// capList returns the first maxResultList of items, and how many it leaves
+// out.
+func capList[T any](items []T) ([]T, int) {
+	if len(items) <= maxResultList {
+		return items, 0
+	}
+	return items[:maxResultList:maxResultList], len(items) - maxResultList
 }

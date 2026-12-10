@@ -76,7 +76,9 @@ type DriftResult struct {
 	// StaleDecisions counts the changes whose entry in the decisions file
 	// was decided for other values, so that it wasn't applied.
 	StaleDecisions int `json:"stale_decisions,omitempty"`
-	// FailedRoots are the roots that couldn't be checked, with why.
+	// FailedRoots are the roots that couldn't be checked, with why: each
+	// the first line of the error, cut to maxLine bytes, up to maxResultList
+	// of them, then how many more drift.md has.
 	FailedRoots []string `json:"failed_roots,omitempty"`
 	// Changes are the first changes, up to maxDriftChanges; MoreChanges
 	// counts those left out, which the report has.
@@ -492,11 +494,13 @@ func driftResult(d *report.Drift, code int, out string) *DriftResult {
 		Changes:    []report.DriftChange{},
 		Report:     filepath.Join(out, report.Dir, report.DriftMarkdownFile),
 	}
+	var failed []string
 	for _, r := range d.Roots {
 		if r.Error != "" {
-			result.FailedRoots = append(result.FailedRoots, r.Name()+": "+r.Error)
+			failed = append(failed, r.Name()+": "+r.Error)
 		}
 	}
+	result.FailedRoots = quoteErrors(failed, report.DriftMarkdownFile)
 	for _, c := range d.Changes {
 		if c.DecisionStale {
 			result.StaleDecisions++
