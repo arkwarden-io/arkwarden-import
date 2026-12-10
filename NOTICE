@@ -90,3 +90,42 @@ internal/nomenclature/data/{azure,google,aws}/rules.json
   mapping behind aws/rules.json is read from
   https://github.com/terraform-linters/tflint-ruleset-aws; none of its source
   is included.
+
+The binary is also built from Go modules under other licences, whose
+notices are in THIRD_PARTY_NOTICES.txt, next to this file in each release
+archive and in /usr/share/doc/arkwarden-import/ in each image. The
+following of them are licensed under MPL-2.0 (LICENSES/MPL-2.0.txt),
+compiled in unchanged at the version go.mod records, and their source is
+at the locations given; the rest of ArkWarden Import is a larger work
+under AGPL-3.0-only (MPL-2.0 section 3.3):
+
+github.com/hashicorp/errwrap
+  source: https://github.com/hashicorp/errwrap
+github.com/hashicorp/go-cleanhttp
+  source: https://github.com/hashicorp/go-cleanhttp
+github.com/hashicorp/go-multierror
+  source: https://github.com/hashicorp/go-multierror
+github.com/hashicorp/go-retryablehttp
+  source: https://github.com/hashicorp/go-retryablehttp
+github.com/hashicorp/go-version
+  source: https://github.com/hashicorp/go-version
+github.com/hashicorp/hc-install
+  source: https://github.com/hashicorp/hc-install
+github.com/hashicorp/hcl/v2
+  source: https://github.com/hashicorp/hcl
+github.com/hashicorp/terraform-exec
+  source: https://github.com/hashicorp/terraform-exec
+github.com/hashicorp/terraform-json
+  source: https://github.com/hashicorp/terraform-json
+github.com/hashicorp/terraform-svchost
+  source: https://github.com/hashicorp/terraform-svchost
+github.com/magodo/armid
+  source: https://github.com/magodo/armid
+github.com/magodo/azlist
+  source: https://github.com/magodo/azlist
+github.com/magodo/aztft
+  source: https://github.com/magodo/aztft
+github.com/magodo/workerpool
+  source: https://github.com/magodo/workerpool
+github.com/IgnatG/cfn2tf
+  source: https://github.com/IgnatG/cfn2tf

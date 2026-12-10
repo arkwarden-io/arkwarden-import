@@ -14,6 +14,8 @@ vendor/
 *.pprof
 # GoReleaser output
 dist/
+# The third-party notices GoReleaser's before hook writes
+/third-party-notices/
 # mkdocs build output
 /site/
 # Claude Code and MCP settings stay on each machine
