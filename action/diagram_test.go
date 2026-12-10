@@ -444,7 +444,7 @@ func TestCheckInputsStep(t *testing.T) {
 		"VERSION": "v0.1.0", "IMPORT": "true", "DISCOVER": "false", "VERIFY": "false", "INCREMENTAL": "true",
 		"ALLOW_PARTIAL": "false", "DRIFT": "off", "PULL_REQUEST": "false", "COMMIT": "false", "OUT": "infrastructure",
 		"DROP_TAGS": "false", "HASH_IDS": "false", "DROP_ADDRESSES": "false", "OPTIONAL": "false",
-		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false",
+		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false", "ALLOW_UNTRUSTED_EVENT": "false",
 	}
 	tests := []struct {
 		name string
@@ -475,6 +475,15 @@ func TestCheckInputsStep(t *testing.T) {
 		{"estate summary not true or false", map[string]string{"ESTATE_SUMMARY": "yes", "IMPORT": "false", "DISCOVER": "true"}, "estate-summary must be true or false, got 'yes'"},
 		{"verify-root with verify", map[string]string{"IMPORT": "false", "VERIFY": "true", "VERIFY_ROOT": "aws/*/eu-west-2\naws/*/us-east-1"}, ""},
 		{"verify-root without verify", map[string]string{"VERIFY_ROOT": "aws/*/eu-west-2"}, "verify-root chooses the roots verify checks: set verify to true"},
+		{"incremental import on a pull_request_target event", map[string]string{"EVENT_NAME": "pull_request_target"}, "pull_request_target event"},
+		{"incremental import on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run"}, "workflow_run event"},
+		{"drift on a pull_request_target event", map[string]string{"EVENT_NAME": "pull_request_target", "IMPORT": "false", "DRIFT": "report"}, "pull_request_target event"},
+		{"verify on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run", "IMPORT": "false", "VERIFY": "true"}, "workflow_run event"},
+		{"pull_request_target event, allowed", map[string]string{"EVENT_NAME": "pull_request_target", "ALLOW_UNTRUSTED_EVENT": "true"}, ""},
+		{"workflow_run event, not allowed with a bad value", map[string]string{"EVENT_NAME": "workflow_run", "ALLOW_UNTRUSTED_EVENT": "yes"}, "allow-untrusted-event must be true or false, got 'yes'"},
+		{"first import on a pull_request_target event runs no root", map[string]string{"EVENT_NAME": "pull_request_target", "INCREMENTAL": "false"}, ""},
+		{"discover on a workflow_run event runs no root", map[string]string{"EVENT_NAME": "workflow_run", "IMPORT": "false", "DISCOVER": "true"}, ""},
+		{"verify on a schedule", map[string]string{"EVENT_NAME": "schedule", "IMPORT": "false", "VERIFY": "true"}, ""},
 		{"redaction without diagram is the control plane's to check", map[string]string{"HASH_IDS": "yes"}, ""},
 	}
 	actionPath, err := filepath.Abs(".")
