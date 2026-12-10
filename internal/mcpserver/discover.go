@@ -64,7 +64,7 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	if in.Selection == "" {
 		return nil, nil, errors.New("selection is required")
 	}
-	if in.Selection, err = t.within("selection", in.Selection); err != nil {
+	if in.Selection, err = t.withinForWrite("selection", in.Selection); err != nil {
 		return nil, nil, err
 	}
 	// Discover merges into the file if it is there.
@@ -86,7 +86,7 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	args = append(args, config.flag()...)
 	// discover saves what it lists under the output directory: the default
 	// one, but under the root rather than where the server runs.
-	out, err := t.within("out", report.DefaultOut)
+	out, err := t.withinForWrite("out", report.DefaultOut)
 	if err != nil {
 		return nil, nil, err
 	}

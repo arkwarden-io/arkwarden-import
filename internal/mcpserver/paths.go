@@ -332,3 +332,49 @@ func (t *tools) filesStayUnder(what, dir string) error {
 	}
 	return err
 }
+
+// withinForWrite is within for a path the server writes to: it also
+// refuses a path that is, or lies inside, a .git or .github directory
+// anywhere under the root (see checkNotCodeRun).
+func (t *tools) withinForWrite(what, path string) (string, error) {
+	path, err := t.within(what, path)
+	if err != nil {
+		return "", err
+	}
+	root, err := filepath.Abs(t.root)
+	if err != nil {
+		return "", err
+	}
+	return path, checkNotCodeRun(what, root, path)
+}
+
+// checkNotCodeRun checks that path, which is absolute and under root,
+// neither is nor lies inside a .git or .github directory under root, and
+// nor does where it leads: a file written there could plant a workflow or
+// a hook that runs code. Names are compared without regard to case, and
+// without trailing dots and spaces, which Windows and macOS file systems
+// ignore or fold.
+func checkNotCodeRun(what, root, path string) error {
+	candidates := []string{path}
+	if resolvedRoot, err := resolve(root); err == nil {
+		if resolved, err := resolve(path); err == nil {
+			// Relative to the resolved root, as that is where resolved is.
+			if rel, err := filepath.Rel(resolvedRoot, resolved); err == nil {
+				candidates = append(candidates, filepath.Join(root, rel))
+			}
+		}
+	}
+	for _, p := range candidates {
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		for _, part := range strings.Split(rel, string(filepath.Separator)) {
+			name := strings.TrimRight(part, ". ")
+			if strings.EqualFold(name, ".git") || strings.EqualFold(name, ".github") {
+				return fmt.Errorf("%s %q is, or is inside, a %s directory, where a file could plant a workflow or a hook that runs code; choose a path elsewhere under %s", what, path, part, root)
+			}
+		}
+	}
+	return nil
+}
