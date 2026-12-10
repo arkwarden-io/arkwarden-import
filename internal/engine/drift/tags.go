@@ -94,94 +94,131 @@ type tagShare struct {
 // their tags and do nothing else with them; and the map literals of the
 // providers' default tags.
 func sharedTagSources(cfg *driftConfig, modules map[string]*driftModule) []*sharedSource {
-	byLocal := map[string]*sharedSource{}
-	unsound := map[string]bool{}
-	var sources []*sharedSource
-	local := func(name, attribute string) *sharedSource {
-		s := byLocal[name]
-		if s == nil {
-			s = &sharedSource{address: "local." + name, attribute: attribute, local: name}
-			byLocal[name] = s
-		}
-		if s.attribute != attribute {
-			unsound[name] = true
-		}
-		return s
-	}
+	scan := &tagSourceScan{byLocal: map[string]*sharedSource{}, unsound: map[string]bool{}, modules: modules}
 	for _, name := range slices.Sorted(maps.Keys(cfg.files)) {
 		for _, b := range cfg.files[name].Syntax.Blocks {
 			switch {
 			case b.Type == "provider" && len(b.Labels) == 1:
-				_, aliased := b.Body.Attributes["alias"]
-				for _, pt := range providerTags {
-					expr := providerTagsExpr(b, pt.setting, pt.block, pt.own)
-					if expr == nil {
-						continue
-					}
-					if n := localName(expr); n != "" {
-						s := local(n, pt.own)
-						if aliased || s.provider != "" {
-							// Another configuration of a provider applies it
-							// too: which resources get it can't be told.
-							unsound[n] = true
-							continue
-						}
-						s.provider, s.setting, s.merged = b.Labels[0], pt.setting, pt.merged
-						continue
-					}
-					obj, ok := expr.(*hclsyntax.ObjectConsExpr)
-					if aliased || !ok {
-						continue
-					}
-					values, ok := hclfile.StringMap(obj)
-					if !ok || len(values) == 0 {
-						continue
-					}
-					sources = append(sources, &sharedSource{address: "provider." + b.Labels[0] + "." + pt.setting, attribute: pt.own, provider: b.Labels[0], setting: pt.setting, merged: pt.merged, values: values})
-				}
+				scan.provider(b)
 			case b.Type == "resource" && len(b.Labels) == 2:
-				for _, attribute := range []string{"tags", "labels"} {
-					attr, ok := b.Body.Attributes[attribute]
-					if !ok {
-						continue
-					}
-					if n, ref := tagReference(attr.Expr); n != "" {
-						ref.address = b.Labels[0] + "." + b.Labels[1]
-						s := local(n, attribute)
-						s.refs = append(s.refs, ref)
-						s.uses++
-					}
-				}
+				scan.resource(b)
 			case b.Type == "module" && len(b.Labels) == 1 && !hasInstances(b):
-				for _, name := range slices.Sorted(maps.Keys(b.Body.Attributes)) {
-					n, ref := tagReference(b.Body.Attributes[name].Expr)
-					if n == "" {
-						continue
-					}
-					attribute, targets, ok := moduleTagTargets(modules[b.Labels[0]], name)
-					if !ok {
-						// Left out of uses: the local isn't shared.
-						continue
-					}
-					s := local(n, attribute)
-					for _, target := range targets {
-						r := ref
-						r.address = "module." + b.Labels[0] + "." + target
-						s.refs = append(s.refs, r)
-					}
-					s.uses++
-				}
+				scan.moduleCall(b)
 			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(byLocal)) {
-		s := byLocal[name]
-		def, ok := cfg.locals[name]
-		if unsound[name] || !ok || (s.provider == "" && len(s.refs) < 2) {
+	scan.sharedLocals(cfg)
+	sort.SliceStable(scan.sources, func(i, j int) bool { return scan.sources[i].address < scan.sources[j].address })
+	return scan.sources
+}
+
+// tagSourceScan collects the shared tag sources of sharedTagSources:
+// the locals the blocks refer to, those found unsound to edit, and the
+// sources found so far.
+type tagSourceScan struct {
+	byLocal map[string]*sharedSource
+	unsound map[string]bool
+	sources []*sharedSource
+	modules map[string]*driftModule
+}
+
+// local returns the source of the local name, tags of the resources'
+// attribute, and marks it unsound if blocks refer to it as another.
+func (s *tagSourceScan) local(name, attribute string) *sharedSource {
+	src := s.byLocal[name]
+	if src == nil {
+		src = &sharedSource{address: "local." + name, attribute: attribute, local: name}
+		s.byLocal[name] = src
+	}
+	if src.attribute != attribute {
+		s.unsound[name] = true
+	}
+	return src
+}
+
+// provider collects the default tags of the provider block b: a local,
+// or a map literal.
+func (s *tagSourceScan) provider(b *hclsyntax.Block) {
+	_, aliased := b.Body.Attributes["alias"]
+	for _, pt := range providerTags {
+		expr := providerTagsExpr(b, pt.setting, pt.block, pt.own)
+		if expr == nil {
 			continue
 		}
-		uses := s.uses
-		if s.provider != "" {
+		if n := localName(expr); n != "" {
+			src := s.local(n, pt.own)
+			if aliased || src.provider != "" {
+				// Another configuration of a provider applies it
+				// too: which resources get it can't be told.
+				s.unsound[n] = true
+				continue
+			}
+			src.provider, src.setting, src.merged = b.Labels[0], pt.setting, pt.merged
+			continue
+		}
+		obj, ok := expr.(*hclsyntax.ObjectConsExpr)
+		if aliased || !ok {
+			continue
+		}
+		values, ok := hclfile.StringMap(obj)
+		if !ok || len(values) == 0 {
+			continue
+		}
+		s.sources = append(s.sources, &sharedSource{address: "provider." + b.Labels[0] + "." + pt.setting, attribute: pt.own, provider: b.Labels[0], setting: pt.setting, merged: pt.merged, values: values})
+	}
+}
+
+// resource collects the local that the resource block b's tags or
+// labels refer to.
+func (s *tagSourceScan) resource(b *hclsyntax.Block) {
+	for _, attribute := range []string{"tags", "labels"} {
+		attr, ok := b.Body.Attributes[attribute]
+		if !ok {
+			continue
+		}
+		if n, ref := tagReference(attr.Expr); n != "" {
+			ref.address = b.Labels[0] + "." + b.Labels[1]
+			src := s.local(n, attribute)
+			src.refs = append(src.refs, ref)
+			src.uses++
+		}
+	}
+}
+
+// moduleCall collects the locals that the module call b passes to its
+// module as the tags of its resources.
+func (s *tagSourceScan) moduleCall(b *hclsyntax.Block) {
+	for _, name := range slices.Sorted(maps.Keys(b.Body.Attributes)) {
+		n, ref := tagReference(b.Body.Attributes[name].Expr)
+		if n == "" {
+			continue
+		}
+		attribute, targets, ok := moduleTagTargets(s.modules[b.Labels[0]], name)
+		if !ok {
+			// Left out of uses: the local isn't shared.
+			continue
+		}
+		src := s.local(n, attribute)
+		for _, target := range targets {
+			r := ref
+			r.address = "module." + b.Labels[0] + "." + target
+			src.refs = append(src.refs, r)
+		}
+		src.uses++
+	}
+}
+
+// sharedLocals adds the locals collected that are shared and sound to
+// edit, and map literals of strings, to the sources.
+func (s *tagSourceScan) sharedLocals(cfg *driftConfig) {
+	for _, name := range slices.Sorted(maps.Keys(s.byLocal)) {
+		src := s.byLocal[name]
+		def, ok := cfg.locals[name]
+		if s.unsound[name] || !ok || (src.provider == "" && len(src.refs) < 2) {
+			continue
+		}
+		uses := src.uses
+		if src.provider != "" {
 			uses++
 		}
 		if cfg.uses[name] != uses {
@@ -198,11 +235,9 @@ func sharedTagSources(cfg *driftConfig, modules map[string]*driftModule) []*shar
 		if !ok || len(values) == 0 {
 			continue
 		}
-		s.values = values
-		sources = append(sources, s)
+		src.values = values
+		s.sources = append(s.sources, src)
 	}
-	sort.SliceStable(sources, func(i, j int) bool { return sources[i].address < sources[j].address })
-	return sources
 }
 
 // providerTagsExpr returns the expression of the provider block b's
@@ -396,88 +431,24 @@ func shareTags(changes []Change, contents map[string][]byte, refresh, code *tfjs
 	if len(shared) == 0 {
 		return changes, nil
 	}
-	before := priorValues(refresh, code)
-	instances := map[string][]string{}
-	for _, address := range slices.Sorted(maps.Keys(before)) {
+	f := &tagFolder{changes: changes, before: priorValues(refresh, code), instances: map[string][]string{}, index: map[string]int{}, used: map[int]bool{}, editor: editor}
+	for _, address := range slices.Sorted(maps.Keys(f.before)) {
 		block := unkeyedAddress(address)
-		instances[block] = append(instances[block], address)
+		f.instances[block] = append(f.instances[block], address)
 	}
-	index := map[string]int{}
 	for i, c := range changes {
-		index[c.Address+" "+c.Attribute] = i
+		f.index[c.Address+" "+c.Attribute] = i
 	}
-	used := map[int]bool{}
 	var folded []Change
 	for _, s := range shared {
-		// The keys are its own, and those the cloud added to the
-		// resources, which it has none of.
-		keys := map[string]bool{}
-		for k := range s.values {
-			keys[k] = true
-		}
-		for _, c := range changes {
-			if k, ok := addedKey(c, s.attribute); ok {
-				keys[k] = true
-			}
-		}
-		for _, k := range slices.Sorted(maps.Keys(keys)) {
-			attribute := s.attribute + "." + k
-			_, ours := s.values[k]
-			if s.provider != "" && ours {
-				for address, values := range before {
-					merged, _ := values[s.merged].(map[string]any)
-					own, _ := values[s.attribute].(map[string]any)
-					_, owned := own[k]
-					if v, ok := merged[k].(string); ok && v == s.values[k] && !owned {
-						editor.providerTagged[address+" "+attribute] = fmt.Sprintf("the provider's %s, from %s, give every resource %s, and a resource can't leave one of them out: remove the key from %s if no resource should have it, else edit by hand", s.setting, s.address, k, s.address)
-					}
-				}
-			}
-			covered, ok := s.covers(k, before, instances)
-			if !ok || len(covered) == 0 {
-				continue
-			}
-			var members []int
-			for _, address := range covered {
-				i, ok := index[address+" "+attribute]
-				if !ok || used[i] {
-					members = nil
-					break
-				}
-				c := changes[i]
-				if c.Kind != Changed || c.Outcome != Reverts || c.sensitive || (!ours && c.Before != nil) || (len(members) > 0 && !reflect.DeepEqual(c.value, changes[members[0]].value)) {
-					members = nil
-					break
-				}
-				members = append(members, i)
-			}
-			if len(members) == 0 {
-				continue
-			}
-			first := changes[members[0]]
-			c := Change{
-				Address: s.address, Attribute: attribute, Kind: Changed, Outcome: Reverts,
-				Before: first.Before, After: first.After,
-				Covers: covered, value: first.value,
-				shared: &tagShare{source: s, key: k, added: !ours},
-			}
-			if ours {
-				c.Before = redactDriftValue(s.values[k], k, false, editor.forms)
-			}
-			for _, i := range members {
-				used[i] = true
-				m := changes[i]
-				c.shared.members = append(c.shared.members, &m)
-			}
-			folded = append(folded, c)
-		}
+		folded = append(folded, f.foldSource(s)...)
 	}
 	if len(folded) == 0 {
 		return changes, nil
 	}
-	out := make([]Change, 0, len(changes)-len(used)+len(folded))
+	out := make([]Change, 0, len(changes)-len(f.used)+len(folded))
 	for i, c := range changes {
-		if !used[i] {
+		if !f.used[i] {
 			out = append(out, c)
 		}
 	}
@@ -489,6 +460,106 @@ func shareTags(changes []Change, contents map[string][]byte, refresh, code *tfjs
 		return out[i].Attribute < out[j].Attribute
 	})
 	return out, nil
+}
+
+// tagFolder is what shareTags folds the changes with: the changes by
+// their address and attribute, the resources' values before the drift,
+// their addresses by block, and the changes already folded into one.
+type tagFolder struct {
+	changes   []Change
+	before    map[string]map[string]any
+	instances map[string][]string
+	index     map[string]int
+	used      map[int]bool
+	editor    *driftEditor
+}
+
+// foldSource returns the changes of the keys of the shared tags s that
+// every resource getting them changed alike.
+func (f *tagFolder) foldSource(s *sharedSource) []Change {
+	// The keys are its own, and those the cloud added to the
+	// resources, which it has none of.
+	keys := map[string]bool{}
+	for k := range s.values {
+		keys[k] = true
+	}
+	for _, c := range f.changes {
+		if k, ok := addedKey(c, s.attribute); ok {
+			keys[k] = true
+		}
+	}
+	var folded []Change
+	for _, k := range slices.Sorted(maps.Keys(keys)) {
+		attribute := s.attribute + "." + k
+		_, ours := s.values[k]
+		if s.provider != "" && ours {
+			f.noteProviderTagged(s, k, attribute)
+		}
+		covered, ok := s.covers(k, f.before, f.instances)
+		if !ok || len(covered) == 0 {
+			continue
+		}
+		members := f.members(covered, attribute, ours)
+		if len(members) == 0 {
+			continue
+		}
+		folded = append(folded, f.fold(s, k, covered, members, ours))
+	}
+	return folded
+}
+
+// noteProviderTagged tells the editor, for the resources that the
+// provider's default tags give the key k of s, that one can't leave it
+// out.
+func (f *tagFolder) noteProviderTagged(s *sharedSource, k, attribute string) {
+	for address, values := range f.before {
+		merged, _ := values[s.merged].(map[string]any)
+		own, _ := values[s.attribute].(map[string]any)
+		_, owned := own[k]
+		if v, ok := merged[k].(string); ok && v == s.values[k] && !owned {
+			f.editor.providerTagged[address+" "+attribute] = fmt.Sprintf("the provider's %s, from %s, give every resource %s, and a resource can't leave one of them out: remove the key from %s if no resource should have it, else edit by hand", s.setting, s.address, k, s.address)
+		}
+	}
+}
+
+// members returns the indexes of the changes of the attribute at each of
+// the covered resources, or none unless each is one that reverts, to the
+// same value, and none is folded already.
+func (f *tagFolder) members(covered []string, attribute string, ours bool) []int {
+	var members []int
+	for _, address := range covered {
+		i, ok := f.index[address+" "+attribute]
+		if !ok || f.used[i] {
+			return nil
+		}
+		c := f.changes[i]
+		if c.Kind != Changed || c.Outcome != Reverts || c.sensitive || (!ours && c.Before != nil) || (len(members) > 0 && !reflect.DeepEqual(c.value, f.changes[members[0]].value)) {
+			return nil
+		}
+		members = append(members, i)
+	}
+	return members
+}
+
+// fold returns the change of the key k of s that takes the place of the
+// members, the changes at the covered resources, and marks them used.
+func (f *tagFolder) fold(s *sharedSource, k string, covered []string, members []int, ours bool) Change {
+	first := f.changes[members[0]]
+	c := Change{
+		Address: s.address, Attribute: s.attribute + "." + k, Kind: Changed, Outcome: Reverts,
+		Before: first.Before, After: first.After,
+		Covers: covered, value: first.value,
+		shared: &tagShare{source: s, key: k, added: !ours},
+	}
+	if ours {
+		c.Before = redactDriftValue(s.values[k], k, false, f.editor.forms)
+	}
+	for _, i := range members {
+		f.used[i] = true
+		m := f.changes[i]
+		c.shared.members = append(c.shared.members, &m)
+	}
+	return c
 }
 
 // locateShared finds c's key in the shared tags it is of, and the edit
