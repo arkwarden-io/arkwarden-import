@@ -161,6 +161,37 @@ func TestWorkspaceDataSourcesListsSupportedKinds(t *testing.T) {
 	}
 }
 
+// A page of a kind's data sources that fails keeps the data sources of the
+// pages before it, and fails the listing in part.
+func TestWorkspaceDataSourcesKeepsThePagesBeforeAFailedPage(t *testing.T) {
+	t.Parallel()
+	const (
+		group     = "/subscriptions/sub/resourceGroups/rg1"
+		workspace = group + "/providers/Microsoft.OperationalInsights/workspaces/ws1"
+		path      = workspace + "/dataSources"
+	)
+	transport := providertest.New(func(r providertest.Request) providertest.Answer {
+		switch {
+		case r.Query.Get("$filter") != "kind eq 'WindowsEvent'":
+			return providertest.JSON(`{"value":[]}`)
+		case r.Query.Get("page") == "2":
+			return providertest.Status(http.StatusForbidden, `{"error":{"code":"AuthorizationFailed","message":"no"}}`)
+		}
+		return providertest.JSON(`{"value":[{"id":"` + path + `/system","name":"system","kind":"WindowsEvent","properties":{}}],` +
+			`"nextLink":"https://management.azure.com` + path + `?api-version=2020-08-01&$filter=kind%20eq%20%27WindowsEvent%27&page=2"}`)
+	})
+	inputs := []azlist.AzureResource{listed(t, group, nil), listed(t, workspace, nil)}
+
+	found, types, err := workspaceDataSources(context.Background(), fakeCredential{}, fakeOptions(transport), inputs, func(string) bool { return true })
+
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "WindowsEvent data sources of "+workspace) {
+		t.Errorf("got %v, want a partial error naming the kind and the workspace", err)
+	}
+	if len(found) != 1 || found[0].Id.String() != path+"/system" || types[strings.ToUpper(path+"/system")] != "azurerm_log_analytics_datasource_windows_event" {
+		t.Errorf("listed %v, want the data source of the first page", found)
+	}
+}
+
 // A data source becomes a resource of the type its kind gives, without
 // asking aztft, which would read each one from Resource Manager to learn
 // its kind; other resources still go to aztft.

@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -47,23 +48,27 @@ func TestRecordCodePipelineListsPipelinesAndWebhooks(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordCodePipelineReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordCodePipelineKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListPipelines", "ListWebhooks"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeCBOR(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &CodePipelineLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeCBOR(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Op {
 				case "ListPipelines":
-					return `{"pipelines":[]}`
+					return `{"pipelines":[{"name":"web"}]}`
+				case "ListWebhooks":
+					return `{"webhooks":[{"definition":{"name":"web-push"},"url":"https://example.com/hook","arn":"` + recordCodePipelineWebhook + `web-push"}]}`
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &CodePipelineLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
-	}
+		},
+		"AccessDeniedException",
+		kindFailure{"ListPipelines", "aws_codepipeline"},
+		kindFailure{"ListWebhooks", "aws_codepipeline_webhook"},
+	)
 }

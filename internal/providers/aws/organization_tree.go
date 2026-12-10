@@ -26,10 +26,13 @@ type OrganizationLister struct {
 // List records the organization when the credentials are the
 // management account's, walks the organization's tree from each root,
 // then lists the service control policies, each followed by its
-// attachments. Every list is read across pages, and every error of the
-// tree is returned: a part of the tree left out would leave out all that
-// is below it. A policy whose attachments can't be read is kept with those
-// read before the failure, which makes the listing partial (see
+// attachments. Every list is read across pages. The organization, the tree
+// and the policies are each listed on their own: a list that fails leaves
+// out only its kind, and the listing reads as partial (see listKinds); all
+// three failing fails the service. A tree that fails is left out whole, not
+// as far as it was walked: a part of the tree left out would leave out all
+// that is below it. A policy whose attachments can't be read is kept with
+// those read before the failure, which makes the listing partial (see
 // harvest.Parts).
 func (g *OrganizationLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
@@ -42,10 +45,26 @@ func (g *OrganizationLister) list() error {
 	}
 	client := organizations.NewFromConfig(config)
 
-	if err := g.addOrganization(config, client); err != nil {
-		return err
-	}
+	var parts harvest.Parts
+	return listKinds(&parts,
+		kindList{"organization", func() error { return g.addOrganization(config, client) }},
+		kindList{"organizational tree", func() error {
+			// A part of the tree left out would leave out all that is below
+			// it, so a tree that fails is left out whole, not as far as it
+			// was walked.
+			mark := len(g.Resources)
+			err := g.listTree(client)
+			if err != nil {
+				g.Resources = g.Resources[:mark]
+			}
+			return err
+		}},
+		kindList{"service control policies", func() error { return g.listPolicies(client, &parts) }},
+	)
+}
 
+// listTree walks the organization's tree from each root.
+func (g *OrganizationLister) listTree(client *organizations.Client) error {
 	for page, err := range pagesOf(g.Context(), organizations.NewListRootsPaginator(client, &organizations.ListRootsInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err
@@ -56,18 +75,22 @@ func (g *OrganizationLister) list() error {
 			}
 		}
 	}
+	return nil
+}
 
-	var parts harvest.Parts
+// listPolicies lists the service control policies, each followed by its
+// attachments, whose failures go to parts.
+func (g *OrganizationLister) listPolicies(client *organizations.Client, parts *harvest.Parts) error {
 	input := &organizations.ListPoliciesInput{Filter: orgtypes.PolicyTypeServiceControlPolicy}
 	for page, err := range pagesOf(g.Context(), organizations.NewListPoliciesPaginator(client, input, stopOnDuplicateToken)) {
 		if err != nil {
-			return parts.Fail(err)
+			return err
 		}
 		for _, policy := range page.Policies {
 			parts.Add(awsCodes, "", g.addPolicy(client, policy))
 		}
 	}
-	return parts.Err()
+	return nil
 }
 
 // addOrganization records the organization by its ID (o-...), which

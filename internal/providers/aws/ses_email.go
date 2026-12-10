@@ -26,8 +26,9 @@ type SesLister struct {
 // templates, configuration sets, and receipt rule sets each followed by its
 // rules. A rule set whose rules can't be read keeps those read before the
 // failure, and the failure makes the listing partial (see harvest.Parts);
-// a rule set deleted since it was listed has none. Any other error fails
-// the service.
+// a rule set deleted since it was listed has none. The five lists are each
+// on their own: a list that fails leaves out only its kind, and the listing
+// reads as partial (see listKinds). Every list failing fails the service.
 func (g *SesLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -38,22 +39,17 @@ func (g *SesLister) list() error {
 		return err
 	}
 	client := ses.NewFromConfig(config)
-	if err := g.listIdentities(client, types.IdentityTypeDomain, "aws_ses_domain_identity"); err != nil {
-		return err
-	}
-	if err := g.listIdentities(client, types.IdentityTypeEmailAddress, "aws_ses_email_identity"); err != nil {
-		return err
-	}
-	if err := g.listTemplates(client); err != nil {
-		return err
-	}
-	if err := g.listConfigurationSets(client); err != nil {
-		return err
-	}
-	if err := g.listReceiptRuleSets(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"domain identities", func() error {
+			return g.listIdentities(client, types.IdentityTypeDomain, "aws_ses_domain_identity")
+		}},
+		kindList{"email identities", func() error {
+			return g.listIdentities(client, types.IdentityTypeEmailAddress, "aws_ses_email_identity")
+		}},
+		kindList{"templates", func() error { return g.listTemplates(client) }},
+		kindList{"configuration sets", func() error { return g.listConfigurationSets(client) }},
+		kindList{"receipt rule sets", func() error { return g.listReceiptRuleSets(client) }},
+	)
 }
 
 // listIdentities records every identity of identityType, a domain or an

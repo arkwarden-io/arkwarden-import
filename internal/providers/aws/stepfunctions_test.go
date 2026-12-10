@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -54,6 +55,18 @@ func TestRecordSfnListsStateMachinesAndActivities(t *testing.T) {
 		recordedResource{"aws_sfn_state_machine", recordSfnARN + "stateMachine:refunds", "refunds", nil},
 		recordedResource{"aws_sfn_activity", recordSfnARN + "activity:approve", "approve", nil},
 		recordedResource{"aws_sfn_activity", recordSfnARN + "activity:review", "review", nil},
+	)
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordSfnKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &SfnLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordSfnAPI(t, failing)) },
+		"AccessDeniedException",
+		kindFailure{"ListStateMachines", "aws_sfn_state_machine"},
+		kindFailure{"ListActivities", "aws_sfn_activity"},
 	)
 }
 

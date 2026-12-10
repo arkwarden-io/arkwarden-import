@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/aws/smithy-go/encoding/cbor"
@@ -151,16 +152,30 @@ func TestRecordCloudWatchCustomBusFailuresArePartial(t *testing.T) {
 	}
 }
 
-// The EventBridge lists fail the service. (The fake API cannot answer a
-// CBOR error, so the CloudWatch lists' errors are not recorded here.)
-func TestRecordCloudWatchReturnsErrors(t *testing.T) {
+// The event rules failing leave out only them: the alarms and the
+// dashboards are kept, and the listing reads as partial. (The fake API
+// cannot answer a CBOR error, so the CloudWatch lists' errors are not
+// recorded here.) A rule whose targets fail to list is kept, partial too.
+func TestRecordCloudWatchKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListRules", "ListTargetsByRule"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordCloudWatchAPI(t, failing))
-			g := &CloudWatchLister{}
+	assertKindFailures(t, func() harvest.Lister { return &CloudWatchLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordCloudWatchAPI(t, failing))
+		},
+		"AccessDeniedException",
+		kindFailure{"", "aws_cloudwatch_metric_alarm"},
+		kindFailure{"", "aws_cloudwatch_dashboard"},
+		kindFailure{"ListRules", "aws_cloudwatch_event_rule"},
+	)
+}
 
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
+func TestRecordCloudWatchReturnsTargetErrors(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, recordCloudWatchAPI(t, "ListTargetsByRule"))
+	resources, err := listChecked(ctx, t, &CloudWatchLister{}, harvest.Settings{})
+
+	assertRecordedError(t, err, "AccessDeniedException")
+	if !harvest.IsPartial(err) || len(resourceIDs(resources, "aws_cloudwatch_event_rule")) == 0 {
+		t.Errorf("want the rules kept and the listing partial, got %d rules, %v", len(resourceIDs(resources, "aws_cloudwatch_event_rule")), err)
 	}
 }

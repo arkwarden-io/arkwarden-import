@@ -23,10 +23,12 @@ type CloudFormationLister struct {
 }
 
 // List lists the stacks, then each stack set followed by its
-// instances. A stack set whose instances can't be read is still recorded,
+// instances, the stacks and the stack sets each on its own: a list that
+// fails leaves out only its kind, and the listing reads as partial (see
+// listKinds). A stack set whose instances can't be read is still recorded,
 // with those read before the failure, and the failure makes the listing
 // partial (see harvest.Parts); a set deleted since it was listed has none.
-// Every other error ends the listing.
+// Both lists failing fails the service.
 func (g *CloudFormationLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -37,13 +39,10 @@ func (g *CloudFormationLister) list() error {
 		return err
 	}
 	client := cloudformation.NewFromConfig(config)
-	if err := g.listStacks(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	if err := g.listStackSets(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"stacks", func() error { return g.listStacks(client) }},
+		kindList{"stack sets", func() error { return g.listStackSets(client) }},
+	)
 }
 
 // listStacks records every stack but the deleted ones, nested stacks

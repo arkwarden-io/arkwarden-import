@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -57,4 +58,38 @@ func TestWafv2ListsWithImportIDs(t *testing.T) {
 			t.Errorf("association named %q, want edge_web", r.RawName)
 		}
 	}
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestWafv2KeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return NewWafv2CloudfrontLister() },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
+					return recordJSONError("WAFInternalErrorException")
+				}
+				switch call.Op {
+				case "ListWebACLs":
+					return `{"WebACLs":[{"Id":"a1","Name":"edge","ARN":"arn:acl"}]}`
+				case "ListIPSets":
+					return `{"IPSets":[{"Id":"i1","Name":"office"}]}`
+				case "ListRegexPatternSets":
+					return `{"RegexPatternSets":[{"Id":"r1","Name":"bots"}]}`
+				case "ListRuleGroups":
+					return `{"RuleGroups":[{"Id":"g1","Name":"bots","ARN":"arn:group"}]}`
+				case "ListLoggingConfigurations":
+					return `{"LoggingConfigurations":[{"ResourceArn":"arn:acl"}]}`
+				}
+				return recordUnexpected(t, call)
+			})
+		},
+		"WAFInternalErrorException",
+		kindFailure{"ListWebACLs", "aws_wafv2_web_acl"},
+		kindFailure{"ListIPSets", "aws_wafv2_ip_set"},
+		kindFailure{"ListRegexPatternSets", "aws_wafv2_regex_pattern_set"},
+		kindFailure{"ListRuleGroups", "aws_wafv2_rule_group"},
+		kindFailure{"ListLoggingConfigurations", "aws_wafv2_web_acl_logging_configuration"},
+	)
 }

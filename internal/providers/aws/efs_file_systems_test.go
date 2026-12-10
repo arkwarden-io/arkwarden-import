@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -85,15 +86,14 @@ func TestRecordEfsListsFileSystemsMountTargetsPoliciesAndAccessPoints(t *testing
 	)
 }
 
-// Listing file systems or access points fails the service.
-func TestRecordEfsReturnsErrors(t *testing.T) {
+// Listing file systems or access points that fails leaves out only that
+// kind, and the listing reads as partial.
+func TestRecordEfsKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"/2015-02-01/file-systems", "/2015-02-01/access-points"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordEfsAPI(t, failing))
-			g := &EfsLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &EfsLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordEfsAPI(t, failing)) },
+		"AccessDeniedException",
+		kindFailure{"/2015-02-01/file-systems", "aws_efs_file_system"},
+		kindFailure{"/2015-02-01/access-points", "aws_efs_access_point"},
+	)
 }

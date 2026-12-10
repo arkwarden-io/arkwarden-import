@@ -21,8 +21,10 @@ type BatchLister struct {
 }
 
 // List records the compute environments, then the active job
-// definitions, then the job queues, each by the ID Terraform imports it by. The first error stops the listing and
-// is returned.
+// definitions, then the job queues, each by the ID Terraform imports it by
+// and each on its own: a list that fails leaves out only its kind, and the
+// listing reads as partial (see listKinds). Every list failing fails the
+// service.
 func (g *BatchLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -33,16 +35,11 @@ func (g *BatchLister) list() error {
 		return err
 	}
 	client := batch.NewFromConfig(config)
-	for _, list := range []func(*batch.Client) error{
-		g.listBatchComputeEnvironments,
-		g.listBatchJobDefinitions,
-		g.listBatchJobQueues,
-	} {
-		if err := list(client); err != nil {
-			return err
-		}
-	}
-	return nil
+	return listKinds(&harvest.Parts{},
+		kindList{"compute environments", func() error { return g.listBatchComputeEnvironments(client) }},
+		kindList{"job definitions", func() error { return g.listBatchJobDefinitions(client) }},
+		kindList{"job queues", func() error { return g.listBatchJobQueues(client) }},
+	)
 }
 
 // listBatchComputeEnvironments records each compute environment by name,

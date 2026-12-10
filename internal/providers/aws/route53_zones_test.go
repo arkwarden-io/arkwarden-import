@@ -101,8 +101,8 @@ func TestRecordRoute53ListsZonesRecordsAndHealthChecks(t *testing.T) {
 }
 
 // Errors are returned, and what was listed besides is kept. A zone list
-// that fails fails the service; health checks that fail to list, once the
-// zones are listed, leave the listing partial.
+// that fails leaves the listing partial, as health checks that fail to list
+// do.
 func TestRecordRoute53ReturnsErrors(t *testing.T) {
 	t.Parallel()
 	t.Run("zones", func(t *testing.T) {
@@ -110,8 +110,8 @@ func TestRecordRoute53ReturnsErrors(t *testing.T) {
 		g := &Route53Lister{}
 
 		resources, err := listChecked(ctx, t, g, harvest.Settings{})
-		if err == nil || harvest.IsPartial(err) {
-			t.Errorf("want the error returned, not partial, got %v", err)
+		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "hosted zones") {
+			t.Errorf("want the partial error of the zones, got %v", err)
 		}
 
 		assertRecorded(t, resources,

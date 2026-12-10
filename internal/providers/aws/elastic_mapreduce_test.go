@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -51,23 +52,27 @@ func TestRecordEmrListsClustersAndSecurityConfigurations(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordEmrReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordEmrKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListClusters", "ListSecurityConfigurations"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &EmrLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordJSONError("InvalidRequestException")
+				}
+				switch call.Op {
 				case "ListClusters":
-					return `{"Clusters":[]}`
+					return `{"Clusters":[{"Id":"j-1ETL","Name":"nightly etl","Status":{"State":"WAITING"}}]}`
+				case "ListSecurityConfigurations":
+					return `{"SecurityConfigurations":[{"Name":"tls-only"}]}`
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &EmrLister{}
-
-			assertRecordedError(t, listError(ctx, g), "InvalidRequestException")
-		})
-	}
+		},
+		"InvalidRequestException",
+		kindFailure{"ListClusters", "aws_emr_cluster"},
+		kindFailure{"ListSecurityConfigurations", "aws_emr_security_configuration"},
+	)
 }

@@ -27,7 +27,10 @@ const securityHubNotEnabled = "not subscribed to AWS Security Hub"
 // List records the account, by its ID from STS, when it has
 // enabled Security Hub in the region, then its members and its standards
 // subscriptions. An account that hasn't enabled Security Hub has nothing
-// to list, which is not an error.
+// to list, which is not an error. Failing to list the members leaves out
+// only them, and the listing reads as partial (see harvest.Parts); the
+// account lookup and the standards, which tell whether the hub is enabled,
+// fail the service.
 func (g *SecurityhubLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -55,11 +58,13 @@ func (g *SecurityhubLister) list() error {
 	accountID := aws.ToString(account)
 	g.Resources = append(g.Resources, harvest.RecordBare(accountID, accountID, "aws_securityhub_account", "aws"))
 
-	if err := g.listMembers(client); err != nil {
-		return err
-	}
+	// The members are one kind on their own: a list that fails leaves out
+	// only them, and the listing reads as partial. The account and the
+	// subscriptions were read to tell the hub is enabled, so they stand.
+	var parts harvest.Parts
+	parts.Add(awsCodes, "members", g.listMembers(client))
 	g.Resources = append(g.Resources, subscriptions...)
-	return nil
+	return parts.Err()
 }
 
 // listMembers records the member accounts by account ID, with their email

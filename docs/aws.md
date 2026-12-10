@@ -32,7 +32,7 @@ Global services are imported once, not per region, into `<out>/aws/<account>/glo
 
 A custom `--layout` without `{region}` still gets `global/`, `us-east-1/` and each region's directory added when a run would otherwise put several of them in one root. A service AWS doesn't offer in a region is skipped there, with a log message.
 
-`route53` lists each hosted zone with its records, then the health checks. When the records of a zone, or the health checks, fail to list, what was listed is imported all the same and the service is reported as failed, so the import exits 1, or 3 with `--allow-partial`; when the zones themselves fail to list, nothing of `route53` is imported.
+`route53` lists each hosted zone with its records, then the health checks. When the records of a zone, the zones themselves or the health checks fail to list, what was listed is imported all the same and the service is reported as failed, so the import exits 1, or 3 with `--allow-partial`.
 
 The other services that read parts of what they list one by one do the same when a part fails, other than for being deleted since it was listed:
 
@@ -56,6 +56,13 @@ The other services that read parts of what they list one by one do the same when
 | `ses` | A receipt rule set's rules. |
 | `waf_regional` and `wafv2_regional` | A web ACL's associations. |
 | `organization` | A policy's attachments. |
+
+A service that lists several kinds of resource lists each kind on its own: a list that fails leaves out only its kind, what the others listed is imported, and the service is reported as failed in the same way. Only when every list of the service fails is nothing of it imported. This covers `alb`, `api_gateway`, `api_gatewayv2`, `auto_scaling`, `batch`, `cloudformation`, `cloudfront`, `cloudwatch`, `codecommit`, `codepipeline`, `cognito`, `docdb`, `dx`, `ecs`, `efs`, `elastic_beanstalk`, `elasticache`, `emr`, `glue`, `iam`, `identitystore`, `kms`, `lambda`, `organization`, `rds`, `redshift`, `route53`, `securityhub` (its members), `ses`, `sfn`, `transit_gateway`, `waf`, `waf_regional`, `wafv2_cloudfront`, `wafv2_regional` and `workspaces`. Four listings go with a list they depend on, so they are left out with it, or whole:
+
+- `rds` leaves out the subnet groups when its DB clusters fail to list, as the subnet groups DocumentDB clusters use are told from the clusters, and would be imported twice.
+- `organization` leaves out its tree of accounts and organizational units whole when part of it can't be listed, as a part of the tree left out would leave out everything below it.
+- `sg` fails when its rules fail to list, as a VPC's default group is told from one someone changed by its rules.
+- `ebs` fails when the instances that tell a root volume from another fail to list.
 
 `eks` leaves out a cluster whose parts can't all be read, with all of them, as a cluster without some of its parts would plan to delete them, and keeps the other clusters.
 

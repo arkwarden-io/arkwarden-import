@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -96,4 +97,31 @@ func TestCloudFrontCachePolicyPages(t *testing.T) {
 		}
 		assertIDs(t, resources, "aws_cloudfront_cache_policy", "p1", "p2")
 	}
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestCloudFrontKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &CloudFrontLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if strings.HasSuffix(call.Path, failing) {
+					return `<ErrorResponse><Error><Type>Sender</Type><Code>AccessDenied</Code><Message>recorded failure</Message></Error><RequestId>r-1</RequestId></ErrorResponse>`
+				}
+				switch {
+				case strings.HasSuffix(call.Path, "/distribution"):
+					return `<DistributionList><IsTruncated>false</IsTruncated><Items>
+						<DistributionSummary><Id>E1</Id><Comment>shop</Comment></DistributionSummary>
+						</Items></DistributionList>`
+				case strings.HasSuffix(call.Path, "/cache-policy"):
+					return `<CachePolicyList><Items><CachePolicySummary><Type>custom</Type><CachePolicy><Id>p1</Id></CachePolicy></CachePolicySummary></Items></CachePolicyList>`
+				}
+				return recordUnexpected(t, call)
+			})
+		},
+		"AccessDenied",
+		kindFailure{"/distribution", "aws_cloudfront_distribution"},
+		kindFailure{"/cache-policy", "aws_cloudfront_cache_policy"},
+	)
 }

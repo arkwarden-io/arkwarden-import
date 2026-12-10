@@ -5,7 +5,6 @@ package aws
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -31,8 +30,9 @@ type TransitGatewayLister struct {
 }
 
 // List lists the gateways, then the route tables, then the VPC
-// attachments, each page by page. An error in any of the three fails the
-// service.
+// attachments, each page by page and each on its own: a list that fails
+// leaves out only its kind, and the listing reads as partial (see
+// listKinds). Every list failing fails the service.
 func (g *TransitGatewayLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -53,14 +53,15 @@ func (g *TransitGatewayLister) list() error {
 		{"transit gateway route tables", listTransitGatewayRouteTables},
 		{"transit gateway VPC attachments", listTransitGatewayVpcAttachments},
 	}
-	for _, l := range lists {
-		resources, err := l.list(ctx, client)
-		if err != nil {
-			return fmt.Errorf("listing %s: %w", l.name, err)
-		}
-		g.Resources = append(g.Resources, resources...)
+	kinds := make([]kindList, len(lists))
+	for i, l := range lists {
+		kinds[i] = kindList{l.name, func() error {
+			resources, err := l.list(ctx, client)
+			g.Resources = append(g.Resources, resources...)
+			return err
+		}}
 	}
-	return nil
+	return listKinds(&harvest.Parts{}, kinds...)
 }
 
 // listTransitGateways returns every transit gateway as

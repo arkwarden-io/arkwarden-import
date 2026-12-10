@@ -20,8 +20,9 @@ type CloudFrontLister struct {
 	Service
 }
 
-// List lists the distributions, then the cache policies. Any
-// error stops the listing and is returned.
+// List lists the distributions, then the cache policies, each on its
+// own: a list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Both lists failing fails the service.
 func (g *CloudFrontLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -33,10 +34,10 @@ func (g *CloudFrontLister) list() error {
 	}
 	svc := cloudfront.NewFromConfig(config)
 
-	if err := g.listDistributions(svc); err != nil {
-		return err
-	}
-	return g.listCachePolicies(svc)
+	return listKinds(&harvest.Parts{},
+		kindList{"distributions", func() error { return g.listDistributions(svc) }},
+		kindList{"cache policies", func() error { return g.listCachePolicies(svc) }},
+	)
 }
 
 // listDistributions lists the distributions. Each records retain_on_delete

@@ -25,7 +25,12 @@ type SecurityLister struct {
 }
 
 // List reads every security group, then every rule, and records
-// them. Errors are returned.
+// them. Errors are returned, and unlike the services that list several
+// kinds (see listKinds) a failure of either list fails the service: a
+// default group is recorded as created with its VPC only when its rules
+// show it is as AWS creates it (see defaultGroupAsCreated), so groups
+// listed without the rules would have every default group read as one
+// someone changed, and import them as adopted.
 func (g *SecurityLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }

@@ -32,7 +32,9 @@ type SchedulerJobsLister struct {
 // List lists the jobs, from every page. A project without the
 // Cloud Scheduler API enabled, or a region the service isn't offered in,
 // has no jobs to list: that is logged, and lists nothing. Any other
-// failure is an error.
+// failure is an error, but for one of a later page, which keeps the jobs
+// of the pages before it and fails the listing in part (see
+// harvest.Partial).
 func (g *SchedulerJobsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -64,6 +66,13 @@ func (g *SchedulerJobsLister) list() error {
 		}
 		return nil
 	})
+	if err != nil && len(resources) > 0 && ctx.Err() == nil {
+		// A later page failing leaves the jobs of the pages before it
+		// listed, and the run saying that some are missing, rather than
+		// reading them as deleted.
+		g.Resources = resources
+		return harvest.Partial(fmt.Errorf("listing the Cloud Scheduler jobs in %s: listed %d before a page of the list failed: %w", parent, len(resources), err))
+	}
 	if err != nil {
 		if outcome := googleCodes.Classify(err); outcome.LeavesNothingOut() || outcome == harvest.OutcomeSkipRegion {
 			logging.Warnf("%s: schedulerJobs: no Cloud Scheduler jobs listed in %s: %v", g.Provider(), parent, err)

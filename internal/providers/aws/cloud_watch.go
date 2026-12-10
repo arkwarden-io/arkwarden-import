@@ -21,10 +21,12 @@ type CloudWatchLister struct {
 }
 
 // List lists, in this order, metric alarms, dashboards, and event
-// rules with their targets. A rule whose targets can't be read is still
-// recorded, with the targets read before the failure, and the failure
-// makes the listing partial (see harvest.Parts); a rule deleted since it
-// was listed has none. Any other error fails the service.
+// rules with their targets, the three each on its own: a list that fails
+// leaves out only its kind, and the listing reads as partial (see
+// listKinds). A rule whose targets can't be read is still recorded, with
+// the targets read before the failure, and the failure makes the listing
+// partial (see harvest.Parts); a rule deleted since it was listed has
+// none. Every kind failing fails the service.
 func (g *CloudWatchLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -35,17 +37,12 @@ func (g *CloudWatchLister) list() error {
 		return err
 	}
 	client := cloudwatch.NewFromConfig(config)
-	if err := g.listMetricAlarms(client); err != nil {
-		return err
-	}
-	if err := g.listDashboards(client); err != nil {
-		return err
-	}
 	var parts harvest.Parts
-	if err := g.createRules(eventbridge.NewFromConfig(config), &parts); err != nil {
-		return parts.Fail(err)
-	}
-	return parts.Err()
+	return listKinds(&parts,
+		kindList{"metric alarms", func() error { return g.listMetricAlarms(client) }},
+		kindList{"dashboards", func() error { return g.listDashboards(client) }},
+		kindList{"event rules", func() error { return g.createRules(eventbridge.NewFromConfig(config), &parts) }},
+	)
 }
 
 // listMetricAlarms records every metric alarm by name. Composite alarms
@@ -91,7 +88,8 @@ const defaultEventBus = "default"
 // SDK paginator, so pages are walked by NextToken. A rule whose targets
 // can't be read keeps those read, and the failure goes to parts, as does
 // that of a custom bus's rules, or of the bus list, which leaves the
-// default bus alone; the default bus's rules failing fails the service.
+// default bus alone; the default bus's rules failing fails the event rules
+// (see List).
 func (g *CloudWatchLister) createRules(client *eventbridge.Client, parts *harvest.Parts) error {
 	if err := g.createBusRules(client, defaultEventBus, parts); err != nil {
 		return err

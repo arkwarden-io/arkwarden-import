@@ -61,7 +61,9 @@ func wafv2ImportID(id, name *string, scope types.Scope) string {
 // regex pattern sets, rule groups and logging configurations, in that
 // order. A web ACL whose associations can't be read keeps those read
 // before the failure, and the failure makes the listing partial (see
-// harvest.Parts). Any other error stops the listing and is returned.
+// harvest.Parts). The five lists are each on their own: a list that fails
+// leaves out only its kind, and the listing reads as partial (see
+// listKinds). Every list failing fails the service.
 func (g *Wafv2Lister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -73,18 +75,13 @@ func (g *Wafv2Lister) list() error {
 	}
 	svc := wafv2.NewFromConfig(config)
 
-	for _, list := range []func(*wafv2.Client) error{
-		g.listWebACLs,
-		g.listIPSets,
-		g.listRegexPatternSets,
-		g.listRuleGroups,
-		g.listLoggingConfigurations,
-	} {
-		if err := list(svc); err != nil {
-			return g.parts.Fail(err)
-		}
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"web ACLs", func() error { return g.listWebACLs(svc) }},
+		kindList{"IP sets", func() error { return g.listIPSets(svc) }},
+		kindList{"regex pattern sets", func() error { return g.listRegexPatternSets(svc) }},
+		kindList{"rule groups", func() error { return g.listRuleGroups(svc) }},
+		kindList{"logging configurations", func() error { return g.listLoggingConfigurations(svc) }},
+	)
 }
 
 // listWebACLs lists the web ACLs, each followed, in the regional scope, by

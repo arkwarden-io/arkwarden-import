@@ -32,7 +32,9 @@ func autoScalingGroupAttributes() map[string]string {
 }
 
 // List lists, in this order, the groups, the launch
-// configurations and the launch templates. Any error fails the service.
+// configurations and the launch templates, each on its own: a list that
+// fails leaves out only its kind, and the listing reads as partial (see
+// listKinds). Every list failing fails the service.
 func (g *AutoScalingLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -43,13 +45,11 @@ func (g *AutoScalingLister) list() error {
 		return err
 	}
 	client := autoscaling.NewFromConfig(config)
-	if err := g.listGroups(client); err != nil {
-		return err
-	}
-	if err := g.listLaunchConfigurations(client); err != nil {
-		return err
-	}
-	return g.listLaunchTemplates(ec2.NewFromConfig(config))
+	return listKinds(&harvest.Parts{},
+		kindList{"groups", func() error { return g.listGroups(client) }},
+		kindList{"launch configurations", func() error { return g.listLaunchConfigurations(client) }},
+		kindList{"launch templates", func() error { return g.listLaunchTemplates(ec2.NewFromConfig(config)) }},
+	)
 }
 
 // listGroups records every Auto Scaling group by name, with its tags as

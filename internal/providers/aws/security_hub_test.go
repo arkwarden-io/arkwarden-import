@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -110,6 +111,21 @@ func TestRecordSecurityHubNotSubscribed(t *testing.T) {
 	}
 
 	assertRecorded(t, resources)
+}
+
+// Members that fail to list leave out only them: the account and the
+// standards subscriptions are kept, and the listing reads as partial.
+func TestRecordSecurityHubKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &SecurityhubLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordSecurityHubAPI(t, map[string]string{failing: recordJSONError("AccessDenied")}))
+		},
+		"AccessDenied",
+		kindFailure{"", "aws_securityhub_account"},
+		kindFailure{"/members", "aws_securityhub_member"},
+		kindFailure{"", "aws_securityhub_standards_subscription"},
+	)
 }
 
 func TestRecordSecurityHubReturnsErrors(t *testing.T) {

@@ -5,6 +5,7 @@ package aws
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -44,7 +45,11 @@ type RDSLister struct {
 	docdbSubnetGroups map[string]bool
 }
 
-// List lists each kind in turn and returns the first error.
+// List lists each kind in turn, each on its own: a list that fails leaves
+// out only its kind, and the listing reads as partial (see listKinds).
+// Every list failing fails the service. The subnet groups are the one
+// exception: they are left out too when the DB clusters fail to list (see
+// listDBSubnetGroups).
 func (g *RDSLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -56,23 +61,31 @@ func (g *RDSLister) list() error {
 	}
 	svc := rds.NewFromConfig(config)
 	g.docdbSubnetGroups = map[string]bool{}
-	for _, list := range []func(*rds.Client) error{
-		g.listDBClusters,
-		g.listDBClusterSnapshots,
-		g.listDBProxies,
-		g.listDBInstances,
-		g.listDBInstanceSnapshots,
-		g.listDBParameterGroups,
-		g.listDBSubnetGroups,
-		g.listOptionGroups,
-		g.listEventSubscriptions,
-		g.listGlobalClusters,
-	} {
-		if err := list(svc); err != nil {
-			return err
-		}
-	}
-	return nil
+	var clustersErr error
+	return listKinds(&harvest.Parts{},
+		kindList{"DB clusters", func() error {
+			clustersErr = g.listDBClusters(svc)
+			return clustersErr
+		}},
+		kindList{"DB cluster snapshots", func() error { return g.listDBClusterSnapshots(svc) }},
+		kindList{"DB proxies", func() error { return g.listDBProxies(svc) }},
+		kindList{"DB instances", func() error { return g.listDBInstances(svc) }},
+		kindList{"DB instance snapshots", func() error { return g.listDBInstanceSnapshots(svc) }},
+		kindList{"DB parameter groups", func() error { return g.listDBParameterGroups(svc) }},
+		kindList{"DB subnet groups", func() error {
+			// The subnet groups DocumentDB clusters use are left out, and
+			// the cluster list says which they are. Without all of it, a
+			// group of DocumentDB's would be listed as an RDS one too, and
+			// imported twice, so the whole kind waits for the clusters.
+			if clustersErr != nil {
+				return errors.New("not listed: the DB clusters failed to list, and with them which subnet groups DocumentDB uses")
+			}
+			return g.listDBSubnetGroups(svc)
+		}},
+		kindList{"option groups", func() error { return g.listOptionGroups(svc) }},
+		kindList{"event subscriptions", func() error { return g.listEventSubscriptions(svc) }},
+		kindList{"global clusters", func() error { return g.listGlobalClusters(svc) }},
+	)
 }
 
 // add records a resource whose ID is also its name.

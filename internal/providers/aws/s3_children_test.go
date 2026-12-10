@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -210,6 +211,52 @@ func TestChildImportsListEveryPageAndHandleGoneBuckets(t *testing.T) {
 	want := []string{"aws_s3_bucket_notification artifacts", "aws_s3_bucket_metric artifacts:a", "aws_s3_bucket_metric artifacts:b"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A configuration list that is truncated but gives no continuation token to
+// read the rest with, or that gives the token it was asked with again,
+// fails that child instead of passing for a full list or being asked for
+// forever; the bucket's other children are still listed.
+func TestChildImportsFailOnListsThatCannotBeFollowed(t *testing.T) {
+	t.Parallel()
+	for name, metrics := range map[string]func(call apiCall) string{
+		"no token": func(apiCall) string {
+			return `<ListMetricsConfigurationsResult><MetricsConfiguration><Id>a</Id></MetricsConfiguration><IsTruncated>true</IsTruncated></ListMetricsConfigurationsResult>`
+		},
+		"repeated token": func(apiCall) string {
+			return `<ListMetricsConfigurationsResult><MetricsConfiguration><Id>a</Id></MetricsConfiguration><IsTruncated>true</IsTruncated><NextContinuationToken>again</NextContinuationToken></ListMetricsConfigurationsResult>`
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var metricCalls atomic.Int32
+			ctx := useFakeAPI(t, func(call apiCall) string {
+				if call.Query.Has("metrics") {
+					metricCalls.Add(1)
+					return metrics(call)
+				}
+				return s3Answer(call)
+			})
+			p := &Provider{region: "us-east-1"}
+
+			children, err := p.ChildImports(ctx, harvest.RecordBare("artifacts", "artifacts", "aws_s3_bucket", "aws"))
+
+			if err == nil || !strings.Contains(err.Error(), "aws_s3_bucket_metric") {
+				t.Errorf("want the error of the metrics list, got %v", err)
+			}
+			if got := metricCalls.Load(); got > 2 {
+				t.Errorf("asked for the metrics %d times, want it to stop after 2", got)
+			}
+			for _, c := range children {
+				if c.Address.Type == "aws_s3_bucket_metric" {
+					t.Errorf("listed %s %s from a list known to be incomplete", c.Address.Type, c.Observed.ID)
+				}
+			}
+			if len(children) != 6 {
+				t.Errorf("want the other children still listed, got %d", len(children))
+			}
+		})
 	}
 }
 

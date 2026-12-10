@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -159,4 +160,81 @@ func TestRDSListsGlobalClustersInTheirPrimaryRegion(t *testing.T) {
 	}
 
 	assertIDs(t, resources, "aws_rds_global_cluster", "orders", "empty")
+}
+
+// rdsKindsAPI answers each RDS list with one resource, or with an error
+// for the operation failing.
+func rdsKindsAPI(t *testing.T, failing string) func(apiCall) string {
+	return func(call apiCall) string {
+		if call.Op == failing {
+			return recordQueryError("http://rds.amazonaws.com/doc/2014-10-31/", "AccessDenied")
+		}
+		switch call.Op {
+		case "DescribeDBClusters":
+			return rdsResponse(call.Op, `<DBClusters><DBCluster><DBClusterIdentifier>orders</DBClusterIdentifier><Engine>aurora-postgresql</Engine></DBCluster></DBClusters>`)
+		case "DescribeDBClusterSnapshots":
+			return rdsResponse(call.Op, `<DBClusterSnapshots><DBClusterSnapshot><DBClusterSnapshotIdentifier>orders-final</DBClusterSnapshotIdentifier><Engine>aurora-postgresql</Engine></DBClusterSnapshot></DBClusterSnapshots>`)
+		case "DescribeDBProxies":
+			return rdsResponse(call.Op, `<DBProxies><member><DBProxyName>pool</DBProxyName></member></DBProxies>`)
+		case "DescribeDBInstances":
+			return rdsResponse(call.Op, `<DBInstances><DBInstance><DBInstanceIdentifier>app</DBInstanceIdentifier><Engine>postgres</Engine></DBInstance></DBInstances>`)
+		case "DescribeDBSnapshots":
+			return rdsResponse(call.Op, `<DBSnapshots><DBSnapshot><DBSnapshotIdentifier>app-before-upgrade</DBSnapshotIdentifier></DBSnapshot></DBSnapshots>`)
+		case "DescribeDBParameterGroups":
+			return rdsResponse(call.Op, `<DBParameterGroups><DBParameterGroup><DBParameterGroupName>app-postgres17</DBParameterGroupName><DBParameterGroupFamily>postgres17</DBParameterGroupFamily></DBParameterGroup></DBParameterGroups>`)
+		case "DescribeDBSubnetGroups":
+			return rdsResponse(call.Op, `<DBSubnetGroups><DBSubnetGroup><DBSubnetGroupName>app</DBSubnetGroupName></DBSubnetGroup></DBSubnetGroups>`)
+		case "DescribeOptionGroups":
+			return rdsResponse(call.Op, `<OptionGroupsList><OptionGroup><OptionGroupName>app-options</OptionGroupName></OptionGroup></OptionGroupsList>`)
+		case "DescribeEventSubscriptions":
+			return rdsResponse(call.Op, `<EventSubscriptionsList><EventSubscription><CustSubscriptionId>alerts</CustSubscriptionId><CustomerAwsId>123456789012</CustomerAwsId></EventSubscription></EventSubscriptionsList>`)
+		case "DescribeGlobalClusters":
+			return rdsResponse(call.Op, `<GlobalClusters><GlobalClusterMember><GlobalClusterIdentifier>orders</GlobalClusterIdentifier><GlobalClusterMembers/></GlobalClusterMember></GlobalClusters>`)
+		}
+		return recordUnexpected(t, call)
+	}
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRDSKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &RDSLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, rdsKindsAPI(t, failing)) },
+		"AccessDenied",
+		kindFailure{"DescribeDBClusterSnapshots", "aws_db_cluster_snapshot"},
+		kindFailure{"DescribeDBProxies", "aws_db_proxy"},
+		kindFailure{"DescribeDBInstances", "aws_db_instance"},
+		kindFailure{"DescribeDBSnapshots", "aws_db_snapshot"},
+		kindFailure{"DescribeDBParameterGroups", "aws_db_parameter_group"},
+		kindFailure{"DescribeDBSubnetGroups", "aws_db_subnet_group"},
+		kindFailure{"DescribeOptionGroups", "aws_db_option_group"},
+		kindFailure{"DescribeEventSubscriptions", "aws_db_event_subscription"},
+		kindFailure{"DescribeGlobalClusters", "aws_rds_global_cluster"},
+	)
+}
+
+// The subnet groups DocumentDB clusters use are left out of the RDS ones, so
+// when the clusters fail to list the subnet groups are not listed either, or
+// those of DocumentDB would be imported twice: the other kinds are kept, and
+// the listing reads as partial, naming both.
+func TestRDSLeavesOutTheSubnetGroupsWhenTheClustersFail(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, rdsKindsAPI(t, "DescribeDBClusters"))
+
+	resources, err := listChecked(ctx, t, &RDSLister{}, harvest.Settings{})
+
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "DB clusters: ") || !strings.Contains(err.Error(), "DB subnet groups: not listed") {
+		t.Errorf("want a partial error naming the clusters and the subnet groups, got %v", err)
+	}
+	for _, typ := range []string{"aws_rds_cluster", "aws_db_subnet_group"} {
+		if got := resourceIDs(resources, typ); len(got) > 0 {
+			t.Errorf("listed %s %v", typ, got)
+		}
+	}
+	for _, typ := range []string{"aws_db_instance", "aws_db_parameter_group", "aws_db_option_group", "aws_db_proxy"} {
+		if len(resourceIDs(resources, typ)) == 0 {
+			t.Errorf("left out %s, which listed", typ)
+		}
+	}
 }

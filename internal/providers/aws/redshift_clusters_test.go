@@ -4,7 +4,7 @@
 package aws
 
 import (
-	"strings"
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -91,19 +91,19 @@ func TestRecordRedshiftListsClustersAndTheirParts(t *testing.T) {
 	)
 }
 
-func TestRecordRedshiftReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial, naming the list.
+func TestRecordRedshiftKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for failing := range recordRedshiftPages {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordRedshiftAPI(t, failing))
-			g := &RedshiftLister{}
-
-			_, err := listChecked(ctx, t, g, harvest.Settings{})
-
-			assertRecordedError(t, err, "AccessDenied")
-			if err != nil && !strings.Contains(err.Error(), failing) {
-				t.Errorf("want the %s error, got %v", failing, err)
-			}
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &RedshiftLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordRedshiftAPI(t, failing))
+		},
+		"AccessDenied",
+		kindFailure{"DescribeClusters", "aws_redshift_cluster"},
+		kindFailure{"DescribeClusterParameterGroups", "aws_redshift_parameter_group"},
+		kindFailure{"DescribeClusterSubnetGroups", "aws_redshift_subnet_group"},
+		kindFailure{"DescribeEventSubscriptions", "aws_redshift_event_subscription"},
+		kindFailure{"DescribeSnapshotSchedules", "aws_redshift_snapshot_schedule"},
+	)
 }

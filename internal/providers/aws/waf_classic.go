@@ -46,30 +46,33 @@ func wafClassicItems[S any](summaries []S, fields func(S) (id, name *string)) []
 
 // listWafClassic calls the list operations one after another, paging each
 // to its end before the next starts, and returns what they list by ID,
-// which is what Terraform imports them with. The first error is returned
-// at once, with nothing listed. A page that sends back the marker it was
-// asked with is such an error, which paginateByMarker reports.
+// which is what Terraform imports them with. Each operation is a kind on
+// its own: one that fails leaves out only its kind, and the failures join
+// parts' (see listKinds), so that the error is partial when some kinds
+// listed and the listing's failure when every one failed. A page that sends
+// back the marker it was asked with is such an error, which
+// paginateByMarker reports.
 //
 // Names are not unique in WAF Classic, so each item is named by
 // wafClassicName.
-func listWafClassic(ctx context.Context, lists []wafClassicList) ([]harvest.Resource, error) {
+func listWafClassic(ctx context.Context, lists []wafClassicList, parts *harvest.Parts) ([]harvest.Resource, error) {
 	var resources []harvest.Resource
-	for _, list := range lists {
-		err := paginateByMarker(func(marker *string) (*string, error) {
-			items, next, err := list.listPage(ctx, marker)
-			if err != nil {
-				return nil, err
-			}
-			for _, item := range items {
-				resources = append(resources, harvest.RecordBare(item.id, wafClassicName(item.name, item.id), list.resourceType, "aws"))
-			}
-			return next, nil
-		})
-		if err != nil {
-			return nil, err
-		}
+	kinds := make([]kindList, len(lists))
+	for i, list := range lists {
+		kinds[i] = kindList{list.resourceType, func() error {
+			return paginateByMarker(func(marker *string) (*string, error) {
+				items, next, err := list.listPage(ctx, marker)
+				if err != nil {
+					return nil, err
+				}
+				for _, item := range items {
+					resources = append(resources, harvest.RecordBare(item.id, wafClassicName(item.name, item.id), list.resourceType, "aws"))
+				}
+				return next, nil
+			})
+		}}
 	}
-	return resources, nil
+	return resources, listKinds(parts, kinds...)
 }
 
 // wafClassicIDPrefix is how many characters of an item's ID its name ends
@@ -96,7 +99,9 @@ type WafLister struct {
 // List lists, in turn, the web ACLs, byte match sets, geo match
 // sets, IP sets, rate-based rules, regex match sets, regex pattern sets,
 // rules, rule groups, size constraint sets, SQL injection match sets and
-// XSS match sets, and returns the first error.
+// XSS match sets, each on its own: a list that fails leaves out only its
+// kind, and the listing reads as partial (see listKinds). Every list
+// failing fails the service.
 func (g *WafLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -106,12 +111,9 @@ func (g *WafLister) list() error {
 	if err != nil {
 		return err
 	}
-	resources, err := listWafClassic(g.Context(), wafLists(waf.NewFromConfig(config)))
-	if err != nil {
-		return err
-	}
+	resources, err := listWafClassic(g.Context(), wafLists(waf.NewFromConfig(config)), &harvest.Parts{})
 	g.Resources = resources
-	return nil
+	return err
 }
 
 // wafRule picks a rule's ID and name. Rate-based rules and ordinary rules

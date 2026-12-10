@@ -25,7 +25,9 @@ type ElastiCacheLister struct {
 }
 
 // List lists clusters, parameter groups, replication groups and
-// subnet groups, in that order, and returns the first error.
+// subnet groups, in that order, each on its own: a list that fails leaves
+// out only its kind, and the listing reads as partial (see listKinds).
+// Every list failing fails the service.
 func (g *ElastiCacheLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -36,17 +38,12 @@ func (g *ElastiCacheLister) list() error {
 		return err
 	}
 	svc := elasticache.NewFromConfig(config)
-	for _, list := range []func(*elasticache.Client) error{
-		g.listCacheClusters,
-		g.listParameterGroups,
-		g.listReplicationGroups,
-		g.listSubnetGroups,
-	} {
-		if err := list(svc); err != nil {
-			return err
-		}
-	}
-	return nil
+	return listKinds(&harvest.Parts{},
+		kindList{"clusters", func() error { return g.listCacheClusters(svc) }},
+		kindList{"parameter groups", func() error { return g.listParameterGroups(svc) }},
+		kindList{"replication groups", func() error { return g.listReplicationGroups(svc) }},
+		kindList{"subnet groups", func() error { return g.listSubnetGroups(svc) }},
+	)
 }
 
 // listCacheClusters adds the clusters that stand on their own. The nodes

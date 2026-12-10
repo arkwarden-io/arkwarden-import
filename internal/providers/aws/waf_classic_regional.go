@@ -26,9 +26,11 @@ type WafRegionalLister struct {
 // List lists, in turn, the web ACLs, byte match sets, geo match
 // sets, IP sets, rate-based rules, regex match sets, regex pattern sets,
 // rules, rule groups, size constraint sets, SQL injection match sets and
-// XSS match sets, then the associations of each web ACL. A web ACL whose
-// associations can't be read is kept without them, and the failure makes
-// the listing partial (see harvest.Parts). Any other error is returned.
+// XSS match sets, each on its own: a list that fails leaves out only its
+// kind, and the listing reads as partial (see listKinds); every list
+// failing fails the service. Then the associations of each web ACL: a web
+// ACL whose associations can't be read is kept without them, and the
+// failure makes the listing partial (see harvest.Parts).
 func (g *WafRegionalLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -39,12 +41,12 @@ func (g *WafRegionalLister) list() error {
 		return err
 	}
 	svc := wafregional.NewFromConfig(config)
-	resources, err := listWafClassic(g.Context(), wafRegionalLists(svc))
-	if err != nil {
+	var parts harvest.Parts
+	resources, err := listWafClassic(g.Context(), wafRegionalLists(svc), &parts)
+	if err != nil && !harvest.IsPartial(err) {
 		return err
 	}
 	var associations []harvest.Resource
-	var parts harvest.Parts
 	for _, acl := range resources {
 		// A call per web ACL and resource type, for associations the
 		// import may not keep.

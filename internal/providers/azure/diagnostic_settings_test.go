@@ -151,6 +151,29 @@ func TestDiagnosticSettingFailures(t *testing.T) {
 	}
 }
 
+// A page of a resource's settings that fails keeps the settings of the
+// pages before it, and fails the service in part.
+func TestDiagnosticSettingPageThatFailsKeepsThePagesBefore(t *testing.T) {
+	t.Parallel()
+	const kept = vaultID + "/providers/Microsoft.Insights/diagnosticSettings/audit"
+	transport := providertest.New(armRoutes(map[string]string{
+		settingsPath(vaultID): `{"value":[` + armItem(kept, "audit", "") + `],"nextLink":"https://management.azure.com` + settingsPath(vaultID) + `/next"}`,
+		"/subscriptions/sub/providers/Microsoft.Insights/diagnosticSettings": armList(),
+		settingsPath(accountID): armList(),
+	}, map[string]int{settingsPath(vaultID) + "/next": http.StatusForbidden}))
+	g := &DiagnosticSettingLister{}
+	g.SetSettings(diagnosticArgs(transport, "", listedByOthers()))
+
+	resources, err := g.List(t.Context(), harvest.Settings{Provider: "azurerm"})
+
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), vaultID) {
+		t.Errorf("got %v, want the vault's refusal as a partial failure", err)
+	}
+	if len(resources) != 1 || resources[0].Observed.ID != kept {
+		t.Errorf("listed %+v, want the setting of the page before the failed one", listedResources(resources))
+	}
+}
+
 // Only what the other services listed of azurerm, as Resource Manager IDs
 // of types that can have diagnostic settings, are asked about, and no
 // diagnostic setting is.

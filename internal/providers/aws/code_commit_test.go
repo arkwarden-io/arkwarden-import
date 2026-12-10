@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -47,23 +48,27 @@ func TestRecordCodeCommitListsRepositoriesAndTemplates(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordCodeCommitReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordCodeCommitKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListRepositories", "ListApprovalRuleTemplates"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &CodeCommitLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Op {
 				case "ListRepositories":
-					return `{"repositories":[]}`
+					return `{"repositories":[{"repositoryName":"web","repositoryId":"r-1"}]}`
+				case "ListApprovalRuleTemplates":
+					return `{"approvalRuleTemplateNames":["two-approvers"]}`
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &CodeCommitLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
-	}
+		},
+		"AccessDeniedException",
+		kindFailure{"ListRepositories", "aws_codecommit_repository"},
+		kindFailure{"ListApprovalRuleTemplates", "aws_codecommit_approval_rule_template"},
+	)
 }

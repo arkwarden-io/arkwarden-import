@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"net/url"
 	"testing"
 
@@ -61,23 +62,27 @@ func TestRecordBeanstalkListsApplicationsAndEnvironments(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordBeanstalkReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordBeanstalkKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeApplications", "DescribeEnvironments"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &BeanstalkLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordQueryError(recordBeanstalkNS, "InsufficientPrivilegesException")
+				}
+				switch call.Op {
 				case "DescribeApplications":
-					return recordQuery(call.Op, recordBeanstalkNS, `<Applications/>`)
+					return recordQuery(call.Op, recordBeanstalkNS, `<Applications><member><ApplicationName>web</ApplicationName></member></Applications>`)
+				case "DescribeEnvironments":
+					return recordQuery(call.Op, recordBeanstalkNS, `<Environments><member><EnvironmentId>e-1</EnvironmentId><EnvironmentName>web-prod</EnvironmentName><Status>Ready</Status></member></Environments>`)
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &BeanstalkLister{}
-
-			assertRecordedError(t, listError(ctx, g), "InsufficientPrivilegesException")
-		})
-	}
+		},
+		"InsufficientPrivilegesException",
+		kindFailure{"DescribeApplications", "aws_elastic_beanstalk_application"},
+		kindFailure{"DescribeEnvironments", "aws_elastic_beanstalk_environment"},
+	)
 }

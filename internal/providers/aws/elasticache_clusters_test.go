@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -61,4 +62,35 @@ func TestElastiCacheListsWhatTerraformManages(t *testing.T) {
 	assertIDs(t, resources, "aws_elasticache_replication_group", "queue")
 	assertIDs(t, resources, "aws_elasticache_parameter_group", "default.valkey8", "queue-valkey8")
 	assertIDs(t, resources, "aws_elasticache_subnet_group", "default", "queue")
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestElastiCacheKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &ElastiCacheLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
+					return recordQueryError("http://elasticache.amazonaws.com/doc/2015-02-02/", "AccessDenied")
+				}
+				switch call.Op {
+				case "DescribeCacheClusters":
+					return elastiCacheResponse(call.Op, `<CacheClusters><CacheCluster><CacheClusterId>sessions</CacheClusterId><CacheClusterStatus>available</CacheClusterStatus></CacheCluster></CacheClusters>`)
+				case "DescribeReplicationGroups":
+					return elastiCacheResponse(call.Op, `<ReplicationGroups><ReplicationGroup><ReplicationGroupId>queue</ReplicationGroupId><Status>available</Status></ReplicationGroup></ReplicationGroups>`)
+				case "DescribeCacheParameterGroups":
+					return elastiCacheResponse(call.Op, `<CacheParameterGroups><CacheParameterGroup><CacheParameterGroupName>queue-valkey8</CacheParameterGroupName></CacheParameterGroup></CacheParameterGroups>`)
+				case "DescribeCacheSubnetGroups":
+					return elastiCacheResponse(call.Op, `<CacheSubnetGroups><CacheSubnetGroup><CacheSubnetGroupName>queue</CacheSubnetGroupName></CacheSubnetGroup></CacheSubnetGroups>`)
+				}
+				return recordUnexpected(t, call)
+			})
+		},
+		"AccessDenied",
+		kindFailure{"DescribeCacheClusters", "aws_elasticache_cluster"},
+		kindFailure{"DescribeCacheParameterGroups", "aws_elasticache_parameter_group"},
+		kindFailure{"DescribeReplicationGroups", "aws_elasticache_replication_group"},
+		kindFailure{"DescribeCacheSubnetGroups", "aws_elasticache_subnet_group"},
+	)
 }

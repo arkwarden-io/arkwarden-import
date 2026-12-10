@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -166,4 +167,36 @@ func TestAPIGatewayStopsOnARepeatedPosition(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestAPIGatewayKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &APIGatewayLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Path == failing {
+					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Path {
+				case "/restapis":
+					return `{"item":[{"id":"a1","name":"orders"}]}`
+				case "/vpclinks":
+					return `{"item":[{"id":"v1","name":"link"}]}`
+				case "/usageplans":
+					return `{"item":[{"id":"u1","name":"plan"}]}`
+				case "/apikeys":
+					return `{"item":[{"id":"k1","name":"key"}]}`
+				}
+				// The parts of the REST API: it has none.
+				return `{"item":[]}`
+			})
+		},
+		"AccessDeniedException",
+		kindFailure{"/restapis", "aws_api_gateway_rest_api"},
+		kindFailure{"/vpclinks", "aws_api_gateway_vpc_link"},
+		kindFailure{"/usageplans", "aws_api_gateway_usage_plan"},
+		kindFailure{"/apikeys", "aws_api_gateway_api_key"},
+	)
 }

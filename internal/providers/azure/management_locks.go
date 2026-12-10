@@ -56,8 +56,9 @@ func (az *ManagementLockLister) list() error {
 				return p.Value
 			})
 	}
-	if err != nil {
-		return err
+	failure := az.listFailure("azurerm: management_lock", len(locks), err)
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	var listed []harvest.Resource
 	for _, lock := range locks {
@@ -70,7 +71,7 @@ func (az *ManagementLockLister) list() error {
 		return err
 	}
 	az.Resources = append(az.Resources, listed...)
-	return nil
+	return failure
 }
 
 // lockAttributes records a lock's name, and the resource group its ID is

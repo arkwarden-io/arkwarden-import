@@ -40,8 +40,11 @@ type lambdaResourcePolicy struct {
 // without a resource policy simply has no permissions. A function whose
 // permissions or event invoke configs can't be read is still recorded,
 // with what was read of them, and the failure makes the listing partial (see
-// harvest.Parts); one deleted since it was listed is left out. Any other
-// error fails the service.
+// harvest.Parts); one deleted since it was listed is left out. The
+// functions, the event source mappings and the layer versions are each
+// listed on their own: a list that fails leaves out only its kind, and the
+// listing reads as partial (see listKinds). Every list failing fails the
+// service.
 func (g *LambdaLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -54,16 +57,13 @@ func (g *LambdaLister) list() error {
 	svc := lambda.NewFromConfig(config)
 	used := map[string]bool{}
 	var parts harvest.Parts
-	if err := g.addFunctions(svc, used, &parts); err != nil {
-		return parts.Fail(err)
-	}
-	if err := g.addEventSourceMappings(svc); err != nil {
-		return parts.Fail(err)
-	}
-	if err := g.addLayerVersions(svc, used); err != nil {
-		return parts.Fail(err)
-	}
-	return parts.Err()
+	// A function list that fails leaves the layers in use unknown, so only
+	// each layer's latest version is listed with them.
+	return listKinds(&parts,
+		kindList{"functions", func() error { return g.addFunctions(svc, used, &parts) }},
+		kindList{"event source mappings", func() error { return g.addEventSourceMappings(svc) }},
+		kindList{"layer versions", func() error { return g.addLayerVersions(svc, used) }},
+	)
 }
 
 // addFunctions records every function as an aws_lambda_function, imported

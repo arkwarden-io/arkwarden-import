@@ -19,7 +19,9 @@ type CodeCommitLister struct {
 }
 
 // List lists the repositories, then the approval rule templates,
-// both by name. Either list failing fails the service.
+// both by name and each on its own: a list that fails leaves out only its
+// kind, and the listing reads as partial (see listKinds). Both lists
+// failing fails the service.
 func (g *CodeCommitLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -30,10 +32,10 @@ func (g *CodeCommitLister) list() error {
 		return err
 	}
 	client := codecommit.NewFromConfig(config)
-	if err := g.listRepositories(g.Context(), client); err != nil {
-		return err
-	}
-	return g.listApprovalRuleTemplates(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		kindList{"repositories", func() error { return g.listRepositories(g.Context(), client) }},
+		kindList{"approval rule templates", func() error { return g.listApprovalRuleTemplates(g.Context(), client) }},
+	)
 }
 
 // listRepositories adds each repository as an aws_codecommit_repository,

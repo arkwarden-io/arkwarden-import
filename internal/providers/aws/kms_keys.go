@@ -25,11 +25,12 @@ type KmsLister struct {
 // aliases. Only keys a customer manages and that aren't being deleted are
 // listed, and only the aliases of such keys, and the AWS managed aliases the
 // catalogue skips: a key on its way out can't be imported for long. The
-// aliases are listed first,
-// as a key is named after its alias. Failing to list keys or aliases fails
-// the service; a key or an alias whose key can't be described, and a key
-// whose grants can't be listed, is left out, and the failures are returned
-// together as a partial error (see harvest.Parts).
+// aliases are listed first, as a key is named after its alias. The keys and
+// the aliases are each listed on their own: a list that fails leaves out
+// only its kind (see listKinds), and both failing fails the service. A key
+// or an alias whose key can't be described, and a key whose grants can't be
+// listed, is left out, and the failures are returned together as a partial
+// error (see harvest.Parts).
 func (g *KmsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -40,18 +41,25 @@ func (g *KmsLister) list() error {
 		return err
 	}
 	lister := &kmsLister{g: g, svc: kms.NewFromConfig(config), keys: map[string]*types.KeyMetadata{}}
-	aliases, err := lister.listAliases()
-	if err != nil {
-		return lister.parts.Fail(err)
-	}
-	if err := lister.addKeys(keyNames(aliases)); err != nil {
-		return lister.parts.Fail(err)
-	}
+	// The aliases are listed first, as a key is named after its alias. When
+	// the list fails, the keys are named after those listed, or else their
+	// IDs, which changes only their names: an alias list doesn't decide which
+	// keys are imported. Nor does the key list decide which aliases are: each
+	// alias is checked against its own key.
+	var aliases []types.AliasListEntry
+	err = listKinds(&lister.parts,
+		kindList{"aliases", func() error {
+			var err error
+			aliases, err = lister.listAliases()
+			return err
+		}},
+		kindList{"keys", func() error { return lister.addKeys(keyNames(aliases)) }},
+	)
 	for _, alias := range aliases {
 		name := aws.ToString(alias.AliasName)
 		g.Resources = append(g.Resources, harvest.RecordBare(name, name, "aws_kms_alias", "aws"))
 	}
-	return lister.parts.Err()
+	return err
 }
 
 // keyNames names each key that has aliases after the first of them in
@@ -154,12 +162,13 @@ func (l *kmsLister) grants(keyID, keyName string) ([]harvest.Resource, error) {
 // left out. An AWS managed alias, alias/aws/<service>, is returned without
 // describing its key, for the catalogue to skip: only AWS managed keys have
 // those. Its key is remembered as AWS managed, so that listing the keys
-// doesn't describe it either.
+// doesn't describe it either. After an error it returns the aliases of the
+// pages before it.
 func (l *kmsLister) listAliases() ([]types.AliasListEntry, error) {
 	var aliases []types.AliasListEntry
 	for page, err := range pagesOf(l.g.Context(), kms.NewListAliasesPaginator(l.svc, &kms.ListAliasesInput{}, stopOnDuplicateToken)) {
 		if err != nil {
-			return nil, err
+			return aliases, err
 		}
 		var customer []types.AliasListEntry
 		var keyIDs []string

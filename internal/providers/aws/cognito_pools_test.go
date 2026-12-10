@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -78,14 +79,33 @@ func TestRecordCognitoListsPoolsAndClients(t *testing.T) {
 	)
 }
 
-func TestRecordCognitoReturnsErrors(t *testing.T) {
+// A list of pools that fails leaves out only its kind, and the listing
+// reads as partial.
+func TestRecordCognitoKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListIdentityPools", "ListUserPools", "ListUserPoolClients", "DescribeUserPool"} {
+	assertKindFailures(t, func() harvest.Lister { return &CognitoLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordCognitoAPI(t, failing)) },
+		"NotAuthorizedException",
+		kindFailure{"ListIdentityPools", "aws_cognito_identity_pool"},
+		kindFailure{"ListUserPools", "aws_cognito_user_pool"},
+	)
+}
+
+// The parts of a user pool that fail to list leave out only them: the pools
+// stay, and the listing reads as partial.
+func TestRecordCognitoReturnsPartErrors(t *testing.T) {
+	t.Parallel()
+	for _, failing := range []string{"ListUserPoolClients", "DescribeUserPool"} {
 		t.Run(failing, func(t *testing.T) {
 			ctx := useFakeAPI(t, recordCognitoAPI(t, failing))
 			g := &CognitoLister{}
 
-			assertRecordedError(t, listError(ctx, g), "NotAuthorizedException")
+			resources, err := listChecked(ctx, t, g, harvest.Settings{})
+
+			assertRecordedError(t, err, "NotAuthorizedException")
+			if !harvest.IsPartial(err) || len(resourceIDs(resources, "aws_cognito_user_pool")) != 2 {
+				t.Errorf("want both pools kept and the listing partial, got %v, %v", resourceIDs(resources, "aws_cognito_user_pool"), err)
+			}
 		})
 	}
 }

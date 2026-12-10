@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -109,6 +110,21 @@ func TestRecordSesListsIdentitiesTemplatesAndRules(t *testing.T) {
 		recordedResource{"aws_ses_receipt_rule_set", "spare", "spare", nil},
 		recordedResource{"aws_ses_receipt_rule_set", "second-page", "second-page", nil},
 		recordedResource{"aws_ses_receipt_rule", "second-page:forward", "second-page:forward", map[string]string{"name": "forward", "rule_set_name": "second-page"}},
+	)
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial. (A failing ListIdentities leaves out the domain and the email
+// identities both.)
+func TestRecordSesKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &SesLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordSESAPI(t, failing)) },
+		"AccessDenied",
+		kindFailure{"ListIdentities", "aws_ses_domain_identity"},
+		kindFailure{"ListTemplates", "aws_ses_template"},
+		kindFailure{"ListConfigurationSets", "aws_ses_configuration_set"},
+		kindFailure{"ListReceiptRuleSets", "aws_ses_receipt_rule_set"},
 	)
 }
 

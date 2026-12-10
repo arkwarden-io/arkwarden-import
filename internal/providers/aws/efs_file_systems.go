@@ -23,9 +23,10 @@ type EfsLister struct {
 }
 
 // List lists the file systems with their parts, then the access
-// points, all by ID. Failing to list file systems or access points fails
-// the service; the failures to read a file system's parts are returned
-// together as a partial error (see harvest.Parts).
+// points, all by ID. Failing to list file systems or access points leaves
+// out only that kind; it and the failures to read a file system's parts are
+// returned together as a partial error (see listKinds and harvest.Parts),
+// and the service fails only when both lists do.
 func (g *EfsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -36,13 +37,10 @@ func (g *EfsLister) list() error {
 		return err
 	}
 	client := efs.NewFromConfig(config)
-	if err := g.listFileSystems(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	if err := g.listAccessPoints(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"file systems", func() error { return g.listFileSystems(client) }},
+		kindList{"access points", func() error { return g.listAccessPoints(client) }},
+	)
 }
 
 // listFileSystems records every file system, each followed by its mount
