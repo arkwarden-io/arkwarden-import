@@ -178,103 +178,121 @@ func unsafeToParse(src []byte) string {
 	if diags.HasErrors() {
 		return "has syntax errors"
 	}
-	tooDeep := fmt.Sprintf("nested deeper than %d levels", maxNesting)
-	// frame is one open bracket: the depth to return to when it closes,
-	// the depth its content starts at, and whether a new line in it ends
-	// an expression. A template directive's frame also has the directive's
-	// name, and any frame counts the "if" and "for" directives still open
-	// in it.
-	type frame struct {
-		outer, base int
-		lines       bool
-		directive   bool
-		name        string
-		nested      int
-	}
-	var (
-		stack []frame
-		cur   = frame{lines: true}
-		depth int
-		unary int
-	)
-	open := func(f frame) {
-		stack = append(stack, cur)
-		f.outer, f.base = depth, depth+1
-		cur = f
-		depth++
-	}
-	// forExpr reports whether the "{" at tokens[i] opens a "for"
-	// expression: its first token, past new lines and comments, is the
-	// identifier "for" followed by another, not an attribute named for.
-	forExpr := func(i int) bool {
-		var idents int
-		for _, tok := range tokens[i+1:] {
-			switch tok.Type {
-			case hclsyntax.TokenNewline, hclsyntax.TokenComment:
-				if idents == 0 {
-					continue
-				}
-				return false
-			case hclsyntax.TokenIdent:
-				if idents++; idents == 1 && string(tok.Bytes) != "for" {
-					return false
-				}
-				if idents == 2 {
-					return true
-				}
-			default:
-				return false
-			}
-		}
-		return false
-	}
+	scan := nestingScan{tokens: tokens, cur: nestFrame{lines: true}}
 	for i, tok := range tokens {
-		if cur.directive && cur.name == "" && tok.Type == hclsyntax.TokenIdent {
-			cur.name = string(tok.Bytes)
-		}
-		switch tok.Type {
-		case hclsyntax.TokenBang, hclsyntax.TokenMinus:
-			if unary++; unary > maxNesting {
-				return tooDeep
-			}
-			continue
-		case hclsyntax.TokenComment:
-			continue
-		case hclsyntax.TokenNewline:
-			if cur.lines {
-				depth, cur.nested = cur.base, 0
-			}
-			continue
-		case hclsyntax.TokenOParen, hclsyntax.TokenOBrack, hclsyntax.TokenTemplateInterp:
-			open(frame{})
-		case hclsyntax.TokenTemplateControl:
-			open(frame{directive: true})
-		case hclsyntax.TokenOBrace:
-			open(frame{lines: !forExpr(i)})
-		case hclsyntax.TokenCParen, hclsyntax.TokenCBrack, hclsyntax.TokenCBrace, hclsyntax.TokenTemplateSeqEnd:
-			if len(stack) > 0 {
-				closed := cur
-				depth = closed.outer
-				cur, stack = stack[len(stack)-1], stack[:len(stack)-1]
-				switch {
-				case !closed.directive:
-				case closed.name == "if" || closed.name == "for":
-					cur.nested++
-					depth++
-				case (closed.name == "endif" || closed.name == "endfor") && cur.nested > 0:
-					cur.nested--
-					depth--
-				}
-			}
-		case hclsyntax.TokenQuestion:
-			depth++
-		}
-		unary = 0
-		if depth > maxNesting {
-			return tooDeep
+		if scan.token(i, tok) {
+			return fmt.Sprintf("nested deeper than %d levels", maxNesting)
 		}
 	}
 	return ""
+}
+
+// nestFrame is one open bracket: the depth to return to when it closes,
+// the depth its content starts at, and whether a new line in it ends an
+// expression. A template directive's frame also has the directive's name,
+// and any frame counts the "if" and "for" directives still open in it.
+type nestFrame struct {
+	outer, base int
+	lines       bool
+	directive   bool
+	name        string
+	nested      int
+}
+
+// nestingScan is unsafeToParse's walk over a file's tokens: the open
+// brackets, the depth they make and the run of unary operators so far.
+type nestingScan struct {
+	tokens hclsyntax.Tokens
+	stack  []nestFrame
+	cur    nestFrame
+	depth  int
+	unary  int
+}
+
+// open starts the frame f inside the current one.
+func (s *nestingScan) open(f nestFrame) {
+	s.stack = append(s.stack, s.cur)
+	f.outer, f.base = s.depth, s.depth+1
+	s.cur = f
+	s.depth++
+}
+
+// closeFrame ends the current frame, returning to the depth its opener
+// had, and to the directive's nesting if it was a template directive.
+func (s *nestingScan) closeFrame() {
+	if len(s.stack) == 0 {
+		return
+	}
+	closed := s.cur
+	s.depth = closed.outer
+	s.cur, s.stack = s.stack[len(s.stack)-1], s.stack[:len(s.stack)-1]
+	switch {
+	case !closed.directive:
+	case closed.name == "if" || closed.name == "for":
+		s.cur.nested++
+		s.depth++
+	case (closed.name == "endif" || closed.name == "endfor") && s.cur.nested > 0:
+		s.cur.nested--
+		s.depth--
+	}
+}
+
+// opensForExpr reports whether the "{" at tokens[i] opens a "for"
+// expression: its first token, past new lines and comments, is the
+// identifier "for" followed by another, not an attribute named for.
+func (s *nestingScan) opensForExpr(i int) bool {
+	var idents int
+	for _, tok := range s.tokens[i+1:] {
+		switch tok.Type {
+		case hclsyntax.TokenNewline, hclsyntax.TokenComment:
+			if idents == 0 {
+				continue
+			}
+			return false
+		case hclsyntax.TokenIdent:
+			if idents++; idents == 1 && string(tok.Bytes) != "for" {
+				return false
+			}
+			if idents == 2 {
+				return true
+			}
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// token takes in the token tok, at tokens[i], and reports whether it
+// takes the nesting past maxNesting.
+func (s *nestingScan) token(i int, tok hclsyntax.Token) bool {
+	if s.cur.directive && s.cur.name == "" && tok.Type == hclsyntax.TokenIdent {
+		s.cur.name = string(tok.Bytes)
+	}
+	switch tok.Type {
+	case hclsyntax.TokenBang, hclsyntax.TokenMinus:
+		s.unary++
+		return s.unary > maxNesting
+	case hclsyntax.TokenComment:
+		return false
+	case hclsyntax.TokenNewline:
+		if s.cur.lines {
+			s.depth, s.cur.nested = s.cur.base, 0
+		}
+		return false
+	case hclsyntax.TokenOParen, hclsyntax.TokenOBrack, hclsyntax.TokenTemplateInterp:
+		s.open(nestFrame{})
+	case hclsyntax.TokenTemplateControl:
+		s.open(nestFrame{directive: true})
+	case hclsyntax.TokenOBrace:
+		s.open(nestFrame{lines: !s.opensForExpr(i)})
+	case hclsyntax.TokenCParen, hclsyntax.TokenCBrack, hclsyntax.TokenCBrace, hclsyntax.TokenTemplateSeqEnd:
+		s.closeFrame()
+	case hclsyntax.TokenQuestion:
+		s.depth++
+	}
+	s.unary = 0
+	return s.depth > maxNesting
 }
 
 // parse parses one file's text, and returns its blocks.
