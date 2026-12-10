@@ -34,14 +34,17 @@ type driftRead struct {
 		Environment string `json:"environment"`
 		Error       string `json:"error"`
 	} `json:"roots"`
-	Changes []struct {
-		Root        string   `json:"root"`
-		Environment string   `json:"environment"`
-		Address     string   `json:"address"`
-		Type        string   `json:"type"`
-		Covers      []string `json:"covers"`
-		Outcome     string   `json:"outcome"`
-	} `json:"changes"`
+	Changes []driftChangeRead `json:"changes"`
+}
+
+// driftChangeRead is what export reads of one change of drift.json.
+type driftChangeRead struct {
+	Root        string   `json:"root"`
+	Environment string   `json:"environment"`
+	Address     string   `json:"address"`
+	Type        string   `json:"type"`
+	Covers      []string `json:"covers"`
+	Outcome     string   `json:"outcome"`
 }
 
 // readDrift reads the drift.json that arkwarden-import drift wrote into the
@@ -205,7 +208,6 @@ type rootKey struct{ path, environment string }
 // root, environment, outcome and type, and lists the resources that
 // changed. It reads no values.
 func buildDriftSummary(d *driftRead, opts Options, runID string, now time.Time) (*driftSummaryDoc, error) {
-	red := newRedactor(nil, false, opts.HashKey)
 	doc := &driftSummaryDoc{
 		Schema:      schemaDriftSummary,
 		RunID:       runID,
@@ -221,38 +223,13 @@ func buildDriftSummary(d *driftRead, opts Options, runID string, now time.Time) 
 		doc.Redaction.Addresses = addressesHashed
 	}
 
-	type rootState struct {
-		summary   *driftRootSummary
-		types     map[string]*driftTypeCounts
-		addresses map[string]bool
-	}
-	roots := map[rootKey]*rootState{}
-	var order []rootKey
-	var bad error
-	root := func(k rootKey) *rootState {
-		if s, ok := roots[k]; ok {
-			return s
-		}
-		// A root's path is a path of the repository, which the addresses'
-		// redaction covers: hashed with them, and left out with them.
-		if secret.CredentialFormat(k.path) != "" || secret.CredentialFormat(k.environment) != "" {
-			bad = errors.New("the path or environment of a root has a format of a credential: nothing is written")
-		}
-		path := ""
-		if !opts.DropAddresses {
-			path = red.hash(k.path)
-		}
-		s := &rootState{
-			summary:   &driftRootSummary{Root: path, Environment: k.environment, Checked: true},
-			types:     map[string]*driftTypeCounts{},
-			addresses: map[string]bool{},
-		}
-		roots[k] = s
-		order = append(order, k)
-		return s
+	tally := &driftTally{
+		opts:  opts,
+		red:   newRedactor(nil, false, opts.HashKey),
+		roots: map[rootKey]*driftRootState{},
 	}
 	for _, r := range d.Roots {
-		s := root(rootKey{r.Path, r.Environment})
+		s := tally.root(rootKey{r.Path, r.Environment})
 		s.summary.Checked = r.Error == ""
 		if !s.summary.Checked {
 			doc.Totals.RootsNotChecked++
@@ -261,58 +238,116 @@ func buildDriftSummary(d *driftRead, opts Options, runID string, now time.Time) 
 	// A change of a root the report doesn't list is of a root that was
 	// checked.
 	for _, c := range d.Changes {
-		s := root(rootKey{c.Root, c.Environment})
-		if !s.summary.Outcomes.add(c.Outcome) {
-			return nil, fmt.Errorf("%s: a change has the outcome %q, which the drift summary doesn't know", report.DriftJSONFile, c.Outcome)
+		if err := tally.add(doc, c); err != nil {
+			return nil, err
 		}
-		s.summary.Changes++
-		doc.Totals.Outcomes.add(c.Outcome)
-		doc.Totals.Changes++
+	}
 
-		typ := c.Type
-		if typ == "" {
-			typ = sharedTags
-		}
-		t := s.types[typ]
-		if t == nil {
-			t = &driftTypeCounts{Type: typ}
-			s.types[typ] = t
-		}
-		t.Changes++
-		t.Outcomes.add(c.Outcome)
+	if tally.bad != nil {
+		return nil, tally.bad
+	}
+	doc.Totals.Roots = len(tally.order)
+	tally.appendRoots(doc)
+	return doc, nil
+}
 
-		if opts.DropAddresses {
+// driftRootState is what buildDriftSummary has counted for one root.
+type driftRootState struct {
+	summary   *driftRootSummary
+	types     map[string]*driftTypeCounts
+	addresses map[string]bool
+}
+
+// driftTally gathers the roots of a drift summary, in the order they are
+// first seen, with what changed in each.
+type driftTally struct {
+	opts  Options
+	red   *redactor
+	roots map[rootKey]*driftRootState
+	order []rootKey
+	bad   error
+}
+
+// root returns the state of the root k, which it starts at the first
+// sight of it.
+func (t *driftTally) root(k rootKey) *driftRootState {
+	if s, ok := t.roots[k]; ok {
+		return s
+	}
+	// A root's path is a path of the repository, which the addresses'
+	// redaction covers: hashed with them, and left out with them.
+	if secret.CredentialFormat(k.path) != "" || secret.CredentialFormat(k.environment) != "" {
+		t.bad = errors.New("the path or environment of a root has a format of a credential: nothing is written")
+	}
+	path := ""
+	if !t.opts.DropAddresses {
+		path = t.red.hash(k.path)
+	}
+	s := &driftRootState{
+		summary:   &driftRootSummary{Root: path, Environment: k.environment, Checked: true},
+		types:     map[string]*driftTypeCounts{},
+		addresses: map[string]bool{},
+	}
+	t.roots[k] = s
+	t.order = append(t.order, k)
+	return s
+}
+
+// add counts the change c in its root and in the totals of doc, and notes
+// the addresses of the resources it changed.
+func (t *driftTally) add(doc *driftSummaryDoc, c driftChangeRead) error {
+	s := t.root(rootKey{c.Root, c.Environment})
+	if !s.summary.Outcomes.add(c.Outcome) {
+		return fmt.Errorf("%s: a change has the outcome %q, which the drift summary doesn't know", report.DriftJSONFile, c.Outcome)
+	}
+	s.summary.Changes++
+	doc.Totals.Outcomes.add(c.Outcome)
+	doc.Totals.Changes++
+
+	typ := c.Type
+	if typ == "" {
+		typ = sharedTags
+	}
+	counts := s.types[typ]
+	if counts == nil {
+		counts = &driftTypeCounts{Type: typ}
+		s.types[typ] = counts
+	}
+	counts.Changes++
+	counts.Outcomes.add(c.Outcome)
+
+	if t.opts.DropAddresses {
+		return nil
+	}
+	// A change of tags several resources share is of the place that
+	// sets them, which isn't a resource: the resources are listed.
+	addresses := c.Covers
+	if len(addresses) == 0 {
+		addresses = []string{c.Address}
+	}
+	for _, a := range addresses {
+		if a == "" {
 			continue
 		}
-		// A change of tags several resources share is of the place that
-		// sets them, which isn't a resource: the resources are listed.
-		addresses := c.Covers
-		if len(addresses) == 0 {
-			addresses = []string{c.Address}
+		if secret.CredentialFormat(a) != "" {
+			return fmt.Errorf("the address of a %s has a format of a credential: nothing is written", typ)
 		}
-		for _, a := range addresses {
-			if a == "" {
-				continue
-			}
-			if secret.CredentialFormat(a) != "" {
-				return nil, fmt.Errorf("the address of a %s has a format of a credential: nothing is written", typ)
-			}
-			s.addresses[red.hash(a)] = true
-		}
+		s.addresses[t.red.hash(a)] = true
 	}
+	return nil
+}
 
-	if bad != nil {
-		return nil, bad
-	}
-	doc.Totals.Roots = len(order)
-	sort.SliceStable(order, func(i, j int) bool {
-		if order[i].path != order[j].path {
-			return order[i].path < order[j].path
+// appendRoots lists the roots in doc, by path and environment, each with
+// its types and addresses sorted.
+func (t *driftTally) appendRoots(doc *driftSummaryDoc) {
+	sort.SliceStable(t.order, func(i, j int) bool {
+		if t.order[i].path != t.order[j].path {
+			return t.order[i].path < t.order[j].path
 		}
-		return order[i].environment < order[j].environment
+		return t.order[i].environment < t.order[j].environment
 	})
-	for _, k := range order {
-		s := roots[k]
+	for _, k := range t.order {
+		s := t.roots[k]
 		s.summary.Types = []driftTypeCounts{}
 		for _, typ := range sortedKeys(s.types) {
 			s.summary.Types = append(s.summary.Types, *s.types[typ])
@@ -320,7 +355,6 @@ func buildDriftSummary(d *driftRead, opts Options, runID string, now time.Time) 
 		s.summary.Addresses = sortedKeys(s.addresses)
 		doc.Roots = append(doc.Roots, *s.summary)
 	}
-	return doc, nil
 }
 
 // sortedKeys returns the keys of m, sorted; nil for none.

@@ -142,7 +142,6 @@ func environmentOf(r *report.Report) map[string]string {
 // --drop-addresses, the root each is in, redacted as they are, and the
 // environment of a root that has one, which is not hashed.
 func buildGraph(r *report.Report, opts Options, runID string, now time.Time) (*graphDoc, error) {
-	red := newRedactor(nil, false, opts.HashKey)
 	doc := &graphDoc{
 		Schema:      schemaGraph,
 		RunID:       runID,
@@ -158,6 +157,7 @@ func buildGraph(r *report.Report, opts Options, runID string, now time.Time) (*g
 	case opts.HashKey != nil:
 		doc.Redaction.Addresses = addressesHashed
 	}
+	b := &graphBuilder{doc: doc, opts: opts, red: newRedactor(nil, false, opts.HashKey)}
 	envs := environmentOf(r)
 	var scopes []string
 	var roots []*graphRoot
@@ -168,72 +168,9 @@ func buildGraph(r *report.Report, opts Options, runID string, now time.Time) (*g
 		if d.Scope != "" && !slices.Contains(scopes, d.Scope) {
 			scopes = append(scopes, d.Scope)
 		}
-		account, region := scopeParts(d.Scope)
-		if account == "" {
-			account = "unknown"
-		}
-		root := &graphRoot{dir: d.Path, scope: d.Scope, resources: map[string]int{}, bases: map[string][]string{}, modules: map[string]int{}, merged: d.MergedInto != ""}
-		env := envs[d.Path]
-		if secret.CredentialFormat(env) != "" {
-			return nil, errors.New("the environment of a root has a format of a credential: nothing is written")
-		}
-		// The addresses of an environment merged into a root it shares are
-		// its own root's, from before the merge, as the OCSF inventory's
-		// iac.address has them (both read the report's directory), so that a
-		// finding from either export lands on the same node.
-		named := !opts.DropAddresses
-		address := func(a, what string) (string, error) {
-			if !named {
-				return "", nil
-			}
-			if secret.CredentialFormat(a) != "" {
-				return "", fmt.Errorf("the address of a %s has a format of a credential: nothing is written", what)
-			}
-			return red.hash(a), nil
-		}
-		rootName, err := rootOf(d.Path, named, red)
+		root, err := b.addRoot(d, envs[d.Path])
 		if err != nil {
 			return nil, err
-		}
-		modules := slices.Clone(d.Modules)
-		sort.Slice(modules, func(i, j int) bool { return modules[i].Name < modules[j].Name })
-		for _, m := range modules {
-			if m.Name == "" || m.Declined != "" {
-				continue
-			}
-			root.modules[m.Name] = len(doc.Nodes)
-			node := graphNode{Kind: nodeModule, Account: account, Region: region, Environment: env, Root: rootName, Source: shareableSource(m.Source)}
-			if node.ModuleAddress, err = address("module."+m.Name, "module call"); err != nil {
-				return nil, err
-			}
-			if node.Source != sourceLocal && node.Source != sourceOther {
-				node.Version = m.Version
-			}
-			doc.Nodes = append(doc.Nodes, node)
-		}
-		imported := slices.Clone(d.Imported)
-		sort.Slice(imported, func(i, j int) bool { return imported[i].Address < imported[j].Address })
-		for _, res := range imported {
-			typ := engine.AddressType(res.Address)
-			if typ == "" || res.ID == "" {
-				continue
-			}
-			if secret.CredentialFormat(res.ID) != "" {
-				return nil, fmt.Errorf("a %s has an ID that looks like a credential: nothing is written", typ)
-			}
-			node := graphNode{Kind: nodeResource, Type: typ, ID: red.hash(res.ID), Account: account, Region: region, Environment: env, Root: rootName}
-			if node.Address, err = address(res.Address, typ); err != nil {
-				return nil, err
-			}
-			if call, ok := moduleCall(res.Address); ok {
-				if i, ok := root.modules[call]; ok {
-					node.Parent = &i
-				}
-			}
-			root.resources[res.Address] = len(doc.Nodes)
-			base := hclfile.TrimInstanceKey(res.Address)
-			root.bases[base] = append(root.bases[base], res.Address)
-			doc.Nodes = append(doc.Nodes, node)
 		}
 		roots = append(roots, root)
 	}
@@ -266,6 +203,114 @@ func buildGraph(r *report.Report, opts Options, runID string, now time.Time) (*g
 	}
 	doc.Cloud = cloud
 	return doc, nil
+}
+
+// graphBuilder adds the nodes of a graph, root by root.
+type graphBuilder struct {
+	doc  *graphDoc
+	opts Options
+	red  *redactor
+}
+
+// graphSite is where the nodes of one root are: its account, region and
+// environment, and the name the graph gives the root.
+type graphSite struct{ account, region, env, rootName string }
+
+// addRoot adds the nodes of the module calls and the imported resources
+// of the directory d, whose environment is env, and returns the root they
+// make.
+func (b *graphBuilder) addRoot(d report.Directory, env string) (*graphRoot, error) {
+	account, region := scopeParts(d.Scope)
+	if account == "" {
+		account = "unknown"
+	}
+	root := &graphRoot{dir: d.Path, scope: d.Scope, resources: map[string]int{}, bases: map[string][]string{}, modules: map[string]int{}, merged: d.MergedInto != ""}
+	if secret.CredentialFormat(env) != "" {
+		return nil, errors.New("the environment of a root has a format of a credential: nothing is written")
+	}
+	// The addresses of an environment merged into a root it shares are
+	// its own root's, from before the merge, as the OCSF inventory's
+	// iac.address has them (both read the report's directory), so that a
+	// finding from either export lands on the same node.
+	rootName, err := rootOf(d.Path, !b.opts.DropAddresses, b.red)
+	if err != nil {
+		return nil, err
+	}
+	site := graphSite{account: account, region: region, env: env, rootName: rootName}
+	if err := b.addModules(root, d, site); err != nil {
+		return nil, err
+	}
+	if err := b.addResources(root, d, site); err != nil {
+		return nil, err
+	}
+	return root, nil
+}
+
+// address returns what the graph says of an address: it hashed, or empty
+// where addresses are left out. what names it in the error for one that
+// looks like a credential.
+func (b *graphBuilder) address(a, what string) (string, error) {
+	if b.opts.DropAddresses {
+		return "", nil
+	}
+	if secret.CredentialFormat(a) != "" {
+		return "", fmt.Errorf("the address of a %s has a format of a credential: nothing is written", what)
+	}
+	return b.red.hash(a), nil
+}
+
+// addModules adds a node for each module call of d that wasn't declined,
+// by name.
+func (b *graphBuilder) addModules(root *graphRoot, d report.Directory, site graphSite) error {
+	modules := slices.Clone(d.Modules)
+	sort.Slice(modules, func(i, j int) bool { return modules[i].Name < modules[j].Name })
+	for _, m := range modules {
+		if m.Name == "" || m.Declined != "" {
+			continue
+		}
+		root.modules[m.Name] = len(b.doc.Nodes)
+		node := graphNode{Kind: nodeModule, Account: site.account, Region: site.region, Environment: site.env, Root: site.rootName, Source: shareableSource(m.Source)}
+		var err error
+		if node.ModuleAddress, err = b.address("module."+m.Name, "module call"); err != nil {
+			return err
+		}
+		if node.Source != sourceLocal && node.Source != sourceOther {
+			node.Version = m.Version
+		}
+		b.doc.Nodes = append(b.doc.Nodes, node)
+	}
+	return nil
+}
+
+// addResources adds a node for each imported resource of d, by address,
+// under the module call it is in.
+func (b *graphBuilder) addResources(root *graphRoot, d report.Directory, site graphSite) error {
+	imported := slices.Clone(d.Imported)
+	sort.Slice(imported, func(i, j int) bool { return imported[i].Address < imported[j].Address })
+	for _, res := range imported {
+		typ := engine.AddressType(res.Address)
+		if typ == "" || res.ID == "" {
+			continue
+		}
+		if secret.CredentialFormat(res.ID) != "" {
+			return fmt.Errorf("a %s has an ID that looks like a credential: nothing is written", typ)
+		}
+		node := graphNode{Kind: nodeResource, Type: typ, ID: b.red.hash(res.ID), Account: site.account, Region: site.region, Environment: site.env, Root: site.rootName}
+		var err error
+		if node.Address, err = b.address(res.Address, typ); err != nil {
+			return err
+		}
+		if call, ok := moduleCall(res.Address); ok {
+			if i, ok := root.modules[call]; ok {
+				node.Parent = &i
+			}
+		}
+		root.resources[res.Address] = len(b.doc.Nodes)
+		base := hclfile.TrimInstanceKey(res.Address)
+		root.bases[base] = append(root.bases[base], res.Address)
+		b.doc.Nodes = append(b.doc.Nodes, node)
+	}
+	return nil
 }
 
 // rootOf returns what the graph says of the root a node was generated in, the
