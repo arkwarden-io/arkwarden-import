@@ -43,6 +43,10 @@ const (
 	// change whose edit the plan of the edited code, or a check of it,
 	// rejected (see DriftTotals.RejectedByPlan and RejectedByCheck).
 	ExitDriftRejected = 5
+	// ExitPolicy: arkwarden-import import --policy-fail-on found a selected
+	// resource whose policy findings reach the level it names (see
+	// ImportPolicy), so nothing was read from the cloud or generated.
+	ExitPolicy = 6
 	// ExitInterrupted: the import was interrupted (SIGINT, as by Ctrl-C).
 	// Like the codes a shell gives a process a signal ends, it is 128
 	// plus the signal's number.
@@ -74,6 +78,10 @@ type Report struct {
 	// match, and what they keep as the importer writes it; omitted
 	// without --match.
 	Match *Match `json:"match,omitempty"`
+	// Policy says what the --policy directories said about the selection
+	// file's entries before anything was read (see ImportPolicy); omitted
+	// without --policy and --selection.
+	Policy *ImportPolicy `json:"policy,omitempty"`
 	// Names are the cloud names of what was imported that the vendors'
 	// rules would refuse, or that are off the team's convention, with the
 	// counts of what was judged (see Names).

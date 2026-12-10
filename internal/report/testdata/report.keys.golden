@@ -221,6 +221,22 @@ owners[].managed number omitempty
 owners[].other_tool number omitempty
 owners[].owner string
 owners[].skipped number
+policy object omitempty
+policy.breaking number
+policy.digest string
+policy.engine string
+policy.fail_on string
+policy.failures number
+policy.findings array of object
+policy.findings[].level string
+policy.findings[].message string
+policy.findings[].resource string
+policy.findings[].rule string
+policy.findings[].stage string
+policy.reused boolean
+policy.selected number
+policy.stopped boolean
+policy.warnings number
 provider object
 provider.constraint string
 provider.held_back string omitempty

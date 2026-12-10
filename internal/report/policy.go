@@ -1,0 +1,130 @@
+// Copyright 2026 Gabriel Ignat
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package report
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
+)
+
+// Values of --policy-fail-on, and of ImportPolicy.FailOn.
+const (
+	// PolicyFailOnNever lists the findings and never stops the import.
+	PolicyFailOnNever = "never"
+	// PolicyFailOnFailure stops the import before it reads anything when a
+	// selected resource has a finding of a deny rule.
+	PolicyFailOnFailure = "failure"
+	// PolicyFailOnWarning stops it for a finding of a warn rule too.
+	PolicyFailOnWarning = "warning"
+)
+
+// ImportPolicy is what the --policy directories said about the entries of
+// the selection file that include a resource, before the import read
+// anything from the cloud (the inventory stage of the policy checks). It
+// is the same judgement discover --policy and the policy command make
+// (see DiscoveryPolicy); the import adds whether it stopped for it.
+type ImportPolicy struct {
+	// FailOn is --policy-fail-on: failure, warning or never.
+	FailOn string `json:"fail_on"`
+	// Stopped says the findings reached FailOn, so that the import ended
+	// with exit code 6 before it read anything from the cloud or
+	// generated anything.
+	Stopped bool `json:"stopped"`
+	// Reused says the findings are those stored in the selection file,
+	// which the same policies and engine gave for the entries as they are
+	// now, so that the policies didn't run again.
+	Reused bool `json:"reused"`
+	// Digest and Engine are the policy files and the conftest and OPA
+	// releases the findings are of (see DiscoveryPolicy).
+	Digest string `json:"digest"`
+	Engine string `json:"engine"`
+	// Selected counts the entries that include a resource, and Breaking
+	// those of them with a finding. Failures counts the breaking entries
+	// with a deny finding, Warnings those with warn findings alone.
+	Selected int `json:"selected"`
+	Breaking int `json:"breaking"`
+	Failures int `json:"failures"`
+	Warnings int `json:"warnings"`
+	// Findings are the findings on the selected entries, by resource (its
+	// scope, type and ID), rule and message.
+	Findings []DiscoveryPolicyFinding `json:"findings"`
+}
+
+// NewImportPolicy returns what d, the judgement of the selection file's
+// entries, means for an import with --policy-fail-on set to failOn, and
+// whether it stopped it.
+func NewImportPolicy(d DiscoveryPolicy, failOn string, reused bool) *ImportPolicy {
+	p := &ImportPolicy{
+		FailOn: failOn, Reused: reused,
+		Digest: d.Digest, Engine: d.Engine,
+		Selected: d.Selected, Breaking: d.Breaking, Failures: d.Failures, Warnings: d.Warnings,
+		Findings: d.Findings,
+	}
+	if p.Findings == nil {
+		p.Findings = []DiscoveryPolicyFinding{}
+	}
+	p.Stopped = p.Reaches()
+	return p
+}
+
+// Reaches reports whether the findings are at or above FailOn: a failure
+// for failure, any finding for warning, none for never. A resource the
+// policies say nothing about, such as one whose tags weren't read, has no
+// finding, so it never stops the import.
+func (p *ImportPolicy) Reaches() bool {
+	switch p.FailOn {
+	case PolicyFailOnFailure:
+		return p.Failures > 0
+	case PolicyFailOnWarning:
+		return p.Breaking > 0
+	}
+	return false
+}
+
+// Line is the summary of p in one line, as DiscoveryPolicy.Line says it.
+func (p *ImportPolicy) Line() string {
+	return DiscoveryPolicy{Selected: p.Selected, Breaking: p.Breaking, Failures: p.Failures, Warnings: p.Warnings}.Line()
+}
+
+// policyMarkdown writes the section of what the policies said about the
+// selection before the import, ahead of the findings of the generated
+// roots.
+func (r *Report) policyMarkdown(b *strings.Builder) {
+	p := r.Policy
+	if p == nil {
+		return
+	}
+	b.WriteString("\n## Policy before import\n\n")
+	b.WriteString("Your policies (`--policy`, `package inventory`) judged the selection file's entries before anything was read from the cloud: they saw what the file says about each resource, not its attributes, which `Findings by resource` has once the roots are generated. ")
+	switch {
+	case p.Stopped:
+		fmt.Fprintf(b, "`--policy-fail-on=%s` stopped the import on these findings, so nothing was read from the cloud or generated.\n\n", p.FailOn)
+	case p.FailOn == PolicyFailOnNever || p.FailOn == "":
+		b.WriteString("The findings are advice: without `--policy-fail-on` they don't change what is imported or the exit code.\n\n")
+	default:
+		fmt.Fprintf(b, "No finding reached `--policy-fail-on=%s`, so the import went on.\n\n", p.FailOn)
+	}
+	b.WriteString(strings.TrimPrefix(p.Line(), "policy: ") + ".\n")
+	if p.Reused {
+		b.WriteString("\nThe findings are those stored in the selection file, which these policies and this engine gave for its entries as they are, so the policies didn't run again.\n")
+	}
+	if len(p.Findings) == 0 {
+		return
+	}
+	b.WriteString("\n")
+	for _, f := range p.Findings {
+		level := f.Level
+		switch level {
+		case "deny":
+			level = "failure"
+		case "warn":
+			level = "warning"
+		}
+		// The resource, rule and message come from the cloud's names and
+		// the user's policies.
+		fmt.Fprintf(b, "- %s (%s) [%s]: %s\n", mdtext.Code(f.Resource), level, mdtext.Prose(f.Rule), mdtext.Prose(f.Message))
+	}
+}

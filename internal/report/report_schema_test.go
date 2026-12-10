@@ -59,6 +59,7 @@ func fullReport() *Report {
 		{Name: gate.CheckPlan, Passed: false, Details: []string{"1 to add"}},
 	}
 	r := &Report{
+		Policy: NewImportPolicy(DiscoveryPolicy{Digest: "sha256:aa", Engine: "conftest 0.71.1, OPA 1.21.1", Selected: 3, Breaking: 1, Failures: 1, Findings: []DiscoveryPolicyFinding{{Resource: "aws/1/eu-west-2 aws_s3_bucket logs", Rule: "owner", Level: "deny", Message: "no owner tag", Stage: "inventory"}}}, PolicyFailOnWarning, false),
 		Match: &Match{
 			Dir:       "../terraform",
 			Matched:   []MatchItem{{Aspect: "required_version", Detail: "required_version >= 1.9, < 2.0, from the repository's \"~> 1.9\""}},
