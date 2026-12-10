@@ -62,76 +62,109 @@ func readModule(dir, where string) (*moduleSources, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", where, err)
 	}
-	m := &moduleSources{required: map[string]string{}, all: map[string]string{}}
-	names := map[string]string{} // local name to source
-	used := map[string]bool{}
+	r := &moduleReader{
+		where: where,
+		m:     &moduleSources{required: map[string]string{}, all: map[string]string{}},
+		names: map[string]string{}, // local name to source
+		used:  map[string]bool{},
+	}
 	for _, f := range files {
 		for _, b := range f.Syntax.Blocks {
-			switch b.Type {
-			case "terraform":
-				for _, nested := range b.Body.Blocks {
-					if nested.Type != "required_providers" {
-						continue
-					}
-					for name, attr := range nested.Body.Attributes {
-						source, err := requiredSource(name, attr.Expr)
-						if err != nil {
-							return nil, unreadable(where, fmt.Sprintf("requires provider %s %s", name, err))
-						}
-						names[name] = source
-						m.required[canon(source)] = source
-						m.all[canon(source)] = source
-					}
-				}
-			case "resource", "data", "ephemeral", "action", "list":
-				if len(b.Labels) == 2 {
-					prefix, _, _ := strings.Cut(b.Labels[0], "_")
-					used[prefix] = true
-				}
-				if attr, ok := b.Body.Attributes["provider"]; ok {
-					for _, name := range rootNames(attr.Expr) {
-						used[name] = true
-					}
-				}
-			case "import":
-				if attr, ok := b.Body.Attributes["provider"]; ok {
-					for _, name := range rootNames(attr.Expr) {
-						used[name] = true
-					}
-				}
-			case "provider":
-				if len(b.Labels) == 1 {
-					used[b.Labels[0]] = true
-				}
-			case "module":
-				if len(b.Labels) != 1 {
-					continue
-				}
-				attr, ok := b.Body.Attributes["source"]
-				if !ok {
-					return nil, unreadable(where, fmt.Sprintf("calls module %s without a source", b.Labels[0]))
-				}
-				v, diags := attr.Expr.Value(nil)
-				if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
-					return nil, unreadable(where, fmt.Sprintf("calls module %s with a source that isn't a literal", b.Labels[0]))
-				}
-				m.calls = append(m.calls, moduleCall{name: b.Labels[0], source: v.AsString()})
-				if attr, ok := b.Body.Attributes["providers"]; ok {
-					for _, name := range rootNames(attr.Expr) {
-						used[name] = true
-					}
-				}
+			if err := r.block(b); err != nil {
+				return nil, err
 			}
 		}
 	}
-	for name := range used {
-		if _, ok := names[name]; ok || name == "terraform" {
+	for name := range r.used {
+		if _, ok := r.names[name]; ok || name == "terraform" {
 			continue // required, or the provider built into Terraform
 		}
 		implied := "hashicorp/" + name
-		m.all[canon(implied)] = implied
+		r.m.all[canon(implied)] = implied
 	}
-	return m, nil
+	return r.m, nil
+}
+
+// moduleReader is what readModule collects of a module's blocks: the
+// sources it requires, the names of the providers its blocks use, and
+// the modules it calls.
+type moduleReader struct {
+	where string
+	m     *moduleSources
+	names map[string]string
+	used  map[string]bool
+}
+
+// block reads the providers the top-level block b requires or uses.
+func (r *moduleReader) block(b *hclsyntax.Block) error {
+	switch b.Type {
+	case "terraform":
+		return r.requiredProviders(b)
+	case "resource", "data", "ephemeral", "action", "list":
+		if len(b.Labels) == 2 {
+			prefix, _, _ := strings.Cut(b.Labels[0], "_")
+			r.used[prefix] = true
+		}
+		r.useNames(b, "provider")
+	case "import":
+		r.useNames(b, "provider")
+	case "provider":
+		if len(b.Labels) == 1 {
+			r.used[b.Labels[0]] = true
+		}
+	case "module":
+		return r.moduleCall(b)
+	}
+	return nil
+}
+
+// requiredProviders reads the required_providers of the terraform block
+// b.
+func (r *moduleReader) requiredProviders(b *hclsyntax.Block) error {
+	for _, nested := range b.Body.Blocks {
+		if nested.Type != "required_providers" {
+			continue
+		}
+		for name, attr := range nested.Body.Attributes {
+			source, err := requiredSource(name, attr.Expr)
+			if err != nil {
+				return unreadable(r.where, fmt.Sprintf("requires provider %s %s", name, err))
+			}
+			r.names[name] = source
+			r.m.required[canon(source)] = source
+			r.m.all[canon(source)] = source
+		}
+	}
+	return nil
+}
+
+// useNames marks the providers that the argument attribute of b refers
+// to as used.
+func (r *moduleReader) useNames(b *hclsyntax.Block, attribute string) {
+	if attr, ok := b.Body.Attributes[attribute]; ok {
+		for _, name := range rootNames(attr.Expr) {
+			r.used[name] = true
+		}
+	}
+}
+
+// moduleCall reads the module block b: its literal source, and the
+// providers it passes.
+func (r *moduleReader) moduleCall(b *hclsyntax.Block) error {
+	if len(b.Labels) != 1 {
+		return nil
+	}
+	attr, ok := b.Body.Attributes["source"]
+	if !ok {
+		return unreadable(r.where, fmt.Sprintf("calls module %s without a source", b.Labels[0]))
+	}
+	v, diags := attr.Expr.Value(nil)
+	if diags.HasErrors() || v.IsNull() || !v.IsKnown() || v.Type() != cty.String {
+		return unreadable(r.where, fmt.Sprintf("calls module %s with a source that isn't a literal", b.Labels[0]))
+	}
+	r.m.calls = append(r.m.calls, moduleCall{name: b.Labels[0], source: v.AsString()})
+	r.useNames(b, "providers")
+	return nil
 }
 
 // rootNames are the names of the first steps of the references in expr.
