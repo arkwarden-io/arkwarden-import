@@ -283,89 +283,121 @@ func (all Stacks) Finish(results Results) {
 		named[s.Region+"/"+s.Name]++
 	}
 	for i := range all {
-		s := &all[i]
-		s.Blockers = nil
-		dir := path.Join(TemplatesDir, s.Region)
-		base := s.Name
-		if named[s.Region+"/"+s.Name] > 1 {
-			base += "-" + path.Base(s.ID)
-		}
-		if s.templateBody != "" {
-			s.Template = path.Join(dir, base+".template."+s.templateExt)
-		}
-		if s.retainBody != "" {
-			s.RetainTemplate = path.Join(dir, base+".retain.template."+s.templateExt)
-			s.RetainTemplateBytes = len(s.retainBody)
-		}
-		roots := map[string]bool{}
-		for j := range s.Resources {
-			res := &s.Resources[j]
-			sort.Slice(res.Matches, func(a, b int) bool {
-				if res.Matches[a].Type != res.Matches[b].Type {
-					return res.Matches[a].Type < res.Matches[b].Type
-				}
-				return res.Matches[a].ID < res.Matches[b].ID
-			})
-			res.Outcome, res.Reason = stackOutcome(res, func(m *Match) (string, string) {
-				if p, address, ok := results.Imported(m.Scope, m.Type, m.ID); ok {
-					m.Path, m.Address = p, address
-					roots[p] = true
-					return StackImported, ""
-				}
-				if errs, ok := results.LeftOut(m.Scope, m.Type, m.ID); ok {
-					return StackNotImported, "left out: " + errs
-				}
-				if reason, decided, ok := results.Excluded(m.Scope, m.Type, m.ID); ok {
-					if decided {
-						return StackExcluded, reason
-					}
-					return StackNotImported, "excluded: " + reason
-				}
-				return StackNotImported, "not imported, as its root or its service failed"
-			})
-			if s.Deleted {
-				continue
-			}
-			switch res.Outcome {
-			case StackNotImported:
-				s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) isn't imported, %s", res.LogicalID, res.Type, res.Reason))
-			case StackNotImportable:
-				if res.MustRemove {
-					s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) must be taken out of the stack before the stack is deleted, and --cfn-ignore can't acknowledge it: it is %s", res.LogicalID, res.Type, res.NotImportable))
-					break
-				}
-				s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) %s", res.LogicalID, res.Type, res.Reason))
-			case StackNotFound:
-				s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) %s", res.LogicalID, res.Type, res.Reason))
-			}
-			if len(res.Retain) > 0 {
-				s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) isn't retained: %s", res.LogicalID, res.Type, strings.Join(res.Retain, "; ")))
-			}
-		}
-		if s.Deleted {
-			s.SafeToDelete = false
-			continue
-		}
-		if s.Unreadable != "" {
-			s.Blockers = append(s.Blockers, "it couldn't be read, so what it holds, which deleting it may delete, is unknown: "+s.Unreadable)
-		}
-		paths := make([]string, 0, len(roots))
-		for p := range roots {
-			paths = append(paths, p)
-		}
-		sort.Strings(paths)
-		for _, p := range paths {
-			if failed := results.FailedChecks(p); len(failed) > 0 {
-				s.Blockers = append(s.Blockers, fmt.Sprintf("the gate of `%s`, which imports some of its resources, didn't pass (%s), so its plan may change them", p, strings.Join(failed, ", ")))
-			}
-		}
-		if results.Failed() {
-			s.Blockers = append(s.Blockers, "the import had failures (see Failures), so what it found of the stack may be incomplete")
-		}
-		s.SafeToDelete = len(s.Blockers) == 0
+		all[i].finish(named, results)
 	}
-	// Deleting a stack deletes the stacks nested in it, so what keeps one of
-	// those from being deleted keeps each stack it is nested in too.
+	all.inheritBlockers()
+}
+
+// finish works out what became of each resource of s, where the stack's
+// template files are, what keeps the stack from being deleted and whether
+// it is safe to delete, by itself: Finish adds what keeps the stacks nested
+// in it. named counts the stacks of each region and name.
+func (s *Stack) finish(named map[string]int, results Results) {
+	s.Blockers = nil
+	s.nameTemplates(named)
+	roots := map[string]bool{}
+	for j := range s.Resources {
+		res := &s.Resources[j]
+		sort.Slice(res.Matches, func(a, b int) bool {
+			if res.Matches[a].Type != res.Matches[b].Type {
+				return res.Matches[a].Type < res.Matches[b].Type
+			}
+			return res.Matches[a].ID < res.Matches[b].ID
+		})
+		res.Outcome, res.Reason = stackOutcome(res, func(m *Match) (string, string) {
+			return matchOutcome(m, results, roots)
+		})
+		if !s.Deleted {
+			s.blockResource(res)
+		}
+	}
+	if s.Deleted {
+		s.SafeToDelete = false
+		return
+	}
+	if s.Unreadable != "" {
+		s.Blockers = append(s.Blockers, "it couldn't be read, so what it holds, which deleting it may delete, is unknown: "+s.Unreadable)
+	}
+	paths := make([]string, 0, len(roots))
+	for p := range roots {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		if failed := results.FailedChecks(p); len(failed) > 0 {
+			s.Blockers = append(s.Blockers, fmt.Sprintf("the gate of `%s`, which imports some of its resources, didn't pass (%s), so its plan may change them", p, strings.Join(failed, ", ")))
+		}
+	}
+	if results.Failed() {
+		s.Blockers = append(s.Blockers, "the import had failures (see Failures), so what it found of the stack may be incomplete")
+	}
+	s.SafeToDelete = len(s.Blockers) == 0
+}
+
+// nameTemplates sets the paths of the stack's template files, which take
+// the stack ID's last part where named says another stack of the region
+// has the same name.
+func (s *Stack) nameTemplates(named map[string]int) {
+	dir := path.Join(TemplatesDir, s.Region)
+	base := s.Name
+	if named[s.Region+"/"+s.Name] > 1 {
+		base += "-" + path.Base(s.ID)
+	}
+	if s.templateBody != "" {
+		s.Template = path.Join(dir, base+".template."+s.templateExt)
+	}
+	if s.retainBody != "" {
+		s.RetainTemplate = path.Join(dir, base+".retain.template."+s.templateExt)
+		s.RetainTemplateBytes = len(s.retainBody)
+	}
+}
+
+// matchOutcome returns what became of a listed resource that a resource of
+// a stack is, and why, and notes the root it was imported into in roots.
+func matchOutcome(m *Match, results Results, roots map[string]bool) (string, string) {
+	if p, address, ok := results.Imported(m.Scope, m.Type, m.ID); ok {
+		m.Path, m.Address = p, address
+		roots[p] = true
+		return StackImported, ""
+	}
+	if errs, ok := results.LeftOut(m.Scope, m.Type, m.ID); ok {
+		return StackNotImported, "left out: " + errs
+	}
+	if reason, decided, ok := results.Excluded(m.Scope, m.Type, m.ID); ok {
+		if decided {
+			return StackExcluded, reason
+		}
+		return StackNotImported, "excluded: " + reason
+	}
+	return StackNotImported, "not imported, as its root or its service failed"
+}
+
+// blockResource adds what keeps the stack from being deleted that res, one
+// of its resources, is: one that isn't imported, can't be, wasn't found or
+// isn't retained.
+func (s *Stack) blockResource(res *Resource) {
+	switch res.Outcome {
+	case StackNotImported:
+		s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) isn't imported, %s", res.LogicalID, res.Type, res.Reason))
+	case StackNotImportable:
+		if res.MustRemove {
+			s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) must be taken out of the stack before the stack is deleted, and --cfn-ignore can't acknowledge it: it is %s", res.LogicalID, res.Type, res.NotImportable))
+			break
+		}
+		s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) %s", res.LogicalID, res.Type, res.Reason))
+	case StackNotFound:
+		s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) %s", res.LogicalID, res.Type, res.Reason))
+	}
+	if len(res.Retain) > 0 {
+		s.Blockers = append(s.Blockers, fmt.Sprintf("%s (%s) isn't retained: %s", res.LogicalID, res.Type, strings.Join(res.Retain, "; ")))
+	}
+}
+
+// inheritBlockers gives each stack what keeps the stacks nested in it from
+// being deleted: deleting a stack deletes the stacks nested in it, so what
+// keeps one of those from being deleted keeps each stack it is nested in
+// too.
+func (all Stacks) inheritBlockers() {
 	own := map[string][]string{}
 	byID := map[string]*Stack{}
 	for i := range all {
