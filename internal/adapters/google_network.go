@@ -4,7 +4,6 @@
 package adapters
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
@@ -173,8 +172,14 @@ func googleNetworkMembers(call *Call, c Cluster, project hclwrite.Tokens) (subne
 			}
 			subnetKeys[key] = true
 			subnets = append(subnets, subnet)
-			call.Addresses[m.Address()] = "module.subnets.google_compute_subnetwork.subnetwork[" + strconv.Quote(key) + "]"
-			path := "subnets[" + strconv.Quote(key) + "]"
+			var address, path string
+			if address, err = indexedAddress("module.subnets.google_compute_subnetwork.subnetwork", key); err != nil {
+				return nil, nil, nil, err
+			}
+			if path, err = indexedAddress("subnets", key); err != nil {
+				return nil, nil, nil, err
+			}
+			call.Addresses[m.Address()] = address
 			call.Outputs[m.Address()] = map[string]string{}
 			for _, attr := range []string{"gateway_address", "id", "ip_cidr_range", "name", "network", "project", "region", "self_link"} {
 				call.Outputs[m.Address()][attr] = path + "." + attr
@@ -194,7 +199,11 @@ func googleNetworkMembers(call *Call, c Cluster, project hclwrite.Tokens) (subne
 				return nil, nil, nil, err
 			}
 			rules = append(rules, rule)
-			call.Addresses[m.Address()] = "module.firewall_rules.google_compute_firewall.rules[" + strconv.Quote(ruleName) + "]"
+			address, err := indexedAddress("module.firewall_rules.google_compute_firewall.rules", ruleName)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			call.Addresses[m.Address()] = address
 		}
 		if err := r.Done(); err != nil {
 			return nil, nil, nil, err

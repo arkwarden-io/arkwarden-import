@@ -5,7 +5,6 @@ package adapters
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
@@ -93,7 +92,11 @@ func mapGoogleServiceAccount(c Cluster) (*Call, error) {
 			return nil, err
 		}
 		roles = append(roles, role)
-		call.Addresses[m.Address()] = "google_project_iam_member.roles[" + strconv.Quote(role) + "]"
+		address, err := indexedAddress("google_project_iam_member.roles", role)
+		if err != nil {
+			return nil, err
+		}
+		call.Addresses[m.Address()] = address
 	}
 	if len(roles) > 0 {
 		slices.Sort(roles)

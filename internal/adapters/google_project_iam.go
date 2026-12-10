@@ -6,7 +6,6 @@ package adapters
 import (
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
@@ -119,7 +118,11 @@ func mapGoogleProjectIAM(c Cluster) (*Call, error) {
 		if err := r.Done(); err != nil {
 			return nil, err
 		}
-		call.Addresses[g.Address()] = "google_project_iam_member.project_iam_additive[" + strconv.Quote(key+member) + "]"
+		address, err := indexedAddress("google_project_iam_member.project_iam_additive", key+member)
+		if err != nil {
+			return nil, err
+		}
+		call.Addresses[g.Address()] = address
 	}
 
 	call.Set("projects", hclwrite.TokensForTuple([]hclwrite.Tokens{project}))

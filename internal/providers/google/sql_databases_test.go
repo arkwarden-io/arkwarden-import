@@ -443,3 +443,64 @@ func TestCloudSQLAPIDisabled(t *testing.T) {
 		t.Errorf("got %v, %v; want nothing and no error", resources, err)
 	}
 }
+
+// An instance list the API warns may be incomplete, as when a region can't
+// be reached, fails the listing and names the regions, rather than
+// reading as a list in full: the instances it leaves out would be taken
+// for deleted. The failure is kept for the run, as any failed list is.
+func TestCloudSQLInstanceListWarns(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		warnings string
+		want     []string
+	}{
+		{"region unreachable", `[{"code": "REGION_UNREACHABLE", "region": "us-central1"}, {"code": "REGION_UNREACHABLE", "region": "europe-west2"}]`, []string{"europe-west2 can't be reached", "us-central1 can't be reached"}},
+		{"too many results", `[{"code": "MAX_RESULTS_EXCEEDS_LIMIT"}]`, []string{"MAX_RESULTS_EXCEEDS_LIMIT"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			lists := 0
+			fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+				if r.Path == "/v1/projects/acme/instances" {
+					lists++
+					return providertest.JSON(`{"items": [{"name": "orders", "region": "us-central1", "instanceType": "CLOUD_SQL_INSTANCE"}], "warnings": ` + tt.warnings + `}`)
+				}
+				return providertest.JSON(`{"items": [{"name": "app"}]}`)
+			})
+			ctx := fastRetries(t)
+
+			for _, region := range []string{"us-central1", "europe-west1"} {
+				g := cloudSQLLister(region)
+				resources, err := g.List(ctx, harvest.Settings{Provider: "google"})
+				if err == nil {
+					t.Fatalf("%s: want an error", region)
+				}
+				for _, want := range append(tt.want, "acme") {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("%s: error %q doesn't say %q", region, err, want)
+					}
+				}
+				if len(resources) != 0 {
+					t.Errorf("%s: %d resources, want none", region, len(resources))
+				}
+			}
+			if lists != 1 {
+				t.Errorf("the instances were listed %d times, want once for the run", lists)
+			}
+		})
+	}
+}
+
+// A warning that doesn't say the list is incomplete leaves it whole.
+func TestCloudSQLInstanceListOtherWarning(t *testing.T) {
+	fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+		if r.Path == "/v1/projects/acme/instances" {
+			return providertest.JSON(`{"items": [{"name": "orders", "region": "us-central1", "instanceType": "CLOUD_SQL_INSTANCE"}], "warnings": [{"code": "INTERNAL_STATE_FAILURE"}]}`)
+		}
+		return providertest.JSON(`{"items": [{"name": "app"}]}`)
+	})
+	g := newCloudSQL(t, "us-central1")
+	resources, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
+	if err != nil || len(resources) != 1 {
+		t.Errorf("got %v, %v, want the database of orders", resources, err)
+	}
+}

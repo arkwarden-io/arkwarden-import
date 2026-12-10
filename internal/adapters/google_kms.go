@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
@@ -126,7 +125,11 @@ func mapGoogleKMS(c Cluster) (*Call, error) {
 		}
 		names = append(names, k.name)
 		call.Addresses[k.resource.Address()] = fmt.Sprintf("google_kms_crypto_key.key[%d]", i)
-		call.Outputs[k.resource.Address()] = map[string]string{"id": "keys[" + strconv.Quote(k.name) + "]"}
+		id, err := indexedAddress("keys", k.name)
+		if err != nil {
+			return nil, err
+		}
+		call.Outputs[k.resource.Address()] = map[string]string{"id": id}
 	}
 	call.Set("keys", hclwrite.TokensForValue(stringList(names)))
 	if len(keys) > 0 {

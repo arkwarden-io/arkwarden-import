@@ -4,8 +4,6 @@
 package adapters
 
 import (
-	"strconv"
-
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 )
@@ -107,7 +105,11 @@ func mapAzureUserAssignedIdentity(c Cluster) (*Call, error) {
 			return nil, err
 		}
 		credentials = append(credentials, hclwrite.ObjectAttrTokens{Name: hclwrite.TokensForValue(cty.StringVal(name)), Value: credential.Tokens()})
-		call.Addresses[m.Address()] = "azurerm_federated_identity_credential.this[" + strconv.Quote(name) + "]"
+		address, err := indexedAddress("azurerm_federated_identity_credential.this", name)
+		if err != nil {
+			return nil, err
+		}
+		call.Addresses[m.Address()] = address
 	}
 	if len(credentials) > 0 {
 		call.Set("federated_identity_credentials", hclwrite.TokensForObject(credentials))

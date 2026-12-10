@@ -177,8 +177,8 @@ func TestDNSRecordSetsErrors(t *testing.T) {
 	}
 }
 
-// A zone whose record sets can't be listed fails the listing, rather than
-// leaving its records out unnoticed.
+// A listing in which every zone's record sets fail is a failure, rather
+// than a list of nothing.
 func TestDNSRecordSetsZoneFails(t *testing.T) {
 	fakeGoogle(t, func(r providertest.Request) providertest.Answer {
 		if r.Path == "/dns/v1/projects/acme/managedZones" {
@@ -190,5 +190,69 @@ func TestDNSRecordSetsZoneFails(t *testing.T) {
 	_, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
 	if err == nil || !strings.Contains(err.Error(), "example-com") {
 		t.Errorf("error %v, want one naming the zone", err)
+	}
+}
+
+// One zone whose record sets can't be listed fails the listing in part,
+// naming it, and keeps the record sets of the others, rather than losing
+// them all; a zone deleted since the zones were listed is left out, and
+// the listing is whole.
+func TestDNSRecordSetsZoneFailsInPart(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		failing string
+		status  int
+		body    string
+		partial bool
+	}{
+		{"server error", "internal", http.StatusInternalServerError, `{"error": {"code": 500, "message": "boom"}}`, true},
+		{"permission denied", "internal", http.StatusForbidden, `{"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "Forbidden"}}`, true},
+		{"deleted since listed", "internal", http.StatusNotFound, `{"error": {"code": 404, "message": "The managed zone does not exist."}}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+				switch r.Path {
+				case "/dns/v1/projects/acme/managedZones":
+					return providertest.JSON(`{"managedZones": [
+						{"name": "example-com", "dnsName": "example.com."},
+						{"name": "internal", "dnsName": "internal.acme."},
+						{"name": "shop", "dnsName": "shop.acme."}
+					]}`)
+				case "/dns/v1/projects/acme/managedZones/example-com/rrsets":
+					return providertest.JSON(`{"rrsets": [{"name": "www.example.com.", "type": "A", "ttl": 300, "rrdatas": ["203.0.113.10"]}]}`)
+				case "/dns/v1/projects/acme/managedZones/shop/rrsets":
+					return providertest.JSON(`{"rrsets": [{"name": "www.shop.acme.", "type": "A", "ttl": 300, "rrdatas": ["203.0.113.11"]}]}`)
+				case "/dns/v1/projects/acme/managedZones/" + tt.failing + "/rrsets":
+					return providertest.Status(tt.status, tt.body)
+				default:
+					return providertest.Status(http.StatusNotFound, `{"error": {"code": 404, "message": "`+r.Path+`"}}`)
+				}
+			})
+			g := newDNSRecordSets(t, "")
+			resources, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
+			if got := err != nil; got != tt.partial {
+				t.Fatalf("error %v, want one: %v", err, tt.partial)
+			}
+			if tt.partial {
+				if !harvest.IsPartial(err) {
+					t.Errorf("error %v isn't partial", err)
+				}
+				if !strings.Contains(err.Error(), tt.failing) {
+					t.Errorf("error %q doesn't name the zone", err)
+				}
+			}
+			var got []string
+			for _, r := range resources {
+				got = append(got, r.Observed.ID)
+			}
+			sort.Strings(got)
+			want := []string{
+				"projects/acme/managedZones/example-com/rrsets/www.example.com./A",
+				"projects/acme/managedZones/shop/rrsets/www.shop.acme./A",
+			}
+			if strings.Join(got, "\n") != strings.Join(want, "\n") {
+				t.Errorf("resources:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
 	}
 }

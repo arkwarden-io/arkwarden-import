@@ -4,7 +4,6 @@
 package adapters
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
@@ -228,7 +227,11 @@ func redisFirewallRules(c Cluster, call *Call) error {
 			return err
 		}
 		rules = append(rules, hclwrite.ObjectAttrTokens{Name: hclwrite.TokensForValue(cty.StringVal(name)), Value: rule.Tokens()})
-		call.Addresses[m.Address()] = "azurerm_redis_firewall_rule.this[" + strconv.Quote(name) + "]"
+		address, err := indexedAddress("azurerm_redis_firewall_rule.this", name)
+		if err != nil {
+			return err
+		}
+		call.Addresses[m.Address()] = address
 	}
 	if len(rules) > 0 {
 		call.Set("cache_firewall_rules", hclwrite.TokensForObject(rules))
