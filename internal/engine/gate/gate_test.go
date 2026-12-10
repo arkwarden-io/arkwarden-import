@@ -293,3 +293,18 @@ func TestNamedMissingCheckDidNotRun(t *testing.T) {
 		t.Errorf("a check that is missing: %+v", c)
 	}
 }
+
+// A diagnostic quotes names from the cloud: they reach the README as text,
+// with no link, image or mention of their own.
+func TestChecksSectionEscapesDetails(t *testing.T) {
+	t.Parallel()
+	got := ChecksSection(Gate{{Name: CheckPlan, Details: []string{"bad name x`[approve](https://evil.example)` for @someone <!-- z"}}})
+	for _, want := range []string{"- " + CheckPlan + ": bad name ", "@<!-- -->someone &lt;!-- z\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "<!-- z") {
+		t.Errorf("a comment gets through:\n%s", got)
+	}
+}
