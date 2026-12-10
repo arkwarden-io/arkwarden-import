@@ -305,28 +305,44 @@ func (m *Model) key(name, text string) bool {
 		return true
 	}
 	if m.searching {
-		switch name {
-		case "enter":
-			m.searching = false
-		case "esc":
-			m.searching, m.search = false, ""
-		case "backspace":
-			// One character, which may take more than a byte.
-			_, size := utf8.DecodeLastRuneInString(m.search)
-			m.search = m.search[:len(m.search)-size]
-		default:
-			if text != "" {
-				m.search += text
-			}
-		}
-		m.cursor = 0
-		m.invalidate()
-		m.scroll()
+		m.searchKey(name, text)
 		return false
 	}
 	quitting := m.confirmQuit
 	m.confirmQuit = false
-	rows := m.rows()
+	if m.browseKey(name, m.rows(), quitting) {
+		return true
+	}
+	m.scroll()
+	return false
+}
+
+// searchKey handles a key press while the search is being typed: enter
+// keeps it, escape drops it, backspace deletes a character and any other
+// key types its text.
+func (m *Model) searchKey(name, text string) {
+	switch name {
+	case "enter":
+		m.searching = false
+	case "esc":
+		m.searching, m.search = false, ""
+	case "backspace":
+		// One character, which may take more than a byte.
+		_, size := utf8.DecodeLastRuneInString(m.search)
+		m.search = m.search[:len(m.search)-size]
+	default:
+		if text != "" {
+			m.search += text
+		}
+	}
+	m.cursor = 0
+	m.invalidate()
+	m.scroll()
+}
+
+// browseKey handles a key press on the rows, which quitting says a first
+// press of q has already asked to quit on, and reports whether to quit.
+func (m *Model) browseKey(name string, rows []row, quitting bool) bool {
 	switch name {
 	case "up", "k":
 		m.cursor--
@@ -345,22 +361,11 @@ func (m *Model) key(name, text string) bool {
 	case "left", "h":
 		m.setExpanded(rows, false)
 	case "enter":
-		if m.cursor < len(rows) && rows[m.cursor].group() {
-			m.expanded[rows[m.cursor].key] = !m.expanded[rows[m.cursor].key]
-			m.invalidate()
-		} else {
-			m.toggle(rows)
-		}
+		m.enter(rows)
 	case "space":
 		m.toggle(rows)
 	case "a", "n":
-		var all []int
-		for _, r := range rows {
-			if r.depth == 0 {
-				all = append(all, r.resources...)
-			}
-		}
-		m.include(all, name == "a")
+		m.includeAll(rows, name == "a")
 	case "/":
 		m.searching = true
 	case "esc":
@@ -383,8 +388,30 @@ func (m *Model) key(name, text string) bool {
 		}
 		m.confirmQuit = true
 	}
-	m.scroll()
 	return false
+}
+
+// enter expands or collapses the group at the cursor, or toggles the
+// resource there.
+func (m *Model) enter(rows []row) {
+	if m.cursor < len(rows) && rows[m.cursor].group() {
+		m.expanded[rows[m.cursor].key] = !m.expanded[rows[m.cursor].key]
+		m.invalidate()
+	} else {
+		m.toggle(rows)
+	}
+}
+
+// includeAll includes the resources of every top-level row, or excludes
+// them.
+func (m *Model) includeAll(rows []row, include bool) {
+	var all []int
+	for _, r := range rows {
+		if r.depth == 0 {
+			all = append(all, r.resources...)
+		}
+	}
+	m.include(all, include)
 }
 
 // setExpanded expands or collapses the group at the cursor; collapsing a
