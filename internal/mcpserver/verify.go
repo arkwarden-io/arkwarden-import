@@ -163,7 +163,7 @@ func (t *tools) verify(ctx context.Context, req *mcp.CallToolRequest, in VerifyI
 		if stopped(code) {
 			what = "verify was stopped"
 		}
-		return errorResult(fmt.Sprintf("%s (exit code %d):\n%s", what, code, tail(stderr))), nil, nil
+		return outputErrorResult(fmt.Sprintf("%s (exit code %d):\n%s", what, code, tail(stderr))), nil, nil
 	}
 	result := verifyResult(verified, code, d.Out)
 	return textResult(verifyText(result)), result, nil
