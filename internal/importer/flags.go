@@ -61,6 +61,9 @@ func checkImportOptions(options Options) error {
 	default:
 		return fmt.Errorf("--policy-style must be %s or %s, not %q", PolicyStyleJSONEncode, PolicyStyleDocument, options.PolicyStyle)
 	}
+	if err := checkPolicyFailOn(options); err != nil {
+		return err
+	}
 	return checkFilters(options)
 }
 

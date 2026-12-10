@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
@@ -146,4 +148,116 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 		}
 	}
 	return nil
+}
+
+// checkPolicyFailOn rejects a --policy-fail-on that isn't failure, warning
+// or never, or that has nothing to judge: it needs --policy, which says
+// the rules, and --selection, whose entries they judge. Discover and the
+// policy command only report, so discover has no such flag.
+func checkPolicyFailOn(options Options) error {
+	switch options.PolicyFailOn {
+	case "", report.PolicyFailOnNever:
+		return nil
+	case report.PolicyFailOnFailure, report.PolicyFailOnWarning:
+	default:
+		return fmt.Errorf("--policy-fail-on must be %s, %s or %s, not %q", report.PolicyFailOnFailure, report.PolicyFailOnWarning, report.PolicyFailOnNever, options.PolicyFailOn)
+	}
+	switch {
+	case options.discovers():
+		return errors.New("--policy-fail-on is for import: discover and the policy command only report what the policies find")
+	case len(options.Policies) == 0:
+		return errors.New("--policy-fail-on needs --policy: the directories of the OPA policies that judge the selection file's entries")
+	case options.Selection == "":
+		return errors.New("--policy-fail-on needs --selection: the policies judge the entries of a selection file, and --all has none")
+	}
+	return nil
+}
+
+// judgesSelection reports whether an import checks the selection file's
+// entries against --policy before it reads anything: it has a selection
+// file and policies. The same --policy directories also check the
+// generated roots in the verification gate (G5), where the rules of other
+// packages than inventory apply; this is the first stage of the same
+// policies.
+func (o Options) judgesSelection() bool {
+	return !o.discovers() && o.Selection != "" && len(o.Policies) > 0
+}
+
+// verifyImportPolicies checks, before anything is listed, that the --policy
+// directories can judge the selection file's entries: conftest runs and the
+// policies compile (see verifyPolicies). It says whether they have a rule in
+// package inventory. Without one, the policies are written for the
+// generated roots alone, which --policy has always been for on an import,
+// so an import without --policy-fail-on goes on and checks only those (and
+// logs it); with --policy-fail-on it is an error, as it is for discover,
+// since a gate that judges nothing would pass everything.
+func verifyImportPolicies(ctx context.Context, options Options) (judge bool, err error) {
+	err = verifyPolicies(ctx, options.Policies)
+	if err == nil {
+		return true, nil
+	}
+	gated := options.PolicyFailOn == report.PolicyFailOnFailure || options.PolicyFailOn == report.PolicyFailOnWarning
+	if errors.Is(err, policycheck.ErrNoRule) && !gated {
+		logging.Info("--policy: no rule in package inventory, so the selection file's entries aren't judged before the import; the policies check the generated roots (G5)")
+		return false, nil
+	}
+	return false, err
+}
+
+// judgeBeforeImport is the first stage of the policy checks on an import:
+// before the run reads anything from the cloud, it judges the entries of
+// the selection file that include a resource with the --policy directories
+// (see policycheck.Judge: findings the file stores are reused while the
+// policies, the engine and the entries are the ones that gave them), puts
+// what they found into the report, and, with --policy-fail-on, stops the
+// run with exit code 6 when a selected resource has a finding at or above
+// the level: nothing is listed, read or generated. Findings never change
+// what is imported by themselves, and a resource the policies say nothing
+// about, such as one whose tags weren't read, never stops it. The selection
+// file is only read: the judgement goes into the report.
+func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
+	f, err := selection.Load(options.Selection)
+	if err != nil {
+		return fmt.Errorf("--selection: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
+	defer cancel()
+	summary, reused, err := policycheck.Judge(ctx, policyEngine, f, options.Policies)
+	if err != nil {
+		return fmt.Errorf("--policy: could not judge the selection file's entries: %w", err)
+	}
+	failOn := options.PolicyFailOn
+	if failOn == "" {
+		failOn = report.PolicyFailOnNever
+	}
+	judged := report.NewImportPolicy(*summary, failOn, reused)
+	// Whatever follows, the run has something to report.
+	r.used = true
+	r.options = options
+	r.report.Policy = judged
+	logging.Info(judged.Line())
+	if !judged.Stopped {
+		return nil
+	}
+	return &ExitError{Code: report.ExitPolicy, Err: policyStop(judged, options.Out)}
+}
+
+// maxStopFindings is how many findings the error of a stopped import
+// lists; the report has them all.
+const maxStopFindings = 20
+
+// policyStop is the error of an import that --policy-fail-on stopped: what
+// it found, and where the report that lists every finding is.
+func policyStop(p *report.ImportPolicy, out string) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "policy findings on selected resources; nothing generated (--policy-fail-on=%s): %s", p.FailOn, strings.TrimPrefix(p.Line(), "policy: "))
+	for i, f := range p.Findings {
+		if i == maxStopFindings {
+			fmt.Fprintf(&b, "\n  and %d more", len(p.Findings)-i)
+			break
+		}
+		fmt.Fprintf(&b, "\n  %-4s %s: [%s] %s", f.Level, f.Resource, f.Rule, f.Message)
+	}
+	fmt.Fprintf(&b, "\nsee %s", filepath.Join(out, report.Dir, "report.md"))
+	return errors.New(b.String())
 }

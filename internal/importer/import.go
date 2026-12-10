@@ -126,6 +126,12 @@ type Options struct {
 	// conftest checks the generated roots against in the verification
 	// gate, absolute paths (see resolvePolicies).
 	Policies []string
+	// PolicyFailOn is --policy-fail-on: with --selection and --policy, the
+	// level of the policies' findings on the selected entries (report.PolicyFailOnFailure
+	// or report.PolicyFailOnWarning) at which the import stops before it
+	// reads anything from the cloud, with exit code 6 (see judgeBeforeImport);
+	// empty or report.PolicyFailOnNever lists the findings and goes on.
+	PolicyFailOn string
 	// Engine is EngineTerraform or EngineTofu; empty means Terraform.
 	Engine string
 	// TerraformPath is the engine's binary; empty finds or installs it.
