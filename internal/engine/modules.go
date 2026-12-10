@@ -652,18 +652,44 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 		return err
 	}
 	resources := generated.Resources()
-	movedBlocks := map[*hclwrite.Block]bool{}
-	importTo := map[string][]string{}
-	// importedByModule are the resources the module imports itself.
-	importedByModule := map[string]bool{}
-	var renames []prefixRename
-	var calls []*hclwrite.Block
-	// The module calls the root already has, in any file or taken (a module
-	// of the root an incremental import adds to), are not free for a call.
+	used, err := usedModuleCalls(ws, generated, taken)
+	if err != nil {
+		return err
+	}
+	plan := planModuleCalls(groups, source, used)
+	byStart := indexRenames(len(plan.renames), func(i int) []string { return plan.renames[i].search })
+	var gone []*hclwrite.Block
+	for _, r := range resources {
+		if plan.movedBlocks[r.Write] {
+			gone = append(gone, r.Write)
+			continue
+		}
+		renameAll(r.Write.Body(), plan.renames, byStart)
+	}
+	// The last edit of the blocks there are (see RemoveBlocks).
+	generated.RemoveBlocks(gone)
+	for _, callBlock := range plan.calls {
+		renameAll(callBlock.Body(), plan.renames, byStart)
+		generated.AppendBlocks(callBlock)
+	}
+	ws.Save(generated)
+	imports, err := ws.Load(rootfile.ImportsFileName)
+	if err != nil {
+		return err
+	}
+	redirectImports(imports, plan)
+	ws.Save(imports)
+	return nil
+}
+
+// usedModuleCalls returns the labels of the module calls the root already
+// has, in any file or taken (a module of the root an incremental import
+// adds to), which are not free for a call.
+func usedModuleCalls(ws *run.Workspace, generated *hclfile.File, taken Names) (map[string]bool, error) {
 	used := map[string]bool{}
 	files, err := ws.ConfigFiles()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for name := range run.RootNames(append(files, generated)) {
 		if label, ok := strings.CutPrefix(name, "module."); ok {
@@ -674,6 +700,33 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 		if label, ok := strings.CutPrefix(name, "module."); ok {
 			used[label] = true
 		}
+	}
+	return used, nil
+}
+
+// moduleCallPlan is what rewriteRoot changes for the module calls it adds.
+type moduleCallPlan struct {
+	// movedBlocks are the resource blocks the modules take over.
+	movedBlocks map[*hclwrite.Block]bool
+	// importTo is the address each moved resource has in its module.
+	importTo map[string][]string
+	// importedByModule are the resources the module imports itself.
+	importedByModule map[string]bool
+	// renames point references to the moved resources at the modules'
+	// outputs.
+	renames []prefixRename
+	// calls are the module call blocks, in order.
+	calls []*hclwrite.Block
+}
+
+// planModuleCalls builds the module call of every cluster of groups, with
+// source the path from the root to the modules' directory. A call is named
+// other than those in used, which it adds to.
+func planModuleCalls(groups []*moduleGroup, source string, used map[string]bool) *moduleCallPlan {
+	plan := &moduleCallPlan{
+		movedBlocks:      map[*hclwrite.Block]bool{},
+		importTo:         map[string][]string{},
+		importedByModule: map[string]bool{},
 	}
 	for _, g := range groups {
 		for ci, c := range g.clusters {
@@ -686,12 +739,12 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 			}
 			used[call] = true
 			for i, m := range c.members {
-				movedBlocks[m.Write] = true
-				importTo[m.Address] = []string{"module", call, AddressType(m.Address), c.slots[i]}
-				importedByModule[m.Address] = g.importIDs != nil
+				plan.movedBlocks[m.Write] = true
+				plan.importTo[m.Address] = []string{"module", call, AddressType(m.Address), c.slots[i]}
+				plan.importedByModule[m.Address] = g.importIDs != nil
 				typ, name, _ := strings.Cut(m.Address, ".")
 				for _, attr := range moduleOutputs {
-					renames = append(renames, prefixRename{[]string{typ, name, attr}, []string{"module", call, outputName(c.slots[i], attr)}})
+					plan.renames = append(plan.renames, prefixRename{[]string{typ, name, attr}, []string{"module", call, outputName(c.slots[i], attr)}})
 				}
 			}
 			callBlock := hclwrite.NewBlock("module", []string{call})
@@ -703,36 +756,22 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 				}
 				callBlock.Body().SetAttributeRaw(in.variable, value)
 			}
-			calls = append(calls, callBlock)
+			plan.calls = append(plan.calls, callBlock)
 		}
 	}
-	byStart := indexRenames(len(renames), func(i int) []string { return renames[i].search })
-	var gone []*hclwrite.Block
-	for _, r := range resources {
-		if movedBlocks[r.Write] {
-			gone = append(gone, r.Write)
-			continue
-		}
-		renameAll(r.Write.Body(), renames, byStart)
-	}
-	// The last edit of the blocks there are (see RemoveBlocks).
-	generated.RemoveBlocks(gone)
-	for _, callBlock := range calls {
-		renameAll(callBlock.Body(), renames, byStart)
-		generated.AppendBlocks(callBlock)
-	}
-	ws.Save(generated)
-	imports, err := ws.Load(rootfile.ImportsFileName)
-	if err != nil {
-		return err
-	}
+	return plan
+}
+
+// redirectImports removes the import blocks of the resources a module
+// imports itself, and points the others at their address in their module.
+func redirectImports(imports *hclfile.File, plan *moduleCallPlan) {
 	var imported []*hclwrite.Block
 	for _, imp := range imports.Imports() {
-		if importedByModule[imp.To] {
+		if plan.importedByModule[imp.To] {
 			imported = append(imported, imp.Write)
 			continue
 		}
-		if to, ok := importTo[imp.To]; ok {
+		if to, ok := plan.importTo[imp.To]; ok {
 			traversal := hcl.Traversal{hcl.TraverseRoot{Name: to[0]}}
 			for _, step := range to[1:] {
 				traversal = append(traversal, hcl.TraverseAttr{Name: step})
@@ -742,8 +781,6 @@ func rewriteRoot(ws *run.Workspace, generated *hclfile.File, groups []*moduleGro
 	}
 	// The last edit of the blocks there are (see RemoveBlocks).
 	imports.RemoveBlocks(imported)
-	ws.Save(imports)
-	return nil
 }
 
 // liftModules is post-processing's module pass: it moves repeated clusters
