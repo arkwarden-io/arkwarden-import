@@ -514,7 +514,7 @@ func TestSchemasAreEmbeddedAndNamed(t *testing.T) {
 		if err := json.Unmarshal(content, &s); err != nil {
 			t.Fatal(err)
 		}
-		if want := "https://arkwarden-io.github.io/arkwarden-import/schemas/" + document + "-v1.schema.json"; s.ID != want {
+		if want := "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/" + document + "-v1.schema.json"; s.ID != want {
 			t.Errorf("%s: $id %s, want %s", document, s.ID, want)
 		}
 		if s.Dialect != "https://json-schema.org/draft/2020-12/schema" || s.AdditionalProperties == nil || *s.AdditionalProperties {
