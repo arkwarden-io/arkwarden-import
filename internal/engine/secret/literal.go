@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -192,8 +193,24 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 		return found
 	case *hclsyntax.TupleConsExpr:
 		var found []foundSecret
+		// The value of a flag that names a secret is the entry after
+		// it, in a list of arguments (see splitSecret).
+		var entries []string
+		if !tags && !condition && commandKey(key) {
+			entries = make([]string, len(e.Exprs))
+			for i, item := range e.Exprs {
+				entries[i] = hclfile.StringLiteral(item)
+			}
+		}
 		for i, item := range e.Exprs {
-			found = append(found, secretsInPolicy(item, fmt.Sprintf("%s[%d]", path, i), key, freeForm, tags, condition)...)
+			at := fmt.Sprintf("%s[%d]", path, i)
+			if literal, ok := item.(*hclsyntax.TemplateExpr); ok && entries != nil {
+				if k, reason := splitSecret(entries, i); reason != "" {
+					found = append(found, foundSecret{attribute: at, key: k, value: entries[i], reason: reason, literal: literal, whole: true})
+					continue
+				}
+			}
+			found = append(found, secretsInPolicy(item, at, key, freeForm, tags, condition)...)
 		}
 		return found
 	case *hclsyntax.FunctionCallExpr:
@@ -278,8 +295,22 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 				walk(v[k], at+pathSegment(k), itemKey, condition || k == "Condition")
 			}
 		case []any:
+			var entries []string
+			if !condition && commandKey(name) {
+				entries = make([]string, len(v))
+				for i, item := range v {
+					entries[i], _ = item.(string)
+				}
+			}
 			for i, item := range v {
-				walk(item, fmt.Sprintf("%s[%d]", at, i), name, condition)
+				itemAt := fmt.Sprintf("%s[%d]", at, i)
+				if entries != nil {
+					if k, reason := splitSecret(entries, i); reason != "" {
+						found = append(found, foundSecret{attribute: itemAt, key: k, value: entries[i], reason: reason, literal: e, outer: path, outerKey: key})
+						continue
+					}
+				}
+				walk(item, itemAt, name, condition)
 			}
 		}
 	}
@@ -380,6 +411,48 @@ func scriptSecret(value string) string {
 		}
 	}
 	return ""
+}
+
+// flagPattern finds an entry of a command array that is a flag with its
+// value in the entry after it: --password, -client-secret, -p.
+var flagPattern = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9-]*)$`)
+
+// mysqlCommand finds the entry of a command array that runs mysql or one of
+// its siblings, to which -p is a password.
+var mysqlCommand = regexp.MustCompile(`^(?:.*/)?(?:mysql(?:dump|admin|import|check)?|mariadb(?:-dump|-admin)?)$`)
+
+// splitSecret says whether entry i of a command array (args, command,
+// entrypoint) is the value of a flag whose name says it is a secret, which
+// the entry before it gives, as ["--password", "x"] does: it returns the
+// key the value goes by and why it is a secret. The value is judged as one a
+// script sets is (see scriptValue), so that "$DB_PASSWORD" and a file stay.
+// Only the value is one: the flag is only a name. -p is a flag that gives
+// a password to mysql alone, and so is looked at only in an array that runs
+// it.
+func splitSecret(entries []string, i int) (key, reason string) {
+	if i == 0 {
+		return "", ""
+	}
+	m := flagPattern.FindStringSubmatch(entries[i-1])
+	if m == nil {
+		return "", ""
+	}
+	key = m[1]
+	if entries[i-1] == "-p" {
+		if !slices.ContainsFunc(entries, mysqlCommand.MatchString) {
+			return "", ""
+		}
+		key = "password"
+	} else if !IsName(key) {
+		return "", ""
+	}
+	if !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
+		return "", ""
+	}
+	if entries[i-1] == "-p" {
+		return key, "the command gives mysql a password"
+	}
+	return key, "the command gives " + entries[i-1] + ", whose name says it is a secret, a value of its own"
 }
 
 // scriptValue reports whether a value a script sets, as it is written
