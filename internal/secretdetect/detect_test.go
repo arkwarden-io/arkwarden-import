@@ -94,6 +94,24 @@ func TestCredentialFormatShapes(t *testing.T) {
 	}
 }
 
+// A URL whose user name is a token is not plain, so a key that names a
+// secret counts it too; an ordinary user name is.
+func TestTokenUserinfoIsNotPlain(t *testing.T) {
+	t.Parallel()
+	token := "https://" + "x4Zq9KpL2mNv8RtY6uIo3AsDf5GhJ1wE" + "@gitlab.com/group/project.git"
+	if PlainValue(token) || noSecret(token) {
+		t.Error("a URL with a token as its user is plain")
+	}
+	if got := Reason("REPO_TOKEN", token, true); got == "" {
+		t.Error("a token URL under a name that says secret is not found")
+	}
+	for _, v := range []string{"https://git@github.com/org/repo.git", "https://oauth2@gitlab.com/g/p.git"} {
+		if !PlainValue(v) {
+			t.Errorf("%s is not plain", v)
+		}
+	}
+}
+
 // The file scan finds an empty-user password URL, and not a connection string, which only a value tells.
 func TestFileCredentialsShapes(t *testing.T) {
 	t.Parallel()

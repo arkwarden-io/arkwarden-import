@@ -175,6 +175,11 @@ func CredentialFormat(value string) string {
 	if queryCredential(value) {
 		return "secret in a URL query"
 	}
+	if v := strings.TrimSpace(value); urlPattern.MatchString(v) {
+		if u, err := url.Parse(v); err == nil && tokenUserinfo(u) {
+			return "token in a URL"
+		}
+	}
 	return ""
 }
 
