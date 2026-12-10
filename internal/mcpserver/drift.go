@@ -111,7 +111,7 @@ func (t *tools) driftArgs(command, tool string, in *DriftInput) ([]string, *tool
 	if in.Out == "" {
 		return nil, nil, nil, errors.New("out is required")
 	}
-	out, err := t.within("out", in.Out)
+	out, err := t.withinForWrite("out", in.Out)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -222,7 +222,7 @@ func (t *tools) driftAccept(ctx context.Context, req *mcp.CallToolRequest, in Dr
 		target = in.Decisions
 	}
 	if in.WriteDecisions {
-		if _, err := t.within("decisions", target); err != nil {
+		if _, err := t.withinForWrite("decisions", target); err != nil {
 			return nil, nil, err
 		}
 	}

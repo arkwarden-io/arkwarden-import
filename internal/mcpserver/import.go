@@ -217,7 +217,7 @@ func (t *tools) importPaths(in *ImportInput) error {
 	if in.Selection, err = t.within("selection", in.Selection); err != nil {
 		return err
 	}
-	if in.Out, err = t.within("out", in.Out); err != nil {
+	if in.Out, err = t.withinForWrite("out", in.Out); err != nil {
 		return err
 	}
 	return t.linksStayUnder("out", in.Out)
