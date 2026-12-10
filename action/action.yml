@@ -609,6 +609,9 @@ runs:
         # sends only what this check wrote.
         discard "$OUT/_reports/drift.json"
         discard "$OUT/_reports/drift-rejected.diff"
+        # Nor an older drift.md, which a run that fails before it writes its own
+        # would show in the job summary as this run's.
+        discard "$OUT/_reports/drift.md"
         # drift.json goes to a file, not the log: its values are redacted,
         # but the job summary gets drift.md, which is written for people.
         json="$RUNNER_TEMP/arkwarden-import-drift.json"
@@ -664,8 +667,11 @@ runs:
         args=()
         while IFS= read -r -d '' arg; do args+=("$arg"); done < "$RUNNER_TEMP/arkwarden-import-import-args"
         code=0
-        # As the drift check's: not an older report.json the repository has.
+        # As the drift check's: not an older report.json the repository has,
+        # nor an older report.md, which a run that fails before it writes its
+        # own would show in the job summary as this run's.
         discard "$OUT/_reports/report.json"
+        discard "$OUT/_reports/report.md"
         # As drift's: no commands from what the import logs.
         commands_off
         started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -678,9 +684,9 @@ runs:
         # hands them to arkwarden-import export.
         output started-at "$started"
         output finished-at "$finished"
-        output report "$report"
         # Not through a link (see the drift step).
         if unlinked "$report"; then
+          output report "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
         elif [[ -e "$report" || -L "$report" ]]; then
           annotation warning "$report isn't a regular file that no symbolic link leads to: not adding it to the job summary"

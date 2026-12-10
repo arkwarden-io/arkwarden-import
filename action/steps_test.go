@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -83,26 +85,33 @@ func runStep(t *testing.T, name string, binary string, reports map[string]string
 // an older run to send as this one's.
 func TestStepsRemoveTheReportOfAnEarlierRun(t *testing.T) {
 	for _, tc := range []struct {
-		step, file string
-		env        map[string]string
+		step  string
+		files []string
+		env   map[string]string
 	}{
-		{"Import", "report.json", map[string]string{"ALLOW_PARTIAL": "false"}},
-		{"Drift", "drift.json", map[string]string{"DRIFT": "report", "ENGINE": "", "CONFIG": "", "DRIFT_DECISIONS": "", "DRIFT_ACCEPT": "", "ENVIRONMENT": ""}},
-		{"Verify", "verify.json", map[string]string{"ENGINE": "", "CONFIG": "", "VERIFY_ROOT": ""}},
+		{"Import", []string{"report.json", "report.md"}, map[string]string{"ALLOW_PARTIAL": "false"}},
+		{"Drift", []string{"drift.json", "drift.md"}, map[string]string{"DRIFT": "report", "ENGINE": "", "CONFIG": "", "DRIFT_DECISIONS": "", "DRIFT_ACCEPT": "", "ENVIRONMENT": ""}},
+		{"Verify", []string{"verify.json"}, map[string]string{"ENGINE": "", "CONFIG": "", "VERIFY_ROOT": ""}},
 	} {
 		t.Run(tc.step, func(t *testing.T) {
 			// Other reports, of the steps that didn't run, stay.
-			others := map[string]string{"report.json": "stale", "drift.json": "stale", "verify.json": "stale"}
+			others := map[string]string{"report.json": "stale", "report.md": "stale", "drift.json": "stale", "drift.md": "stale", "verify.json": "stale"}
 			dir, out, err := runStep(t, tc.step, failingBinary, others, tc.env)
 			if err == nil {
 				t.Fatalf("the step passed although arkwarden-import failed:\n%s", out)
 			}
 			reports := filepath.Join(dir, "out", "_reports")
-			if _, err := os.Stat(filepath.Join(reports, tc.file)); !os.IsNotExist(err) {
-				t.Errorf("%s of the earlier run is still there after the step failed: %v", tc.file, err)
+			for _, file := range tc.files {
+				if _, err := os.Stat(filepath.Join(reports, file)); !os.IsNotExist(err) {
+					t.Errorf("%s of the earlier run is still there after the step failed: %v", file, err)
+				}
+			}
+			summary, _ := os.ReadFile(filepath.Join(dir, "summary"))
+			if strings.Contains(string(summary), "stale") {
+				t.Errorf("the job summary has the report of the earlier run: %q", summary)
 			}
 			for file := range others {
-				if file == tc.file {
+				if slices.Contains(tc.files, file) {
 					continue
 				}
 				if _, err := os.Stat(filepath.Join(reports, file)); err != nil {
