@@ -13,6 +13,13 @@
 version: 2
 project_name: arkwarden-import
 
+# The third-party notices of each cloud's build (the licences of the Go modules
+# compiled in), written to third-party-notices/<cloud>.txt for the archives and
+# images below.
+before:
+  hooks:
+    - .github/scripts/third-party-notices.sh third-party-notices
+
 builds:
   - id: arkwarden-import-aws
     main: .
@@ -61,7 +68,9 @@ builds:
 # data read out of the Terraform providers (internal/catalogue/schemameta),
 # whose licence and source MPL-2.0 section 3.2 asks it to name, and OPA's
 # Apache-2.0 capabilities file (internal/engine), whose licence and NOTICE
-# Apache-2.0 section 4 asks it to carry.
+# Apache-2.0 section 4 asks it to carry. So do the third-party notices (see
+# before): the MIT, BSD and Apache-2.0 modules it is built from ask that their
+# licences travel with it.
 archives:
   - id: aws
     ids: [arkwarden-import-aws]
@@ -75,6 +84,8 @@ archives:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - src: third-party-notices/aws.txt
+        dst: THIRD_PARTY_NOTICES.txt
       - README.md
   - id: azure
     ids: [arkwarden-import-azure]
@@ -88,6 +99,8 @@ archives:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - src: third-party-notices/azure.txt
+        dst: THIRD_PARTY_NOTICES.txt
       - README.md
   - id: google
     ids: [arkwarden-import-google]
@@ -101,6 +114,8 @@ archives:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - src: third-party-notices/google.txt
+        dst: THIRD_PARTY_NOTICES.txt
       - README.md
 
 checksum:
@@ -151,6 +166,7 @@ dockers_v2:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - third-party-notices/aws.txt
   - id: azure
     ids: [arkwarden-import-azure]
     images:
@@ -175,6 +191,7 @@ dockers_v2:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - third-party-notices/azure.txt
   - id: google
     ids: [arkwarden-import-google]
     images:
@@ -199,6 +216,7 @@ dockers_v2:
       - NOTICE
       - LICENSES/MPL-2.0.txt
       - LICENSES/Apache-2.0.txt
+      - third-party-notices/google.txt
 
 docker_signs:
   - args: ["sign", "${artifact}@${digest}", "--yes"]

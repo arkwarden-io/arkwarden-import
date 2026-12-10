@@ -35,9 +35,11 @@ COPY --link --from=terraform /usr/share/doc/terraform/LICENSE.txt /usr/share/doc
 COPY --link --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 COPY --link --chown=65532:65532 --from=workdir /work /work
 COPY --link $TARGETPLATFORM/arkwarden-import /usr/local/bin/arkwarden-import
-# arkwarden-import's licence, and the NOTICE and licences of the MPL-2.0 and
-# Apache-2.0 data it embeds.
+# arkwarden-import's licence, the NOTICE and licences of the MPL-2.0 and
+# Apache-2.0 data it embeds, and the notices of the Go modules this cloud's
+# build compiles in (.github/scripts/third-party-notices.sh).
 COPY --link LICENSE NOTICE LICENSES/MPL-2.0.txt LICENSES/Apache-2.0.txt /usr/share/doc/arkwarden-import/
+COPY --link third-party-notices/$CLOUD.txt /usr/share/doc/arkwarden-import/THIRD_PARTY_NOTICES.txt
 # CHECKPOINT_DISABLE: Terraform doesn't call HashiCorp's version-check
 # service on every run.
 ENV HOME=/home/git \
