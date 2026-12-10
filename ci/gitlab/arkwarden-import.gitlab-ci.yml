@@ -37,12 +37,20 @@
     ARKWARDEN_IMPORT_OUT: infrastructure
   before_script:
     - apk add --no-cache curl git cosign
+    # A release tag and nothing else: the value goes into a URL that the job
+    # runs a script from, with the job's credentials. A pipeline started by
+    # hand may set it (see docs/ci.md).
     - |
       if [ -z "$ARKWARDEN_IMPORT_VERSION" ]; then
         echo "arkwarden-import: set ARKWARDEN_IMPORT_VERSION to a release, such as v0.1.0" >&2
         exit 2
       fi
-    - curl -fsSL -o /tmp/arkwarden-import-install.sh "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/${ARKWARDEN_IMPORT_VERSION}/install.sh"
+      if ! printf '%s\n' "$ARKWARDEN_IMPORT_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
+        [ "$(printf '%s\n' "$ARKWARDEN_IMPORT_VERSION" | wc -l)" != 1 ]; then
+        echo "arkwarden-import: ARKWARDEN_IMPORT_VERSION must look like v0.1.0, not $ARKWARDEN_IMPORT_VERSION" >&2
+        exit 2
+      fi
+    - curl -fsSL --path-as-is -o /tmp/arkwarden-import-install.sh "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/${ARKWARDEN_IMPORT_VERSION}/install.sh"
     # The release has one build per cloud: the provider's.
     - ARKWARDEN_IMPORT_CLOUD="$ARKWARDEN_IMPORT_PROVIDER" ARKWARDEN_IMPORT_INSTALL_DIR=/usr/local/bin ARKWARDEN_IMPORT_REQUIRE_SIGNATURE=1 sh /tmp/arkwarden-import-install.sh
     - arkwarden-import version
@@ -88,6 +96,14 @@
     # in ARKWARDEN_IMPORT_MR_TOKEN, opens the merge request. Without one, the
     # job only imports and keeps the result as an artifact.
   script:
+    # The branch the job force-pushes to: a valid branch name, and never the
+    # default branch. A pipeline started by hand may set it (see docs/ci.md).
+    - |
+      if ! git check-ref-format "refs/heads/$ARKWARDEN_IMPORT_MR_BRANCH" ||
+        [ "$ARKWARDEN_IMPORT_MR_BRANCH" = "$CI_DEFAULT_BRANCH" ] || [ "${ARKWARDEN_IMPORT_MR_BRANCH#-}" != "$ARKWARDEN_IMPORT_MR_BRANCH" ]; then
+        echo "arkwarden-import: ARKWARDEN_IMPORT_MR_BRANCH must be a branch name other than the default branch, not $ARKWARDEN_IMPORT_MR_BRANCH" >&2
+        exit 2
+      fi
     - |
       mode="$ARKWARDEN_IMPORT_MODE"
       if [ "$mode" = auto ]; then
