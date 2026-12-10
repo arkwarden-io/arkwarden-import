@@ -47,6 +47,9 @@ jobs:
           cache: false
       - name: Update the modules
         id: refresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPSTREAM_FILE: ${{ runner.temp }}/upstream.md
         run: |
           status=0
           .github/scripts/go-modules-refresh.sh > "$RUNNER_TEMP/updated.md" || status=$?
@@ -59,6 +62,9 @@ jobs:
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/updated.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$RUNNER_TEMP/upstream.md" ]; then
+            cat "$RUNNER_TEMP/upstream.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Build it
         if: steps.refresh.outputs.changed == 'true'
         run: go build ./... && go vet ./...
@@ -73,6 +79,9 @@ jobs:
             echo
             cat "$RUNNER_TEMP/updated.md"
             echo
+            if [ -s "$RUNNER_TEMP/upstream.md" ]; then
+              cat "$RUNNER_TEMP/upstream.md"
+            fi
             echo "The workflow started the required checks by dispatch, as GitHub starts none for a pull request a workflow opens. CodeQL can't be dispatched: close and reopen this pull request to start it."
           } > "$RUNNER_TEMP/body.md"
           git config user.name "github-actions[bot]"
