@@ -294,3 +294,41 @@ func (t *tools) linksStayUnder(what, dir string) error {
 	}
 	return err
 }
+
+// checkExisting checks that the file at path, which the agent chose, if
+// there is one, is one openWithin opens: a command that reads it, such as
+// discover, which merges into a selection file that is there, would
+// otherwise read a hard link to a file outside the root, or wait on a
+// pipe, and quote what it makes of it. A file that isn't there is fine.
+func (t *tools) checkExisting(what, path string) error {
+	_, f, err := t.openWithin(what, path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+// filesStayUnder checks that every .yaml and .yml file under dir, which a
+// command reads, is one openWithin opens (see checkExisting), as no
+// symbolic link, hard link or pipe among them leads out of the root.
+func (t *tools) filesStayUnder(what, dir string) error {
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if ext := filepath.Ext(path); ext != ".yaml" && ext != ".yml" {
+			return nil
+		}
+		return t.checkExisting(what, path)
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
