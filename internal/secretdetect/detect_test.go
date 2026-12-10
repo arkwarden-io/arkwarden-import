@@ -44,3 +44,61 @@ func TestFileCredentials(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// credentialShapeCases are values and what CredentialFormat and Reason say
+// of them. The secrets are made of pieces so that no file holds one whole.
+var credentialShapeCases = []struct {
+	name, value, want string
+}{
+	{"redis URL with an empty user", "redis://:" + "Xk9mPq2Lz" + "R8vNw4@cache.example.com:6379", "password in a URL"},
+	{"rediss URL with an empty user", "rediss://:" + "Xk9mPq2Lz" + "R8vNw4@cache.example.com:6380/0", "password in a URL"},
+	{"URL with a user and a password", "postgres://app:" + "Xk9mPq2Lz" + "@db.example.com/app", "password in a URL"},
+	{"URL with an empty user and no password", "redis://:@cache.example.com:6379", ""},
+	{"URL with a port and no user", "https://cache.example.com:6379/path@x", ""},
+	{"IPv6 URL", "http://[::1]:8080/health", ""},
+	{"StackExchange.Redis string", "x.redis.cache.windows.net:6380,password=" + "Xk9mPq2Lz" + "R8vNw4,ssl=True", "password in a connection string"},
+	{"libpq string", "host=h port=5432 dbname=d user=u password=" + "Xk9mPq2Lz" + "R8vNw4 sslmode=require", "password in a connection string"},
+	{"libpq string with pass", "host=h user=u pass=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
+	{"libpq string with pwd", "host=h user=u pwd=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
+	{"libpq string, password last", "host=h user=u password=" + "Xk9mPq2Lz", "password in a connection string"},
+	{"semicolon string", "Server=h;Database=d;Password=" + "Xk9mPq2Lz" + ";", "password in a connection string"},
+	{"string starting with the password", "Password=" + "Xk9mPq2Lz" + ";Server=h", "password in a connection string"},
+	{"libpq string without a password", "host=h port=5432 dbname=d user=u sslmode=require", ""},
+	{"bypass is not pass", "bypass=" + "Xk9mPq2Lz" + " mode=fast", ""},
+	{"shell variable set from a command", "pass=$(cat /run/secrets/db)", ""},
+	{"password set from a variable", "host=h user=u password=${var.db_password}", ""},
+	{"a word before the equals", "the password is set in the console", ""},
+	{"git user", "ssh://git@github.com/org/repo.git", ""},
+	{"git user over https", "https://git@github.com/org/repo.git", ""},
+	{"oauth2 user", "https://oauth2@gitlab.com/group/project.git", ""},
+	{"e-mail address as the user", "https://jane.doe%40example.com@example.com/repo", ""},
+	{"short user name", "https://deploy-bot@example.com/repo.git", ""},
+	{"long hyphenated user name", "https://svc-account-prod-2024-ci@example.com/repo.git", ""},
+	{"long user name of words", "https://administrator@example.com/repo.git", ""},
+	{"no user", "https://dev.azure.com/org/proj/_git/repo", ""},
+}
+
+func TestCredentialFormatShapes(t *testing.T) {
+	t.Parallel()
+	for _, c := range credentialShapeCases {
+		if got := CredentialFormat(c.value); got != c.want {
+			t.Errorf("%s: CredentialFormat: got %q, want %q", c.name, got, c.want)
+		}
+		wantReason := ""
+		if c.want != "" {
+			wantReason = "looks like a " + c.want
+		}
+		if got := Reason("setting", c.value, true); got != wantReason {
+			t.Errorf("%s: Reason: got %q, want %q", c.name, got, wantReason)
+		}
+	}
+}
+
+// The file scan finds an empty-user password URL, and not a connection string, which only a value tells.
+func TestFileCredentialsShapes(t *testing.T) {
+	t.Parallel()
+	got := strings.Join(FileCredentials("cache = \"redis://:"+"Xk9mPq2Lz"+"R8vNw4@h:6379\"\nsecret = \"ab"+"c8Q~"+"Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ\"\nx = \"a,password="+"Xk9m"+"\"\n"), ",")
+	if got != "password in a URL" {
+		t.Errorf("got %q", got)
+	}
+}
