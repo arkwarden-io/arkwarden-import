@@ -209,60 +209,75 @@ func s3CannedACL(acl *s3.GetBucketAclOutput) string {
 // imported as "bucket:name".
 type s3ListProbe func(ctx context.Context, svc *s3.Client, bucket *string) ([]string, error)
 
+// s3ListPages follows the continuation tokens of a configuration list S3
+// pages: page asks for the page at token (nil for the first) and returns
+// the names on it, whether the answer is truncated, and the token of the
+// next page. A truncated answer without a token, which leaves the rest of
+// the list out, and a token that comes back as it was asked, which would
+// be asked for forever, are errors, so that neither passes for a full
+// list.
+func s3ListPages(page func(token *string) (names []string, truncated bool, next *string, err error)) ([]string, error) {
+	var names []string
+	err := paginateByMarker(func(token *string) (*string, error) {
+		got, truncated, next, err := page(token)
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, got...)
+		if !truncated {
+			return nil, nil
+		}
+		if aws.ToString(next) == "" {
+			return nil, errors.New("the list is truncated but gives no continuation token to read the rest with")
+		}
+		return next, nil
+	})
+	return names, err
+}
+
 // s3ListProbes are the probes of the children the catalogue names for
 // aws_s3_bucket that a bucket has any number of, by type. Each is listed
-// by the continuation token S3 answers truncated listings with.
+// by the continuation token S3 answers truncated listings with (see
+// s3ListPages).
 var s3ListProbes = map[string]s3ListProbe{
 	"aws_s3_bucket_inventory": func(ctx context.Context, svc *s3.Client, bucket *string) ([]string, error) {
-		var names []string
-		in := &s3.ListBucketInventoryConfigurationsInput{Bucket: bucket}
-		for {
-			out, err := svc.ListBucketInventoryConfigurations(ctx, in)
+		return s3ListPages(func(token *string) ([]string, bool, *string, error) {
+			out, err := svc.ListBucketInventoryConfigurations(ctx, &s3.ListBucketInventoryConfigurationsInput{Bucket: bucket, ContinuationToken: token})
 			if err != nil {
-				return nil, err
+				return nil, false, nil, err
 			}
+			var names []string
 			for _, c := range out.InventoryConfigurationList {
 				names = append(names, aws.ToString(c.Id))
 			}
-			if !aws.ToBool(out.IsTruncated) || aws.ToString(out.NextContinuationToken) == "" {
-				return names, nil
-			}
-			in.ContinuationToken = out.NextContinuationToken
-		}
+			return names, aws.ToBool(out.IsTruncated), out.NextContinuationToken, nil
+		})
 	},
 	"aws_s3_bucket_metric": func(ctx context.Context, svc *s3.Client, bucket *string) ([]string, error) {
-		var names []string
-		in := &s3.ListBucketMetricsConfigurationsInput{Bucket: bucket}
-		for {
-			out, err := svc.ListBucketMetricsConfigurations(ctx, in)
+		return s3ListPages(func(token *string) ([]string, bool, *string, error) {
+			out, err := svc.ListBucketMetricsConfigurations(ctx, &s3.ListBucketMetricsConfigurationsInput{Bucket: bucket, ContinuationToken: token})
 			if err != nil {
-				return nil, err
+				return nil, false, nil, err
 			}
+			var names []string
 			for _, c := range out.MetricsConfigurationList {
 				names = append(names, aws.ToString(c.Id))
 			}
-			if !aws.ToBool(out.IsTruncated) || aws.ToString(out.NextContinuationToken) == "" {
-				return names, nil
-			}
-			in.ContinuationToken = out.NextContinuationToken
-		}
+			return names, aws.ToBool(out.IsTruncated), out.NextContinuationToken, nil
+		})
 	},
 	"aws_s3_bucket_intelligent_tiering_configuration": func(ctx context.Context, svc *s3.Client, bucket *string) ([]string, error) {
-		var names []string
-		in := &s3.ListBucketIntelligentTieringConfigurationsInput{Bucket: bucket}
-		for {
-			out, err := svc.ListBucketIntelligentTieringConfigurations(ctx, in)
+		return s3ListPages(func(token *string) ([]string, bool, *string, error) {
+			out, err := svc.ListBucketIntelligentTieringConfigurations(ctx, &s3.ListBucketIntelligentTieringConfigurationsInput{Bucket: bucket, ContinuationToken: token})
 			if err != nil {
-				return nil, err
+				return nil, false, nil, err
 			}
+			var names []string
 			for _, c := range out.IntelligentTieringConfigurationList {
 				names = append(names, aws.ToString(c.Id))
 			}
-			if !aws.ToBool(out.IsTruncated) || aws.ToString(out.NextContinuationToken) == "" {
-				return names, nil
-			}
-			in.ContinuationToken = out.NextContinuationToken
-		}
+			return names, aws.ToBool(out.IsTruncated), out.NextContinuationToken, nil
+		})
 	},
 }
 
