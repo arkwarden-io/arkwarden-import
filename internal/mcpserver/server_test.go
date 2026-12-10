@@ -1135,7 +1135,10 @@ func TestReportBoundsALongReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := res.Content[0].(*mcp.TextContent).Text
+	text, ok := strings.CutPrefix(res.Content[0].(*mcp.TextContent).Text, dataNotice+"\n")
+	if !ok {
+		t.Fatalf("the report isn't headed by the data notice: %.120q", text)
+	}
 	head, note, ok := strings.Cut(text, "\n\n[")
 	if !ok {
 		t.Fatalf("no note on the cut report: %q", text[len(text)-200:])
@@ -1192,7 +1195,7 @@ func TestReportReturnsAShortReportWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := res.Content[0].(*mcp.TextContent).Text; text != "# Report\n" {
+	if text := res.Content[0].(*mcp.TextContent).Text; text != dataNotice+"\n# Report\n" {
 		t.Errorf("got %q", text)
 	}
 }
@@ -1232,6 +1235,9 @@ func TestDiscoverStopped(t *testing.T) {
 
 		if !res.IsError || !strings.Contains(text, "discover was stopped") || strings.Contains(text, "lists 3 resources") {
 			t.Errorf("exit code %d: want an error result saying discover was stopped, got %s", code, text)
+		}
+		if !strings.HasPrefix(text, dataNotice+"\n") {
+			t.Errorf("exit code %d: the quoted standard error isn't headed by the data notice: %s", code, text)
 		}
 	}
 }
@@ -1336,7 +1342,7 @@ func TestReportReadsTheDriftReport(t *testing.T) {
 	}
 
 	for _, kind := range []string{"", "drift"} {
-		if text, err := read(kind); err != nil || text != "# Drift\n" {
+		if text, err := read(kind); err != nil || text != dataNotice+"\n# Drift\n" {
 			t.Errorf("kind %q with only drift.md: got %q, %v", kind, text, err)
 		}
 	}
@@ -1346,7 +1352,7 @@ func TestReportReadsTheDriftReport(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "report.md"), []byte("# Report\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for kind, want := range map[string]string{"": "# Report\n", "import": "# Report\n", "drift": "# Drift\n"} {
+	for kind, want := range map[string]string{"": dataNotice + "\n# Report\n", "import": dataNotice + "\n# Report\n", "drift": dataNotice + "\n# Drift\n"} {
 		if text, err := read(kind); err != nil || text != want {
 			t.Errorf("kind %q with both: got %q, %v, want %q", kind, text, err, want)
 		}
@@ -1484,5 +1490,29 @@ func TestRecordRunLeavesANoteForExport(t *testing.T) {
 	}
 	if !strings.Contains(string(note), `"entry_point": "mcp"`) || !strings.Contains(string(note), `"elicited": true`) {
 		t.Errorf("note: %s", note)
+	}
+}
+
+// A result that carries text from cloud resources or a command's output is
+// headed by a line that says to treat it as data; one that is the server's
+// own words isn't.
+func TestResultsMarkOutputAsData(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		res  *mcp.CallToolResult
+		want bool
+	}{
+		{"text", textResult("a"), true},
+		{"output error", outputErrorResult("a"), true},
+		{"plain", plainResult("a"), false},
+		{"error", errorResult("a"), false},
+	} {
+		text := tt.res.Content[0].(*mcp.TextContent).Text
+		if got := strings.HasPrefix(text, dataNotice+"\n"); got != tt.want {
+			t.Errorf("%s: headed by the notice %v, want %v: %q", tt.name, got, tt.want, text)
+		}
+	}
+	if !outputErrorResult("a").IsError || errorResult("a").IsError == false || textResult("a").IsError {
+		t.Error("IsError is wrong")
 	}
 }

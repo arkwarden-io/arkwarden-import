@@ -468,9 +468,9 @@ func (t *tools) runDrift(ctx context.Context, req *mcp.CallToolRequest, args []s
 	d, err := decodeDrift(stdout)
 	if err != nil {
 		if stopped(code) {
-			return nil, code, errorResult(fmt.Sprintf("%s was stopped (exit code %d):\n%s", what, code, tail(stderr))), nil
+			return nil, code, outputErrorResult(fmt.Sprintf("%s was stopped (exit code %d):\n%s", what, code, tail(stderr))), nil
 		}
-		return nil, code, errorResult(fmt.Sprintf("%s couldn't run (exit code %d):\n%s", what, code, tail(stderr))), nil
+		return nil, code, outputErrorResult(fmt.Sprintf("%s couldn't run (exit code %d):\n%s", what, code, tail(stderr))), nil
 	}
 	return d, code, nil, nil
 }
