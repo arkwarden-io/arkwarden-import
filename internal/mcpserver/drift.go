@@ -145,6 +145,9 @@ func (t *tools) driftArgs(command, tool string, in *DriftInput) ([]string, *tool
 		if err := t.linksStayUnder("catalogue", catalogue); err != nil {
 			return nil, nil, nil, err
 		}
+		if err := t.filesStayUnder("catalogue", catalogue); err != nil {
+			return nil, nil, nil, err
+		}
 		args = append(args, "--catalogue="+catalogue)
 	}
 	config, err := t.loadConfig(&in.Config, configUse{tool: tool})

@@ -91,6 +91,10 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	if in.Selection, err = t.within("selection", in.Selection); err != nil {
 		return nil, nil, err
 	}
+	// Discover merges into the file if it is there.
+	if err := t.checkExisting("selection", in.Selection); err != nil {
+		return nil, nil, err
+	}
 	config, err := t.loadConfig(&in.Config, configUse{tool: "discover", provider: in.Provider, providers: t.providers})
 	if err != nil {
 		return nil, nil, err
