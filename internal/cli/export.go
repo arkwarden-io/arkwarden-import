@@ -124,10 +124,17 @@ func newExportCmd() *cobra.Command {
 			return fsutil.WriteFile(outFile, content, 0o644)
 		},
 	}
-	addOutFlag(cmd, &outFlag)
+	addExportFlags(cmd, &f, &outFlag, &outFile, &printSchema)
+	return cmd
+}
+
+// addExportFlags registers the export command's flags, which fill f and the
+// output, output file and print-schema variables.
+func addExportFlags(cmd *cobra.Command, f *exportFlags, outFlag, outFile *string, printSchema *bool) {
+	addOutFlag(cmd, outFlag)
 	cmd.Flags().StringVar(&f.document, "schema", export.DocInventory, "document to write: "+strings.Join(export.Documents, ", "))
-	cmd.Flags().BoolVar(&printSchema, "print-schema", false, "print the JSON Schema of the document --schema names, not the document")
-	cmd.Flags().StringVar(&outFile, "out-file", "", "file to write the document to (default: standard output)")
+	cmd.Flags().BoolVar(printSchema, "print-schema", false, "print the JSON Schema of the document --schema names, not the document")
+	cmd.Flags().StringVar(outFile, "out-file", "", "file to write the document to (default: standard output)")
 	cmd.Flags().StringSliceVar(&f.dropTags, "drop-tag", nil, "tag key to leave out of the inventory; repeat or comma-separate for several")
 	cmd.Flags().BoolVar(&f.dropAllTags, "drop-tags", false, "leave all tags out of the inventory")
 	cmd.Flags().BoolVar(&f.dropAddresses, "drop-addresses", false, "leave resource addresses and root paths out of the documents that have them, such as the drift summary, the graph, the OCSF inventory and the OCSF findings")
@@ -144,7 +151,6 @@ func newExportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&f.entryPoint, "entry-point", "", "how the run was started, for the run document's attribution: "+strings.Join(export.EntryPoints, ", ")+" (default: mcp if the MCP server started the run, else cli)")
 	cmd.Flags().StringVar(&f.mcpClient, "mcp-client", "", "with --entry-point mcp, the name the MCP client gave the server, for the run document's attribution")
 	cmd.Flags().BoolVar(&f.mcpElicited, "mcp-elicited", false, "with --entry-point mcp, that the client's user confirmed the run when asked, for the run document's attribution")
-	return cmd
 }
 
 // buildExport builds the document of the output directory out.
