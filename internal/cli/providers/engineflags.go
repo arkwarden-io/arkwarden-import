@@ -51,7 +51,7 @@ func AddEngineFlags(flags *pflag.FlagSet, f EngineFlags) {
 		flags.StringSliceVar(f.Environments, "environment", nil, f.EnvironmentHelp)
 	}
 	if f.Policies != nil {
-		help := "directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; repeat or comma-separate for several. Needs conftest on PATH (see " + DocsURL + "output/#your-own-policies)"
+		help := "directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; rules in package inventory judge only the selection file of discover and are not run here; repeat or comma-separate for several. Needs conftest on PATH (see " + DocsURL + "output/#your-own-policies)"
 		if f.PolicyHelp != "" {
 			help = f.PolicyHelp
 		}

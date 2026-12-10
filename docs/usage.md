@@ -325,7 +325,7 @@ arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incrementa
 
 `discover --policy <dir>` judges each entry of the selection file against your own [OPA](https://www.openpolicyagent.org/) policies, with [conftest](https://www.conftest.dev/) on `PATH`, once the file is written. It makes no cloud call: a policy sees what the file says about an entry, and nothing the cloud would say. That is enough for rules about tags, owners, regions and types. It is not enough for rules about attributes such as encryption, which the provider reads only at import: check those in the generated roots with [`--policy` on `import` and `verify`](output.md#your-own-policies).
 
-A policy is Rego in `package inventory`. It sees one entry as `input.resource` (`key`, `provider`, `type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
+A policy is Rego in `package inventory`. Only the selection file is judged with it: `import` and `verify` skip `package inventory` when they run the same directories against the generated roots (see [Your own policies](output.md#your-own-policies)), so one directory can hold both kinds of policy. It sees one entry as `input.resource` (`key`, `provider`, `type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
 
 ```rego
 package inventory

@@ -174,8 +174,10 @@ const ConftestBinary = "conftest"
 // conftestScanner returns the scanner that runs conftest, at path, with
 // the policies in the directories policies, on the .tf files of the
 // directory it scans, read with its HCL2 parser, in every namespace the
-// policies have. Its findings are listed, never blocking, as trivy's are:
-// a policy says what the infrastructure should be, which the
+// policies have but InventoryNamespace, which judges the selection file
+// only: it names each of them with --namespace, as conftest can't leave
+// one out of --all-namespaces, and with no other it doesn't run. Its
+// findings are listed, never blocking, as trivy's are: a policy says what the infrastructure should be, which the
 // configuration mirrors as it is. The policies are local directories
 // only, and nothing is fetched: no --update, which downloads policies
 // before the test. They run without the built-in functions that reach
@@ -187,6 +189,14 @@ func conftestScanner(path string, policies []string) Scanner {
 		if err != nil || len(files) == 0 {
 			return nil, err
 		}
+		namespaces, err := policyNamespaces(policies)
+		if err != nil {
+			return nil, fmt.Errorf("policy packages: %w", err)
+		}
+		if len(namespaces) == 0 {
+			// Only inventory rules, for the selection file: nothing to run.
+			return nil, nil
+		}
 		content, err := conftestCapabilities()
 		if err != nil {
 			return nil, fmt.Errorf("OPA capabilities: %w", err)
@@ -196,7 +206,10 @@ func conftestScanner(path string, policies []string) Scanner {
 			return nil, err
 		}
 		defer os.Remove(capabilities)
-		args := []string{"test", "--parser=hcl2", "--all-namespaces", "--output=json", "--no-color", "--no-fail", "--capabilities=" + capabilities}
+		args := []string{"test", "--parser=hcl2", "--output=json", "--no-color", "--no-fail", "--capabilities=" + capabilities}
+		for _, ns := range namespaces {
+			args = append(args, "--namespace="+ns)
+		}
 		for _, p := range policies {
 			args = append(args, "--policy="+p)
 		}
