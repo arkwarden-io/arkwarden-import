@@ -86,11 +86,11 @@
     },
     "settings": {
       "gocyclo": {
-        "min-complexity": 45
+        "min-complexity": 30
       },
       "funlen": {
-        "lines": 120,
-        "statements": -1
+        "lines": 100,
+        "statements": 60
       },
       "depguard": {
         "rules": {
