@@ -198,7 +198,7 @@ func TestStopOnStdinCloseEndsTheProcess(t *testing.T) {
 			if err := c.Start(); err != nil {
 				t.Fatal(err)
 			}
-			waited := make(chan error, 1)
+			waited := make(chan struct{})
 			ready := make(chan struct{})
 			go func() {
 				sc := bufio.NewScanner(stderr)
@@ -209,7 +209,7 @@ func TestStopOnStdinCloseEndsTheProcess(t *testing.T) {
 					}
 				}
 				_, _ = io.Copy(io.Discard, stderr)
-				waited <- nil
+				close(waited)
 			}()
 			select {
 			case <-ready:
@@ -236,7 +236,9 @@ func TestStopOnStdinCloseEndsTheProcess(t *testing.T) {
 					t.Fatal("the process did not stop when standard input closed")
 				}
 				_ = c.Process.Kill()
-				<-done
+				if err := <-done; err == nil {
+					t.Error("the killed process reported success")
+				}
 			}
 		})
 	}
