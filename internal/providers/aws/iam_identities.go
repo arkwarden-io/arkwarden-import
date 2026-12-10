@@ -24,8 +24,8 @@ import (
 // pseudo-region.
 type IamLister struct {
 	Service
-	// parts gathers the policies and instance profiles whose tags failed
-	// to read.
+	// parts gathers the users whose access keys failed to list, and the
+	// policies and instance profiles whose tags failed to read.
 	parts harvest.Parts
 }
 
@@ -36,8 +36,11 @@ type IamLister struct {
 // pages for the whole account rather than a few lists per user, group and
 // role; only access keys are still listed user by user. The first error
 // ends the listing and is returned, so that a failed list never passes for
-// an empty one; the one exception is a user deleted between the details
-// that named it and the listing of its access keys (see iamGone). Users
+// an empty one; the exceptions are a user deleted between the details that
+// named it and the listing of its access keys (see iamGone), which is no
+// failure, and a user whose access keys fail to list otherwise, whose keys
+// are left out while the rest is kept, and which leaves the listing partial
+// (see harvest.Parts). Users
 // and roles come with their tags; the details and the lists of policies and
 // instance profiles carry none, so those are read one call each (see
 // iamTags), and one that fails to read, other than for want of permission,
@@ -58,9 +61,7 @@ func (g *IamLister) list() error {
 	if err != nil {
 		return fmt.Errorf("authorization details: %w", err)
 	}
-	if err := g.addUsers(client, details.users); err != nil {
-		return fmt.Errorf("users: %w", err)
-	}
+	g.addUsers(client, details.users)
 	g.addGroups(details.groups)
 	g.addPolicies(client, details.policies)
 	g.addRoles(details.roles)
@@ -180,8 +181,10 @@ func (g *IamLister) getAuthorizationDetails(client *iam.Client) (iamAuthorizatio
 // policy attachments (as <user>/<policy ARN>), its group memberships (as
 // <user>/<group>) and its access keys, the one list read user by user. A
 // user deleted before its access keys are listed is logged and its keys
-// left out.
-func (g *IamLister) addUsers(client *iam.Client, users []iamtypes.UserDetail) error {
+// left out; any other failure to list a user's keys, such as a permission
+// the role lacks on that user, leaves out only those keys, and goes to
+// g.parts.
+func (g *IamLister) addUsers(client *iam.Client, users []iamtypes.UserDetail) {
 	for _, user := range users {
 		name := aws.ToString(user.UserName)
 		g.add(name, name, "aws_iam_user", withIamTags(map[string]string{"force_destroy": "false"}, user.Tags))
@@ -209,13 +212,13 @@ func (g *IamLister) addUsers(client *iam.Client, users []iamtypes.UserDetail) er
 			continue
 		}
 		if err := g.listUserAccessKeys(client, name); err != nil {
-			if !iamGone(err) {
-				return fmt.Errorf("access keys of user %s: %w", name, err)
+			if iamGone(err) {
+				logging.Warnf("aws: iam: access keys of user %s: it no longer exists; leaving them out: %v", name, err)
+				continue
 			}
-			logging.Warnf("aws: iam: access keys of user %s: it no longer exists; leaving them out: %v", name, err)
+			g.parts.Add(awsCodes, "access keys of user "+name, err)
 		}
 	}
-	return nil
 }
 
 // listUserAccessKeys records the access keys of user by key ID.

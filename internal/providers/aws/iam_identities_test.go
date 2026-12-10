@@ -233,7 +233,7 @@ func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 // list must not pass for an empty one.
 func TestRecordIamReturnsErrors(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"GetAccountAuthorizationDetails", "ListAccessKeys", "ListInstanceProfiles"} {
+	for _, failing := range []string{"GetAccountAuthorizationDetails", "ListInstanceProfiles"} {
 		t.Run(failing, func(t *testing.T) {
 			ctx := useFakeAPI(t, func(call apiCall) string {
 				switch call.Op {
@@ -255,6 +255,40 @@ func TestRecordIamReturnsErrors(t *testing.T) {
 			assertRecordedError(t, listError(ctx, g), "AccessDenied")
 		})
 	}
+}
+
+// A user whose access keys can't be listed, here one the role isn't allowed
+// to read the keys of, is still listed, without them, and the other users'
+// keys are listed all the same: the failure makes the listing partial, and
+// doesn't fail the whole account's IAM.
+func TestRecordIamKeepsUsersWhoseAccessKeysFail(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, func(call apiCall) string {
+		switch call.Op {
+		case "GetAccountAuthorizationDetails":
+			return recordIamDetails(call, `<UserDetailList>`+recordIamUser("alice", "AIDAALICE", "")+recordIamUser("bob", "AIDABOB", "")+
+				`</UserDetailList><RoleDetailList>`+recordIamRole("app", "")+`</RoleDetailList>`, "")
+		case "ListAccessKeys":
+			if strings.Contains(call.Body, "UserName=alice") {
+				return recordQueryError(recordIamNS, "AccessDenied")
+			}
+			return recordIamList(call, "AccessKeyMetadata",
+				`<member><UserName>bob</UserName><AccessKeyId>AKIABOB1</AccessKeyId><Status>Active</Status></member>`, "")
+		case "ListInstanceProfiles":
+			return recordIamList(call, "InstanceProfiles", "", "")
+		}
+		return recordUnexpected(t, call)
+	})
+	g := &IamLister{}
+
+	resources, err := listChecked(ctx, t, g, harvest.Settings{})
+
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "access keys of user alice") || !strings.Contains(err.Error(), "AccessDenied") {
+		t.Errorf("want the partial error of alice's access keys, got %v", err)
+	}
+	assertIDs(t, resources, "aws_iam_user", "alice", "bob")
+	assertIDs(t, resources, "aws_iam_access_key", "AKIABOB1")
+	assertIDs(t, resources, "aws_iam_role", "app")
 }
 
 // The authorization details and the instance profiles are asked for 1000
