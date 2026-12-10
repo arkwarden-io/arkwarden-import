@@ -35,7 +35,11 @@ type DNSRecordSetsLister struct {
 
 // List lists every zone's record sets, from every page. A
 // project without the Cloud DNS API enabled has no zones: that is logged,
-// and lists nothing. Any other failure is an error.
+// and lists nothing. A zone deleted since the zones were listed has no
+// record sets: that is logged, and it is left out. Any other failure to
+// list one zone's record sets fails the listing in part (see
+// harvest.Partial), keeping the other zones' record sets, and in full when
+// every zone fails; any other failure is an error.
 func (g *DNSRecordSetsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -67,6 +71,7 @@ func (g *DNSRecordSetsLister) list() error {
 		return err
 	}
 	var resources []harvest.Resource
+	var parts harvest.Parts
 	for _, zone := range zones {
 		err := svc.ResourceRecordSets.List(project, zone.Name).Pages(ctx, func(page *dns.ResourceRecordSetsListResponse) error {
 			for _, set := range page.Rrsets {
@@ -75,11 +80,18 @@ func (g *DNSRecordSetsLister) list() error {
 			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("listing the record sets of Cloud DNS zone %s in project %s: %w", zone.Name, project, err)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if googleCodes.Classify(err) == harvest.OutcomeGone {
+				logging.Warnf("%s: dns: zone %s in project %s was deleted since it was listed, so it has no record sets to list: %v", g.Provider(), zone.Name, project, err)
+				continue
+			}
+			parts.Add(nil, fmt.Sprintf("listing the record sets of Cloud DNS zone %s in project %s", zone.Name, project), err)
 		}
 	}
 	g.Resources = resources
-	return nil
+	return parts.ErrOutOf(len(zones))
 }
 
 // dnsZones returns the project's managed zones, from every page.
