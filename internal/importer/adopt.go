@@ -204,7 +204,7 @@ func (p *mergePhase) stateImports(stack, env string, result *engine.Result) (map
 func newSinceMerge(result *engine.Result, ids map[string]string) []string {
 	had := map[engine.External]bool{}
 	for address, id := range ids {
-		had[engine.External{Type: engine.AddressType(address), ID: id}] = true
+		had[engine.ResourceKey(engine.AddressType(address), id)] = true
 	}
 	held := map[string]bool{}
 	seen := map[string]bool{}
@@ -241,7 +241,7 @@ func goneFromMerged(m mergeMember, ids map[string]string) map[string]string {
 	gone := map[string]string{}
 	for address, id := range ids {
 		typ := engine.AddressType(address)
-		if held[engine.External{Type: typ, ID: id}] || !m.here.types[typ] || m.here.ids[strings.ToLower(id)] {
+		if held[engine.ResourceKey(typ, id)] || !m.here.types[typ] || m.here.ids[strings.ToLower(id)] {
 			continue
 		}
 		gone[address] = id
