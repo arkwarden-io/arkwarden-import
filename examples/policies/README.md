@@ -5,7 +5,7 @@ Three policies for `arkwarden-import discover --policy` and `arkwarden-import po
 | Directory | Enforces |
 | --- | --- |
 | `tags/` | An `env` tag is required (`deny`, rule `required-tag`); `cost-centre` is wanted (`warn`, rule `wanted-tag`). |
-| `region/` | A selected resource is in an approved region (`deny`, rule `approved-region`): the last part of its scope, such as `eu-west-2`. Global resources and entries without a scope are not judged. |
+| `region/` | A selected resource is in an approved region (`deny`, rule `approved-region`): on AWS and Google Cloud, the last part of its scope, such as `eu-west-2`. Azure scopes name a subscription and resource group, not a location, so Azure entries are not judged; nor are global resources and entries without a scope. |
 | `owner/` | An `owner`, `Owner`, `team` or `Team` tag is required (`deny`, rule `owner-tag`); one whose value is a placeholder such as `TBD` warns (`owner-placeholder`). |
 
 Every rule starts from `input.resource.include`, which only a selection entry has, so the policies do nothing when another gate runs them on generated Terraform, and from an entry's tags being read: a resource whose `unread` lists `tags` is skipped, not failed. Edit the sets at the top of each file (`required_tags`, `approved_regions`, `owner_keys`) to your own.

@@ -2,9 +2,11 @@ package inventory
 
 import rego.v1
 
-in_scope(scope, include) := {"version": 1, "resource": {
+in_scope(scope, include) := on("aws", scope, include)
+
+on(provider, scope, include) := {"version": 1, "resource": {
 	"key": "x",
-	"provider": "aws",
+	"provider": provider,
 	"scope": scope,
 	"type": "aws_s3_bucket",
 	"id": "logs",
@@ -38,4 +40,14 @@ test_unselected_entry_is_not_judged if {
 
 test_generated_terraform_is_not_judged if {
 	count(deny) == 0 with input as {"resource": {"aws_s3_bucket": {"logs": {}}}}
+}
+
+test_google_region_is_judged if {
+	count(deny) == 0 with input as on("google", "google/my-project/europe-west2", true)
+	count(deny) == 1 with input as on("google", "google/my-project/us-central1", true)
+}
+
+test_azure_entries_are_not_judged if {
+	count(deny) == 0 with input as on("azure", "azure/00000000-0000-0000-0000-000000000000/all", true)
+	count(deny) == 0 with input as on("azure", "azure/00000000-0000-0000-0000-000000000000/my-rg", true)
 }
