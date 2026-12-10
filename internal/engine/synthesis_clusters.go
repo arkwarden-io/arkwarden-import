@@ -29,10 +29,39 @@ func mapClusters(ws *run.Workspace, list []adapters.Adapter, taken Names, values
 		return nil, nil, err
 	}
 	resources := generated.Resources()
-	// Every anchor and every trial asks about the same references: read
-	// them once.
-	refs := indexReferences(resources)
-	clustered := map[string]bool{}
+	m := &clusterMapper{
+		resources: resources,
+		// Every anchor and every trial asks about the same references: read
+		// them once.
+		refs:      indexReferences(resources),
+		values:    values,
+		clustered: map[string]bool{},
+		used:      usedCallNames(generated, taken),
+	}
+	for ai := range list {
+		if err := m.mapAdapter(&list[ai]); err != nil {
+			return nil, nil, err
+		}
+	}
+	return m.trials, m.declined, nil
+}
+
+// clusterMapper is the state mapClusters builds clusters with, across the
+// adapters: the trials it made and the clusters declined.
+type clusterMapper struct {
+	resources []hclfile.Resource
+	refs      clusterReferences
+	values    map[string]map[string]any
+	// clustered are the addresses of the resources in a cluster, and used
+	// the names the root's module calls have.
+	clustered, used map[string]bool
+	trials          []*trial
+	declined        []ModuleCall
+}
+
+// usedCallNames returns the names of the module calls of generated, and of
+// those taken.
+func usedCallNames(generated *hclfile.File, taken Names) map[string]bool {
 	used := map[string]bool{}
 	for _, b := range generated.Syntax.Blocks {
 		if b.Type == "module" && len(b.Labels) == 1 {
@@ -44,107 +73,127 @@ func mapClusters(ws *run.Workspace, list []adapters.Adapter, taken Names, values
 			used[call] = true
 		}
 	}
-	var trials []*trial
-	var declined []ModuleCall
-	for ai := range list {
-		a := &list[ai]
-		grouped := map[string]bool{}
-		for _, anchor := range resources {
-			if clustered[anchor.Address] || AddressType(anchor.Address) != a.Anchor {
-				continue
-			}
-			c := adapters.Cluster{Anchor: resourceOf(anchor)}
-			// refers reports whether r joins the cluster as one of Members:
-			// by referring to the anchor, or, for the anchor's type in a
-			// group, by having its key.
-			refers := func(r hclfile.Resource) bool {
-				return refs.refers[r.Address][anchor.Address]
-			}
-			if a.Group != nil {
-				key, ok := a.Group(c.Anchor)
-				if !ok || grouped[key] {
-					continue
-				}
-				// A group is tried once: when it is declined, its other
-				// resources don't anchor it again.
-				grouped[key] = true
-				refers = func(r hclfile.Resource) bool {
-					if AddressType(r.Address) != a.Anchor {
-						return refs.refers[r.Address][anchor.Address]
-					}
-					k, ok := a.Group(resourceOf(r))
-					return ok && k == key
-				}
-			}
-			types := map[string]bool{}
-			in := []hclfile.Resource{anchor}
-			// join adds r to the cluster if it is of one of kinds, linked to
-			// it, and in no cluster yet.
-			join := func(r hclfile.Resource, kinds []string, linked func(hclfile.Resource) bool) bool {
-				typ := AddressType(r.Address)
-				if clustered[r.Address] || slices.ContainsFunc(in, func(b hclfile.Resource) bool { return b.Address == r.Address }) ||
-					(types[typ] && !slices.Contains(a.Repeated, typ)) || !slices.Contains(kinds, typ) || !linked(r) {
-					return false
-				}
-				types[typ] = true
-				in = append(in, r)
-				c.Members = append(c.Members, resourceOf(r))
-				return true
-			}
-			// Without a group, only what refers to the anchor can join.
-			candidates := resources
-			if a.Group == nil {
-				candidates = refs.referrers(anchor.Address, resources)
-			}
-			for _, r := range candidates {
-				join(r, a.Members, refers)
-			}
-			// Then the members that join through the others, until none does.
-			for joined := len(a.Through) > 0; joined; {
-				joined = false
-				for _, r := range resources {
-					if join(r, a.Through, func(r hclfile.Resource) bool { return refs.linked(r.Address, in) }) {
-						joined = true
-					}
-				}
-			}
-			slices.SortFunc(c.Members, func(x, y adapters.Resource) int { return strings.Compare(x.Address(), y.Address()) })
-			// Members that use another configuration of the provider are
-			// mapped without it, and the call passes it to the module.
-			provider, setting := sharedProvider(c)
-			setProvider(setting, nil)
-			call, err := a.Map(c)
-			t := &trial{adapter: a, cluster: c, call: call, provider: provider}
-			if err != nil {
-				setProvider(setting, provider)
-			}
-			if adapters.IsDecline(err) {
-				declined = append(declined, ModuleCall{Source: a.Source, Version: a.Version, Resources: t.members(), Declined: err.Error()})
-				continue
-			}
-			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", a.Source, err)
-			}
-			t.cluster.Members = slices.DeleteFunc(slices.Clone(c.Members), func(m adapters.Resource) bool { return slices.Contains(call.Left, m.Address()) })
-			// What the call leaves in the root keeps its configuration.
-			setProvider(slices.DeleteFunc(slices.Clone(setting), func(r adapters.Resource) bool { return !slices.Contains(call.Left, r.Address()) }), provider)
-			if reason := unfollowable(t, refs, values); reason != "" {
-				setProvider(setting, provider)
-				declined = append(declined, ModuleCall{Source: a.Source, Version: a.Version, Resources: t.members(), Declined: reason})
-				continue
-			}
-			name := hclfile.CallName(anchor.Address)
-			if call.Name != "" {
-				name = call.Name
-			}
-			t.name = uniqueName(name, used)
-			for _, m := range t.members() {
-				clustered[m] = true
-			}
-			trials = append(trials, t)
+	return used
+}
+
+// mapAdapter maps the clusters of a's anchors, in address order.
+func (m *clusterMapper) mapAdapter(a *adapters.Adapter) error {
+	grouped := map[string]bool{}
+	for _, anchor := range m.resources {
+		if m.clustered[anchor.Address] || AddressType(anchor.Address) != a.Anchor {
+			continue
+		}
+		c, ok := m.buildCluster(a, anchor, grouped)
+		if !ok {
+			continue
+		}
+		if err := m.mapCluster(a, anchor, c); err != nil {
+			return err
 		}
 	}
-	return trials, declined, nil
+	return nil
+}
+
+// buildCluster collects the members of the cluster of anchor, and reports
+// false if its group was tried already (see grouped).
+func (m *clusterMapper) buildCluster(a *adapters.Adapter, anchor hclfile.Resource, grouped map[string]bool) (adapters.Cluster, bool) {
+	refs := m.refs
+	c := adapters.Cluster{Anchor: resourceOf(anchor)}
+	// refers reports whether r joins the cluster as one of Members:
+	// by referring to the anchor, or, for the anchor's type in a
+	// group, by having its key.
+	refers := func(r hclfile.Resource) bool {
+		return refs.refers[r.Address][anchor.Address]
+	}
+	if a.Group != nil {
+		key, ok := a.Group(c.Anchor)
+		if !ok || grouped[key] {
+			return c, false
+		}
+		// A group is tried once: when it is declined, its other
+		// resources don't anchor it again.
+		grouped[key] = true
+		refers = func(r hclfile.Resource) bool {
+			if AddressType(r.Address) != a.Anchor {
+				return refs.refers[r.Address][anchor.Address]
+			}
+			k, ok := a.Group(resourceOf(r))
+			return ok && k == key
+		}
+	}
+	types := map[string]bool{}
+	in := []hclfile.Resource{anchor}
+	// join adds r to the cluster if it is of one of kinds, linked to
+	// it, and in no cluster yet.
+	join := func(r hclfile.Resource, kinds []string, linked func(hclfile.Resource) bool) bool {
+		typ := AddressType(r.Address)
+		if m.clustered[r.Address] || slices.ContainsFunc(in, func(b hclfile.Resource) bool { return b.Address == r.Address }) ||
+			(types[typ] && !slices.Contains(a.Repeated, typ)) || !slices.Contains(kinds, typ) || !linked(r) {
+			return false
+		}
+		types[typ] = true
+		in = append(in, r)
+		c.Members = append(c.Members, resourceOf(r))
+		return true
+	}
+	// Without a group, only what refers to the anchor can join.
+	candidates := m.resources
+	if a.Group == nil {
+		candidates = refs.referrers(anchor.Address, m.resources)
+	}
+	for _, r := range candidates {
+		join(r, a.Members, refers)
+	}
+	// Then the members that join through the others, until none does.
+	for joined := len(a.Through) > 0; joined; {
+		joined = false
+		for _, r := range m.resources {
+			if join(r, a.Through, func(r hclfile.Resource) bool { return refs.linked(r.Address, in) }) {
+				joined = true
+			}
+		}
+	}
+	slices.SortFunc(c.Members, func(x, y adapters.Resource) int { return strings.Compare(x.Address(), y.Address()) })
+	return c, true
+}
+
+// mapCluster maps the cluster c of anchor with a, and adds the call it
+// made to the trials, or the cluster to those declined.
+func (m *clusterMapper) mapCluster(a *adapters.Adapter, anchor hclfile.Resource, c adapters.Cluster) error {
+	// Members that use another configuration of the provider are
+	// mapped without it, and the call passes it to the module.
+	provider, setting := sharedProvider(c)
+	setProvider(setting, nil)
+	call, err := a.Map(c)
+	t := &trial{adapter: a, cluster: c, call: call, provider: provider}
+	if err != nil {
+		setProvider(setting, provider)
+	}
+	if adapters.IsDecline(err) {
+		m.declined = append(m.declined, ModuleCall{Source: a.Source, Version: a.Version, Resources: t.members(), Declined: err.Error()})
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", a.Source, err)
+	}
+	t.cluster.Members = slices.DeleteFunc(slices.Clone(c.Members), func(r adapters.Resource) bool { return slices.Contains(call.Left, r.Address()) })
+	// What the call leaves in the root keeps its configuration.
+	setProvider(slices.DeleteFunc(slices.Clone(setting), func(r adapters.Resource) bool { return !slices.Contains(call.Left, r.Address()) }), provider)
+	if reason := unfollowable(t, m.refs, m.values); reason != "" {
+		setProvider(setting, provider)
+		m.declined = append(m.declined, ModuleCall{Source: a.Source, Version: a.Version, Resources: t.members(), Declined: reason})
+		return nil
+	}
+	name := hclfile.CallName(anchor.Address)
+	if call.Name != "" {
+		name = call.Name
+	}
+	t.name = uniqueName(name, m.used)
+	for _, member := range t.members() {
+		m.clustered[member] = true
+	}
+	m.trials = append(m.trials, t)
+	return nil
 }
 
 // clusterReferences has the references between the resources of a root,
