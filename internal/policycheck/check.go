@@ -18,7 +18,7 @@ import (
 
 // Namespace is the OPA package the policies of this stage are in, which
 // conftest runs and no other.
-const Namespace = "inventory"
+const Namespace = gate.InventoryNamespace
 
 // Request is one run of the policies.
 type Request struct {
