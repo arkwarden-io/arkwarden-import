@@ -48,18 +48,25 @@ type ImportResult struct {
 	// SkippedChecks are the verification checks that couldn't run, such
 	// as the scanners check with no scanner installed.
 	SkippedChecks []string `json:"skipped_checks,omitempty"`
-	Failures      []string `json:"failures,omitempty"`
-	Report        string   `json:"report"`
+	// Failures and Warnings are the first maxResultList of them, each its
+	// first line, cut to maxLine bytes, then how many more the report has.
+	Failures []string `json:"failures,omitempty"`
+	Report   string   `json:"report"`
 	// NotInCloud are the resources the roots have that an incremental
 	// import didn't find in the cloud, where it listed everything of their
 	// type: deleted since, for the user to remove from the roots or create
 	// again.
-	NotInCloud []report.NotInCloud `json:"not_in_cloud,omitempty"`
+	NotInCloud     []report.NotInCloud `json:"not_in_cloud,omitempty"`
+	MoreNotInCloud int                 `json:"more_not_in_cloud,omitempty"`
 	// Moved are the resources that roots generated again move to other
 	// addresses, and Departed those they hand over to other roots, which
 	// must be applied after them.
 	Moved    []report.Move `json:"moved,omitempty"`
 	Departed []report.Move `json:"departed,omitempty"`
+	// MoreMoved and the like count the entries the lists leave out, which
+	// the report has: each list holds up to maxResultList.
+	MoreMoved    int `json:"more_moved,omitempty"`
+	MoreDeparted int `json:"more_departed,omitempty"`
 	// IncompleteHandovers are the handovers one of whose roots failed,
 	// with what to do before applying either root.
 	IncompleteHandovers []report.IncompleteHandover `json:"incomplete_handovers,omitempty"`
@@ -270,12 +277,12 @@ func importQuestion(in ImportInput, summary *SelectionSummary, reads string) str
 // importResult returns the tool's structured result of the import into
 // out that wrote r and exited with code.
 func importResult(out string, r *report.Report, code int) *ImportResult {
-	return &ImportResult{
+	result := &ImportResult{
 		ExitCode:      code,
 		Totals:        r.Totals,
 		FailedChecks:  r.FailedChecks(),
 		SkippedChecks: r.SkippedChecks(),
-		Failures:      r.Failures,
+		Failures:      quoteErrors(r.Failures, "report.md"),
 		Report:        filepath.Join(out, report.Dir, "report.md"),
 		NotInCloud:    r.NotInCloud,
 		Moved:         r.Moved,
@@ -283,8 +290,12 @@ func importResult(out string, r *report.Report, code int) *ImportResult {
 
 		IncompleteHandovers: r.IncompleteHandovers,
 		KeptRoots:           r.KeptRoots,
-		Warnings:            warnings(r),
+		Warnings:            quoteErrors(warnings(r), "report.md"),
 	}
+	result.NotInCloud, result.MoreNotInCloud = capList(result.NotInCloud)
+	result.Moved, result.MoreMoved = capList(result.Moved)
+	result.Departed, result.MoreDeparted = capList(result.Departed)
+	return result
 }
 
 // importText returns the tool's text result: the import's totals, and

@@ -95,7 +95,8 @@ type VerifyRoot struct {
 	// PlanClean says the plan check ran and passed: the plan imports the
 	// resources and changes nothing else.
 	PlanClean bool `json:"plan_clean"`
-	// Error is why the root couldn't be checked, if it couldn't.
+	// Error is why the root couldn't be checked, if it couldn't: its first
+	// line, cut to maxLine bytes; verify.json has the whole error.
 	Error  string        `json:"error,omitempty"`
 	Checks []VerifyCheck `json:"checks"`
 	// Changes are the first changes the plan has besides the imports, as
@@ -235,7 +236,7 @@ func verifyResult(roots []verifiedRoot, code int, out string) *VerifyResult {
 
 // verifyRoot is r as a verify result lists it.
 func verifyRoot(r verifiedRoot) VerifyRoot {
-	root := VerifyRoot{Path: r.Path, Environment: r.Environment, Error: r.Error, Checks: []VerifyCheck{}, Passed: r.Error == ""}
+	root := VerifyRoot{Path: r.Path, Environment: r.Environment, Error: quoteError(r.Error, report.VerifyJSONFile), Checks: []VerifyCheck{}, Passed: r.Error == ""}
 	for _, c := range r.Checks {
 		check := VerifyCheck{Name: c.Name, Passed: c.Passed, Skipped: c.Skipped}
 		if !c.Passed {
