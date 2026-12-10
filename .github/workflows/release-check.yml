@@ -19,6 +19,12 @@ on:
       - .github/workflows/release*.yml
       - internal/version/**
       - install.sh
+      - LICENSE
+      - NOTICE
+      - LICENSES/**
+      - schemas/**
+      - internal/cli/testdata/cli_contract.golden.json
+      - .github/scripts/third-party-notices.sh
   push:
     # Keeps the build cache pull requests restore current.
     branches: [main]
@@ -28,6 +34,12 @@ on:
       - .github/workflows/release*.yml
       - internal/version/**
       - install.sh
+      - LICENSE
+      - NOTICE
+      - LICENSES/**
+      - schemas/**
+      - internal/cli/testdata/cli_contract.golden.json
+      - .github/scripts/third-party-notices.sh
       - go.mod
       - go.sum
   schedule:
@@ -136,6 +148,13 @@ jobs:
         # release has one build per cloud.
         run: |
           ls dist/*.tar.gz dist/*_SHA256SUMS dist/*.sbom.json
+          # Each archive carries the third-party notices of its own build.
+          for archive in dist/*.tar.gz; do
+            tar -tzf "$archive" | grep -q 'THIRD_PARTY_NOTICES\.txt$' || {
+              echo "::error::$archive has no THIRD_PARTY_NOTICES.txt"
+              exit 1
+            }
+          done
           want="arkwarden-import v$(jq -r .version dist/metadata.json)"
           for cloud in aws azure google; do
             test -f "dist/arkwarden-import_$(jq -r .version dist/metadata.json)_${cloud}_linux_amd64.tar.gz"
@@ -175,6 +194,13 @@ jobs:
             docker run --rm --entrypoint terraform "$image" version
             docker run --rm --entrypoint tofu "$image" version
             docker run --rm --entrypoint git "$image" --version
+            container=$(docker create "$image")
+            docker cp "$container:/usr/share/doc/arkwarden-import/THIRD_PARTY_NOTICES.txt" - > /dev/null || {
+              docker rm "$container" > /dev/null
+              echo "::error::the ${cloud} image has no THIRD_PARTY_NOTICES.txt"
+              exit 1
+            }
+            docker rm "$container" > /dev/null
           done
       - name: Install with install.sh
         env:
