@@ -4,8 +4,6 @@
 package adapters
 
 import (
-	"strconv"
-
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
 )
@@ -144,7 +142,11 @@ func mapAzureServiceBusNamespace(c Cluster) (*Call, error) {
 			return nil, err
 		}
 		authorizations = append(authorizations, hclwrite.ObjectAttrTokens{Name: hclwrite.TokensForValue(cty.StringVal(name)), Value: rule.Tokens()})
-		call.Addresses[m.Address()] = "azurerm_servicebus_namespace_authorization_rule.this[" + strconv.Quote(name) + "]"
+		address, err := indexedAddress("azurerm_servicebus_namespace_authorization_rule.this", name)
+		if err != nil {
+			return nil, err
+		}
+		call.Addresses[m.Address()] = address
 	}
 	if len(authorizations) > 0 {
 		call.Set("authorization_rules", hclwrite.TokensForObject(authorizations))

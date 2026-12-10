@@ -5,7 +5,6 @@ package adapters
 
 import (
 	"bytes"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
@@ -145,7 +144,11 @@ func mapIAMRole(c Cluster) (*Call, error) {
 			}
 			policies[key] = arn
 			keys = append(keys, key)
-			call.Addresses[m.Address()] = "aws_iam_role_policy_attachment.this[" + strconv.Quote(key) + "]"
+			address, err := indexedAddress("aws_iam_role_policy_attachment.this", key)
+			if err != nil {
+				return nil, err
+			}
+			call.Addresses[m.Address()] = address
 		}
 		if err := r.Done(); err != nil {
 			return nil, err
