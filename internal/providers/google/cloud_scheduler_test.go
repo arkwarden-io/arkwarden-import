@@ -4,6 +4,7 @@
 package google
 
 import (
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -127,13 +128,6 @@ func TestSchedulerJobsErrors(t *testing.T) {
 			body:    `{"error": {"code": 500, "status": "INTERNAL", "message": "internal"}}`,
 			wantErr: true,
 		},
-		{
-			name:    "second page fails",
-			status:  http.StatusInternalServerError,
-			body:    `{"error": {"code": 500, "status": "INTERNAL", "message": "internal"}}`,
-			failOn:  "t2",
-			wantErr: true,
-		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fakeGoogle(t, func(r providertest.Request) providertest.Answer {
@@ -159,5 +153,28 @@ func TestSchedulerJobsErrors(t *testing.T) {
 				t.Errorf("%d resources, want none", len(resources))
 			}
 		})
+	}
+}
+
+// A later page that fails keeps the jobs of the pages before it and fails
+// the listing in part, so that the jobs it left out aren't taken for
+// deleted.
+func TestSchedulerJobsLaterPageFailureIsPartial(t *testing.T) {
+	for _, status := range []int{http.StatusInternalServerError, http.StatusForbidden} {
+		fakeGoogle(t, func(r providertest.Request) providertest.Answer {
+			if r.Query.Get("pageToken") == "t2" {
+				return providertest.Status(status, fmt.Sprintf(`{"error": {"code": %d, "message": "failed"}}`, status))
+			}
+			return providertest.JSON(`{"jobs": [{"name": "projects/acme/locations/us-central1/jobs/nightly-export"}], "nextPageToken": "t2"}`)
+		})
+
+		g := newSchedulerJobs(t, "us-central1")
+		resources, err := g.List(fastRetries(t), harvest.Settings{Provider: "google"})
+		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "projects/acme/locations/us-central1") {
+			t.Fatalf("status %d: got %v, want a partial error naming the location", status, err)
+		}
+		if len(resources) != 1 || resources[0].Observed.ID != "projects/acme/locations/us-central1/jobs/nightly-export" {
+			t.Errorf("status %d: listed %d resources, want the first page's job", status, len(resources))
+		}
 	}
 }
