@@ -262,7 +262,14 @@ func (h *Store) stateURL(ctx context.Context, organization, workspace string) (u
 	if err != nil {
 		return "", "", err
 	}
-	return version.Data.Attributes.DownloadURL, "downloading the state of workspace " + organization + "/" + workspace, nil
+	what = "downloading the state of workspace " + organization + "/" + workspace
+	// The API answers 404 for a workspace with no state; a state version
+	// without a download URL, such as one still being uploaded, is not
+	// none, and reading it as none would pass for a root with no resources.
+	if version.Data.Attributes.DownloadURL == "" {
+		return "", "", fmt.Errorf("%s: its current state version has no download URL yet", what)
+	}
+	return version.Data.Attributes.DownloadURL, what, nil
 }
 
 // workspaceID returns the ID of the organization's workspace: the one List
