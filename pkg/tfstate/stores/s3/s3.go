@@ -16,6 +16,10 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
+// requestTimeout is the longest one request may take (see
+// tfstate.RequestTimeout).
+var requestTimeout = tfstate.RequestTimeout
+
 // Store reads state from Amazon S3.
 type Store struct {
 	client *awss3.Client
@@ -40,6 +44,8 @@ func New(ctx context.Context, region, profile string) (tfstate.ObjectStore, erro
 
 // List returns the keys under prefix.
 func (s *Store) List(ctx context.Context, bucket, prefix string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	var keys []string
 	pages := awss3.NewListObjectsV2Paginator(s.client, &awss3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
 	for pages.HasMorePages() {
@@ -56,6 +62,8 @@ func (s *Store) List(ctx context.Context, bucket, prefix string) ([]string, erro
 
 // Get returns an object's content.
 func (s *Store) Get(ctx context.Context, bucket, key string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	out, err := s.client.GetObject(ctx, &awss3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
 	if err != nil {
 		return nil, err
@@ -67,11 +75,13 @@ func (s *Store) Get(ctx context.Context, bucket, key string) ([]byte, error) {
 // Open returns an object's content to read as it goes (see
 // tfstate.StreamStore).
 func (s *Store) Open(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	out, err := s.client.GetObject(ctx, &awss3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	return out.Body, nil
+	return tfstate.CancelOnClose(out.Body, cancel), nil
 }
 
 // Stores read state as it is decoded.

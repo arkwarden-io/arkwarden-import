@@ -19,6 +19,10 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
+// requestTimeout is the longest one request may take (see
+// tfstate.RequestTimeout).
+var requestTimeout = tfstate.RequestTimeout
+
 // Store reads state from Cloud Storage with Application Default
 // Credentials, as Terraform's gcs backend does, through the JSON API.
 type Store struct {
@@ -61,6 +65,8 @@ func emulatorEndpoint(host string) (string, error) {
 
 // List returns the names of the objects under prefix, every page of them.
 func (s *Store) List(ctx context.Context, bucket, prefix string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	var names []string
 	err := s.service.Objects.List(bucket).Prefix(prefix).Fields("items/name", "nextPageToken").
 		Pages(ctx, func(page *storage.Objects) error {
@@ -77,6 +83,8 @@ func (s *Store) List(ctx context.Context, bucket, prefix string) ([]string, erro
 
 // Get returns an object's content.
 func (s *Store) Get(ctx context.Context, bucket, name string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	resp, err := s.service.Objects.Get(bucket, name).Context(ctx).Download()
 	if err != nil {
 		return nil, err
@@ -88,11 +96,13 @@ func (s *Store) Get(ctx context.Context, bucket, name string) ([]byte, error) {
 // Open returns an object's content to read as it goes (see
 // tfstate.StreamStore).
 func (s *Store) Open(ctx context.Context, bucket, name string) (io.ReadCloser, error) {
-	resp, err := s.service.Objects.Get(bucket, name).Context(ctx).Download()
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	resp, err := s.service.Objects.Get(bucket, name).Context(ctx).Download() //nolint:bodyclose // the caller closes it, which also ends the time limit
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	return resp.Body, nil
+	return tfstate.CancelOnClose(resp.Body, cancel), nil
 }
 
 // Stores read state as it is decoded.

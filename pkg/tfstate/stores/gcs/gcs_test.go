@@ -6,6 +6,7 @@ package gcs
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -13,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 // state is the content of the state object the store serves.
@@ -123,5 +127,44 @@ func TestEmulatorEndpoint(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: got %s, want %s", host, got, want)
 		}
+	}
+}
+
+// A server that stops sending a state half way fails the read after the
+// request time limit, rather than holding it for ever.
+func TestReadsOfAStalledServerTimeOut(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte(`{"version": 4, `))
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+	t.Setenv("STORAGE_EMULATOR_HOST", server.URL)
+	defer func(was time.Duration) { requestTimeout = was }(requestTimeout)
+	requestTimeout = 200 * time.Millisecond
+	store, err := New(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if _, err := store.Get(t.Context(), "acme-state", "a.tfstate"); err == nil {
+		t.Error("Get: want an error for a stalled download")
+	}
+	in, err := store.(tfstate.StreamStore).Open(t.Context(), "acme-state", "a.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if _, err := io.ReadAll(in); err == nil {
+		t.Error("Open: want an error for a stalled download")
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

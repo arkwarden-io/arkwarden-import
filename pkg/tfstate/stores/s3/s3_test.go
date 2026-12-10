@@ -6,6 +6,7 @@ package s3
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,9 +16,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 // state is the content of the state object the store serves.
@@ -150,5 +154,45 @@ func TestNew(t *testing.T) {
 	}
 	if _, err := New(ctx, "", "missing"); err == nil {
 		t.Error("want an error for a profile the shared config doesn't have")
+	}
+}
+
+// A server that stops sending a state half way fails the read after the
+// request time limit, rather than holding it for ever.
+func TestReadsOfAStalledServerTimeOut(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte(`{"version": 4, `))
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+	defer func(was time.Duration) { requestTimeout = was }(requestTimeout)
+	requestTimeout = 200 * time.Millisecond
+	store := &Store{client: awss3.New(awss3.Options{
+		Region:       "eu-west-2",
+		BaseEndpoint: aws.String(server.URL),
+		UsePathStyle: true,
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+	start := time.Now()
+	if _, err := store.Get(t.Context(), "acme-state", "a.tfstate"); err == nil {
+		t.Error("Get: want an error for a stalled download")
+	}
+	in, err := tfstate.StreamStore(store).Open(t.Context(), "acme-state", "a.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if _, err := io.ReadAll(in); err == nil {
+		t.Error("Open: want an error for a stalled download")
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

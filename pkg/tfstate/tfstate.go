@@ -60,6 +60,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // ObjectStore reads state from a bucket.
@@ -105,6 +106,28 @@ type Stores struct {
 // no state of that kind, and says so rather than panicking.
 func errNoStore(kind string) error {
 	return fmt.Errorf("no %s store to read the state with", kind)
+}
+
+// RequestTimeout is the longest one request to an object store may take,
+// its body included: a stalled connection fails after it rather than
+// holding the read for ever. A state can be large, so it is long.
+const RequestTimeout = 15 * time.Minute
+
+// CancelOnClose returns rc, which cancel is called after, when it is
+// closed: a store that opens an object under a time limit (see
+// RequestTimeout) keeps the limit running until the reader is done.
+func CancelOnClose(rc io.ReadCloser, cancel context.CancelFunc) io.ReadCloser {
+	return &cancelOnClose{ReadCloser: rc, cancel: cancel}
+}
+
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	defer c.cancel()
+	return c.ReadCloser.Close()
 }
 
 // stateSizeLimit is the most bytes one state may take: a store may read

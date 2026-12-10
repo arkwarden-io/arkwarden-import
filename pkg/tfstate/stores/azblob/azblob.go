@@ -20,6 +20,10 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
+// requestTimeout is the longest one request may take (see
+// tfstate.RequestTimeout).
+var requestTimeout = tfstate.RequestTimeout
+
 // Store reads state from Azure Blob Storage: containers are buckets.
 type Store struct {
 	client *sdkazblob.Client
@@ -73,6 +77,8 @@ func newClient(serviceURL string, getenv func(string) string) (*sdkazblob.Client
 
 // List returns the names of the blobs under prefix in container.
 func (s *Store) List(ctx context.Context, container, prefix string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	var names []string
 	pages := s.client.NewListBlobsFlatPager(container, &sdkazblob.ListBlobsFlatOptions{Prefix: &prefix})
 	for pages.More() {
@@ -92,6 +98,8 @@ func (s *Store) List(ctx context.Context, container, prefix string) ([]string, e
 
 // Get returns a blob's content.
 func (s *Store) Get(ctx context.Context, container, name string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	resp, err := s.client.DownloadStream(ctx, container, name, nil)
 	if err != nil {
 		return nil, tfstate.WithoutURL(err)
@@ -104,11 +112,13 @@ func (s *Store) Get(ctx context.Context, container, name string) ([]byte, error)
 // tfstate.StreamStore). Errors in reading it may quote the blob's URL:
 // the reader passes them through tfstate.WithoutURL.
 func (s *Store) Open(ctx context.Context, container, name string) (io.ReadCloser, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	resp, err := s.client.DownloadStream(ctx, container, name, nil)
 	if err != nil {
+		cancel()
 		return nil, tfstate.WithoutURL(err)
 	}
-	return resp.Body, nil
+	return tfstate.CancelOnClose(resp.Body, cancel), nil
 }
 
 // Stores read state as it is decoded.
