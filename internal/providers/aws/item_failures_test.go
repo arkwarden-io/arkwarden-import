@@ -96,8 +96,11 @@ func isItemB(call apiCall) bool {
 
 // itemError is an error answer with code in the protocol of call.
 func itemError(call apiCall, code string) string {
-	if call.Protocol == protocolQuery {
+	switch call.Protocol {
+	case protocolQuery:
 		return recordQueryError("https://example.amazonaws.com/doc/", code)
+	case protocolRESTXML:
+		return recordQueryError("https://route53.amazonaws.com/doc/2013-04-01/", code)
 	}
 	return recordJSONError(code)
 }
@@ -340,6 +343,25 @@ func itemFailureCases() []itemFailureCase {
 					return `{"Policies":[{"Id":"item-a","Name":"item-a"},{"Id":"item-b","Name":"item-b"}]}`
 				}
 				return fail(`{}`)
+			},
+		},
+		{
+			// A zone deleted since it was listed answers NoSuchHostedZone
+			// for its records.
+			name: "route53", lister: func() harvest.Lister { return &Route53Lister{} },
+			typ: "aws_route53_zone", keepsFailed: true,
+			denied: "AccessDenied", gone: "NoSuchHostedZone",
+			handle: func(call apiCall, fail func(string) string) string {
+				switch call.Path {
+				case "/2013-04-01/hostedzone":
+					return `<ListHostedZonesResponse ` + recordRoute53NS + `><HostedZones>
+						<HostedZone><Id>/hostedzone/item-a</Id><Name>item-a.</Name><CallerReference>a</CallerReference></HostedZone>
+						<HostedZone><Id>/hostedzone/item-b</Id><Name>item-b.</Name><CallerReference>b</CallerReference></HostedZone>
+						</HostedZones><IsTruncated>false</IsTruncated><MaxItems>100</MaxItems></ListHostedZonesResponse>`
+				case "/2013-04-01/healthcheck":
+					return `<ListHealthChecksResponse ` + recordRoute53NS + `><HealthChecks/><IsTruncated>false</IsTruncated><MaxItems>100</MaxItems></ListHealthChecksResponse>`
+				}
+				return fail(`<ListResourceRecordSetsResponse ` + recordRoute53NS + `><ResourceRecordSets/><IsTruncated>false</IsTruncated><MaxItems>300</MaxItems></ListResourceRecordSetsResponse>`)
 			},
 		},
 	}
