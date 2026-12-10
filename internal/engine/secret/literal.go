@@ -258,6 +258,44 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 	// AWS's condition keys, such as token.actions.githubusercontent.com:sub,
 	// not names someone chose: they don't make a value a secret, though a
 	// credential or a random-looking value there still is one.
+	// walkTags looks at the tags of a document: an object of keys and
+	// values, or a list of objects that pair a key with a value, as an ECS
+	// container definition has them ({"key": .., "value": ..}, "Key" and
+	// "Value", or "name" and "value").
+	var walkTags func(v any, at, name string)
+	walkTags = func(v any, at, name string) {
+		switch v := v.(type) {
+		case string:
+			if reason := Reason(name, v, IsName(name)); reason != "" {
+				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for k := range v {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			pairName := tagPairName(v)
+			for _, k := range keys {
+				itemKey := k
+				if pairName != "" {
+					// The value goes by the pair's key, which is no secret
+					// on its own.
+					switch k {
+					case "key", "Key", "name", "Name":
+						continue
+					case "value", "Value":
+						itemKey = pairName
+					}
+				}
+				walkTags(v[k], at+pathSegment(k), itemKey)
+			}
+		case []any:
+			for i, item := range v {
+				walkTags(item, fmt.Sprintf("%s[%d]", at, i), name)
+			}
+		}
+	}
 	var walk func(v any, at, name string, condition bool)
 	walk = func(v any, at, name string, condition bool) {
 		switch v := v.(type) {
@@ -285,6 +323,12 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 			}
 			for _, k := range keys {
 				if tagAttribute(strings.ToLower(k)) {
+					// Tags have the credential formats and the key's name looked
+					// at, as an HCL tag does, but not the shape of a value.
+					// Below a Condition the keys are AWS's, and no tags.
+					if !condition {
+						walkTags(v[k], at+pathSegment(k), k)
+					}
 					continue
 				}
 				itemKey := k
@@ -315,6 +359,22 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 	}
 	walk(doc, "jsondecode("+path+")", key, false)
 	return found
+}
+
+// tagPairName returns the key of a tag written as a pair, an object with a
+// "key" or "name" and a "value", in any case of the first letter, or "".
+func tagPairName(m map[string]any) string {
+	if _, ok := m["value"]; !ok {
+		if _, ok := m["Value"]; !ok {
+			return ""
+		}
+	}
+	for _, k := range []string{"key", "Key", "name", "Name"} {
+		if s, ok := m[k].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 // scriptKey reports whether key is an argument or metadata key that holds
