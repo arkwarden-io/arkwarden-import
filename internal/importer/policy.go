@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -183,6 +184,36 @@ func (o Options) judgesSelection() bool {
 	return !o.discovers() && o.Selection != "" && len(o.Policies) > 0
 }
 
+// gated reports whether --policy-fail-on is failure or warning.
+func (o Options) gated() bool {
+	return o.PolicyFailOn == report.PolicyFailOnFailure || o.PolicyFailOn == report.PolicyFailOnWarning
+}
+
+// checkGateable refuses, with --policy-fail-on, a selection file that
+// imports resources its entries don't name: the gate judges the entries,
+// and what a rule, the file's defaults or --with-dependencies adds would be
+// imported unjudged, so the gate would pass what it never saw. Rules that
+// only exclude are fine: they take resources out, never in.
+func checkGateable(f *selection.File, options Options) error {
+	if f == nil || !options.gated() {
+		return nil
+	}
+	var why []string
+	if slices.ContainsFunc(f.Rules, func(r selection.Rule) bool { return r.Include != nil }) {
+		why = append(why, "it has include rules, which take in resources the entries don't list")
+	}
+	if f.Defaults.Include {
+		why = append(why, "its defaults include what the entries don't list (defaults.include: true)")
+	}
+	if options.WithDependencies {
+		why = append(why, "--with-dependencies adds resources the entries don't list")
+	}
+	if len(why) == 0 {
+		return nil
+	}
+	return fmt.Errorf("--policy-fail-on=%s judges the entries of the selection file, and %s: those would be imported without being judged, so nothing is listed. List each resource to import as an entry (arkwarden-import discover writes them) and keep only exclude rules, with defaults.include false and no --with-dependencies, or run without --policy-fail-on", options.PolicyFailOn, strings.Join(why, ", and "))
+}
+
 // verifyImportPolicies checks, before anything is listed, that the --policy
 // directories can judge the selection file's entries: conftest runs and the
 // policies compile (see verifyPolicies). It says whether they have a rule in
@@ -196,8 +227,7 @@ func verifyImportPolicies(ctx context.Context, options Options) (judge bool, err
 	if err == nil {
 		return true, nil
 	}
-	gated := options.PolicyFailOn == report.PolicyFailOnFailure || options.PolicyFailOn == report.PolicyFailOnWarning
-	if errors.Is(err, policycheck.ErrNoRule) && !gated {
+	if errors.Is(err, policycheck.ErrNoRule) && !options.gated() {
 		logging.Info("--policy: no rule in package inventory, so the selection file's entries aren't judged before the import; the policies check the generated roots (G5)")
 		return false, nil
 	}

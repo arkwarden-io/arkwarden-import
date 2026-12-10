@@ -372,3 +372,52 @@ func TestImportAllJudgesNoSelection(t *testing.T) {
 		t.Errorf("the engine ran %d times, policy %+v", engine.runs, g.report(t).Policy)
 	}
 }
+
+// With --policy-fail-on the gate judges the file's entries, so a file that
+// also imports resources its entries don't name is refused before anything
+// is listed: an include rule, defaults.include, or --with-dependencies.
+// Exclude rules only take resources out, so they pass; without
+// --policy-fail-on none of them is refused.
+func TestImportGateRefusesWhatItWouldNotJudge(t *testing.T) {
+	match := &selection.Match{Type: selection.Patterns{"aws_vpc"}}
+	for name, tc := range map[string]struct {
+		rules    []selection.Rule
+		defaults selection.Defaults
+		deps     bool
+		failOn   string
+		want     string
+	}{
+		"include rule":                {rules: []selection.Rule{{Include: match}}, failOn: "failure", want: "include rules"},
+		"include rule, warning":       {rules: []selection.Rule{{Exclude: match}, {Include: match}}, failOn: "warning", want: "include rules"},
+		"defaults.include":            {defaults: selection.Defaults{Include: true}, failOn: "failure", want: "defaults.include: true"},
+		"--with-dependencies":         {deps: true, failOn: "failure", want: "--with-dependencies"},
+		"all three":                   {defaults: selection.Defaults{Include: true}, rules: []selection.Rule{{Include: match}}, deps: true, failOn: "warning", want: "include rules"},
+		"exclude rules only":          {rules: []selection.Rule{{Exclude: match}}, failOn: "failure"},
+		"include rule, no fail-on":    {rules: []selection.Rule{{Include: match}}},
+		"include rule, never":         {rules: []selection.Rule{{Include: match}}, failOn: "never"},
+		"defaults.include, no gating": {defaults: selection.Defaults{Include: true}, failOn: "never"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGateRun(t, withPolicies(t, &ownerEngine{}), owned)
+			f := selection.File{Version: selection.Version, Rules: tc.rules, Defaults: tc.defaults, Resources: []selection.Resource{owned}}
+			if err := f.Save(g.options.Selection); err != nil {
+				t.Fatal(err)
+			}
+			g.options.PolicyFailOn = tc.failOn
+			g.options.WithDependencies = tc.deps
+			err := g.do(t)
+			if tc.want == "" {
+				if err != nil && ExitCode(err) == report.ExitCouldNotRun && strings.Contains(err.Error(), "judges the entries of the selection file") {
+					t.Errorf("refused: %v", err)
+				}
+				return
+			}
+			if err == nil || ExitCode(err) != report.ExitCouldNotRun || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "imported without being judged") {
+				t.Fatalf("got %v (exit %d), want exit %d with %q", err, ExitCode(err), report.ExitCouldNotRun, tc.want)
+			}
+			if len(g.steps.events) != 0 || g.planned != 0 {
+				t.Errorf("calls %v, planned %d: want none", g.steps.events, g.planned)
+			}
+		})
+	}
+}

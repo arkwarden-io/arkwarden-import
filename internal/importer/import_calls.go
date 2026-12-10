@@ -132,8 +132,12 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// listed (discover writes it instead). The run keeps what it loaded,
 	// so the file is read once.
 	if options.Selection != "" && !options.discovers() {
-		if _, err := r.selectionFile(options); err != nil {
+		f, err := r.selectionFile(options)
+		if err != nil {
 			return fmt.Errorf("--selection: %w", err)
+		}
+		if err := checkGateable(f, options); err != nil {
+			return err
 		}
 	}
 	// A repository to --match that can't be read is rejected before anything
