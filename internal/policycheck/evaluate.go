@@ -161,24 +161,42 @@ func Verify(ctx context.Context, runner Runner, policies []string) error {
 // the findings on the entries that include a resource. It decides
 // nothing: no entry's include changes.
 func Evaluate(ctx context.Context, engine Engine, f *selection.File, policies []string) (*report.DiscoveryPolicy, error) {
+	summary, _, err := judge(ctx, engine, f, policies, false)
+	return summary, err
+}
+
+// Judge is Evaluate for the import that is about to read the cloud: when
+// the policy header of f says the same policies and engine judged the
+// entries as they are now (the digests of both match), it trusts the
+// findings on the entries and runs nothing, and says so; else it judges
+// and records, as Evaluate does. The findings are those of the entries
+// that include a resource.
+func Judge(ctx context.Context, engine Engine, f *selection.File, policies []string) (summary *report.DiscoveryPolicy, reused bool, err error) {
+	return judge(ctx, engine, f, policies, true)
+}
+
+func judge(ctx context.Context, engine Engine, f *selection.File, policies []string, reuse bool) (*report.DiscoveryPolicy, bool, error) {
 	version, err := engine.Version(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("policy check: %w", err)
+		return nil, false, fmt.Errorf("policy check: %w", err)
 	}
 	digest, err := Digest(version, policies)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	inputs, err := InputsDigest(f)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if reuse && f.Policy != nil && f.Policy.Digest == digest && f.Policy.Inputs == inputs {
+		return Summarize(f), true, nil
 	}
 	findings, err := Check(ctx, engine, f, policies)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	Apply(f, findings, selection.PolicyRun{Digest: digest, Inputs: inputs, Engine: version})
-	return Summarize(f), nil
+	return Summarize(f), false, nil
 }
 
 // Apply records findings on the entries of f they are about, each entry's
