@@ -135,15 +135,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 				d.mode = rootIncremental
 				return d, nil
 			}
-			if !options.Resume {
+			// A checkpoint it can't read leaves the root as it was too, with
+			// --resume as without: one root's file doesn't stop the others.
+			if !options.Resume || err != nil {
 				d.restore = false
 				if err == nil {
 					err = fmt.Errorf("the import that generated %s didn't finish: generate the root again with --resume, then add to it with --incremental", dir)
 				}
 				return d.refused(err), nil
-			}
-			if err != nil {
-				return rootDecision{}, err
 			}
 		}
 	}

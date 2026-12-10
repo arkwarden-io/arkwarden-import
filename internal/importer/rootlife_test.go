@@ -164,6 +164,15 @@ func TestDecideRoot(t *testing.T) {
 	if err := saveCheckpoint(out, unfinished, "fp", nil); err != nil {
 		t.Fatal(err)
 	}
+	// A root with resources whose checkpoint can't be read.
+	corrupt := filepath.Join(out, "fake", "corrupt")
+	writeRootFiles(t, corrupt, map[string]string{rootfile.GeneratedFileName: "resource \"fake_thing\" \"corrupt\" {}\n"})
+	if err := os.MkdirAll(filepath.Dir(rootCheckpoints.path(out, corrupt)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rootCheckpoints.path(out, corrupt), []byte("<<<<<<< HEAD\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	// A root its stack's merge set aside, with no resources.
 	empty := filepath.Join(out, "fake", "empty")
 	writeRootFiles(t, premergeDir(out, empty), map[string]string{rootfile.VersionsFileName: "terraform {}\n"})
@@ -210,6 +219,8 @@ func TestDecideRoot(t *testing.T) {
 		{name: "incremental", dir: alpha, set: func(o *Options) { o.Roots = RootsIncremental }, want: rootIncremental},
 		{name: "incremental, unfinished", dir: unfinished, set: func(o *Options) { o.Roots = RootsIncremental }, want: rootRefused, reason: "didn't finish: generate the root again with --resume"},
 		{name: "resume and incremental, unfinished", dir: unfinished, set: func(o *Options) { o.Resume, o.Roots = true, RootsIncremental }, want: rootRegenerated},
+		{name: "incremental, unreadable checkpoint", dir: corrupt, set: func(o *Options) { o.Roots = RootsIncremental }, want: rootRefused, reason: "corrupt"},
+		{name: "resume and incremental, unreadable checkpoint", dir: corrupt, set: func(o *Options) { o.Resume, o.Roots = true, RootsIncremental }, want: rootRefused, reason: "corrupt"},
 		{name: "left by handovers", dir: alpha, set: func(o *Options) { o.Roots = RootsRegenerate }, h: left, want: rootRefused, reason: "alpha is left as it was"},
 		{name: "unreceived", dir: alpha, set: func(o *Options) { o.Roots = RootsRegenerate }, h: unreceived, want: rootRefused, reason: "fake_thing.alpha goes to fake/beta, which didn't import it"},
 		{name: "merged, incremental, no resources", dir: empty, set: func(o *Options) { o.Roots = RootsIncremental }, want: rootRefused, reason: "was merged into the root its stack's environments share", restored: true},
