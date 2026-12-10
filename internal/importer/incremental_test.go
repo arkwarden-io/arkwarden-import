@@ -138,6 +138,27 @@ func TestPreviouslyOwned(t *testing.T) {
 	}
 }
 
+// An azapi resource's ID ends with the newest API version of its type when
+// it was imported, which changes while the resource stays the same: the
+// owned resource the checkpoint holds is the one the listing finds under
+// another version, left out or, if opts keep it, kept.
+func TestPreviouslyOwnedIgnoresTheAPIVersion(t *testing.T) {
+	owner := engine.Owner{Tool: "Pulumi", Tag: "pulumi:project=web"}
+	const id = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.App/containerApps/web"
+	previous := &engine.Result{Owned: []engine.OwnedResource{
+		{Address: "azapi_resource.web", ID: id + "?api-version=2023-04-01", Owner: owner},
+	}}
+	listed := engine.ResourceKey("azapi_resource", id+"?api-version=2024-10-01")
+
+	if got, ok := previouslyOwned(previous, engine.Options{})[listed]; !ok || got != owner {
+		t.Errorf("the listing's ID doesn't find the owned resource: got %v, %v", got, ok)
+	}
+	kept := engine.Options{KeepOwned: map[string]bool{"azapi_resource " + id + "?api-version=2024-10-01": true}}
+	if got := previouslyOwned(previous, kept); len(got) != 0 {
+		t.Errorf("keeping the resource under the listing's version: got %v, want none", got)
+	}
+}
+
 // A root whose import didn't finish isn't added to: its generation
 // started and has no result, or, without a checkpoint, it has Terraform's
 // generated.tf but no README. It is refused, so the root is reported.

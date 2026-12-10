@@ -152,18 +152,26 @@ func (c *callRecorder) forgetGone(dir string, previous, added *engine.Result, go
 // engine.Result.Owned): the listing may not see those tags, so without
 // this every incremental import would generate those resources again only
 // to leave them out again. None are returned when opts keep owned
-// resources, and a resource opts keep is left to generate.
+// resources, and a resource opts keep is left to generate. Resources are
+// told apart as in a root (see engine.ResourceKey), so that one whose ID
+// ends with another ?api-version= than the checkpoint's is still the same.
 func previouslyOwned(previous *engine.Result, opts engine.Options) map[engine.External]engine.Owner {
 	if previous == nil || opts.IncludeOwned {
 		return nil
 	}
+	kept := map[engine.External]bool{}
+	for k := range opts.KeepOwned {
+		if typ, id, ok := strings.Cut(k, " "); ok {
+			kept[engine.ResourceKey(typ, id)] = true
+		}
+	}
 	owned := map[engine.External]engine.Owner{}
 	for _, o := range previous.Owned {
-		typ := engine.AddressType(o.Address)
-		if opts.KeepOwned[typ+" "+o.ID] {
+		key := engine.ResourceKey(engine.AddressType(o.Address), o.ID)
+		if kept[key] {
 			continue
 		}
-		owned[engine.External{Type: typ, ID: o.ID}] = o.Owner
+		owned[key] = o.Owner
 	}
 	return owned
 }
