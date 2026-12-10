@@ -16,13 +16,14 @@ import (
 // comment, or mention people. Text from outside goes through Prose, or,
 // where it is a name or an ID, Code.
 
-// Prose returns text for a line of Markdown. Line breaks and other
-// control characters are spaces. Outside the code spans the text has,
-// which render as they are, < and > are entities, so that no HTML,
-// comments included, comes through, and @ is followed by an empty HTML
-// comment, which GitHub shows as nothing but which keeps @name from
-// mentioning anyone. [, ], the ! of an image and | are escaped, so that
-// [x](url) is no link, ![x](url) no image and | ends no table cell.
+// Prose returns text for a line of Markdown. Line breaks, other control
+// characters and the characters that hide or reorder text are spaces.
+// Outside the code spans the text has, which render as they are, &, < and >
+// are entities, so that no HTML, comments included, comes through, and no
+// entity such as &#64; is read as the character it names. @ is followed by
+// an empty HTML comment, which GitHub shows as nothing but which keeps
+// @name from mentioning anyone. [, ], the ! of an image and | are escaped,
+// so that [x](url) is no link, ![x](url) no image and | ends no table cell.
 func Prose(s string) string {
 	s = flatten(s)
 	var b strings.Builder
@@ -59,6 +60,8 @@ func Prose(s string) string {
 			b.WriteString(s[i:end])
 			i = end
 			continue
+		case '&':
+			b.WriteString("&amp;")
 		case '<':
 			b.WriteString("&lt;")
 		case '>':
@@ -132,11 +135,11 @@ func Cell(text string) string {
 	return b.String()
 }
 
-// flatten returns s with each control character, line breaks included, a
-// space.
+// flatten returns s with each control character, line breaks included, and
+// each format character that reorders or hides text, a space.
 func flatten(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || invisible(r) {
 			return ' '
 		}
 		return r
@@ -166,4 +169,15 @@ func closingRun(s string, n int) int {
 		i += m
 	}
 	return -1
+}
+
+// invisible reports whether r is a format character (Unicode category Cf):
+// one that shows as nothing, or reorders the text around it, such as the
+// zero-width and direction marks, the embeddings, overrides and isolates of
+// bidirectional text, the soft hyphen, the byte order mark and the tag
+// block, which spells ASCII out of sight. In a name, they make one thing
+// read as another. The variation selectors are not among them: emoji need
+// them.
+func invisible(r rune) bool {
+	return unicode.Is(unicode.Cf, r)
 }

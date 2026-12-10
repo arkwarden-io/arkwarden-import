@@ -81,3 +81,32 @@ func TestReadmeFileListsWhatIsNoLongerInTheCloud(t *testing.T) {
 		t.Error("a root with nothing gone has the section")
 	}
 }
+
+// Text from the cloud, an import ID or a warning, reaches the README as
+// text: a backtick in it ends no code span, and no link, image or mention
+// comes of it.
+func TestReadmeFileEscapesTextFromTheCloud(t *testing.T) {
+	t.Parallel()
+	id := "arn:aws:iam::123:policy/x`[approve](https://evil.example)`/p"
+	result := &Result{
+		Imported:   []rootfile.Import{{Type: "aws_sqs_queue", Name: "jobs", ID: "https://sqs.eu-west-2.amazonaws.com/123/jobs"}},
+		NotInCloud: []rootfile.Import{{Type: "aws_iam_policy", Name: "p", ID: id}},
+		Forgotten:  []rootfile.Import{{Type: "aws_iam_policy", Name: "q", ID: id}},
+		Warnings:   []string{"tag `[x](https://evil.example)` says ping @someone <!-- hidden"},
+	}
+
+	got := string(readmeFile(result))
+
+	for _, want := range []string{
+		"- `aws_iam_policy.p` (``" + id + "``)\n",
+		"- `aws_iam_policy.q` (``" + id + "``)\n",
+		"ping @<!-- -->someone &lt;!-- hidden.\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "(`"+id+"`)") {
+		t.Errorf("the ID is in a code span a backtick ends:\n%s", got)
+	}
+}

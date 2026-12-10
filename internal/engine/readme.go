@@ -16,6 +16,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
 // GitignoreFile keeps state, plans, Terraform's working directory, variable
@@ -123,7 +124,7 @@ func readmeFile(result *Result) []byte {
 	if len(result.Warnings) > 0 {
 		b.WriteString("\n## Warnings\n\n")
 		for _, w := range result.Warnings {
-			fmt.Fprintf(&b, "- %s.\n", w)
+			fmt.Fprintf(&b, "- %s.\n", mdtext.Prose(w))
 		}
 	}
 	b.WriteString(gate.ChecksSection(result.Gate))
@@ -220,7 +221,7 @@ func notInCloudSection(gone []rootfile.Import) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n## No longer in the cloud\n\nThe incremental import that last added to this root didn't find these resources, though it listed every resource of their type where they were: they have been deleted since. The next plan would create them again, and fails while `%s` still has their import blocks. Delete each one's import block, if `%s` still has it, then either delete its resource block, and anything that refers to it, and plan; or, if it should exist, plan to create it again.\n\n", rootfile.ImportsFileName, rootfile.ImportsFileName)
 	for _, g := range gone {
-		fmt.Fprintf(&b, "- `%s.%s` (`%s`)\n", g.Type, g.Name, g.ID)
+		fmt.Fprintf(&b, "- %s (%s)\n", mdtext.Code(g.Type+"."+g.Name), mdtext.Code(g.ID))
 	}
 	return b.String()
 }
@@ -275,7 +276,7 @@ func movesSection(result *Result) string {
 	if len(result.Forgotten) > 0 {
 		fmt.Fprintf(&b, "\nThese resources are no longer in the cloud. The removed blocks in `%s` make this root's state forget them, without destroying anything, and their resource and import blocks are deleted. Removed blocks with `destroy = false` need Terraform 1.7 or OpenTofu 1.10, so `%s` requires 1.10 or later while `%s` has them.\n\n", rootfile.MovesFileName, rootfile.VersionsFileName, rootfile.MovesFileName)
 		for _, g := range result.Forgotten {
-			fmt.Fprintf(&b, "- `%s.%s` (`%s`)\n", g.Type, g.Name, g.ID)
+			fmt.Fprintf(&b, "- %s (%s)\n", mdtext.Code(g.Type+"."+g.Name), mdtext.Code(g.ID))
 		}
 	}
 	if len(result.Arrived) > 0 {

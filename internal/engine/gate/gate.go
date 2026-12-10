@@ -15,6 +15,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
 // Names of the verification gate's checks, numbered G1 to G8 (see also
@@ -452,7 +453,7 @@ func ChecksSection(checks Gate) string {
 		var details []string
 		for _, c := range checks {
 			for _, d := range c.Details {
-				details = append(details, fmt.Sprintf("- %s: %s", c.Name, d))
+				details = append(details, fmt.Sprintf("- %s: %s", c.Name, mdtext.Prose(d)))
 			}
 		}
 		if len(details) > 0 {
