@@ -94,115 +94,165 @@ type MergeRoot struct {
 // it can't: it has moved or removed blocks, or outputs, which the merged
 // root doesn't carry.
 func readEnvRoot(r MergeRoot, target string) (envRoot, string, error) {
-	root := envRoot{env: r.Env, tokens: r.Tokens, scope: r.Scope, region: r.Region, group: r.Group, provider: r.Provider, importIDs: map[string]string{}, identities: map[string]map[string]string{}, files: map[string]string{}, arrivals: r.Arrivals}
+	s := &rootScan{r: r, locals: map[string]hclsyntax.Expression{}}
+	s.root = envRoot{env: r.Env, tokens: r.Tokens, scope: r.Scope, region: r.Region, group: r.Group, provider: r.Provider, importIDs: map[string]string{}, identities: map[string]map[string]string{}, files: map[string]string{}, arrivals: r.Arrivals}
 	files, err := hclfile.ConfigFiles(r.Dir)
 	if err != nil {
-		return root, "", err
+		return s.root, "", err
 	}
-	locals := map[string]hclsyntax.Expression{}
-	var blocks strings.Builder
-	type dataBlock struct {
-		block *hclsyntax.Block
-		text  string
-	}
-	var dataBlocks []dataBlock
-	var providerBlock *hclsyntax.Block
 	for _, f := range files {
 		name := filepath.Base(f.Path)
 		for _, b := range f.Syntax.Blocks {
-			text := string(b.Range().SliceBytes(f.Src)) + "\n\n"
-			switch b.Type {
-			case "resource", "module":
-				if _, ok := b.Body.Attributes[hclfile.ImportIDsVariable]; ok && b.Type == "module" {
-					return root, fmt.Sprintf("%s: a module call of %s passes import_ids, the IDs its module imports by (--imports-in-modules), which a merged root's imports.tfvars doesn't carry", r.Env, name), nil
-				}
-				address := strings.Join(append([]string{b.Type}, b.Labels...), ".")
-				if b.Type == "resource" && len(b.Labels) == 2 {
-					address = b.Labels[0] + "." + b.Labels[1]
-				}
-				root.files[address] = name
-				blocks.WriteString(text)
-			case "data":
-				dataBlocks = append(dataBlocks, dataBlock{b, text})
-			case "locals":
-				for n, attr := range b.Body.Attributes {
-					locals[n] = attr.Expr
-				}
-			case "import":
-				address, id, identity, ok := importOf(b)
-				if !ok {
-					return root, fmt.Sprintf("%s: an import block of %s has no literal ID or identity", r.Env, name), nil
-				}
-				root.importIDs[address] = id
-				if identity != nil {
-					root.identities[address] = identity
-				}
-			case "terraform":
-				if attr, ok := b.Body.Attributes["required_version"]; ok {
-					if v, diags := attr.Expr.Value(nil); !diags.HasErrors() && v.Type() == cty.String && v.IsKnown() && !v.IsNull() {
-						root.requiredVersion = v.AsString()
-					}
-				}
-			case "provider":
-				if len(b.Labels) == 1 && b.Labels[0] == r.Provider.Name {
-					if _, alias := b.Body.Attributes["alias"]; !alias {
-						providerBlock = b
-					}
-				}
-			case "moved", "removed":
-				return root, fmt.Sprintf("%s: the root moves or removes resources (%s), which a merged root doesn't carry", r.Env, rootfile.MovesFileName), nil
-			case "output":
-				return root, fmt.Sprintf("%s: the root has outputs (%s), which a merged root doesn't carry", r.Env, name), nil
+			if reason := s.block(b, name, f.Src); reason != "" {
+				return s.root, reason, nil
 			}
 		}
 	}
-	syntax := make([]*hclsyntax.Block, len(dataBlocks))
-	for i, d := range dataBlocks {
+	err = s.finish(target)
+	return s.root, "", err
+}
+
+// dataBlock is a data source block of a root with its text.
+type dataBlock struct {
+	block *hclsyntax.Block
+	text  string
+}
+
+// rootScan collects what readEnvRoot reads out of the blocks of a root.
+type rootScan struct {
+	r             MergeRoot
+	root          envRoot
+	locals        map[string]hclsyntax.Expression
+	blocks        strings.Builder
+	dataBlocks    []dataBlock
+	providerBlock *hclsyntax.Block
+}
+
+// block reads the block b, of the file name whose source is src, into the
+// scan. It returns why the root can't be merged, if b is why.
+func (s *rootScan) block(b *hclsyntax.Block, name string, src []byte) string {
+	text := string(b.Range().SliceBytes(src)) + "\n\n"
+	switch b.Type {
+	case "resource", "module":
+		return s.configBlock(b, name, text)
+	case "data":
+		s.dataBlocks = append(s.dataBlocks, dataBlock{b, text})
+	case "locals":
+		for n, attr := range b.Body.Attributes {
+			s.locals[n] = attr.Expr
+		}
+	case "import":
+		return s.importBlock(b, name)
+	case "terraform":
+		s.requiredVersion(b)
+	case "provider":
+		if len(b.Labels) == 1 && b.Labels[0] == s.r.Provider.Name {
+			if _, alias := b.Body.Attributes["alias"]; !alias {
+				s.providerBlock = b
+			}
+		}
+	case "moved", "removed":
+		return fmt.Sprintf("%s: the root moves or removes resources (%s), which a merged root doesn't carry", s.r.Env, rootfile.MovesFileName)
+	case "output":
+		return fmt.Sprintf("%s: the root has outputs (%s), which a merged root doesn't carry", s.r.Env, name)
+	}
+	return ""
+}
+
+// configBlock reads a resource block or module call, of the file name,
+// into the scan. It returns why the root can't be merged, if it is why.
+func (s *rootScan) configBlock(b *hclsyntax.Block, name, text string) string {
+	if _, ok := b.Body.Attributes[hclfile.ImportIDsVariable]; ok && b.Type == "module" {
+		return fmt.Sprintf("%s: a module call of %s passes import_ids, the IDs its module imports by (--imports-in-modules), which a merged root's imports.tfvars doesn't carry", s.r.Env, name)
+	}
+	address := strings.Join(append([]string{b.Type}, b.Labels...), ".")
+	if b.Type == "resource" && len(b.Labels) == 2 {
+		address = b.Labels[0] + "." + b.Labels[1]
+	}
+	s.root.files[address] = name
+	s.blocks.WriteString(text)
+	return ""
+}
+
+// importBlock reads an import block, of the file name, into the scan. It
+// returns why the root can't be merged, if it is why.
+func (s *rootScan) importBlock(b *hclsyntax.Block, name string) string {
+	address, id, identity, ok := importOf(b)
+	if !ok {
+		return fmt.Sprintf("%s: an import block of %s has no literal ID or identity", s.r.Env, name)
+	}
+	s.root.importIDs[address] = id
+	if identity != nil {
+		s.root.identities[address] = identity
+	}
+	return ""
+}
+
+// requiredVersion reads the required_version of the terraform block b,
+// where it is a string.
+func (s *rootScan) requiredVersion(b *hclsyntax.Block) {
+	if attr, ok := b.Body.Attributes["required_version"]; ok {
+		if v, diags := attr.Expr.Value(nil); !diags.HasErrors() && v.Type() == cty.String && v.IsKnown() && !v.IsNull() {
+			s.root.requiredVersion = v.AsString()
+		}
+	}
+}
+
+// finish sets what the blocks read need the whole root for: its inlined
+// resource and data files, its provider's default tags, its backend and
+// its variables. Local module sources are made relative to target.
+func (s *rootScan) finish(target string) error {
+	var err error
+	syntax := make([]*hclsyntax.Block, len(s.dataBlocks))
+	for i, d := range s.dataBlocks {
 		syntax[i] = d.block
 	}
-	envData := unmergeData(syntax, UnmergeEnv{Name: r.Env, Data: r.Data})
-	values := localValues(locals, envData)
-	if root.file, err = inlinedFile(rootfile.GeneratedFileName, blocks.String(), values, r, target); err != nil {
-		return root, "", err
+	envData := unmergeData(syntax, UnmergeEnv{Name: s.r.Env, Data: s.r.Data})
+	values := localValues(s.locals, envData)
+	if s.root.file, err = inlinedFile(rootfile.GeneratedFileName, s.blocks.String(), values, s.r, target); err != nil {
+		return err
 	}
-	// The data sources the environment's own values give are left out
-	// where nothing reads them once their locals are put in: the merged
-	// root reads its environments' account and region as it does (see
-	// stackMerge.render).
+	if data := s.dataText(envData); data != "" {
+		if s.root.data, err = inlinedFile(rootfile.DataFileName, data, values, s.r, target); err != nil {
+			return err
+		}
+	}
+	if s.providerBlock != nil {
+		s.root.defaultTags, s.root.defaultLabels = defaultTagsIn(s.providerBlock, values)
+	}
+	if s.root.backend, err = os.ReadFile(filepath.Join(s.r.Dir, hclfile.BackendFileName)); err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		s.root.backend = nil
+	}
+	s.root.variables, err = hclfile.LoadOptional(filepath.Join(s.r.Dir, hclfile.VariablesFileName))
+	return err
+}
+
+// dataText returns the text of the root's data sources. The data sources
+// the environment's own values give (see envData) are left out where
+// nothing reads them once their locals are put in: the merged root reads
+// its environments' account and region as it does (see
+// stackMerge.render).
+func (s *rootScan) dataText(envData cty.Value) string {
 	read := map[string]bool{}
-	for _, t := range hclfile.Traversals(root.file.Syntax) {
+	for _, t := range hclfile.Traversals(s.root.file.Syntax) {
 		read[dataAddress(t)] = true
 	}
-	for _, d := range dataBlocks {
+	for _, d := range s.dataBlocks {
 		for _, t := range hclfile.Traversals(d.block.Body) {
 			read[dataAddress(t)] = true
 		}
 	}
 	var data strings.Builder
-	for _, d := range dataBlocks {
+	for _, d := range s.dataBlocks {
 		if len(d.block.Labels) == 2 && givesData(envData, d.block.Labels[0], d.block.Labels[1]) && !read[d.block.Labels[0]+"."+d.block.Labels[1]] {
 			continue
 		}
 		data.WriteString(d.text)
 	}
-	if data.Len() > 0 {
-		if root.data, err = inlinedFile(rootfile.DataFileName, data.String(), values, r, target); err != nil {
-			return root, "", err
-		}
-	}
-	if providerBlock != nil {
-		root.defaultTags, root.defaultLabels = defaultTagsIn(providerBlock, values)
-	}
-	if root.backend, err = os.ReadFile(filepath.Join(r.Dir, hclfile.BackendFileName)); err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			return root, "", err
-		}
-		root.backend = nil
-	}
-	if root.variables, err = hclfile.LoadOptional(filepath.Join(r.Dir, hclfile.VariablesFileName)); err != nil {
-		return root, "", err
-	}
-	return root, "", nil
+	return data.String()
 }
 
 // importOf returns the address an import block imports into, as

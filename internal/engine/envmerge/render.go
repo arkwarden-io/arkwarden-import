@@ -22,19 +22,7 @@ import (
 // holds the environment's token becomes a named local, as does a residue
 // resource's name (see residueName).
 func (m *stackMerge) render() {
-	var bodies []*mergedBody
-	for _, r := range m.resources {
-		if r.body != nil {
-			bodies = append(bodies, r.body)
-		}
-	}
-	for _, g := range m.forEach {
-		bodies = append(bodies, g.body)
-		bodies = append(bodies, g.localKeys...)
-	}
-	for _, d := range m.rootData {
-		bodies = append(bodies, d.body)
-	}
+	bodies := m.renderedBodies()
 	var templates []hclwrite.Tokens
 	for _, b := range bodies {
 		b.visit(func(a *mergedAttribute) {
@@ -54,18 +42,7 @@ func (m *stackMerge) render() {
 			}
 		}
 	}
-	m.workload = workloadOf(templates)
-	if m.workload != "" {
-		m.locals = append(m.locals, namedLocal{"naming_prefix", hclfile.ParseExpr(`"` + m.workload + `-${var.` + envVariableName + `}"`)})
-	}
-	if holds(templates, accountPlaceholder) {
-		m.data = append(m.data, m.profile.ScopeData)
-		m.locals = append(m.locals, namedLocal{m.profile.ScopeLocal, hclfile.ParseExpr(m.profile.ScopeExpr)})
-	}
-	if holds(templates, regionPlaceholder) {
-		m.data = append(m.data, m.profile.RegionData)
-		m.locals = append(m.locals, namedLocal{m.profile.RegionLocal, hclfile.ParseExpr(m.profile.RegionExpr)})
-	}
+	m.addTemplateLocals(templates)
 	for _, b := range bodies {
 		b.visit(func(a *mergedAttribute) {
 			switch a.kind {
@@ -82,6 +59,63 @@ func (m *stackMerge) render() {
 	for _, l := range m.locals {
 		used[l.name] = true
 	}
+	m.addNameLocals(residueNames, used)
+	m.addForEachLocals(used)
+	if holds(templates, resourceGroupPlaceholder) {
+		group := &envVariable{name: resourceGroupVariableName, what: "resource group of the environment", ty: cty.String, values: map[int]hclwrite.Tokens{}}
+		for e, n := range m.norms {
+			if n.group != "" {
+				group.values[e] = hclwrite.TokensForValue(cty.StringVal(n.group))
+			}
+		}
+		group.setDefault(len(m.envs))
+		m.variables = append(m.variables, group)
+	}
+	sort.Slice(m.variables, func(i, j int) bool { return m.variables[i].name < m.variables[j].name })
+}
+
+// renderedBodies returns the bodies render writes the values of: those of
+// the resources, of the forEach groups and their local keys, and of the
+// root data sources.
+func (m *stackMerge) renderedBodies() []*mergedBody {
+	var bodies []*mergedBody
+	for _, r := range m.resources {
+		if r.body != nil {
+			bodies = append(bodies, r.body)
+		}
+	}
+	for _, g := range m.forEach {
+		bodies = append(bodies, g.body)
+		bodies = append(bodies, g.localKeys...)
+	}
+	for _, d := range m.rootData {
+		bodies = append(bodies, d.body)
+	}
+	return bodies
+}
+
+// addTemplateLocals sets the workload of the templates, and adds the
+// local that names it, and the data sources and locals of the account and
+// region the templates hold.
+func (m *stackMerge) addTemplateLocals(templates []hclwrite.Tokens) {
+	m.workload = workloadOf(templates)
+	if m.workload != "" {
+		m.locals = append(m.locals, namedLocal{"naming_prefix", hclfile.ParseExpr(`"` + m.workload + `-${var.` + envVariableName + `}"`)})
+	}
+	if holds(templates, accountPlaceholder) {
+		m.data = append(m.data, m.profile.ScopeData)
+		m.locals = append(m.locals, namedLocal{m.profile.ScopeLocal, hclfile.ParseExpr(m.profile.ScopeExpr)})
+	}
+	if holds(templates, regionPlaceholder) {
+		m.data = append(m.data, m.profile.RegionData)
+		m.locals = append(m.locals, namedLocal{m.profile.RegionLocal, hclfile.ParseExpr(m.profile.RegionExpr)})
+	}
+}
+
+// addNameLocals makes the first argument of each resource that is a name
+// holding the environment's token, or a residue name (see residueNames),
+// a named local.
+func (m *stackMerge) addNameLocals(residueNames map[*mergedAttribute]hclwrite.Tokens, used map[string]bool) {
 	for _, r := range m.resources {
 		if r.body == nil {
 			continue
@@ -104,7 +138,11 @@ func (m *stackMerge) render() {
 			break
 		}
 	}
-	// Each local forEach's map, of its keys' fields.
+}
+
+// addForEachLocals adds each local forEach's map, of its keys' fields, as
+// a named local.
+func (m *stackMerge) addForEachLocals(used map[string]bool) {
 	for _, g := range m.forEach {
 		if g.localKeys == nil {
 			continue
@@ -120,17 +158,6 @@ func (m *stackMerge) render() {
 		g.local = uniqueEnvName(used, pluralName(g.resourceType), g.resourceType)
 		m.locals = append(m.locals, namedLocal{g.local, hclwrite.TokensForObject(keys)})
 	}
-	if holds(templates, resourceGroupPlaceholder) {
-		group := &envVariable{name: resourceGroupVariableName, what: "resource group of the environment", ty: cty.String, values: map[int]hclwrite.Tokens{}}
-		for e, n := range m.norms {
-			if n.group != "" {
-				group.values[e] = hclwrite.TokensForValue(cty.StringVal(n.group))
-			}
-		}
-		group.setDefault(len(m.envs))
-		m.variables = append(m.variables, group)
-	}
-	sort.Slice(m.variables, func(i, j int) bool { return m.variables[i].name < m.variables[j].name })
 }
 
 // presence is an expression that is true where the merged root has r:
