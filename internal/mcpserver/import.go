@@ -223,6 +223,32 @@ func importMessage(in ImportInput, summary *SelectionSummary, reads string) stri
 	if in.WithDependencies {
 		text += " It also imports the resources the selection leaves out that the ones it includes refer to, as far as the listing says, instead of reading them through data sources."
 	}
+	return text + policyNote(summary)
+}
+
+// policyNote tells the user, for the confirmation, what the selection file
+// records of what their OPA policies said about its entries, which is all
+// the tool can say: it takes no policy directories, so it neither judges
+// the entries again nor stops on findings (the command line's
+// --policy-fail-on does). It is empty for a file no policies judged.
+func policyNote(summary *SelectionSummary) string {
+	p := summary.Policy
+	if p == nil {
+		return ""
+	}
+	var text string
+	switch {
+	case p.Breaking == 0:
+		text = fmt.Sprintf(" The selection file records that your policies found nothing to report on its %d selected resources.", p.Selected)
+	default:
+		text = fmt.Sprintf(" The selection file records that your policies found %d of its %d selected resources to break policy (%d with a failure, %d with warnings alone): their findings are in the file, on each entry's policy list.", p.Breaking, p.Selected, p.Failures, p.Warnings)
+	}
+	if p.Stale {
+		text += " Entries were edited after they were judged, so these findings may be out of date; arkwarden-import policy judges them again."
+	}
+	if p.Breaking > 0 {
+		text += " They don't stop this import: stopping on them is --policy-fail-on on the command line."
+	}
 	return text
 }
 

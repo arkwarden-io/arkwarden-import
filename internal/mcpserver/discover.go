@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/policycheck"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
@@ -38,6 +39,26 @@ type SelectionSummary struct {
 	// MoreExclusions counts the excluded resources Exclusions leaves out:
 	// the selection file names every one.
 	MoreExclusions int `json:"more_exclusions,omitempty"`
+	// Policy says what the file records of its entries' last judgement by
+	// OPA policies (arkwarden-import discover --policy or policy), if any.
+	Policy *SelectionPolicy `json:"policy,omitempty"`
+}
+
+// SelectionPolicy counts what the policies said about the entries of a
+// selection file that include a resource, as the file stores it. Nothing
+// is judged again to say so.
+type SelectionPolicy struct {
+	// Selected counts the entries that include a resource, and Breaking
+	// those of them with a finding; Failures counts the breaking entries
+	// with a deny finding, Warnings those with warn findings alone.
+	Selected int `json:"selected"`
+	Breaking int `json:"breaking"`
+	Failures int `json:"failures"`
+	Warnings int `json:"warnings"`
+	// Stale says the entries were edited after the judgement, so that the
+	// findings may no longer be about them: arkwarden-import policy
+	// judges again.
+	Stale bool `json:"stale,omitempty"`
 }
 
 // maxExclusions is how many excluded resources a summary names: an
@@ -152,6 +173,13 @@ func summarize(path string) (*SelectionSummary, error) {
 	summary := &SelectionSummary{Selection: path, Included: s.Included, Excluded: s.Excluded}
 	for _, c := range s.Types {
 		summary.Types = append(summary.Types, TypeCount(c))
+	}
+	if f.Policy != nil {
+		judged := policycheck.Summarize(f)
+		summary.Policy = &SelectionPolicy{Selected: judged.Selected, Breaking: judged.Breaking, Failures: judged.Failures, Warnings: judged.Warnings}
+		if inputs, err := policycheck.InputsDigest(f); err != nil || inputs != f.Policy.Inputs {
+			summary.Policy.Stale = true
+		}
 	}
 	for _, e := range s.Exclusions {
 		if len(summary.Exclusions) == maxExclusions {
