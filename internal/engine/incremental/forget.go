@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
@@ -209,14 +208,4 @@ func referencedBy(files []*hclfile.File, among map[string]bool) map[string]bool 
 		}
 	}
 	return referenced
-}
-
-// Addresses returns the addresses of resources, sorted.
-func Addresses(resources []rootfile.Import) []string {
-	var addresses []string
-	for _, r := range resources {
-		addresses = append(addresses, r.Type+"."+r.Name)
-	}
-	sort.Strings(addresses)
-	return slices.Compact(addresses)
 }
