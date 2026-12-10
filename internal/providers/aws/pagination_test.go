@@ -442,6 +442,9 @@ func TestIamAccessKeysStopOnError(t *testing.T) {
 				</member></UserDetailList><IsTruncated>false</IsTruncated></GetAccountAuthorizationDetailsResult></GetAccountAuthorizationDetailsResponse>`
 		case "ListAccessKeys":
 			return `<ErrorResponse ` + ns + `><Error><Code>Throttling</Code><Message>Rate exceeded</Message></Error></ErrorResponse>`
+		case "ListInstanceProfiles":
+			// A user's failing keys leave the rest of the account listed.
+			return `<ListInstanceProfilesResponse ` + ns + `><ListInstanceProfilesResult><InstanceProfiles/><IsTruncated>false</IsTruncated></ListInstanceProfilesResult></ListInstanceProfilesResponse>`
 		}
 		t.Fatalf("unexpected call %s", call.Op)
 		return ""
