@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -36,6 +38,8 @@ jobs:
           selection: selection.yaml
           pull-request: "true"
 ```
+
+`persist-credentials: false` keeps the job's token out of `.git/config`, where the providers and modules Terraform runs could read it. The action's push and pull request steps take their own token (`pull-request-token`, `github.token` by default), so they need nothing from the checkout.
 
 The role only needs read access: [permissions/aws](../permissions/aws) creates it. To let this workflow assume it with its OIDC token, apply the template with the repository's subjects (`create_github_oidc_provider=true` too, if the account has no GitHub OIDC provider yet):
 
@@ -97,6 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -168,6 +174,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -368,6 +376,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-drift
@@ -408,6 +418,8 @@ jobs:
             role: arn:aws:iam::222222222222:role/arkwarden-import-drift
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: ${{ matrix.role }}
