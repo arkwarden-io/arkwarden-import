@@ -53,7 +53,9 @@
           "region": "eu-west-2",
           "labels": [
             "status:unmanaged",
-            "status_basis:none"
+            "status_basis:none",
+            "severity:high",
+            "severity_why:data"
           ],
           "iac": {
             "outcome_id": 4,
@@ -107,7 +109,9 @@
           "labels": [
             "status:other_iac",
             "status_basis:tag",
-            "owner:other_tool"
+            "owner:other_tool",
+            "severity:high",
+            "severity_why:data"
           ],
           "iac": {
             "outcome_id": 4,
@@ -161,7 +165,9 @@
           "labels": [
             "status:unmanaged",
             "status_basis:none",
-            "owner:cloud"
+            "owner:cloud",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,
@@ -215,7 +221,9 @@
           "labels": [
             "status:unmanaged",
             "status_basis:none",
-            "owner:selection"
+            "owner:selection",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,
@@ -268,7 +276,9 @@
           "region": "eu-west-2",
           "labels": [
             "status:unmanaged",
-            "status_basis:none"
+            "status_basis:none",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,
@@ -322,7 +332,9 @@
           "labels": [
             "status:other_iac",
             "status_basis:tag",
-            "owner:cloudformation"
+            "owner:cloudformation",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,
@@ -376,7 +388,9 @@
           "labels": [
             "status:managed",
             "status_basis:state",
-            "owner:terraform_state"
+            "owner:terraform_state",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,
@@ -430,7 +444,9 @@
           "labels": [
             "status:managed",
             "status_basis:tag",
-            "owner:terraform_tag"
+            "owner:terraform_tag",
+            "severity:medium",
+            "severity_why:network"
           ],
           "iac": {
             "outcome_id": 4,

@@ -107,8 +107,10 @@ func writeManagers(t *testing.T, selection string) string {
 	return out
 }
 
-// labelsByName returns the labels of each event's resource, by the resource's
-// name (the IDs are in the golden).
+// labelsByName returns the labels of each event's resource that say what
+// manages it, by the resource's name (the IDs are in the golden); the
+// severity labels are left out, as the golden and TestOCSFInventoryLabelsTheTier
+// have them.
 func labelsByName(t *testing.T, content []byte) map[string][]string {
 	t.Helper()
 	var doc ocsfDoc
@@ -117,7 +119,11 @@ func labelsByName(t *testing.T, content []byte) map[string][]string {
 	}
 	got := map[string][]string{}
 	for _, e := range doc.Events {
-		got[e.Resources[0].Name] = e.Resources[0].Labels
+		for _, l := range e.Resources[0].Labels {
+			if !strings.HasPrefix(l, "severity") {
+				got[e.Resources[0].Name] = append(got[e.Resources[0].Name], l)
+			}
+		}
 	}
 	return got
 }
