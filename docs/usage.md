@@ -78,7 +78,7 @@ In a terminal, `discover` then opens the picker on the file (`--pick=false` skip
 
 Each resource shows its owner, the value of the first of the `--owner-keys` tags it has (`owner`, `Owner`, `team` and `Team` by default; `pick` takes `--owner-keys` too, and `discover` hands the picker its own), read from the same tags with no request: `owner:web` shows only what an owner containing `web` owns, and `owner:` what has none. `a` and `n` include or exclude everything shown, so `owner:web` then `a` keeps one team's resources.
 
-Rules in the file that select by `owner` are kept when the picker or `discover` saves it. You can also show only what is new since the last `discover`. A summary keeps count of what is selected, how many roots it makes, and how many resources may become calls of curated modules. `s` saves the file and `q` leaves it as it was. Deciding on a resource marked `new` removes the mark.
+Rules in the file that select by `owner` are kept when the picker or `discover` saves it. You can also show only what is new since the last `discover`. A summary keeps count of what is selected, how many roots it makes, and how many resources may become calls of curated modules. `s` saves the file and `q` leaves it as it was. Deciding on a resource marked `new` removes the mark. Once `discover --policy` or the `policy` command has judged the file, a resource the policies found fault with shows `deny` or `warn` and the rules that said so (`deny owner-tag, required-tag`), and the summary counts the selected ones that break policy; the badge is advice and leaves `include` to you (see [Policy before import](#policy-before-import)).
 
 `discover` records each resource's account and region in the file (`scope: aws/123456789012/eu-west-2`), and the service that listed it (`service: vpc`).
 
@@ -371,6 +371,8 @@ After editing the file or the policies, judge again, offline: it lists nothing a
 ```sh
 arkwarden-import policy --selection selection.yaml --policy policies
 ```
+
+[`examples/policies`](https://github.com/arkwarden-io/arkwarden-import/tree/main/examples/policies) has three policies to start from, each with its own Rego tests: `tags` (an `env` tag is required, `cost-centre` is wanted), `region` (selected resources are in an approved region) and `owner` (an owner or team tag, not a placeholder). They judge selection-file entries only, so they don't fire on generated Terraform.
 
 `policy`, like `discover`, rewrites the whole file, so YAML comments you wrote in it are dropped.
 
