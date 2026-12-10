@@ -43,8 +43,10 @@ type foundSecret struct {
 }
 
 // tagAttribute reports whether an attribute or block holds tags or labels:
-// metadata anyone who can list the resource reads, which only the
-// credential formats of credentialPatterns are looked for in.
+// metadata anyone who can list the resource reads, which the credential
+// formats of credentialPatterns and a key that names a secret (see IsName)
+// make a secret of, as in an export, but not the shape of a value: a hash
+// or an ID is what tags often hold.
 func tagAttribute(name string) bool {
 	switch name {
 	case "tags", "tags_all", "labels", "tag", "terraform_labels", "effective_labels", "default_labels", "user_labels", "resource_labels":
@@ -95,7 +97,7 @@ func secretsInBody(body *hclsyntax.Body, prefix string) []foundSecret {
 		if tagAttribute(b.Type) {
 			// Tags written as blocks, such as an Auto Scaling group's.
 			for _, f := range secretsInBody(b.Body, prefix+segment+".") {
-				if f.reason != "" && CredentialFormat(f.value) != "" {
+				if f.reason != "" && (CredentialFormat(f.value) != "" || IsName(f.key)) {
 					found = append(found, f)
 				}
 			}
@@ -121,7 +123,8 @@ func IsReferenceType(t string) bool {
 // freeForm says the key is a name someone chose, such as a map key, rather
 // than an argument of the provider's schema: only then do the name and the
 // shape of a value make it a secret, while credential formats count
-// everywhere. Tags have only the credential formats looked for.
+// everywhere. Tags have the credential formats looked for, and the key's
+// name, but not the shape of a value.
 func secretsInExpr(expr hclsyntax.Expression, path, key string, freeForm, tags bool) []foundSecret {
 	return secretsInPolicy(expr, path, key, freeForm, tags, false)
 }
@@ -155,7 +158,10 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 		if condition {
 			keyName = ""
 		}
-		if reason := Reason(keyName, value, freeForm && !tags); reason != "" {
+		// A tag has the name of its key looked at too, not the shape of
+		// its value (see Reason: a value whose key names a secret is one
+		// unless it holds none at all).
+		if reason := Reason(keyName, value, freeForm && !tags || tags && IsName(keyName)); reason != "" {
 			return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
 		}
 		return nil
