@@ -7,7 +7,7 @@ ArkWarden Import is at version 0.x: the promises below hold within a minor relea
 | Surface | Promise | Enforced by |
 |---|---|---|
 | [Commands and flags](#commands-and-flags) | Names, types and defaults are stable within a minor release | `internal/cli/testdata/cli_contract.golden.json`, tested |
-| [Exit codes](#exit-codes) | 0, 1, 2, 3, 4, 5, 130 and 143 mean what the table says | this page, [Output](../output.md#exit-codes) and the code's tests |
+| [Exit codes](#exit-codes) | 0, 1, 2, 3, 4, 5, 6, 130 and 143 mean what the table says | this page, [Output](../output.md#exit-codes) and the code's tests |
 | [stdout and stderr](#stdout-and-stderr) | stdout carries a command's output and nothing else; logs go to stderr | a test of the source |
 | [JSON documents](#json-documents) | Versioned, with a JSON Schema for each, which only gains keys within a version | the schemas and their tests |
 | [The version contract](#the-version-contract) | `arkwarden-import version --format json` says which contract the binary speaks | tested |
@@ -28,10 +28,11 @@ Within a minor release, a flag is neither removed, renamed nor given another typ
 | 3 | `import` with `--allow-partial`: something couldn't be imported, and the output has the rest |
 | 4 | `drift --detailed-exitcode` only: drift is left, a change the next apply reverts or that can't be assessed |
 | 5 | `drift --detailed-exitcode` only: a change it was told to accept failed verification, so its edit wasn't written (`rejected_by_plan` or `rejected_by_check` in `drift.json`) |
+| 6 | `import --policy-fail-on` only: a selected resource has a finding of the `--policy` rules at or above the level, so nothing was read from the cloud or generated (`policy.stopped` in `report.json`) |
 | 130 | Interrupted (Ctrl-C, SIGINT) |
 | 143 | Terminated (SIGTERM) |
 
-Codes 1, 3, 4 and 5 are results, not failures to run: the command wrote its output, and the report, `drift.json` or the verify results say what was found. Only 2 means the output may be missing or an earlier run's.
+Codes 1, 3, 4, 5 and 6 are results, not failures to run: the command wrote its output, and the report, `drift.json` or the verify results say what was found. Only 2 means the output may be missing or an earlier run's.
 
 Code 1 has these meanings, by command, and drift never exits with it:
 

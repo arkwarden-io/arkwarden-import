@@ -227,29 +227,26 @@ func importMessage(in ImportInput, summary *SelectionSummary, reads string) stri
 }
 
 // policyNote tells the user, for the confirmation, what the selection file
-// records of what their OPA policies said about its entries, which is all
-// the tool can say: it takes no policy directories, so it neither judges
-// the entries again nor stops on findings (the command line's
-// --policy-fail-on does). It is empty for a file no policies judged.
+// records of what OPA policies said about its entries. The file is
+// editable, so these are claims, never the policies' verdict: the note says
+// they are recorded and not verified, and never says the policies found
+// nothing. The tool takes no policy directories, so it judges nothing; the
+// command line's import judges the selection again with --policy before it
+// reads anything, and --policy-fail-on can stop it on the findings. It is
+// empty for a file no policies judged.
 func policyNote(summary *SelectionSummary) string {
 	p := summary.Policy
 	if p == nil {
 		return ""
 	}
-	var text string
-	switch {
-	case p.Breaking == 0:
-		text = fmt.Sprintf(" The selection file records that your policies found nothing to report on its %d selected resources.", p.Selected)
-	default:
-		text = fmt.Sprintf(" The selection file records that your policies found %d of its %d selected resources to break policy (%d with a failure, %d with warnings alone): their findings are in the file, on each entry's policy list.", p.Breaking, p.Selected, p.Failures, p.Warnings)
+	text := fmt.Sprintf(" The selection file records policy findings on %d of its %d selected resources (%d with a failure, %d with warnings alone), recorded in the file, not verified: the file can be edited. This import doesn't check them or stop on them.", p.Breaking, p.Selected, p.Failures, p.Warnings)
+	if p.Breaking == 0 {
+		text = fmt.Sprintf(" The selection file records no policy findings on its %d selected resources, recorded in the file, not verified: the file can be edited, so this doesn't say the policies found nothing. This import doesn't check them.", p.Selected)
 	}
 	if p.Stale {
-		text += " Entries were edited after they were judged, so these findings may be out of date; arkwarden-import policy judges them again."
+		text += " Entries were edited after they were judged, so what the file records may be out of date."
 	}
-	if p.Breaking > 0 {
-		text += " They don't stop this import: stopping on them is --policy-fail-on on the command line."
-	}
-	return text
+	return text + " To have policies judge the selection afresh, run arkwarden-import with --policy, which judges it before reading anything from the cloud, and --policy-fail-on to stop on findings."
 }
 
 // importQuestion is importMessage without what with_dependencies adds.
