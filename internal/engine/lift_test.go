@@ -133,6 +133,43 @@ func TestLiftLiteralsNamesAreUnique(t *testing.T) {
 	}
 }
 
+// A local locals.tf has that isn't a literal, such as one that reads a data
+// source, keeps its name and its value: a lifted literal gets another.
+func TestLiftLiteralsKeepsLocalsThatAreNotLiterals(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, locals string
+		want         []string
+	}{
+		{"data source", "locals {\n  vpc_id = data.aws_vpc.main.id\n}\n", []string{"vpc_id = data.aws_vpc.main.id", `vpc_id_2 = "vpc-0abc1234"`}},
+		{"literal", "locals {\n  vpc_id = \"vpc-0old\"\n}\n", []string{`vpc_id = "vpc-0old"`, `vpc_id_2 = "vpc-0abc1234"`}},
+		{"no locals.tf", "", []string{`vpc_id = "vpc-0abc1234"`}},
+	} {
+		dir := t.TempDir()
+		writeConfig(t, dir, rootfile.GeneratedFileName, strings.Repeat(`resource "aws_subnet" "a" {
+  vpc_id = "vpc-0abc1234"
+}
+`, 3))
+		if tc.locals != "" {
+			writeConfig(t, dir, rootfile.LocalsFileName, tc.locals)
+		}
+		ws := rootWorkspace(t, dir)
+		if lifted, err := liftLiterals(ws, nil, testTraits); err != nil || !lifted {
+			t.Fatalf("%s: lifted=%v err=%v", tc.name, lifted, err)
+		}
+		flushed(t, ws)
+		locals := readFile(t, dir, rootfile.LocalsFileName)
+		for _, want := range tc.want {
+			if !strings.Contains(strings.Join(strings.Fields(locals), " "), strings.Join(strings.Fields(want), " ")) {
+				t.Errorf("%s: missing %s in:\n%s", tc.name, want, locals)
+			}
+		}
+		if generated := readFile(t, dir, rootfile.GeneratedFileName); tc.locals != "" && strings.Contains(generated, "= local.vpc_id\n") {
+			t.Errorf("%s: the lifted value took the name of the root's local:\n%s", tc.name, generated)
+		}
+	}
+}
+
 func TestCommonTags(t *testing.T) {
 	t.Parallel()
 	f := writeConfig(t, t.TempDir(), rootfile.GeneratedFileName, networkGenerated)
