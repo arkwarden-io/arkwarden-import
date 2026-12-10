@@ -11,9 +11,9 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
-// terraformError is what a failed init or plan returns: a long diagnostic
+// planDiagnostic is what a failed init or plan returns: a long diagnostic
 // over many lines.
-func terraformError() string {
+func planDiagnostic() string {
 	return "terraform init: exit status 1\n" + strings.Repeat("Error: Failed to query available provider packages\n", 100)
 }
 
@@ -36,7 +36,7 @@ func TestQuoteError(t *testing.T) {
 // The error of a root that couldn't be checked is quoted by its first line,
 // in the structure and in the text.
 func TestVerifyResultQuotesRootErrors(t *testing.T) {
-	roots := []verifiedRoot{{Path: "aws/1/a", Error: terraformError()}}
+	roots := []verifiedRoot{{Path: "aws/1/a", Error: planDiagnostic()}}
 
 	r := verifyResult(roots, report.ExitIncomplete, "out")
 	text := verifyText(r)
@@ -52,7 +52,7 @@ func TestVerifyResultQuotesRootErrors(t *testing.T) {
 func TestDriftResultBoundsFailedRoots(t *testing.T) {
 	d := &report.Drift{}
 	for i := range maxResultList + 7 {
-		d.Roots = append(d.Roots, report.DriftRoot{Path: fmt.Sprintf("aws/%d/eu-west-2", i), Error: terraformError()})
+		d.Roots = append(d.Roots, report.DriftRoot{Path: fmt.Sprintf("aws/%d/eu-west-2", i), Error: planDiagnostic()})
 	}
 
 	r := driftResult(d, report.ExitCouldNotRun, "generated")
