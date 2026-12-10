@@ -50,8 +50,9 @@ var credentialPatterns = []credentialPattern{
 	credential("Stripe secret key", `\bsk_live_[0-9A-Za-z]{20,}\b`),
 	wholeValueCredential("Zapier webhook", `https://hooks\.zapier\.com/hooks/catch/[0-9]+/[A-Za-z0-9]+`),
 	credential("npm token", `\bnpm_[A-Za-z0-9]{36}\b`),
-	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"]+:[^/\s@"]+@`),
+	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"]*:[^/\s@"]+@`),
 	valueCredential("password in a connection string", `(?im)(^|;)\s*(password|pwd)\s*=\s*[^;\s]+`),
+	valueCredential("password in a connection string", `(?im)(^|[,\s])(password|pwd|pass)=[^\s;,$'"<({][^\s;,]*`),
 	credential("private key", `-----BEGIN [A-Z ]*PRIVATE KEY-----`),
 }
 
