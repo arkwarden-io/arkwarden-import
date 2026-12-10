@@ -45,6 +45,35 @@ func dataLabel(e External) string {
 // leaves the resources in skip as they are (see tidying.settle), and returns
 // the resources it changed.
 func addDataSourcesSkipping(ws *run.Workspace, external []External, sources map[string]DataSource, taken Names, skip map[string]int, t Traits) (map[string]bool, error) {
+	index, blocks := planDataSources(external, sources, taken)
+	if len(index) == 0 {
+		return nil, nil
+	}
+	generated, err := ws.Load(rootfile.GeneratedFileName)
+	if err != nil {
+		return nil, err
+	}
+	r := &resolver{index: index, traits: t, g: dependencies{}, src: generated.Src}
+	edited := map[string]bool{}
+	for _, res := range generated.Resources() {
+		if skip[res.Address] == 0 && r.attributes(res.Address, res.Syntax.Body, res.Write.Body(), "", false) {
+			edited[res.Address] = true
+		}
+	}
+	if len(edited) == 0 {
+		return nil, nil
+	}
+	ws.Save(generated)
+	if err := writeReferredDataSources(ws, blocks, sources); err != nil {
+		return nil, err
+	}
+	return edited, nil
+}
+
+// planDataSources names the data sources that could read the external
+// resources, other than those in taken, and returns the references to them
+// by resource ID and the resource each data address reads.
+func planDataSources(external []External, sources map[string]DataSource, taken Names) (map[string][]referenceTarget, map[string]External) {
 	// In one order whatever the caller's, as the names depend on it, and
 	// each resource once, with a name if any of its entries has one.
 	external = slices.Clone(external)
@@ -81,28 +110,15 @@ func addDataSourcesSkipping(ws *run.Workspace, external []External, sources map[
 		index[e.ID] = []referenceTarget{{address: address, attribute: "id", data: true}}
 		blocks[address] = e
 	}
-	if len(index) == 0 {
-		return nil, nil
-	}
-	generated, err := ws.Load(rootfile.GeneratedFileName)
-	if err != nil {
-		return nil, err
-	}
-	r := &resolver{index: index, traits: t, g: dependencies{}, src: generated.Src}
-	edited := map[string]bool{}
-	for _, res := range generated.Resources() {
-		if skip[res.Address] == 0 && r.attributes(res.Address, res.Syntax.Body, res.Write.Body(), "", false) {
-			edited[res.Address] = true
-		}
-	}
-	if len(edited) == 0 {
-		return nil, nil
-	}
-	ws.Save(generated)
-	// Write the data sources the configuration now refers to.
+	return index, blocks
+}
+
+// writeReferredDataSources writes to data.tf the data sources among blocks
+// that the saved generated.tf now refers to.
+func writeReferredDataSources(ws *run.Workspace, blocks map[string]External, sources map[string]DataSource) error {
 	saved, err := ws.Load(rootfile.GeneratedFileName)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	referred := map[string]bool{}
 	for res := range saved.ResourceSyntax() {
@@ -135,5 +151,5 @@ func addDataSourcesSkipping(ws *run.Workspace, external []External, sources map[
 		block.Body().SetAttributeValue(sources[e.Type].Argument, cty.StringVal(e.ID))
 	}
 	ws.Write(rootfile.DataFileName, hclwrite.Format(f.Bytes()))
-	return edited, nil
+	return nil
 }

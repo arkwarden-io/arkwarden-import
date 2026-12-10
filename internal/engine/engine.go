@@ -93,13 +93,8 @@ func generate(ctx context.Context, tf tfrun.Terraform, dir string, imports []roo
 	}
 	run.WarnLargeRoot(dir, len(imports))
 	generated := filepath.Join(dir, rootfile.GeneratedFileName)
-	// imports.tf too: with SplitFiles, an earlier run leaves no generated.tf.
-	for _, path := range []string{generated, filepath.Join(dir, rootfile.ImportsFileName)} {
-		if _, err := os.Stat(path); err == nil {
-			return nil, fmt.Errorf("%s already exists; use an empty output directory", path)
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
+	if err := refuseExisting(dir, generated); err != nil {
+		return nil, err
 	}
 	// Several steps need the providers' schemas: read them once per init.
 	// No plan shows the secret values Generate finds (see
@@ -148,49 +143,14 @@ func generate(ctx context.Context, tf tfrun.Terraform, dir string, imports []roo
 		cache.MoveIn(g.moveCopy)
 		g.followProviders()
 	}
-	restoreAccess, err := g.write(ctx)
-	if err != nil {
-		return nil, err
-	}
-	counting.Step(stepGenerate)
-	reasons, err := g.planGenerated(ctx)
+	restoreAccess, reasons, err := g.generateConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
 	// The values of the secrets hideSecrets moves, which the run's plans
 	// read, go with the run.
 	defer func() { r.Secrets.Remove() }()
-	if err := g.hideSecrets(); err != nil {
-		return nil, err
-	}
-	if len(g.literal) > 0 {
-		reasons = append(reasons, replanSecrets)
-	}
-	if err := restoreAccess(); err != nil {
-		return nil, err
-	}
-	if err := g.planUntilValid(ctx, reasons); err != nil {
-		return nil, err
-	}
-	if err := g.leaveOut(); err != nil {
-		return nil, err
-	}
-	if err := g.buildSnapshot(ctx); err != nil {
-		return nil, err
-	}
-	counting.Step(stepSecrets)
-	if err := g.secretVariables(ctx); err != nil {
-		return nil, err
-	}
-	counting.Step(stepTidy)
-	if err := g.tidy(ctx); err != nil {
-		return nil, err
-	}
-	counting.Step(stepFinish)
-	if err := g.finish(ctx); err != nil {
-		return nil, err
-	}
-	if err := g.gate(ctx); err != nil {
+	if err := g.runStages(ctx, restoreAccess, reasons); err != nil {
 		return nil, err
 	}
 	g.result.Plans = counting.Counts()
@@ -201,6 +161,75 @@ func generate(ctx context.Context, tf tfrun.Terraform, dir string, imports []roo
 		return g.result, err
 	}
 	return g.result, checkReadme(dir, g.result, secret.KnownValues(g.literal))
+}
+
+// refuseExisting fails if the generated.tf at generated or the imports.tf
+// in dir exists, and Generate would overwrite it.
+func refuseExisting(dir, generated string) error {
+	// imports.tf too: with SplitFiles, an earlier run leaves no generated.tf.
+	for _, path := range []string{generated, filepath.Join(dir, rootfile.ImportsFileName)} {
+		if _, err := os.Stat(path); err == nil {
+			return fmt.Errorf("%s already exists; use an empty output directory", path)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// generateConfig writes the root and has Terraform generate its
+// configuration. It returns what makes dir public again (see write) and
+// the reasons for the plans planUntilValid makes first.
+func (g *generation) generateConfig(ctx context.Context) (restoreAccess func() error, reasons []string, err error) {
+	restoreAccess, err = g.write(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	g.counting.Step(stepGenerate)
+	reasons, err = g.planGenerated(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return restoreAccess, reasons, nil
+}
+
+// runStages runs the stages that follow generateConfig, from hiding the
+// secrets to the gate. reasons and restoreAccess are generateConfig's.
+func (g *generation) runStages(ctx context.Context, restoreAccess func() error, reasons []string) error {
+	if err := g.hideSecrets(); err != nil {
+		return err
+	}
+	if len(g.literal) > 0 {
+		reasons = append(reasons, replanSecrets)
+	}
+	if err := restoreAccess(); err != nil {
+		return err
+	}
+	if err := g.planUntilValid(ctx, reasons); err != nil {
+		return err
+	}
+	if err := g.leaveOut(); err != nil {
+		return err
+	}
+	if err := g.buildSnapshot(ctx); err != nil {
+		return err
+	}
+	g.counting.Step(stepSecrets)
+	if err := g.secretVariables(ctx); err != nil {
+		return err
+	}
+	g.counting.Step(stepTidy)
+	if err := g.tidy(ctx); err != nil {
+		return err
+	}
+	g.counting.Step(stepFinish)
+	if err := g.finish(ctx); err != nil {
+		return err
+	}
+	if err := g.gate(ctx); err != nil {
+		return err
+	}
+	return nil
 }
 
 // generation is the state generate's stages share as they generate a

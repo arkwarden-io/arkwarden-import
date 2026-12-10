@@ -63,19 +63,61 @@ func mapIAMRole(c Cluster) (*Call, error) {
 			"unique_id": "unique_id",
 		}},
 	}
+	role, err := readIAMRole(c, call)
+	if err != nil {
+		return nil, err
+	}
+	var attached iamAttachments
+	for _, m := range c.Members {
+		r := Read(m.Address(), m.Body)
+		if !r.RefersTo("role", c.Anchor) {
+			return nil, Declinef("%s doesn't refer to %s", m.Address(), c.Anchor.Address())
+		}
+		switch m.Type {
+		case "aws_iam_role_policy":
+			if err := mapIAMInlinePolicy(call, r, m, role); err != nil {
+				return nil, err
+			}
+		case "aws_iam_instance_profile":
+			if err := mapIAMInstanceProfile(call, r, m, role); err != nil {
+				return nil, err
+			}
+		case "aws_iam_role_policy_attachment":
+			if err := attached.add(call, c, r, m); err != nil {
+				return nil, err
+			}
+		}
+		if err := r.Done(); err != nil {
+			return nil, err
+		}
+	}
+	attached.set(call)
+	return call, nil
+}
+
+// iamRole holds the role's arguments that its members must match.
+type iamRole struct {
+	name, path, tags hclwrite.Tokens
+	hasPath, hasTags bool
+}
+
+// readIAMRole reads the role itself into the call and returns the
+// arguments its members must match, declining a role the module can't
+// express.
+func readIAMRole(c Cluster, call *Call) (iamRole, error) {
 	role := Read(c.Anchor.Address(), c.Anchor.Body)
 	if _, ok := role.Attr("name_prefix"); ok {
-		return nil, Declinef("%s has a name prefix", c.Anchor.Address())
+		return iamRole{}, Declinef("%s has a name prefix", c.Anchor.Address())
 	}
 	name, ok := role.Attr("name")
 	if !ok {
-		return nil, Declinef("%s has no name", c.Anchor.Address())
+		return iamRole{}, Declinef("%s has no name", c.Anchor.Address())
 	}
 	call.Set("name", name)
 	call.Set("use_name_prefix", hclwrite.TokensForValue(cty.False))
 	trust, ok := role.Attr("assume_role_policy")
 	if !ok {
-		return nil, Declinef("%s has no trust policy", c.Anchor.Address())
+		return iamRole{}, Declinef("%s has no trust policy", c.Anchor.Address())
 	}
 	call.Set("source_trust_policy_documents", hclwrite.TokensForTuple([]hclwrite.Tokens{trust}))
 	path, hasPath := role.Attr("path")
@@ -93,75 +135,91 @@ func mapIAMRole(c Cluster) (*Call, error) {
 	// The module always sets it; the provider keeps it only in state.
 	role.Ignore("force_detach_policies")
 	if err := role.Done(); err != nil {
-		return nil, err
+		return iamRole{}, err
 	}
+	return iamRole{name: name, path: path, tags: tags, hasPath: hasPath, hasTags: hasTags}, nil
+}
 
-	policies := map[string]hclwrite.Tokens{}
-	var keys []string
-	for _, m := range c.Members {
-		r := Read(m.Address(), m.Body)
-		if !r.RefersTo("role", c.Anchor) {
-			return nil, Declinef("%s doesn't refer to %s", m.Address(), c.Anchor.Address())
-		}
-		switch m.Type {
-		case "aws_iam_role_policy":
-			if err := namedAfterRole(r, m, name); err != nil {
-				return nil, err
-			}
-			policy, ok := r.Attr("policy")
-			if !ok {
-				return nil, Declinef("%s has no policy", m.Address())
-			}
-			call.Set("create_inline_policy", hclwrite.TokensForValue(cty.True))
-			call.Set("source_inline_policy_documents", hclwrite.TokensForTuple([]hclwrite.Tokens{policy}))
-			call.Addresses[m.Address()] = "aws_iam_role_policy.inline[0]"
-		case "aws_iam_instance_profile":
-			if err := namedAfterRole(r, m, name); err != nil {
-				return nil, err
-			}
-			if err := samePath(r, m, path, hasPath); err != nil {
-				return nil, err
-			}
-			if err := sameAsRole(r, m, "tags", tags, hasTags); err != nil {
-				return nil, err
-			}
-			call.Set("create_instance_profile", hclwrite.TokensForValue(cty.True))
-			call.Addresses[m.Address()] = "aws_iam_instance_profile.this[0]"
-			call.Outputs[m.Address()] = map[string]string{
-				"arn":       "instance_profile_arn",
-				"id":        "instance_profile_id",
-				"name":      "instance_profile_name",
-				"unique_id": "instance_profile_unique_id",
-			}
-		case "aws_iam_role_policy_attachment":
-			arn, ok := r.Attr("policy_arn")
-			if !ok {
-				return nil, Declinef("%s has no policy_arn", m.Address())
-			}
-			key := policyKey(arn, m.Name)
-			if _, taken := policies[key]; taken {
-				return nil, Declinef("%s attaches two policies named %s", c.Anchor.Address(), key)
-			}
-			policies[key] = arn
-			keys = append(keys, key)
-			address, err := indexedAddress("aws_iam_role_policy_attachment.this", key)
-			if err != nil {
-				return nil, err
-			}
-			call.Addresses[m.Address()] = address
-		}
-		if err := r.Done(); err != nil {
-			return nil, err
-		}
+// mapIAMInlinePolicy maps the role's inline policy onto the module's
+// inline policy.
+func mapIAMInlinePolicy(call *Call, r *Reader, m Resource, role iamRole) error {
+	if err := namedAfterRole(r, m, role.name); err != nil {
+		return err
 	}
-	if len(keys) > 0 {
-		attrs := make([]hclwrite.ObjectAttrTokens, 0, len(keys))
-		for _, key := range keys {
-			attrs = append(attrs, hclwrite.ObjectAttrTokens{Name: hclwrite.TokensForValue(cty.StringVal(key)), Value: policies[key]})
-		}
-		call.Set("policies", hclwrite.TokensForObject(attrs))
+	policy, ok := r.Attr("policy")
+	if !ok {
+		return Declinef("%s has no policy", m.Address())
 	}
-	return call, nil
+	call.Set("create_inline_policy", hclwrite.TokensForValue(cty.True))
+	call.Set("source_inline_policy_documents", hclwrite.TokensForTuple([]hclwrite.Tokens{policy}))
+	call.Addresses[m.Address()] = "aws_iam_role_policy.inline[0]"
+	return nil
+}
+
+// mapIAMInstanceProfile maps the role's instance profile onto the
+// module's, declining one that differs from the role as the module sets it.
+func mapIAMInstanceProfile(call *Call, r *Reader, m Resource, role iamRole) error {
+	if err := namedAfterRole(r, m, role.name); err != nil {
+		return err
+	}
+	if err := samePath(r, m, role.path, role.hasPath); err != nil {
+		return err
+	}
+	if err := sameAsRole(r, m, "tags", role.tags, role.hasTags); err != nil {
+		return err
+	}
+	call.Set("create_instance_profile", hclwrite.TokensForValue(cty.True))
+	call.Addresses[m.Address()] = "aws_iam_instance_profile.this[0]"
+	call.Outputs[m.Address()] = map[string]string{
+		"arn":       "instance_profile_arn",
+		"id":        "instance_profile_id",
+		"name":      "instance_profile_name",
+		"unique_id": "instance_profile_unique_id",
+	}
+	return nil
+}
+
+// iamAttachments collects the role's policy attachments, in order, as the
+// module's policies map.
+type iamAttachments struct {
+	policies map[string]hclwrite.Tokens
+	keys     []string
+}
+
+// add maps one policy attachment onto an entry of the module's policies,
+// declining two attachments that share a key.
+func (a *iamAttachments) add(call *Call, c Cluster, r *Reader, m Resource) error {
+	arn, ok := r.Attr("policy_arn")
+	if !ok {
+		return Declinef("%s has no policy_arn", m.Address())
+	}
+	key := policyKey(arn, m.Name)
+	if _, taken := a.policies[key]; taken {
+		return Declinef("%s attaches two policies named %s", c.Anchor.Address(), key)
+	}
+	if a.policies == nil {
+		a.policies = map[string]hclwrite.Tokens{}
+	}
+	a.policies[key] = arn
+	a.keys = append(a.keys, key)
+	address, err := indexedAddress("aws_iam_role_policy_attachment.this", key)
+	if err != nil {
+		return err
+	}
+	call.Addresses[m.Address()] = address
+	return nil
+}
+
+// set writes the collected attachments as the module's policies argument.
+func (a *iamAttachments) set(call *Call) {
+	if len(a.keys) == 0 {
+		return
+	}
+	attrs := make([]hclwrite.ObjectAttrTokens, 0, len(a.keys))
+	for _, key := range a.keys {
+		attrs = append(attrs, hclwrite.ObjectAttrTokens{Name: hclwrite.TokensForValue(cty.StringVal(key)), Value: a.policies[key]})
+	}
+	call.Set("policies", hclwrite.TokensForObject(attrs))
 }
 
 // namedAfterRole declines a member the module would name after the role

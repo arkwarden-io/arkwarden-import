@@ -67,6 +67,8 @@ func providerJSON(b *hclwrite.Block) (map[string]any, error) {
 	return doc, nil
 }
 
+// providerStatement returns the policy statement an aws_iam_policy_document
+// statement block stands for, as the JSON document has it.
 func providerStatement(body *hclsyntax.Body, version string) (map[string]any, error) {
 	st := map[string]any{}
 	if sid, ok, err := stringArgument(body, "sid"); err != nil {
@@ -81,6 +83,25 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 		effect = v
 	}
 	st["Effect"] = effect
+	if err := addStatementLists(st, body, version); err != nil {
+		return nil, err
+	}
+	if err := addStatementPrincipals(st, body, version); err != nil {
+		return nil, err
+	}
+	condition, err := statementCondition(body, version)
+	if err != nil {
+		return nil, err
+	}
+	if condition != nil {
+		st["Condition"] = condition
+	}
+	return st, nil
+}
+
+// addStatementLists sets the actions and resources arguments of body, and
+// their negations, in st.
+func addStatementLists(st map[string]any, body *hclsyntax.Body, version string) error {
 	for _, a := range []struct {
 		argument, key string
 		variables     bool
@@ -90,7 +111,7 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 	} {
 		list, ok, err := listArgument(body, a.argument)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !ok || len(list) == 0 {
 			continue
@@ -98,11 +119,17 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 		decoded := decodeSet(list)
 		if a.variables {
 			if decoded, err = replaceVariables(decoded, version); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		st[a.key] = decoded
 	}
+	return nil
+}
+
+// addStatementPrincipals sets the principals blocks of body, and the
+// not_principals blocks, in st.
+func addStatementPrincipals(st map[string]any, body *hclsyntax.Body, version string) error {
 	for _, p := range []struct{ block, key string }{{"principals", "Principal"}, {"not_principals", "NotPrincipal"}} {
 		var set [][2]any
 		for _, pb := range body.Blocks {
@@ -111,15 +138,15 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 			}
 			typ, _, err := stringArgument(pb.Body, "type")
 			if err != nil {
-				return nil, err
+				return err
 			}
 			ids, _, err := listArgument(pb.Body, "identifiers")
 			if err != nil {
-				return nil, err
+				return err
 			}
 			replaced, err := replaceVariables(decodeSet(ids), version)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			set = append(set, [2]any{typ, replaced})
 		}
@@ -127,6 +154,12 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 			st[p.key] = marshalPrincipals(set)
 		}
 	}
+	return nil
+}
+
+// statementCondition returns the Condition of the statement body stands
+// for, from its condition blocks, or nil if it has none.
+func statementCondition(body *hclsyntax.Body, version string) (map[string]any, error) {
 	conditions := map[string]map[string][]string{}
 	for _, cb := range body.Blocks {
 		if cb.Type != "condition" {
@@ -153,22 +186,22 @@ func providerStatement(body *hclsyntax.Body, version string) (map[string]any, er
 		}
 		conditions[test][variable] = append(conditions[test][variable], replaced.([]string)...)
 	}
-	if len(conditions) > 0 {
-		raw := map[string]any{}
-		for test, vars := range conditions {
-			inner := map[string]any{}
-			for variable, values := range vars {
-				if len(values) == 1 {
-					inner[variable] = values[0]
-				} else {
-					inner[variable] = values
-				}
-			}
-			raw[test] = inner
-		}
-		st["Condition"] = raw
+	if len(conditions) == 0 {
+		return nil, nil
 	}
-	return st, nil
+	raw := map[string]any{}
+	for test, vars := range conditions {
+		inner := map[string]any{}
+		for variable, values := range vars {
+			if len(values) == 1 {
+				inner[variable] = values[0]
+			} else {
+				inner[variable] = values
+			}
+		}
+		raw[test] = inner
+	}
+	return raw, nil
 }
 
 // stringArgument returns the constant string argument name of body.

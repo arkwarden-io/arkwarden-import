@@ -260,35 +260,8 @@ func (envs Environments) check(profiles []harvest.Profile) error {
 	}
 	tokens := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(envs)) {
-		e := envs[name]
-		switch {
-		case !environmentName.MatchString(name):
-			return fmt.Errorf("%q: an environment's name is a directory's: lower-case letters, digits, dots, dashes and underscores", name)
-		case name == SharedEnvironment:
-			return fmt.Errorf("%q: the name is taken by what no environment's tags place", name)
-		case name == AllEnvironments:
-			return fmt.Errorf("%q: the name stands for every environment, as in drift --environment %s", name, AllEnvironments)
-		}
-		if err := e.checkSections(profiles); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		if !e.hasScopes() && len(e.Tags) == 0 {
-			return fmt.Errorf("%s: name its %s, or its tags", name, sentence.List(fields, "or"))
-		}
-		for key, value := range e.Tags {
-			if strings.TrimSpace(key) == "" || TagValue(value) == "" {
-				return fmt.Errorf("%s: tags: %q: a tag needs a key and a value", name, key)
-			}
-		}
-		for _, token := range e.Tokens {
-			lower := strings.ToLower(strings.TrimSpace(token))
-			if lower == "" || strings.ContainsAny(lower, " \t/") {
-				return fmt.Errorf("%s: tokens: %q isn't a word", name, token)
-			}
-			if other, taken := tokens[lower]; taken && other != name {
-				return fmt.Errorf("%s: tokens: %q is %s's too", name, token, other)
-			}
-			tokens[lower] = name
+		if err := envs[name].checkNamed(name, profiles, fields, tokens); err != nil {
+			return err
 		}
 	}
 	// An environment without tokens is known by its name (see
@@ -298,7 +271,67 @@ func (envs Environments) check(profiles []harvest.Profile) error {
 			return fmt.Errorf("%s: tokens: it has none, so its name stands for it, which is %s's token too", name, other)
 		}
 	}
-	// What several environments share must be told apart by tags.
+	if err := envs.checkSharedScopes(profiles); err != nil {
+		return err
+	}
+	var tagsOnly []string
+	for _, name := range slices.Sorted(maps.Keys(envs)) {
+		if !envs[name].hasScopes() {
+			tagsOnly = append(tagsOnly, name)
+		}
+	}
+	if err := envs.apart(tagsOnly); err != nil {
+		return fmt.Errorf("the environments that name no %s: %w", sentence.List(nouns, "or"), err)
+	}
+	return nil
+}
+
+// checkNamed returns why the environment e, named name, is malformed on
+// its own: its name, its sections, what it names to find it by, its tags
+// and its tokens, which it adds to tokens, the environment each is
+// taken by, for the check against the others.
+func (e Environment) checkNamed(name string, profiles []harvest.Profile, fields []string, tokens map[string]string) error {
+	switch {
+	case !environmentName.MatchString(name):
+		return fmt.Errorf("%q: an environment's name is a directory's: lower-case letters, digits, dots, dashes and underscores", name)
+	case name == SharedEnvironment:
+		return fmt.Errorf("%q: the name is taken by what no environment's tags place", name)
+	case name == AllEnvironments:
+		return fmt.Errorf("%q: the name stands for every environment, as in drift --environment %s", name, AllEnvironments)
+	}
+	if err := e.checkSections(profiles); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if !e.hasScopes() && len(e.Tags) == 0 {
+		return fmt.Errorf("%s: name its %s, or its tags", name, sentence.List(fields, "or"))
+	}
+	for key, value := range e.Tags {
+		if strings.TrimSpace(key) == "" || TagValue(value) == "" {
+			return fmt.Errorf("%s: tags: %q: a tag needs a key and a value", name, key)
+		}
+	}
+	return e.checkTokens(name, tokens)
+}
+
+// checkTokens returns why a token of the environment e, named name, isn't
+// a word or is another environment's, and records the tokens in tokens.
+func (e Environment) checkTokens(name string, tokens map[string]string) error {
+	for _, token := range e.Tokens {
+		lower := strings.ToLower(strings.TrimSpace(token))
+		if lower == "" || strings.ContainsAny(lower, " \t/") {
+			return fmt.Errorf("%s: tokens: %q isn't a word", name, token)
+		}
+		if other, taken := tokens[lower]; taken && other != name {
+			return fmt.Errorf("%s: tokens: %q is %s's too", name, token, other)
+		}
+		tokens[lower] = name
+	}
+	return nil
+}
+
+// checkSharedScopes returns why what several environments share, an
+// account, subscription or project, isn't told apart by their tags.
+func (envs Environments) checkSharedScopes(profiles []harvest.Profile) error {
 	for _, p := range profiles {
 		sharing := map[string][]string{}
 		var scopes []string
@@ -321,15 +354,6 @@ func (envs Environments) check(profiles []harvest.Profile) error {
 				return fmt.Errorf("%s %s: %w", p.Command, scope, err)
 			}
 		}
-	}
-	var tagsOnly []string
-	for _, name := range slices.Sorted(maps.Keys(envs)) {
-		if !envs[name].hasScopes() {
-			tagsOnly = append(tagsOnly, name)
-		}
-	}
-	if err := envs.apart(tagsOnly); err != nil {
-		return fmt.Errorf("the environments that name no %s: %w", sentence.List(nouns, "or"), err)
 	}
 	return nil
 }

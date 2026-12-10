@@ -40,6 +40,33 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 	for _, b := range blocks {
 		current[b.To] = b.ID
 	}
+	steps, ids := s.planSteps(s.unmatched(current), moveDestinations(current))
+	var moves, removals []stateStep
+	for _, st := range steps {
+		if st.to == "" {
+			removals = append(removals, st)
+		} else {
+			moves = append(moves, st)
+		}
+	}
+	if copies != nil && len(moves) >= moveAllFrom && !chained(moves) {
+		var err error
+		if steps, err = s.reconcileInOneApply(ctx, tf, copies, moves, removals, timeout); err != nil {
+			return nil, err
+		}
+	}
+	for _, st := range steps {
+		if err := s.runStep(ctx, tf, timeout, st); err != nil {
+			return nil, err
+		}
+	}
+	s.ids = ids
+	return maps.Clone(ids), nil
+}
+
+// unmatched returns the addresses of the entries that have no import
+// block in current, by address, with their ID, sorted.
+func (s *Snapshot) unmatched(current map[string]string) []string {
 	var unmatched []string
 	for address, id := range s.ids {
 		if cid, ok := current[address]; !ok || cid != id {
@@ -47,9 +74,12 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 		}
 	}
 	sort.Strings(unmatched)
+	return unmatched
+}
 
-	// The addresses an entry may move to, by resource type and ID, in
-	// order.
+// moveDestinations returns the addresses an entry may move to, by
+// resource type and ID, in order.
+func moveDestinations(current map[string]string) map[destinationKey][]string {
 	destinations := map[destinationKey][]string{}
 	for to, id := range current {
 		if id != "" {
@@ -60,10 +90,15 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 	for _, d := range destinations {
 		sort.Strings(d)
 	}
+	return destinations
+}
 
-	// Every step is decided first, as running them in order would leave
-	// the snapshot. Entries leave and arrive at once: a destination must be
-	// free of every entry there at the time, and not taken by another move.
+// planSteps decides every step for the unmatched entries first, as
+// running them in order would leave the snapshot, and returns them with
+// the entries that remain. Entries leave and arrive at once: a
+// destination must be free of every entry there at the time, and not
+// taken by another move.
+func (s *Snapshot) planSteps(unmatched []string, destinations map[destinationKey][]string) ([]stateStep, map[string]string) {
 	ids := maps.Clone(s.ids)
 	claimed := map[string]bool{}
 	steps := make([]stateStep, 0, len(unmatched))
@@ -85,62 +120,52 @@ func (s *Snapshot) reconcile(ctx context.Context, tf StateTerraform, blocks []Im
 			ids[to] = id
 		}
 	}
+	return steps, ids
+}
 
-	run := func(st stateStep) error {
-		err := bounded(ctx, timeout, func(ctx context.Context) error {
-			if st.to == "" {
-				return tf.StateRm(ctx, st.from, tfexec.State(s.state), tfexec.Lock(false)) //nolint:staticcheck // see statelessTerraform
-			}
-			return tf.StateMv(ctx, st.from, st.to, tfexec.State(s.state), tfexec.Lock(false)) //nolint:staticcheck // see statelessTerraform
-		})
-		if err != nil {
-			return fmt.Errorf("reconcile the snapshot at %s: %w", st.from, err)
-		}
-		return nil
-	}
-	var moves, removals []stateStep
-	for _, st := range steps {
+// runStep removes the entry of st from the snapshot's state, or moves it
+// to st's destination.
+func (s *Snapshot) runStep(ctx context.Context, tf StateTerraform, timeout time.Duration, st stateStep) error {
+	err := bounded(ctx, timeout, func(ctx context.Context) error {
 		if st.to == "" {
-			removals = append(removals, st)
-		} else {
-			moves = append(moves, st)
+			return tf.StateRm(ctx, st.from, tfexec.State(s.state), tfexec.Lock(false)) //nolint:staticcheck // see statelessTerraform
 		}
+		return tf.StateMv(ctx, st.from, st.to, tfexec.State(s.state), tfexec.Lock(false)) //nolint:staticcheck // see statelessTerraform
+	})
+	if err != nil {
+		return fmt.Errorf("reconcile the snapshot at %s: %w", st.from, err)
 	}
-	if copies != nil && len(moves) >= moveAllFrom && !chained(moves) {
-		// The removals go first. No move needs what they free, as a move
-		// goes only to an address no entry held.
-		for _, st := range removals {
-			if err := run(st); err != nil {
-				return nil, err
-			}
-		}
-		applied, left, err := s.moveAll(ctx, copies, moves, timeout)
-		switch {
-		case applied && err != nil:
-			// The apply may have written part of the state.
-			return nil, fmt.Errorf("reconcile the snapshot: %w", err)
-		case err != nil:
-			if ctx.Err() != nil {
-				return nil, err
-			}
-			logging.Warnf("import-once: moving %d resources in one apply didn't work, moving them one at a time: %v", len(moves), err)
-			steps = moves
-		default:
-			// The moves the plan would have done more than move are left
-			// for state mv, which does only that.
-			if len(left) > 0 {
-				logging.Warnf("import-once: moving %d of %d resources in one apply, the other %d one at a time", len(moves)-len(left), len(moves), len(left))
-			}
-			steps = left
-		}
-	}
-	for _, st := range steps {
-		if err := run(st); err != nil {
+	return nil
+}
+
+// reconcileInOneApply removes the entries, then moves what it can in one
+// apply, and returns the steps left to run one at a time.
+func (s *Snapshot) reconcileInOneApply(ctx context.Context, tf StateTerraform, copies MoveCopier, moves, removals []stateStep, timeout time.Duration) ([]stateStep, error) {
+	// The removals go first. No move needs what they free, as a move
+	// goes only to an address no entry held.
+	for _, st := range removals {
+		if err := s.runStep(ctx, tf, timeout, st); err != nil {
 			return nil, err
 		}
 	}
-	s.ids = ids
-	return maps.Clone(ids), nil
+	applied, left, err := s.moveAll(ctx, copies, moves, timeout)
+	switch {
+	case applied && err != nil:
+		// The apply may have written part of the state.
+		return nil, fmt.Errorf("reconcile the snapshot: %w", err)
+	case err != nil:
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		logging.Warnf("import-once: moving %d resources in one apply didn't work, moving them one at a time: %v", len(moves), err)
+		return moves, nil
+	}
+	// The moves the plan would have done more than move are left
+	// for state mv, which does only that.
+	if len(left) > 0 {
+		logging.Warnf("import-once: moving %d of %d resources in one apply, the other %d one at a time", len(moves)-len(left), len(moves), len(left))
+	}
+	return left, nil
 }
 
 // bounded runs run with ctx, bounded by timeout if it is set.

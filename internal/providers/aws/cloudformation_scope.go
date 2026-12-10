@@ -179,40 +179,15 @@ func (s *StackScope) read(ctx context.Context, client *cloudformation.Client, st
 	if slices.ContainsFunc(s.stacks, func(have *scopedStack) bool { return have.id == stack.id }) {
 		return nil
 	}
-	// unreadable records a nested stack that couldn't be read, by err, and
-	// reports whether it is one: a stack --cfn-stack names, or a request
-	// the run's end interrupted, fails the run instead.
-	unreadable := func(err error) bool {
-		if stack.parent == "" || ctx.Err() != nil {
-			return false
-		}
-		stack.unreadable = err.Error()
-		var apiErr smithy.APIError
-		if errors.As(err, &apiErr) {
-			stack.unreadable = apiErr.ErrorCode() + ": " + apiErr.ErrorMessage()
-		}
-		stack.resources = nil
-		return true
-	}
 	if stack.status == "" {
-		out, err := client.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: aws.String(stack.id)})
-		if err != nil {
-			if !unreadable(err) {
-				return fmt.Errorf("CloudFormation stack %s: %w", stack.name, err)
-			}
-			s.stacks = append(s.stacks, stack)
-			return nil
-		}
-		if len(out.Stacks) > 0 {
-			stack.status = string(out.Stacks[0].StackStatus)
-			stack.deleted = out.Stacks[0].StackStatus == cftypes.StackStatusDeleteComplete
-			stack.root = aws.ToString(out.Stacks[0].RootId)
+		if done, err := s.describe(ctx, client, stack); done || err != nil {
+			return err
 		}
 	}
 	s.stacks = append(s.stacks, stack)
 	template, err := client.GetTemplate(ctx, &cloudformation.GetTemplateInput{StackName: aws.String(stack.id), TemplateStage: cftypes.TemplateStageProcessed})
 	if err != nil {
-		if unreadable(err) {
+		if stack.markUnreadable(ctx, err) {
 			return nil
 		}
 		return fmt.Errorf("CloudFormation stack %s: template: %w", stack.name, err)
@@ -220,54 +195,12 @@ func (s *StackScope) read(ctx context.Context, client *cloudformation.Client, st
 	if stack.template, err = parseTemplate(aws.ToString(template.TemplateBody)); err != nil {
 		return fmt.Errorf("CloudFormation stack %s: %w", stack.name, err)
 	}
-	var nested []*scopedStack
-	for page, err := range pagesOf(ctx, cloudformation.NewListStackResourcesPaginator(client, &cloudformation.ListStackResourcesInput{StackName: aws.String(stack.id)}, stopOnDuplicateToken)) {
-		if err != nil {
-			if unreadable(err) {
-				return nil
-			}
-			return fmt.Errorf("CloudFormation stack %s: resources: %w", stack.name, err)
+	nested, err := stack.listResources(ctx, client, types)
+	if err != nil {
+		if stack.markUnreadable(ctx, err) {
+			return nil
 		}
-		for _, summary := range page.StackResourceSummaries {
-			r := &scopedResource{
-				logicalID:  aws.ToString(summary.LogicalResourceId),
-				cfnType:    aws.ToString(summary.ResourceType),
-				physicalID: aws.ToString(summary.PhysicalResourceId),
-				status:     string(summary.ResourceStatus),
-			}
-			if r.physicalID == "" {
-				// Never created, as when its creation failed.
-				continue
-			}
-			stack.resources = append(stack.resources, r)
-			gone := summary.ResourceStatus == cftypes.ResourceStatusDeleteComplete
-			switch {
-			case r.cfnType == nestedStackType:
-				r.outcome = cfn.StackNested
-				r.notImportable = "a nested stack, whose resources are listed with it"
-				// A live stack lists the nested stacks it deleted, as one that
-				// rolled back does: those have nothing left. A deleted one
-				// lists those it deleted with it, which may have retained
-				// resources, and those it retained, which are live.
-				if !gone || stack.deleted {
-					nested = append(nested, &scopedStack{name: stackName(r.physicalID), id: r.physicalID, region: arnRegion(r.physicalID), parent: stack.id})
-				}
-				continue
-			case cloudFormationOnlyTypes[r.cfnType] != "":
-				r.outcome = cfn.StackOnlyInCloudFormation
-				r.notImportable = cloudFormationOnlyTypes[r.cfnType]
-				continue
-			case isCustomResource(r.cfnType) && types[r.cfnType] == nil:
-				// What it is may depend on its properties, which can name
-				// resources listed after it (see customResourceAdvice).
-				r.notImportable = genericCustomResource
-			case types[r.cfnType] == nil:
-				r.notImportable = "arkwarden-import knows no Terraform type for " + r.cfnType
-			}
-			if !stack.deleted {
-				r.retain = stack.template.retainProblems(r.logicalID, r.cfnType)
-			}
-		}
+		return fmt.Errorf("CloudFormation stack %s: resources: %w", stack.name, err)
 	}
 	for _, r := range stack.resources {
 		if isCustomResource(r.cfnType) && r.notImportable != "" {
@@ -278,6 +211,105 @@ func (s *StackScope) read(ctx context.Context, client *cloudformation.Client, st
 		if err := s.read(ctx, client, n, types); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// markUnreadable records a nested stack that couldn't be read, by err, and
+// reports whether it is one: a stack --cfn-stack names, or a request the
+// run's end interrupted, fails the run instead.
+func (s *scopedStack) markUnreadable(ctx context.Context, err error) bool {
+	if s.parent == "" || ctx.Err() != nil {
+		return false
+	}
+	s.unreadable = err.Error()
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		s.unreadable = apiErr.ErrorCode() + ": " + apiErr.ErrorMessage()
+	}
+	s.resources = nil
+	return true
+}
+
+// describe gives stack, which has no status yet, its status, deleted flag
+// and root with a DescribeStacks call. It reports whether the stack is
+// done: a nested stack the call fails for is added as unreadable, and the
+// rest is not read.
+func (s *StackScope) describe(ctx context.Context, client *cloudformation.Client, stack *scopedStack) (bool, error) {
+	out, err := client.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: aws.String(stack.id)})
+	if err != nil {
+		if !stack.markUnreadable(ctx, err) {
+			return true, fmt.Errorf("CloudFormation stack %s: %w", stack.name, err)
+		}
+		s.stacks = append(s.stacks, stack)
+		return true, nil
+	}
+	if len(out.Stacks) > 0 {
+		stack.status = string(out.Stacks[0].StackStatus)
+		stack.deleted = out.Stacks[0].StackStatus == cftypes.StackStatusDeleteComplete
+		stack.root = aws.ToString(out.Stacks[0].RootId)
+	}
+	return false, nil
+}
+
+// listResources adds the resources of stack, as CloudFormation lists them,
+// and returns the stacks nested in it, which are still to be read.
+func (s *scopedStack) listResources(ctx context.Context, client *cloudformation.Client, types map[string][]string) ([]*scopedStack, error) {
+	var nested []*scopedStack
+	for page, err := range pagesOf(ctx, cloudformation.NewListStackResourcesPaginator(client, &cloudformation.ListStackResourcesInput{StackName: aws.String(s.id)}, stopOnDuplicateToken)) {
+		if err != nil {
+			return nil, err
+		}
+		for _, summary := range page.StackResourceSummaries {
+			if n := s.addResource(summary, types); n != nil {
+				nested = append(nested, n)
+			}
+		}
+	}
+	return nested, nil
+}
+
+// addResource adds the resource that summary describes to stack, with why
+// it can't be imported, if it can't, and returns the stack it is, if it is
+// a nested one that is still to be read.
+func (s *scopedStack) addResource(summary cftypes.StackResourceSummary, types map[string][]string) *scopedStack {
+	r := &scopedResource{
+		logicalID:  aws.ToString(summary.LogicalResourceId),
+		cfnType:    aws.ToString(summary.ResourceType),
+		physicalID: aws.ToString(summary.PhysicalResourceId),
+		status:     string(summary.ResourceStatus),
+	}
+	if r.physicalID == "" {
+		// Never created, as when its creation failed.
+		return nil
+	}
+	s.resources = append(s.resources, r)
+	gone := summary.ResourceStatus == cftypes.ResourceStatusDeleteComplete
+	switch {
+	case r.cfnType == nestedStackType:
+		r.outcome = cfn.StackNested
+		r.notImportable = "a nested s, whose resources are listed with it"
+		// A live stack lists the nested stacks it deleted, as one that
+		// rolled back does: those have nothing left. A deleted one
+		// lists those it deleted with it, which may have retained
+		// resources, and those it retained, which are live.
+		if !gone || s.deleted {
+			return &scopedStack{name: stackName(r.physicalID), id: r.physicalID, region: arnRegion(r.physicalID), parent: s.id}
+		}
+		return nil
+	case cloudFormationOnlyTypes[r.cfnType] != "":
+		r.outcome = cfn.StackOnlyInCloudFormation
+		r.notImportable = cloudFormationOnlyTypes[r.cfnType]
+		return nil
+	case isCustomResource(r.cfnType) && types[r.cfnType] == nil:
+		// What it is may depend on its properties, which can name
+		// resources listed after it (see customResourceAdvice).
+		r.notImportable = genericCustomResource
+	case types[r.cfnType] == nil:
+		r.notImportable = "arkwarden-import knows no Terraform type for " + r.cfnType
+	}
+	if !s.deleted {
+		r.retain = s.template.retainProblems(r.logicalID, r.cfnType)
 	}
 	return nil
 }

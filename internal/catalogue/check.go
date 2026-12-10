@@ -244,6 +244,16 @@ func checkSkipRules(rules []SkipRule) []error {
 // children, its data source, its ARN, and the Cloud Control and inventory
 // types that list it.
 func (c *Catalogue) checkReferences(typ string, e *Entry) []error {
+	errs := c.checkLinks(typ, e)
+	errs = append(errs, checkCloudControl(e)...)
+	errs = append(errs, c.checkCloudFormationRefs(typ, e)...)
+	errs = append(errs, checkResourceExplorer(e)...)
+	return append(errs, checkInventoryRef(e)...)
+}
+
+// checkLinks reports what's wrong with an entry's children, data source
+// and ARN.
+func (c *Catalogue) checkLinks(typ string, e *Entry) []error {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 	for _, child := range e.Children {
@@ -261,17 +271,34 @@ func (c *Catalogue) checkReferences(typ string, e *Entry) []error {
 	if a := e.ARN; a != nil && (a.Service == "" || strings.ContainsAny(a.Service+a.ResourceType, ":/ ")) {
 		fail("arn: want an ARN's service and resource type")
 	}
-	if cc := e.CloudControl; cc != nil {
-		if !cloudFormation.MatchString(cc.Type) || !cloudControlProp.MatchString(cc.Identifier) {
-			fail("cloud_control: want a CloudFormation type and its identifier's property")
-		}
-		if e.Service == "" {
-			fail("cloud_control: missing the service that lists it")
-		}
-		if len(e.ImportID) > 0 {
-			fail("cloud_control: the identifier is the import ID, so import_id doesn't apply")
-		}
+	return errs
+}
+
+// checkCloudControl reports what's wrong with an entry's Cloud Control type.
+func checkCloudControl(e *Entry) []error {
+	cc := e.CloudControl
+	if cc == nil {
+		return nil
 	}
+	var errs []error
+	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	if !cloudFormation.MatchString(cc.Type) || !cloudControlProp.MatchString(cc.Identifier) {
+		fail("cloud_control: want a CloudFormation type and its identifier's property")
+	}
+	if e.Service == "" {
+		fail("cloud_control: missing the service that lists it")
+	}
+	if len(e.ImportID) > 0 {
+		fail("cloud_control: the identifier is the import ID, so import_id doesn't apply")
+	}
+	return errs
+}
+
+// checkCloudFormationRefs reports what's wrong with the CloudFormation
+// types that list an entry.
+func (c *Catalogue) checkCloudFormationRefs(typ string, e *Entry) []error {
+	var errs []error
+	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 	for _, t := range e.CloudFormationTypes {
 		if !stackResourceType.MatchString(t.Type) {
 			fail("cloudformation_types: %q: want a CloudFormation type, such as AWS::S3::Bucket", t.Type)
@@ -282,26 +309,46 @@ func (c *Catalogue) checkReferences(typ string, e *Entry) []error {
 			}
 		}
 	}
-	if r := e.ResourceExplorer; r != nil {
-		switch {
-		case r.FromARN && (e.ARN == nil || e.ARN.ResourceType == ""):
-			fail("resource_explorer: arn: want an arn with a resource type")
-		case !r.FromARN && len(r.Types) == 0:
-			fail("resource_explorer: want arn, or Resource Explorer types")
-		}
-		for _, t := range r.Types {
-			if !explorerType.MatchString(t) {
-				fail("resource_explorer: %q: want a Resource Explorer type, such as ec2:volume", t)
-			}
+	return errs
+}
+
+// checkResourceExplorer reports what's wrong with an entry's Resource
+// Explorer types.
+func checkResourceExplorer(e *Entry) []error {
+	r := e.ResourceExplorer
+	if r == nil {
+		return nil
+	}
+	var errs []error
+	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	switch {
+	case r.FromARN && (e.ARN == nil || e.ARN.ResourceType == ""):
+		fail("resource_explorer: arn: want an arn with a resource type")
+	case !r.FromARN && len(r.Types) == 0:
+		fail("resource_explorer: want arn, or Resource Explorer types")
+	}
+	for _, t := range r.Types {
+		if !explorerType.MatchString(t) {
+			fail("resource_explorer: %q: want a Resource Explorer type, such as ec2:volume", t)
 		}
 	}
-	if inv := e.Inventory; inv != nil {
-		if !inventoryType.MatchString(inv.Type) {
-			fail("inventory: type %q: want an inventory API's type, such as compute.googleapis.com/Network", inv.Type)
-		}
-		if _, err := path.Match(inv.Name, ""); err != nil {
-			fail("inventory: name %q: %v", inv.Name, err)
-		}
+	return errs
+}
+
+// checkInventoryRef reports what's wrong with an entry's inventory type
+// and name pattern.
+func checkInventoryRef(e *Entry) []error {
+	inv := e.Inventory
+	if inv == nil {
+		return nil
+	}
+	var errs []error
+	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	if !inventoryType.MatchString(inv.Type) {
+		fail("inventory: type %q: want an inventory API's type, such as compute.googleapis.com/Network", inv.Type)
+	}
+	if _, err := path.Match(inv.Name, ""); err != nil {
+		fail("inventory: name %q: %v", inv.Name, err)
 	}
 	return errs
 }

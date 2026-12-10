@@ -57,94 +57,123 @@ func LiteralsToVariables(path string, taken map[string]bool) ([]Variable, []stri
 		return nil, nil, err
 	}
 	src := file.Src
-	used := map[string]bool{}
+	mv := &literalMover{src: src, used: map[string]bool{}}
 	for name := range taken {
 		if v, ok := strings.CutPrefix(name, "var."); ok {
-			used[v] = true
+			mv.used[v] = true
 		}
 	}
-	var edits []edit
-	var secrets []Variable
 	var warnings []string
-	name := func(address, key string) string {
-		base := strings.Trim(notInVariableName.ReplaceAllString(address+"_"+strings.ToLower(key), "_"), "_")
-		n := base
-		for i := 2; used[n]; i++ {
-			n = fmt.Sprintf("%s_%d", base, i)
-		}
-		used[n] = true
-		return n
-	}
 	for _, b := range file.Syntax.Blocks {
 		if b.Type != "resource" || len(b.Labels) != 2 {
 			continue
 		}
 		address := b.Labels[0] + "." + b.Labels[1]
 		warnings = append(warnings, accessKeyTagWarnings(address, b.Body)...)
-		found := secretsInBody(b.Body, "")
-		// Group what is inside JSON strings by string: each string is
-		// either edited in place or moved whole.
-		var order []*hclsyntax.TemplateExpr
-		inJSON := map[*hclsyntax.TemplateExpr][]foundSecret{}
-		for _, f := range found {
-			if f.whole {
-				v := name(address, f.key)
-				edits = append(edits, edit{f.literal.SrcRange.Start.Byte, f.literal.SrcRange.End.Byte, keepNewline(src, f.literal.SrcRange, "var."+v)})
-				secrets = append(secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: cty.String})
-				continue
-			}
-			if _, ok := inJSON[f.literal]; !ok {
-				order = append(order, f.literal)
-			}
-			inJSON[f.literal] = append(inJSON[f.literal], f)
-		}
-		for _, literal := range order {
-			start, end := literal.SrcRange.Start.Byte, literal.SrcRange.End.Byte
-			text := string(src[start:end])
-			inPlace := strings.HasPrefix(text, `"`)
-			for _, f := range inJSON[literal] {
-				if !inPlace {
-					break
-				}
-				// The value must be in the text as it is, and jsonencode
-				// must write it as the text has it, so that the plan
-				// stays the same: jsonencode escapes <, >, & and the
-				// Unicode line separators.
-				inPlace = !strings.ContainsAny(f.value, "\"\\$%<>&\u2028\u2029") && !strings.ContainsFunc(f.value, unicode.IsControl) &&
-					strings.Contains(text, `\"`+f.value+`\"`)
-			}
-			if !inPlace {
-				whole := inJSON[literal][0]
-				v := name(address, whole.outerKey)
-				edits = append(edits, edit{start, end, keepNewline(src, literal.SrcRange, "var."+v)})
-				secrets = append(secrets, Variable{Variable: v, Address: address, Attribute: whole.outer, key: whole.outerKey, value: hclfile.StringLiteral(literal), Type: cty.String})
-				continue
-			}
-			// jsonencode writes the quotes and escapes what the variable
-			// is set to, which may need it where the value found doesn't.
-			// A value the string repeats is one variable: replacing it
-			// replaces every occurrence.
-			byValue := map[string]bool{}
-			for _, f := range inJSON[literal] {
-				if byValue[f.value] {
-					continue
-				}
-				byValue[f.value] = true
-				v := name(address, f.key)
-				text = strings.ReplaceAll(text, `\"`+f.value+`\"`, `${jsonencode(var.`+v+`)}`)
-				secrets = append(secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: cty.String})
-			}
-			edits = append(edits, edit{start, end, text})
-		}
+		mv.moveResource(address, b.Body)
 	}
-	if len(edits) == 0 {
+	if len(mv.edits) == 0 {
 		return nil, warnings, nil
 	}
-	out := applyEdits(src, edits)
+	out := applyEdits(src, mv.edits)
 	if _, diags := hclfile.ParseDiagnostics(path, out); diags.HasErrors() {
 		return nil, nil, fmt.Errorf("move secrets out of %s: %w", path, diags)
 	}
-	return secrets, warnings, fsutil.WriteFile(path, hclwrite.Format(out), 0o644)
+	return mv.secrets, warnings, fsutil.WriteFile(path, hclwrite.Format(out), 0o644)
+}
+
+// literalMover collects the edits and variables of the secrets moved out of
+// one file's resources, and the variable names in use.
+type literalMover struct {
+	src     []byte
+	used    map[string]bool
+	edits   []edit
+	secrets []Variable
+}
+
+// name returns a variable name for the key of the resource at address that
+// is not in use yet, and marks it as in use.
+func (m *literalMover) name(address, key string) string {
+	base := strings.Trim(notInVariableName.ReplaceAllString(address+"_"+strings.ToLower(key), "_"), "_")
+	n := base
+	for i := 2; m.used[n]; i++ {
+		n = fmt.Sprintf("%s_%d", base, i)
+	}
+	m.used[n] = true
+	return n
+}
+
+// moveResource moves the secrets found in the body of the resource at
+// address into variables.
+func (m *literalMover) moveResource(address string, body *hclsyntax.Body) {
+	found := secretsInBody(body, "")
+	// Group what is inside JSON strings by string: each string is
+	// either edited in place or moved whole.
+	var order []*hclsyntax.TemplateExpr
+	inJSON := map[*hclsyntax.TemplateExpr][]foundSecret{}
+	for _, f := range found {
+		if f.whole {
+			v := m.name(address, f.key)
+			m.edits = append(m.edits, edit{f.literal.SrcRange.Start.Byte, f.literal.SrcRange.End.Byte, keepNewline(m.src, f.literal.SrcRange, "var."+v)})
+			m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: cty.String})
+			continue
+		}
+		if _, ok := inJSON[f.literal]; !ok {
+			order = append(order, f.literal)
+		}
+		inJSON[f.literal] = append(inJSON[f.literal], f)
+	}
+	for _, literal := range order {
+		m.moveJSONString(address, literal, inJSON[literal])
+	}
+}
+
+// moveJSONString moves the secrets found in the JSON document of the string
+// literal: edited in the string where every value can be, otherwise the
+// whole string moves into one variable.
+func (m *literalMover) moveJSONString(address string, literal *hclsyntax.TemplateExpr, found []foundSecret) {
+	start, end := literal.SrcRange.Start.Byte, literal.SrcRange.End.Byte
+	text := string(m.src[start:end])
+	if !editableInPlace(text, found) {
+		whole := found[0]
+		v := m.name(address, whole.outerKey)
+		m.edits = append(m.edits, edit{start, end, keepNewline(m.src, literal.SrcRange, "var."+v)})
+		m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: whole.outer, key: whole.outerKey, value: hclfile.StringLiteral(literal), Type: cty.String})
+		return
+	}
+	// jsonencode writes the quotes and escapes what the variable
+	// is set to, which may need it where the value found doesn't.
+	// A value the string repeats is one variable: replacing it
+	// replaces every occurrence.
+	byValue := map[string]bool{}
+	for _, f := range found {
+		if byValue[f.value] {
+			continue
+		}
+		byValue[f.value] = true
+		v := m.name(address, f.key)
+		text = strings.ReplaceAll(text, `\"`+f.value+`\"`, `${jsonencode(var.`+v+`)}`)
+		m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: cty.String})
+	}
+	m.edits = append(m.edits, edit{start, end, text})
+}
+
+// editableInPlace reports whether every value of found can be replaced in
+// the text of its quoted string.
+func editableInPlace(text string, found []foundSecret) bool {
+	inPlace := strings.HasPrefix(text, `"`)
+	for _, f := range found {
+		if !inPlace {
+			break
+		}
+		// The value must be in the text as it is, and jsonencode
+		// must write it as the text has it, so that the plan
+		// stays the same: jsonencode escapes <, >, & and the
+		// Unicode line separators.
+		inPlace = !strings.ContainsAny(f.value, "\"\\$%<>&\u2028\u2029") && !strings.ContainsFunc(f.value, unicode.IsControl) &&
+			strings.Contains(text, `\"`+f.value+`\"`)
+	}
+	return inPlace
 }
 
 // edit replaces the bytes of a file from start to end with text.

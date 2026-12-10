@@ -479,47 +479,19 @@ func removeDefaults(f *hclfile.File, schemas *tfjson.ProviderSchemas, rules defa
 // is a proven one (see defaultCandidate.proven). With verifiedOnly, only
 // nulls and proven defaults are.
 func removeIn(address, typ string, prefix []string, syntax *hclsyntax.Body, write *hclwrite.Body, schemas *tfjson.ProviderSchemas, rules typeRules, keep map[string]bool) []defaultCandidate {
+	removed := removeAttributesIn(address, typ, prefix, syntax, write, schemas, rules, keep)
+	return append(removed, removeBlocksIn(address, typ, prefix, syntax, write, schemas, rules, keep)...)
+}
+
+// removeAttributesIn removes the attribute candidates not in keep from a
+// body (see removeIn), and returns them.
+func removeAttributesIn(address, typ string, prefix []string, syntax *hclsyntax.Body, write *hclwrite.Body, schemas *tfjson.ProviderSchemas, rules typeRules, keep map[string]bool) []defaultCandidate {
 	var removed []defaultCandidate
 	for name, attr := range syntax.Attributes {
 		path := append(append([]string(nil), prefix...), name)
-		c := defaultCandidate{address: address, path: path}
-		switch {
-		case hclfile.IsNullLiteral(attr.Expr):
-			c.null = true
-		case rules.hints.provenSetting(typ, path, attr.Expr):
-			// Left out, it would plan as the default.
+		c, ok := attributeCandidate(address, typ, path, attr.Expr, schemas, rules)
+		if !ok {
 			continue
-		case isNamedDefault(rules.defaults, path, attr.Expr):
-			s := tfrun.SchemaAttribute(schemas, typ, path)
-			if s == nil || !s.Optional || s.Required {
-				continue
-			}
-		case isEmptyValue(attr.Expr):
-			s := tfrun.SchemaAttribute(schemas, typ, path)
-			if s == nil || !s.Optional || s.Required || slices.Contains(rules.keepEmpty, strings.Join(path, ".")) {
-				continue
-			}
-		case isConstant(attr.Expr):
-			s := tfrun.SchemaAttribute(schemas, typ, path)
-			// A sensitive value, such as a parameter's, is what the cloud has,
-			// never a default; nor are the tags (see defaultRules).
-			if s == nil || !s.Optional || s.Required || s.Sensitive || (rules.tags != "" && strings.Join(path, ".") == rules.tags) {
-				continue
-			}
-			if s.Computed && !rules.hints.frameworkDefault(typ, path, attr.Expr) {
-				continue
-			}
-			c.setting = !isZeroConstant(attr.Expr)
-		default:
-			continue
-		}
-		if !c.null && rules.hints.provenDefault(typ, path, attr.Expr) {
-			// The Plugin SDK doesn't let a computed argument have a
-			// default, so the schema agreeing says the metadata is of
-			// this argument.
-			if s := tfrun.SchemaAttribute(schemas, typ, path); s != nil && s.Optional && !s.Computed && !s.Required {
-				c.proven, c.setting = true, false
-			}
 		}
 		// A null is never kept: the keys of repeated blocks, such as a grant's
 		// grantee, are the same, so one grantee's id put back would keep every
@@ -530,6 +502,68 @@ func removeIn(address, typ string, prefix []string, syntax *hclsyntax.Body, writ
 		write.RemoveAttribute(name)
 		removed = append(removed, c)
 	}
+	return removed
+}
+
+// attributeCandidate classifies the attribute at path of typ with value
+// expr (see removeIn), and reports whether it is a candidate.
+func attributeCandidate(address, typ string, path []string, expr hclsyntax.Expression, schemas *tfjson.ProviderSchemas, rules typeRules) (defaultCandidate, bool) {
+	c := defaultCandidate{address: address, path: path}
+	switch {
+	case hclfile.IsNullLiteral(expr):
+		c.null = true
+	case rules.hints.provenSetting(typ, path, expr):
+		// Left out, it would plan as the default.
+		return c, false
+	case isNamedDefault(rules.defaults, path, expr):
+		s := tfrun.SchemaAttribute(schemas, typ, path)
+		if s == nil || !s.Optional || s.Required {
+			return c, false
+		}
+	case isEmptyValue(expr):
+		s := tfrun.SchemaAttribute(schemas, typ, path)
+		if s == nil || !s.Optional || s.Required || slices.Contains(rules.keepEmpty, strings.Join(path, ".")) {
+			return c, false
+		}
+	case isConstant(expr):
+		if !constantCandidate(&c, typ, path, expr, schemas, rules) {
+			return c, false
+		}
+	default:
+		return c, false
+	}
+	if !c.null && rules.hints.provenDefault(typ, path, expr) {
+		// The Plugin SDK doesn't let a computed argument have a
+		// default, so the schema agreeing says the metadata is of
+		// this argument.
+		if s := tfrun.SchemaAttribute(schemas, typ, path); s != nil && s.Optional && !s.Computed && !s.Required {
+			c.proven, c.setting = true, false
+		}
+	}
+	return c, true
+}
+
+// constantCandidate decides whether the constant expr at path of typ is a
+// candidate (see removeIn), and sets c.setting if it is one.
+func constantCandidate(c *defaultCandidate, typ string, path []string, expr hclsyntax.Expression, schemas *tfjson.ProviderSchemas, rules typeRules) bool {
+	s := tfrun.SchemaAttribute(schemas, typ, path)
+	// A sensitive value, such as a parameter's, is what the cloud has,
+	// never a default; nor are the tags (see defaultRules).
+	if s == nil || !s.Optional || s.Required || s.Sensitive || (rules.tags != "" && strings.Join(path, ".") == rules.tags) {
+		return false
+	}
+	if s.Computed && !rules.hints.frameworkDefault(typ, path, expr) {
+		return false
+	}
+	c.setting = !isZeroConstant(expr)
+	return true
+}
+
+// removeBlocksIn removes the nested blocks of a body that are candidates
+// as a whole, and the candidates in the others (see removeIn), and
+// returns them.
+func removeBlocksIn(address, typ string, prefix []string, syntax *hclsyntax.Body, write *hclwrite.Body, schemas *tfjson.ProviderSchemas, rules typeRules, keep map[string]bool) []defaultCandidate {
+	var removed []defaultCandidate
 	blocks := write.Blocks()
 	for i, b := range syntax.Blocks {
 		if i >= len(blocks) {

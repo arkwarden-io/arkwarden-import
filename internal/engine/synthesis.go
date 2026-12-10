@@ -63,22 +63,29 @@ func (t *trial) moduleAddress(member string) string {
 // passes after to compare with. It returns no edit where the run has no
 // adapters or they map no cluster.
 func (t *tidying) synthesize() (*tidyEdit, error) {
-	opts, ws := t.r.Opts, t.ws
+	opts := t.r.Opts
 	if len(opts.Adapters) == 0 {
 		return nil, nil
 	}
-	trials, declined, err := mapClusters(ws, opts.Adapters, t.r.Taken, t.values)
+	trials, declined, err := mapClusters(t.ws, opts.Adapters, t.r.Taken, t.values)
 	if err != nil || len(trials) == 0 {
 		t.declined = declined
 		return nil, err
 	}
-	write := func(ts []*trial) error {
-		return writeCalls(t.ctx, ws, ts, opts.ModuleProviders, opts.DefaultTags)
-	}
+	run := &synthesisRun{t: t, trials: trials, declined: declined}
+	return &tidyEdit{edit: run.edit, review: run.review, finish: run.finish}, nil
+}
+
+// synthesisRun is the state synthesize's edit, review and finish share.
+type synthesisRun struct {
+	t *tidying
+	// trials are the calls mapped, and declined the clusters that were not.
+	trials   []*trial
+	declined []ModuleCall
 	// written are the calls the root has now. kept are the calls a plan
 	// accepted together, and keptPlan is that plan.
-	var written, kept []*trial
-	var keptPlan shownPlan
+	written, kept []*trial
+	keptPlan      shownPlan
 	// pending are the groups of calls still to plan with kept, in turn. A
 	// group whose failure the plan can't pin on one of its calls is halved
 	// and its halves are planned in turn, the other held back meanwhile,
@@ -86,123 +93,146 @@ func (t *tidying) synthesize() (*tidyEdit, error) {
 	// plan clean, and a plan or two for each halving for each call that
 	// doesn't. Every plan keeps a group, declines a call or halves a group,
 	// so the rounds end.
-	var pending []*callGroup
-	var passed, current *callGroup
-	// split halves a group whose calls fail for reason, or declines its call.
-	split := func(g *callGroup, reason string) {
-		if len(g.trials) == 1 {
-			rejectTrials(reason, g.trials...)
-			return
-		}
-		first := &callGroup{trials: g.trials[:len(g.trials)/2]}
-		second := &callGroup{trials: g.trials[len(g.trials)/2:], fails: reason, failsAfter: first}
-		pending = append([]*callGroup{first, second}, pending...)
+	pending         []*callGroup
+	passed, current *callGroup
+	// tried are the calls the current plan has.
+	tried []*trial
+}
+
+// write writes the calls ts to the root.
+func (s *synthesisRun) write(ts []*trial) error {
+	opts := s.t.r.Opts
+	return writeCalls(s.t.ctx, s.t.ws, ts, opts.ModuleProviders, opts.DefaultTags)
+}
+
+// split halves a group whose calls fail for reason, or declines its call.
+func (s *synthesisRun) split(g *callGroup, reason string) {
+	if len(g.trials) == 1 {
+		rejectTrials(reason, g.trials...)
+		return
 	}
-	// next returns the calls to plan next: the next group's, with what is
-	// kept. A group known to fail with what is kept (see callGroup) is
-	// halved, or declined, without planning it again. It returns none when
-	// no group is left.
-	next := func() []*trial {
-		for len(pending) > 0 {
-			g := pending[0]
-			pending = pending[1:]
-			g.trials = activeTrials(g.trials)
-			if len(g.trials) == 0 {
-				continue
-			}
-			if g.failsAfter == nil || g.failsAfter != passed {
-				current = g
-				return inOrder(trials, kept, g.trials)
-			}
-			split(g, g.fails)
+	first := &callGroup{trials: g.trials[:len(g.trials)/2]}
+	second := &callGroup{trials: g.trials[len(g.trials)/2:], fails: reason, failsAfter: first}
+	s.pending = append([]*callGroup{first, second}, s.pending...)
+}
+
+// next returns the calls to plan next: the next group's, with what is
+// kept. A group known to fail with what is kept (see callGroup) is
+// halved, or declined, without planning it again. It returns none when
+// no group is left.
+func (s *synthesisRun) next() []*trial {
+	for len(s.pending) > 0 {
+		g := s.pending[0]
+		s.pending = s.pending[1:]
+		g.trials = activeTrials(g.trials)
+		if len(g.trials) == 0 {
+			continue
 		}
-		return nil
+		if g.failsAfter == nil || g.failsAfter != s.passed {
+			s.current = g
+			return inOrder(s.trials, s.kept, g.trials)
+		}
+		s.split(g, g.fails)
 	}
-	var tried []*trial
-	return &tidyEdit{
-		edit: func(a *tidyAttempt) (edited, error) {
-			if a.round > 0 {
-				// The files are as the pass began.
-				written = tried
-				return edited{other: true}, write(tried)
-			}
-			if err := write(trials); err != nil {
-				return edited{}, err
-			}
-			written = trials
-			if err := tfrun.Init(t.ctx, t.tf); err != nil {
-				// Typically: the registry can't be reached.
-				rejectTrials(fmt.Sprintf("terraform init: %v", err), trials...)
-			}
-			pending = []*callGroup{{trials: activeTrials(trials)}}
-			if tried = next(); tried == nil {
-				return edited{}, a.restore()
-			}
-			if !slices.Equal(tried, written) {
-				if err := a.restore(); err != nil {
-					return edited{}, err
-				}
-				written = tried
-				if err := write(tried); err != nil {
-					return edited{}, err
-				}
-			}
-			return edited{other: true}, nil
-		},
-		review: func(a *tidyAttempt, r tidyReview) (tidyDecision, error) {
-			ok, why := judge(tried, r.plan, r.diags, r.baseline)
-			switch {
-			case ok:
-				kept, keptPlan, passed = tried, r.plan, current
-			case len(activeTrials(tried)) < len(tried):
-				// The plan took calls back: what is left plans again, with
-				// the group if the plan took back one of kept.
-				retry := &callGroup{trials: current.trials}
-				if len(activeTrials(kept)) < len(kept) {
-					retry.trials, kept = tried, nil
-				}
-				pending = append([]*callGroup{retry}, pending...)
-			case why == "":
-				// Nothing to take back (the plan reported neither errors
-				// nor a result): planning again would show the same.
-				rejectTrials("the plan reported no result", current.trials...)
-				for _, held := range pending {
-					rejectTrials("the plan reported no result", held.trials...)
-				}
-				pending = nil
-			default:
-				split(current, why)
-			}
-			if tried = next(); tried != nil {
-				return tidyDecision{outcome: tidyRetry}, nil
-			}
-			if len(kept) == 0 {
-				return tidyDecision{outcome: tidyReject}, nil
-			}
-			// The last plan may have tried calls declined since: the root has
-			// the calls the plan of kept accepted, which planning again would
-			// show.
-			if !slices.Equal(kept, written) {
-				if err := a.restore(); err != nil {
-					return tidyDecision{}, err
-				}
-				if err := write(kept); err != nil {
-					return tidyDecision{}, err
-				}
-			}
-			if err := pinModuleProviders(t.ctx, ws, opts.ModuleProviders); err != nil {
-				return tidyDecision{}, err
-			}
-			return tidyDecision{outcome: tidyAccept, plan: &keptPlan}, nil
-		},
-		finish: func(bool) error {
-			t.declined = slices.Concat(declined, rejections(trials))
-			if len(kept) > 0 {
-				t.lists = outputLists(kept)
-			}
-			return nil
-		},
-	}, nil
+	return nil
+}
+
+// edit writes the calls to plan: all of them in the first round, and
+// the next group's with what is kept after.
+func (s *synthesisRun) edit(a *tidyAttempt) (edited, error) {
+	if a.round > 0 {
+		// The files are as the pass began.
+		s.written = s.tried
+		return edited{other: true}, s.write(s.tried)
+	}
+	if err := s.write(s.trials); err != nil {
+		return edited{}, err
+	}
+	s.written = s.trials
+	if err := tfrun.Init(s.t.ctx, s.t.tf); err != nil {
+		// Typically: the registry can't be reached.
+		rejectTrials(fmt.Sprintf("terraform init: %v", err), s.trials...)
+	}
+	s.pending = []*callGroup{{trials: activeTrials(s.trials)}}
+	if s.tried = s.next(); s.tried == nil {
+		return edited{}, a.restore()
+	}
+	if !slices.Equal(s.tried, s.written) {
+		if err := a.restore(); err != nil {
+			return edited{}, err
+		}
+		s.written = s.tried
+		if err := s.write(s.tried); err != nil {
+			return edited{}, err
+		}
+	}
+	return edited{other: true}, nil
+}
+
+// review keeps the calls the plan accepts, and queues the calls to plan
+// next when it doesn't; once none is left, it accepts the plan of the
+// calls it kept.
+func (s *synthesisRun) review(a *tidyAttempt, r tidyReview) (tidyDecision, error) {
+	s.absorb(r)
+	if s.tried = s.next(); s.tried != nil {
+		return tidyDecision{outcome: tidyRetry}, nil
+	}
+	if len(s.kept) == 0 {
+		return tidyDecision{outcome: tidyReject}, nil
+	}
+	// The last plan may have tried calls declined since: the root has
+	// the calls the plan of kept accepted, which planning again would
+	// show.
+	if !slices.Equal(s.kept, s.written) {
+		if err := a.restore(); err != nil {
+			return tidyDecision{}, err
+		}
+		if err := s.write(s.kept); err != nil {
+			return tidyDecision{}, err
+		}
+	}
+	if err := pinModuleProviders(s.t.ctx, s.t.ws, s.t.r.Opts.ModuleProviders); err != nil {
+		return tidyDecision{}, err
+	}
+	return tidyDecision{outcome: tidyAccept, plan: &s.keptPlan}, nil
+}
+
+// absorb takes in the plan of the calls tried: it keeps them if it
+// accepts them, and otherwise queues the groups to plan next.
+func (s *synthesisRun) absorb(r tidyReview) {
+	ok, why := judge(s.tried, r.plan, r.diags, r.baseline)
+	switch {
+	case ok:
+		s.kept, s.keptPlan, s.passed = s.tried, r.plan, s.current
+	case len(activeTrials(s.tried)) < len(s.tried):
+		// The plan took calls back: what is left plans again, with
+		// the group if the plan took back one of kept.
+		retry := &callGroup{trials: s.current.trials}
+		if len(activeTrials(s.kept)) < len(s.kept) {
+			retry.trials, s.kept = s.tried, nil
+		}
+		s.pending = append([]*callGroup{retry}, s.pending...)
+	case why == "":
+		// Nothing to take back (the plan reported neither errors
+		// nor a result): planning again would show the same.
+		rejectTrials("the plan reported no result", s.current.trials...)
+		for _, held := range s.pending {
+			rejectTrials("the plan reported no result", held.trials...)
+		}
+		s.pending = nil
+	default:
+		s.split(s.current, why)
+	}
+}
+
+// finish records the clusters declined and the lengths of the list
+// outputs of the calls kept.
+func (s *synthesisRun) finish(bool) error {
+	s.t.declined = slices.Concat(s.declined, rejections(s.trials))
+	if len(s.kept) > 0 {
+		s.t.lists = outputLists(s.kept)
+	}
+	return nil
 }
 
 // callGroup is calls synthesize plans together with the calls it kept.

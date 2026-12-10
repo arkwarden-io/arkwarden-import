@@ -39,47 +39,7 @@ func (w *rootWriter) providerBlocks() ([]byte, error) {
 	}
 	var args strings.Builder
 	if argument := w.m.profile.RegionArgument; argument != "" {
-		// Each environment's region: the stack's, unless the roots are of
-		// regions the configuration file puts in one stack (see
-		// config.StackRegions).
-		regions := make([]string, len(w.m.roots))
-		first := ""
-		same := true
-		for e, root := range w.m.roots {
-			if r, ok := root.provider.Config[argument].(string); ok && r != "" {
-				regions[e] = r
-			} else {
-				regions[e] = root.region
-			}
-			switch {
-			case regions[e] == "":
-			case first == "":
-				first = regions[e]
-			case regions[e] != first:
-				same = false
-			}
-		}
-		if first != "" {
-			what := w.m.profile.RegionTitle + " of the stack"
-			if !same {
-				what = w.m.profile.RegionTitle + " of the environment"
-			}
-			w.region = &envVariable{name: uniqueEnvName(w.used, w.m.profile.RegionLocal, ""), what: what, ty: cty.String, values: map[int]hclwrite.Tokens{}}
-			if same {
-				w.region.hasDefault, w.region.defaultValue = true, hclwrite.TokensForValue(cty.StringVal(first))
-				for e := range w.m.envs {
-					w.region.values[e] = w.region.defaultValue
-				}
-			} else {
-				for e, region := range regions {
-					if region != "" {
-						w.region.values[e] = hclwrite.TokensForValue(cty.StringVal(region))
-					}
-				}
-				w.region.setDefault(len(w.m.envs))
-			}
-			fmt.Fprintf(&args, "%s = var.%s\n", argument, w.region.name)
-		}
+		w.regionArgument(argument, &args)
 		delete(keys, argument)
 	}
 	for _, k := range []string{"assume_role", "default_tags", "default_labels", "alias"} {
@@ -87,28 +47,9 @@ func (w *rootWriter) providerBlocks() ([]byte, error) {
 	}
 	var blocks strings.Builder
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		values := make([]hclwrite.Tokens, len(configs))
-		var single *hclwrite.Body
-		same := true
-		for e, config := range configs {
-			v, ok := config[k]
-			if !ok {
-				same = false
-				continue
-			}
-			f := hclwrite.NewEmptyFile()
-			if err := rootfile.WriteBody(f.Body(), map[string]interface{}{k: v}); err != nil {
-				return nil, fmt.Errorf("provider %s: %w", w.p.Name, err)
-			}
-			if attr := f.Body().GetAttribute(k); attr != nil {
-				values[e] = attr.Expr().BuildTokens(nil)
-			} else {
-				values[e] = hclwrite.Tokens{{Type: hclsyntax.TokenStringLit, Bytes: f.Bytes()}}
-				single = f.Body()
-			}
-			if e > 0 && exprKey(values[e]) != exprKey(values[0]) {
-				same = false
-			}
+		values, single, same, err := w.argumentValues(k, configs)
+		if err != nil {
+			return nil, err
 		}
 		switch {
 		case same && single != nil:
@@ -118,19 +59,7 @@ func (w *rootWriter) providerBlocks() ([]byte, error) {
 		case single != nil:
 			return nil, fmt.Errorf("the provider's %s blocks differ between the environments", k)
 		default:
-			v := &envVariable{name: uniqueEnvName(w.used, k, ""), what: k + " of the " + w.p.Name + " provider", ty: cty.DynamicPseudoType, values: map[int]hclwrite.Tokens{}}
-			for e, config := range configs {
-				if raw, ok := config[k]; ok {
-					if value, err := rootfile.CtyValue(raw); err == nil {
-						v.ty = value.Type()
-					}
-					v.values[e] = values[e]
-				}
-			}
-			v.setDefault(len(w.m.envs))
-			w.extra = append(w.extra, v)
-			w.sectionOf[v] = rootfile.ProvidersFileName
-			fmt.Fprintf(&args, "%s = var.%s\n", k, v.name)
+			fmt.Fprintf(&args, "%s = var.%s\n", k, w.argumentVariable(k, configs, values).name)
 		}
 	}
 	tags := w.defaultTagsText()
@@ -150,6 +79,102 @@ func (w *rootWriter) providerBlocks() ([]byte, error) {
 		fmt.Fprintf(&out, "\nprovider %q {\nalias = %q\n%s%s}\n", w.p.Name, alias, args.String(), blocks.String())
 	}
 	return []byte(out.String()), nil
+}
+
+// regionArgument sets the variable of the provider's region argument,
+// where the roots have a region, and writes the argument, as the variable,
+// to args.
+func (w *rootWriter) regionArgument(argument string, args *strings.Builder) {
+	// Each environment's region: the stack's, unless the roots are of
+	// regions the configuration file puts in one stack (see
+	// config.StackRegions).
+	regions := make([]string, len(w.m.roots))
+	first := ""
+	same := true
+	for e, root := range w.m.roots {
+		if r, ok := root.provider.Config[argument].(string); ok && r != "" {
+			regions[e] = r
+		} else {
+			regions[e] = root.region
+		}
+		switch {
+		case regions[e] == "":
+		case first == "":
+			first = regions[e]
+		case regions[e] != first:
+			same = false
+		}
+	}
+	if first == "" {
+		return
+	}
+	what := w.m.profile.RegionTitle + " of the stack"
+	if !same {
+		what = w.m.profile.RegionTitle + " of the environment"
+	}
+	w.region = &envVariable{name: uniqueEnvName(w.used, w.m.profile.RegionLocal, ""), what: what, ty: cty.String, values: map[int]hclwrite.Tokens{}}
+	if same {
+		w.region.hasDefault, w.region.defaultValue = true, hclwrite.TokensForValue(cty.StringVal(first))
+		for e := range w.m.envs {
+			w.region.values[e] = w.region.defaultValue
+		}
+	} else {
+		for e, region := range regions {
+			if region != "" {
+				w.region.values[e] = hclwrite.TokensForValue(cty.StringVal(region))
+			}
+		}
+		w.region.setDefault(len(w.m.envs))
+	}
+	fmt.Fprintf(args, "%s = var.%s\n", argument, w.region.name)
+}
+
+// argumentValues returns the value of the provider argument k in each of
+// configs (nil where a config has none), the body of the argument where
+// it is a block, and whether every config has the same value.
+func (w *rootWriter) argumentValues(k string, configs []map[string]interface{}) (values []hclwrite.Tokens, single *hclwrite.Body, same bool, err error) {
+	values = make([]hclwrite.Tokens, len(configs))
+	same = true
+	for e, config := range configs {
+		v, ok := config[k]
+		if !ok {
+			same = false
+			continue
+		}
+		f := hclwrite.NewEmptyFile()
+		if err := rootfile.WriteBody(f.Body(), map[string]interface{}{k: v}); err != nil {
+			return nil, nil, false, fmt.Errorf("provider %s: %w", w.p.Name, err)
+		}
+		if attr := f.Body().GetAttribute(k); attr != nil {
+			values[e] = attr.Expr().BuildTokens(nil)
+		} else {
+			values[e] = hclwrite.Tokens{{Type: hclsyntax.TokenStringLit, Bytes: f.Bytes()}}
+			single = f.Body()
+		}
+		if e > 0 && exprKey(values[e]) != exprKey(values[0]) {
+			same = false
+		}
+	}
+	return values, single, same, nil
+}
+
+// argumentVariable returns the variable of the provider argument k, which
+// differs between the environments, with the values of the configs, and
+// adds it to the root's variables.
+func (w *rootWriter) argumentVariable(k string, configs []map[string]interface{}, values []hclwrite.Tokens) *envVariable {
+	v := &envVariable{name: uniqueEnvName(w.used, k, ""), what: k + " of the " + w.p.Name + " provider", ty: cty.DynamicPseudoType, values: map[int]hclwrite.Tokens{}}
+	for e, config := range configs {
+		if raw, ok := config[k]; ok {
+			if value, err := rootfile.CtyValue(raw); err == nil {
+				v.ty = value.Type()
+			}
+			v.values[e] = values[e]
+		}
+	}
+	v.setDefault(len(w.m.envs))
+	w.extra = append(w.extra, v)
+	w.sectionOf[v] = rootfile.ProvidersFileName
+	return v
 }
 
 // aliases returns the aliases of the provider the resources use, such as

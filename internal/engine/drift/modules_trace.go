@@ -128,44 +128,7 @@ func (t *moduleTracer) ref(e hclsyntax.Expression, depth int) (string, []pathSte
 	case *hclsyntax.ParenthesesExpr:
 		return t.ref(x.Expression, depth)
 	case *hclsyntax.ScopeTraversalExpr:
-		switch x.Traversal.RootName() {
-		case "var":
-			if len(x.Traversal) < 2 {
-				return "", nil, false
-			}
-			name, ok := x.Traversal[1].(hcl.TraverseAttr)
-			if !ok {
-				return "", nil, false
-			}
-			sub, ok := traversalSteps(x.Traversal[2:])
-			return name.Name, sub, ok
-		case "local":
-			def, ok := t.m.cfg.locals[localName(x)]
-			if !ok || depth >= maxLocalDepth {
-				return "", nil, false
-			}
-			return t.ref(def.attr.Expr, depth+1)
-		case "each":
-			if len(x.Traversal) < 2 || t.block == nil || !t.key.hasKey {
-				return "", nil, false
-			}
-			forEach, ok := t.block.Body.Attributes["for_each"]
-			if step, value := x.Traversal[1].(hcl.TraverseAttr); !ok || !value || step.Name != "value" {
-				return "", nil, false
-			}
-			name, sub, ok := t.ref(forEach.Expr, depth)
-			into, valid := traversalSteps(x.Traversal[2:])
-			if !ok || !valid {
-				return "", nil, false
-			}
-			if ty, typed := t.m.variables[name]; typed {
-				// Of a set, each.value is the key, not a value in it.
-				if ty = descendType(ty, sub); ty.IsSetType() || ty.IsListType() {
-					return "", nil, false
-				}
-			}
-			return name, slices.Concat(sub, []pathStep{{name: t.key.key}}, into), true
-		}
+		return t.refTraversal(x, depth)
 	case *hclsyntax.RelativeTraversalExpr:
 		name, sub, ok := t.ref(x.Source, depth)
 		into, valid := traversalSteps(x.Traversal)
@@ -178,16 +141,71 @@ func (t *moduleTracer) ref(e hclsyntax.Expression, depth int) (string, []pathSte
 			return name, append(slices.Clone(sub), step), true
 		}
 	case *hclsyntax.FunctionCallExpr:
-		switch {
-		case x.ExpandFinal:
-		case x.Name == "lookup" && (len(x.Args) == 2 || len(x.Args) == 3):
-			name, sub, ok := t.ref(x.Args[0], depth)
-			if step, isKey := t.keyStep(x.Args[1]); ok && isKey {
-				return name, append(slices.Clone(sub), step), true
-			}
-		case x.Name == "try" && len(x.Args) > 0:
-			return t.ref(x.Args[0], depth)
+		return t.refCall(x, depth)
+	}
+	return "", nil, false
+}
+
+// refTraversal is ref of a traversal from var, local or each.
+func (t *moduleTracer) refTraversal(x *hclsyntax.ScopeTraversalExpr, depth int) (string, []pathStep, bool) {
+	switch x.Traversal.RootName() {
+	case "var":
+		if len(x.Traversal) < 2 {
+			return "", nil, false
 		}
+		name, ok := x.Traversal[1].(hcl.TraverseAttr)
+		if !ok {
+			return "", nil, false
+		}
+		sub, ok := traversalSteps(x.Traversal[2:])
+		return name.Name, sub, ok
+	case "local":
+		def, ok := t.m.cfg.locals[localName(x)]
+		if !ok || depth >= maxLocalDepth {
+			return "", nil, false
+		}
+		return t.ref(def.attr.Expr, depth+1)
+	case "each":
+		return t.refEachValue(x, depth)
+	}
+	return "", nil, false
+}
+
+// refEachValue is ref of each.value, and the steps into it, of a block
+// whose for_each is a variable: the variable, at the instance's key.
+func (t *moduleTracer) refEachValue(x *hclsyntax.ScopeTraversalExpr, depth int) (string, []pathStep, bool) {
+	if len(x.Traversal) < 2 || t.block == nil || !t.key.hasKey {
+		return "", nil, false
+	}
+	forEach, ok := t.block.Body.Attributes["for_each"]
+	if step, value := x.Traversal[1].(hcl.TraverseAttr); !ok || !value || step.Name != "value" {
+		return "", nil, false
+	}
+	name, sub, ok := t.ref(forEach.Expr, depth)
+	into, valid := traversalSteps(x.Traversal[2:])
+	if !ok || !valid {
+		return "", nil, false
+	}
+	if ty, typed := t.m.variables[name]; typed {
+		// Of a set, each.value is the key, not a value in it.
+		if ty = descendType(ty, sub); ty.IsSetType() || ty.IsListType() {
+			return "", nil, false
+		}
+	}
+	return name, slices.Concat(sub, []pathStep{{name: t.key.key}}, into), true
+}
+
+// refCall is ref of lookup(var.x, "k", ...) or try(var.x.k, ...).
+func (t *moduleTracer) refCall(x *hclsyntax.FunctionCallExpr, depth int) (string, []pathStep, bool) {
+	switch {
+	case x.ExpandFinal:
+	case x.Name == "lookup" && (len(x.Args) == 2 || len(x.Args) == 3):
+		name, sub, ok := t.ref(x.Args[0], depth)
+		if step, isKey := t.keyStep(x.Args[1]); ok && isKey {
+			return name, append(slices.Clone(sub), step), true
+		}
+	case x.Name == "try" && len(x.Args) > 0:
+		return t.ref(x.Args[0], depth)
 	}
 	return "", nil, false
 }
