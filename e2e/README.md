@@ -438,13 +438,13 @@ git pull
 grep -n 'diagram_enabled' variables.tf diagram.tf | head -3
 first=$(terraform workspace select default >/dev/null && terraform output -raw readonly_service_account)
 terraform workspace select second
-gcloud config set project testproject-317011
+gcloud config set project my-sandbox-project
 # Prints every service account that holds Editor or Owner in the project; apply only when it prints nothing.
-gcloud projects get-iam-policy testproject-317011 --flatten=bindings --filter='bindings.role:(roles/editor OR roles/owner) AND bindings.members:serviceAccount' --format='value(bindings.role,bindings.members)'
+gcloud projects get-iam-policy my-sandbox-project --flatten=bindings --filter='bindings.role:(roles/editor OR roles/owner) AND bindings.members:serviceAccount' --format='value(bindings.role,bindings.members)'
 # If it printed the default Compute Engine service account's Editor, remove it (the project's own VMs, if any, then need roles of their own):
-gcloud projects remove-iam-policy-binding testproject-317011 --role=roles/editor \
-  --member="serviceAccount:$(gcloud projects describe testproject-317011 --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
-terraform apply -var project_id=testproject-317011 -var slot=second -var deny_data_reads=false \
+gcloud projects remove-iam-policy-binding my-sandbox-project --role=roles/editor \
+  --member="serviceAccount:$(gcloud projects describe my-sandbox-project --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
+terraform apply -var project_id=my-sandbox-project -var slot=second -var deny_data_reads=false \
   -var "first_readonly_service_account=$first" -var diagram_enabled=true
 terraform output -raw diagram_gh_commands
 terraform workspace select default
