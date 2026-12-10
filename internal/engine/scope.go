@@ -51,6 +51,26 @@ func liftScope(ws *run.Workspace, generated *hclfile.File, s *ScopeLocals, taken
 	if err != nil {
 		return false, err
 	}
+	values, own := ownScopeValues(s, locals, data, taken)
+	if len(values) == 0 {
+		return false, nil
+	}
+	used := map[string]bool{}
+	changed := liftScopeGenerated(generated, values, keep, used, t)
+	localsChanged := liftScopeLocals(locals, values, own, keep, used, t)
+	if !changed && !localsChanged {
+		return false, nil
+	}
+	if err := addScopeData(ws, data, values, used); err != nil {
+		return false, err
+	}
+	addScopeLocals(ws, locals, values, used)
+	return changed, nil
+}
+
+// ownScopeValues returns the values of s the root can read from their
+// locals (see scopeLocalFree), and the names of those locals.
+func ownScopeValues(s *ScopeLocals, locals, data *hclfile.File, taken Names) ([]ScopeValue, map[string]bool) {
 	var values []ScopeValue
 	own := map[string]bool{}
 	for _, v := range []ScopeValue{s.Account, s.Region} {
@@ -59,16 +79,18 @@ func liftScope(ws *run.Workspace, generated *hclfile.File, s *ScopeLocals, taken
 			own[v.Local] = true
 		}
 	}
-	if len(values) == 0 {
-		return false, nil
-	}
-	used := map[string]bool{}
+	return values, own
+}
+
+// liftScopeGenerated lifts the values of the resources and module calls of
+// generated (see liftScope), adding the locals they then read to used. It
+// reports whether it changed any.
+func liftScopeGenerated(generated *hclfile.File, values []ScopeValue, keep map[string]bool, used map[string]bool, t Traits) bool {
 	changed := false
-	blocks := generated.Edit().Body().Blocks()
 	// A module call's source and version must be literals.
 	call := map[string]bool{"source": true, "version": true}
 	maps.Copy(call, keep)
-	for _, b := range blocks {
+	for _, b := range generated.Edit().Body().Blocks() {
 		switch b.Type() {
 		case "resource":
 			changed = liftScopeIn(b.Body(), values, keep, used, t) || changed
@@ -76,26 +98,37 @@ func liftScope(ws *run.Workspace, generated *hclfile.File, s *ScopeLocals, taken
 			changed = liftScopeIn(b.Body(), values, call, used, t) || changed
 		}
 	}
-	localsChanged := false
-	if locals != nil {
-		for _, b := range locals.Edit().Body().Blocks() {
-			if b.Type() != "locals" {
+	return changed
+}
+
+// liftScopeLocals lifts the values of the literal locals of locals, but
+// for the root's own (see liftScope), adding the locals they then read to
+// used. It reports whether it changed any.
+func liftScopeLocals(locals *hclfile.File, values []ScopeValue, own, keep, used map[string]bool, t Traits) bool {
+	if locals == nil {
+		return false
+	}
+	changed := false
+	for _, b := range locals.Edit().Body().Blocks() {
+		if b.Type() != "locals" {
+			continue
+		}
+		for name, attr := range b.Body().Attributes() {
+			if own[name] || keep[name] {
 				continue
 			}
-			for name, attr := range b.Body().Attributes() {
-				if own[name] || keep[name] {
-					continue
-				}
-				if out, ok := liftScopeTokens(attr.Expr().BuildTokens(nil), values, used, t); ok {
-					b.Body().SetAttributeRaw(name, out)
-					localsChanged = true
-				}
+			if out, ok := liftScopeTokens(attr.Expr().BuildTokens(nil), values, used, t); ok {
+				b.Body().SetAttributeRaw(name, out)
+				changed = true
 			}
 		}
 	}
-	if !changed && !localsChanged {
-		return false, nil
-	}
+	return changed
+}
+
+// addScopeData adds to data.tf the data sources of the used values that it
+// doesn't declare.
+func addScopeData(ws *run.Workspace, data *hclfile.File, values []ScopeValue, used map[string]bool) error {
 	var add []*hclwrite.Block
 	for _, v := range values {
 		if used[v.Local] && !declaresData(data, v.Data) {
@@ -105,9 +138,12 @@ func liftScope(ws *run.Workspace, generated *hclfile.File, s *ScopeLocals, taken
 			add = append(add, block)
 		}
 	}
-	if err := ws.AppendBlocks(rootfile.DataFileName, rootfile.DataFileHeader, add); err != nil {
-		return false, err
-	}
+	return ws.AppendBlocks(rootfile.DataFileName, rootfile.DataFileHeader, add)
+}
+
+// addScopeLocals declares in locals.tf, creating it if the root has none,
+// the locals of the used values that it doesn't, and saves it.
+func addScopeLocals(ws *run.Workspace, locals *hclfile.File, values []ScopeValue, used map[string]bool) {
 	if locals == nil {
 		locals = hclfile.New(ws.Path(rootfile.LocalsFileName))
 	}
@@ -127,7 +163,6 @@ func liftScope(ws *run.Workspace, generated *hclfile.File, s *ScopeLocals, taken
 		}
 	}
 	ws.Save(locals)
-	return changed, nil
 }
 
 // scopeLocalFree reports whether the root can read v from its local:
