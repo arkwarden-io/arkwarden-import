@@ -4,7 +4,11 @@
 package action
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -192,5 +196,122 @@ func TestVerifyStepPassesTheRoots(t *testing.T) {
 				t.Errorf("verify's arguments: %q, %v; want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+// A second use of the action in a job installs again: gh won't overwrite the
+// files of the first, so each install has a directory of its own.
+func TestInstallStepTwiceInOneJob(t *testing.T) {
+	for _, tool := range []string{"bash", "tar", "awk"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s isn't installed", tool)
+		}
+	}
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		if _, err := exec.LookPath("shasum"); err != nil {
+			t.Skip("neither sha256sum nor shasum is installed")
+		}
+	}
+	script, _ := stepOf(t, "Install arkwarden-import")
+	dir := t.TempDir()
+
+	// A release: an archive with the binary, and the checksum file that lists it.
+	release := filepath.Join(dir, "release")
+	if err := os.MkdirAll(release, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var archive bytes.Buffer
+	gz := gzip.NewWriter(&archive)
+	tw := tar.NewWriter(gz)
+	body := "#!/bin/sh\necho arkwarden-import\n"
+	if err := tw.WriteHeader(&tar.Header{Name: "arkwarden-import", Mode: 0o755, Size: int64(len(body))}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write([]byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	const name = "arkwarden-import_0.1.0_aws_linux_amd64.tar.gz"
+	files := map[string][]byte{
+		name:                                archive.Bytes(),
+		"arkwarden-import_0.1.0_SHA256SUMS": []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(archive.Bytes()), name)),
+		"arkwarden-import_0.1.0_SHA256SUMS.sigstore.json": []byte("{}"),
+	}
+	for file, content := range files {
+		if err := os.WriteFile(filepath.Join(release, file), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// gh, which refuses to overwrite a file as the real one does, and cosign.
+	tools := filepath.Join(dir, "tools")
+	if err := os.MkdirAll(tools, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gh := `#!/usr/bin/env bash
+if [[ "$1" == api ]]; then echo 0123456789abcdef0123456789abcdef01234567; exit 0; fi
+shift 2
+dest=
+pats=()
+while (($#)); do
+  case "$1" in
+    -D) dest=$2; shift 2 ;;
+    -p) pats+=("$2"); shift 2 ;;
+    *) shift ;;
+  esac
+done
+for p in "${pats[@]}"; do
+  if [[ -e "$dest/$p" ]]; then echo "file exists: $dest/$p" >&2; exit 1; fi
+  cp "$RELEASE/$p" "$dest/$p"
+done
+`
+	if err := os.WriteFile(filepath.Join(tools, "gh"), []byte(gh), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tools, "cosign"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	temp := filepath.Join(dir, "temp")
+	if err := os.MkdirAll(temp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	githubPath := filepath.Join(dir, "github-path")
+	for use := 1; use <= 2; use++ {
+		cmd := exec.CommandContext(t.Context(), "bash", "-eo", "pipefail", "-c", script)
+		cmd.Dir = dir
+		cmd.Env = []string{
+			"PATH=" + tools + string(os.PathListSeparator) + os.Getenv("PATH"),
+			"HOME=" + dir,
+			"RUNNER_TEMP=" + temp,
+			"RUNNER_OS=Linux",
+			"RUNNER_ARCH=X64",
+			"GITHUB_PATH=" + githubPath,
+			"RELEASE=" + release,
+			"VERSION=v0.1.0",
+			"PROVIDER=aws",
+			"GH_TOKEN=x",
+		}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("use %d of the action failed to install: %v\n%s", use, err, out)
+		}
+	}
+	added, err := os.ReadFile(githubPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := strings.Fields(string(added))
+	if len(dirs) != 2 || dirs[0] == dirs[1] {
+		t.Fatalf("PATH got %q; want two different directories", dirs)
+	}
+	for _, d := range dirs {
+		if _, err := os.Stat(filepath.Join(d, "arkwarden-import")); err != nil {
+			t.Errorf("no binary in %s: %v", d, err)
+		}
 	}
 }
