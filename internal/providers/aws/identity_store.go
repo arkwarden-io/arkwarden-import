@@ -48,13 +48,10 @@ func (g *IdentityStoreLister) list() error {
 	store := aws.ToString(instances.Instances[0].IdentityStoreId)
 	client := identitystore.NewFromConfig(config)
 
-	if err := g.listUsers(client, store); err != nil {
-		return g.parts.Fail(err)
-	}
-	if err := g.listGroups(client, store); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"users", func() error { return g.listUsers(client, store) }},
+		kindList{"groups", func() error { return g.listGroups(client, store) }},
+	)
 }
 
 // listUsers records the users of store as <store>/<user ID>, which is how

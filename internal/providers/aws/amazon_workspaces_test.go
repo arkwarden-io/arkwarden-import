@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -69,14 +70,17 @@ func TestRecordWorkspacesListsDirectoriesWorkspacesAndIPGroups(t *testing.T) {
 	)
 }
 
-func TestRecordWorkspacesReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordWorkspacesKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeWorkspaceDirectories", "DescribeWorkspaces", "DescribeIpGroups"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeCBOR(t, recordWorkspacesAPI(t, failing))
-			g := &WorkspacesLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &WorkspacesLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeCBOR(t, recordWorkspacesAPI(t, failing))
+		},
+		"AccessDeniedException",
+		kindFailure{"DescribeWorkspaceDirectories", "aws_workspaces_directory"},
+		kindFailure{"DescribeWorkspaces", "aws_workspaces_workspace"},
+		kindFailure{"DescribeIpGroups", "aws_workspaces_ip_group"},
+	)
 }

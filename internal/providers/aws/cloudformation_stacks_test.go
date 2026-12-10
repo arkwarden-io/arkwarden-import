@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -95,27 +96,39 @@ func TestRecordCloudFormationListsStacksAndStackSets(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordCloudFormationReturnsErrors(t *testing.T) {
+// The stack list or the stack set list failing leaves out only its kind,
+// and the listing reads as partial; so does a stack set whose instances
+// fail to list, which is kept.
+func TestRecordCloudFormationKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListStacks", "ListStackSets", "ListStackInstances"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
-					return recordQueryError(recordCfnNS, "AccessDenied")
-				case "ListStacks":
-					return recordQuery(call.Op, recordCfnNS, `<StackSummaries/>`)
-				case "ListStackSets":
-					return recordQuery(call.Op, recordCfnNS, `<Summaries><member>
-						<StackSetName>baseline</StackSetName><StackSetId>`+recordCfnBaseline+`</StackSetId><Status>ACTIVE</Status>
-						</member></Summaries>`)
-				}
-				return recordUnexpected(t, call)
-			})
-			g := &CloudFormationLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDenied")
+	ctxFor := func(t *testing.T, failing string) context.Context {
+		return useFakeAPI(t, func(call apiCall) string {
+			if call.Op == failing {
+				return recordQueryError(recordCfnNS, "AccessDenied")
+			}
+			switch call.Op {
+			case "ListStacks":
+				return recordQuery(call.Op, recordCfnNS, `<StackSummaries><member>
+					<StackId>`+recordCfnStack+`web/1</StackId><StackName>web</StackName><StackStatus>CREATE_COMPLETE</StackStatus>
+					</member></StackSummaries>`)
+			case "ListStackSets":
+				return recordQuery(call.Op, recordCfnNS, `<Summaries><member>
+					<StackSetName>baseline</StackSetName><StackSetId>`+recordCfnBaseline+`</StackSetId><Status>ACTIVE</Status>
+					</member></Summaries>`)
+			case "ListStackInstances":
+				return recordQuery(call.Op, recordCfnNS, `<Summaries/>`)
+			}
+			return recordUnexpected(t, call)
 		})
+	}
+	assertKindFailures(t, func() harvest.Lister { return &CloudFormationLister{} }, ctxFor, "AccessDenied",
+		kindFailure{"ListStacks", "aws_cloudformation_stack"},
+		kindFailure{"ListStackSets", "aws_cloudformation_stack_set"},
+	)
+
+	resources, err := listChecked(ctxFor(t, "ListStackInstances"), t, &CloudFormationLister{}, harvest.Settings{})
+	assertRecordedError(t, err, "AccessDenied")
+	if !harvest.IsPartial(err) || len(resourceIDs(resources, "aws_cloudformation_stack_set")) != 1 {
+		t.Errorf("want the stack set kept and the listing partial, got %v, %v", resourceIDs(resources, "aws_cloudformation_stack_set"), err)
 	}
 }

@@ -32,10 +32,11 @@ const albRulesPageSize = 400
 
 // List lists the load balancers with their parts, then the target
 // groups with their targets. Failing to list load balancers or target
-// groups fails the service. A failure further down, for one load balancer,
-// listener or target group, such as a permission the role lacks on it,
-// leaves out only that part, so that the rest is still listed, and the
-// failures are returned together as a partial error (see harvest.Parts).
+// groups leaves out only that kind, and a failure further down, for one
+// load balancer, listener or target group, such as a permission the role
+// lacks on it, leaves out only that part, so that the rest is still listed;
+// the failures are returned together as a partial error (see listKinds and
+// harvest.Parts), and the service fails only when both lists do.
 func (g *AlbLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -46,13 +47,10 @@ func (g *AlbLister) list() error {
 		return err
 	}
 	client := elasticloadbalancingv2.NewFromConfig(config)
-	if err := g.listLoadBalancers(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	if err := g.listTargetGroups(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"load balancers", func() error { return g.listLoadBalancers(client) }},
+		kindList{"target groups", func() error { return g.listTargetGroups(client) }},
+	)
 }
 
 // albRead is what reading one load balancer, or one target group, with its

@@ -21,8 +21,9 @@ type RedshiftLister struct {
 }
 
 // List lists, in this order, clusters, parameter groups, subnet
-// groups, event subscriptions and snapshot schedules. Any error fails the
-// service.
+// groups, event subscriptions and snapshot schedules, each on its own: a
+// list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Every list failing fails the service.
 func (g *RedshiftLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -33,18 +34,13 @@ func (g *RedshiftLister) list() error {
 		return err
 	}
 	client := redshift.NewFromConfig(config)
-	for _, list := range []func(*redshift.Client) error{
-		g.listClusters,
-		g.listParameterGroups,
-		g.listSubnetGroups,
-		g.listEventSubscriptions,
-		g.listSnapshotSchedules,
-	} {
-		if err := list(client); err != nil {
-			return err
-		}
-	}
-	return nil
+	return listKinds(&harvest.Parts{},
+		kindList{"clusters", func() error { return g.listClusters(client) }},
+		kindList{"parameter groups", func() error { return g.listParameterGroups(client) }},
+		kindList{"subnet groups", func() error { return g.listSubnetGroups(client) }},
+		kindList{"event subscriptions", func() error { return g.listEventSubscriptions(client) }},
+		kindList{"snapshot schedules", func() error { return g.listSnapshotSchedules(client) }},
+	)
 }
 
 // listClusters records every cluster by its identifier.

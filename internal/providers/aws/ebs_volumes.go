@@ -69,6 +69,9 @@ func (g *EbsLister) list() error {
 		}
 		volumes = append(volumes, page.Volumes...)
 	}
+	// Unlike the services that list several kinds (see listKinds), a failed
+	// instance lookup fails the service: without it a root volume can't be
+	// told from a data volume, and would be imported as one.
 	roots, err := rootDeviceNames(ctx, client, attachedInstanceIDs(volumes))
 	if err != nil {
 		return err

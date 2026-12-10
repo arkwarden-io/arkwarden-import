@@ -32,8 +32,10 @@ type Route53Lister struct {
 // and of the health checks are returned together as a partial error (see
 // harvest.Partial), so what was listed is imported and the listing reads
 // as incomplete rather than as a zone with no records. A zone deleted since
-// it was listed is left out with its records, without a failure. A zone
-// list that fails fails the service.
+// it was listed is left out with its records, without a failure. A zone list
+// that fails leaves out the zones, and the health checks that listed are
+// kept, as the other way round (see listKinds); both lists failing fails the
+// service.
 func (g *Route53Lister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -45,12 +47,11 @@ func (g *Route53Lister) list() error {
 	}
 	client := route53.NewFromConfig(config)
 	var parts harvest.Parts
-	err = g.listHostedZones(client, &parts)
-	parts.Add(nil, "", g.listHealthChecks(client))
-	if err != nil {
-		return parts.Fail(err)
-	}
-	return parts.Err()
+	// The errors of the two lists name their kind already.
+	return listKinds(&parts,
+		kindList{"", func() error { return g.listHostedZones(client, &parts) }},
+		kindList{"", func() error { return g.listHealthChecks(client) }},
+	)
 }
 
 // listHostedZones records every hosted zone by its ID without the

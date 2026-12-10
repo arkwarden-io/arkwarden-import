@@ -27,8 +27,10 @@ type CognitoLister struct {
 // clients and domain of each user pool in the order the pools were listed.
 // A user pool whose parts can't be read keeps those read before the failure,
 // and the failure makes the listing partial (see harvest.Parts); a pool
-// deleted since it was listed is left out. Any other error stops the listing
-// and is returned.
+// deleted since it was listed is left out. The identity pools and the user
+// pools are each listed on their own: a list that fails leaves out only its
+// kind, and the listing reads as partial (see listKinds); both failing fails
+// the service.
 func (g *CognitoLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -38,19 +40,23 @@ func (g *CognitoLister) list() error {
 	if err != nil {
 		return err
 	}
-	if err := g.listCognitoIdentityPools(cognitoidentity.NewFromConfig(config)); err != nil {
-		return err
-	}
 	idp := cognitoidentityprovider.NewFromConfig(config)
-	poolIDs, err := g.listCognitoUserPools(idp)
-	if err != nil {
+	var parts harvest.Parts
+	var poolIDs []string
+	if err := listKinds(&parts,
+		kindList{"identity pools", func() error { return g.listCognitoIdentityPools(cognitoidentity.NewFromConfig(config)) }},
+		kindList{"user pools", func() error {
+			var err error
+			poolIDs, err = g.listCognitoUserPools(idp)
+			return err
+		}},
+	); err != nil && !harvest.IsPartial(err) {
 		return err
 	}
 	// A call per pool for each of its parts, for those the import may not
 	// keep.
 	clients := g.Wants("aws_cognito_user_pool_client")
 	domains := g.Wants("aws_cognito_user_pool_domain")
-	var parts harvest.Parts
 	for _, poolID := range poolIDs {
 		if clients {
 			from := len(g.Resources)
@@ -121,13 +127,13 @@ func (g *CognitoLister) listCognitoIdentityPools(client *cognitoidentity.Client)
 
 // listCognitoUserPools records each user pool by ID, named <name>_<ID>,
 // and returns the IDs in listing order so that their clients can be
-// listed next.
+// listed next, those listed before an error included.
 func (g *CognitoLister) listCognitoUserPools(client *cognitoidentityprovider.Client) ([]string, error) {
 	var poolIDs []string
 	input := &cognitoidentityprovider.ListUserPoolsInput{MaxResults: aws.Int32(cognitoPageSize)}
 	for page, err := range pagesOf(g.Context(), cognitoidentityprovider.NewListUserPoolsPaginator(client, input, stopOnDuplicateToken)) {
 		if err != nil {
-			return nil, err
+			return poolIDs, err
 		}
 		for _, pool := range page.UserPools {
 			id := aws.ToString(pool.Id)

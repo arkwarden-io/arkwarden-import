@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -81,7 +82,36 @@ func TestRecordGlueListsCrawlersCatalogJobsAndTriggers(t *testing.T) {
 	)
 }
 
-// The account and each list fail the service.
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordGlueKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &GlueLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordGlueAPI(t, failing)) },
+		"AccessDeniedException",
+		kindFailure{"GetCrawlers", "aws_glue_crawler"},
+		kindFailure{"GetDatabases", "aws_glue_catalog_database"},
+		kindFailure{"GetJobs", "aws_glue_job"},
+		kindFailure{"GetTriggers", "aws_glue_trigger"},
+	)
+}
+
+// The tables of the databases that fail to list leave out only them: the
+// databases and the rest are kept, and the listing reads as partial.
+func TestRecordGlueKeepsTheDatabasesWhoseTablesFailed(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, recordGlueAPI(t, "GetTables"))
+
+	resources, err := listChecked(ctx, t, &GlueLister{}, harvest.Settings{})
+
+	assertRecordedError(t, err, "AccessDeniedException")
+	if !harvest.IsPartial(err) || len(resourceIDs(resources, "aws_glue_catalog_database")) == 0 || len(resourceIDs(resources, "aws_glue_trigger")) == 0 {
+		t.Errorf("want the databases and triggers kept and the listing partial, got %v", err)
+	}
+}
+
+// The account lookup, which the databases and tables are imported by, and
+// each list fail the service or, for a list, its kind.
 func TestRecordGlueReturnsErrors(t *testing.T) {
 	t.Parallel()
 	for _, failing := range []string{"GetCallerIdentity", "GetCrawlers", "GetDatabases", "GetTables", "GetJobs", "GetTriggers"} {

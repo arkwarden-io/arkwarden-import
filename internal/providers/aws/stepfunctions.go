@@ -20,7 +20,9 @@ type SfnLister struct {
 
 // List records the state machines, then the activities, each by
 // its ARN, which is what Terraform imports both by, and named after it.
-// The first error stops the listing and is returned.
+// The two lists are each on their own: a list that fails leaves out only
+// its kind, and the listing reads as partial (see listKinds); both failing
+// fails the service.
 func (g *SfnLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -31,7 +33,14 @@ func (g *SfnLister) list() error {
 		return err
 	}
 	client := sfn.NewFromConfig(config)
+	return listKinds(&harvest.Parts{},
+		kindList{"state machines", func() error { return g.listStateMachines(client) }},
+		kindList{"activities", func() error { return g.listActivities(client) }},
+	)
+}
 
+// listStateMachines adds each state machine as an aws_sfn_state_machine.
+func (g *SfnLister) listStateMachines(client *sfn.Client) error {
 	for page, err := range pagesOf(g.Context(), sfn.NewListStateMachinesPaginator(client, &sfn.ListStateMachinesInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err
@@ -44,7 +53,11 @@ func (g *SfnLister) list() error {
 				"aws"))
 		}
 	}
+	return nil
+}
 
+// listActivities adds each activity as an aws_sfn_activity.
+func (g *SfnLister) listActivities(client *sfn.Client) error {
 	for page, err := range pagesOf(g.Context(), sfn.NewListActivitiesPaginator(client, &sfn.ListActivitiesInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err

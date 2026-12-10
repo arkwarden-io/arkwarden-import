@@ -26,10 +26,11 @@ type EcsLister struct {
 }
 
 // List lists the clusters with their services, then the task
-// definitions. Failing to list clusters or task definitions fails the
-// service; failing to list or describe a cluster's services leaves out
-// only those services, and the failures are returned together as a partial
-// error (see harvest.Parts).
+// definitions. Failing to list clusters or task definitions leaves out only
+// that kind, and failing to list or describe a cluster's services leaves
+// out only those services; the failures are returned together as a partial
+// error (see listKinds and harvest.Parts), and the service fails only when
+// both lists do.
 func (g *EcsLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -40,13 +41,10 @@ func (g *EcsLister) list() error {
 		return err
 	}
 	client := ecs.NewFromConfig(config)
-	if err := g.listClusters(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	if err := g.listTaskDefinitions(client); err != nil {
-		return g.parts.Fail(err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		kindList{"clusters", func() error { return g.listClusters(client) }},
+		kindList{"task definitions", func() error { return g.listTaskDefinitions(client) }},
+	)
 }
 
 // listClusters records every cluster by ARN, named after its name (the

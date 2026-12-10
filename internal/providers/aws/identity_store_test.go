@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -97,7 +98,36 @@ func TestRecordIdentityStoreWithoutInstance(t *testing.T) {
 	assertRecorded(t, resources)
 }
 
-// Every error is returned.
+// A list of users or groups that fails leaves out only its kind, and the
+// listing reads as partial.
+func TestRecordIdentityStoreKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &IdentityStoreLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
+					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Op {
+				case "ListInstances":
+					return `{"Instances":[{"InstanceArn":"arn:aws:sso:::instance/ssoins-1","IdentityStoreId":"d-1"}]}`
+				case "ListUsers":
+					return `{"Users":[{"IdentityStoreId":"d-1","UserId":"u-1","UserName":"alice"}]}`
+				case "ListGroups":
+					return `{"Groups":[{"IdentityStoreId":"d-1","GroupId":"g-1","DisplayName":"admins"}]}`
+				case "ListGroupMemberships":
+					return `{"GroupMemberships":[]}`
+				}
+				return recordUnexpected(t, call)
+			})
+		},
+		"AccessDeniedException",
+		kindFailure{"ListUsers", "aws_identitystore_user"},
+		kindFailure{"ListGroups", "aws_identitystore_group"},
+	)
+}
+
+// The instance lookup, the memberships and each list return their errors.
 func TestRecordIdentityStoreReturnsErrors(t *testing.T) {
 	t.Parallel()
 	for _, failing := range []string{"ListInstances", "ListUsers", "ListGroups", "ListGroupMemberships"} {

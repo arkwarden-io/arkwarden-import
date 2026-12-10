@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -229,13 +230,14 @@ func TestRecordIamListsUsersGroupsPoliciesRolesAndProfiles(t *testing.T) {
 	)
 }
 
-// Every list's error is returned, a user's access keys included: a failed
-// list must not pass for an empty one.
-func TestRecordIamReturnsErrors(t *testing.T) {
+// The authorization details and the instance profiles are each on their
+// own: a list that fails leaves out only its kind, and the listing reads
+// as partial, so that a failed list never passes for an empty one.
+func TestRecordIamKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"GetAccountAuthorizationDetails", "ListInstanceProfiles"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
+	assertKindFailures(t, func() harvest.Lister { return &IamLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
 				switch call.Op {
 				case failing:
 					return recordQueryError(recordIamNS, "AccessDenied")
@@ -246,34 +248,79 @@ func TestRecordIamReturnsErrors(t *testing.T) {
 				case "ListAccessKeys":
 					return recordIamList(call, "AccessKeyMetadata", "", "")
 				case "ListInstanceProfiles":
-					return recordIamList(call, "InstanceProfiles", "", "")
+					return recordIamList(call, "InstanceProfiles", `<member><InstanceProfileName>app-profile</InstanceProfileName>
+						<InstanceProfileId>AIPA1</InstanceProfileId><Arn>arn:aws:iam::123456789012:instance-profile/app-profile</Arn></member>`, "")
+				case "ListInstanceProfileTags":
+					return recordIamList(call, "Tags", "", "")
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &IamLister{}
+		},
+		"AccessDenied",
+		kindFailure{"GetAccountAuthorizationDetails", "aws_iam_user"},
+		kindFailure{"ListInstanceProfiles", "aws_iam_instance_profile"},
+	)
+}
 
-			assertRecordedError(t, listError(ctx, g), "AccessDenied")
-		})
+// Access keys that can't be listed are left out from the first failure on,
+// without asking for the next users' keys, and the users and the rest are
+// kept, with a partial listing.
+func TestRecordIamKeepsTheUsersWhoseAccessKeysFailed(t *testing.T) {
+	t.Parallel()
+	keyCalls := 0
+	ctx := useFakeAPI(t, func(call apiCall) string {
+		switch call.Op {
+		case "GetAccountAuthorizationDetails":
+			return recordIamDetails(call, `<UserDetailList>`+recordIamUser("alice", "AIDAALICE", "")+recordIamUser("bob", "AIDABOB", "")+`</UserDetailList>`+
+				`<GroupDetailList>`+recordIamGroup("admins", "")+`</GroupDetailList>`, "")
+		case "ListAccessKeys":
+			keyCalls++
+			return recordQueryError(recordIamNS, "AccessDenied")
+		case "ListInstanceProfiles":
+			return recordIamList(call, "InstanceProfiles", "", "")
+		}
+		return recordUnexpected(t, call)
+	})
+
+	resources, err := listChecked(ctx, t, &IamLister{}, harvest.Settings{})
+
+	assertRecordedError(t, err, "access keys of user alice")
+	if !harvest.IsPartial(err) {
+		t.Errorf("the listing failed whole, want it partial: %v", err)
+	}
+	if keyCalls != 1 {
+		t.Errorf("asked for access keys %d times, want once", keyCalls)
+	}
+	if got := resourceIDs(resources, "aws_iam_user"); !slices.Equal(got, []string{"alice", "bob"}) {
+		t.Errorf("listed users %v, want alice and bob", got)
+	}
+	if got := resourceIDs(resources, "aws_iam_group"); !slices.Equal(got, []string{"admins"}) {
+		t.Errorf("listed groups %v, want admins", got)
 	}
 }
 
 // A user whose access keys can't be listed, here one the role isn't allowed
-// to read the keys of, is still listed, without them, and the other users'
-// keys are listed all the same: the failure makes the listing partial, and
-// doesn't fail the whole account's IAM.
+// to read the keys of, is still listed, without them, and so are the users
+// and the keys before it: the failure makes the listing partial, and
+// doesn't fail the whole account's IAM. The users after it are listed too,
+// without asking for their keys.
 func TestRecordIamKeepsUsersWhoseAccessKeysFail(t *testing.T) {
 	t.Parallel()
 	ctx := useFakeAPI(t, func(call apiCall) string {
 		switch call.Op {
 		case "GetAccountAuthorizationDetails":
-			return recordIamDetails(call, `<UserDetailList>`+recordIamUser("alice", "AIDAALICE", "")+recordIamUser("bob", "AIDABOB", "")+
+			return recordIamDetails(call, `<UserDetailList>`+recordIamUser("alice", "AIDAALICE", "")+recordIamUser("bob", "AIDABOB", "")+recordIamUser("carol", "AIDACAROL", "")+
 				`</UserDetailList><RoleDetailList>`+recordIamRole("app", "")+`</RoleDetailList>`, "")
 		case "ListAccessKeys":
 			if strings.Contains(call.Body, "UserName=alice") {
+				return recordIamList(call, "AccessKeyMetadata",
+					`<member><UserName>alice</UserName><AccessKeyId>AKIAALICE1</AccessKeyId><Status>Active</Status></member>`, "")
+			}
+			if strings.Contains(call.Body, "UserName=bob") {
 				return recordQueryError(recordIamNS, "AccessDenied")
 			}
-			return recordIamList(call, "AccessKeyMetadata",
-				`<member><UserName>bob</UserName><AccessKeyId>AKIABOB1</AccessKeyId><Status>Active</Status></member>`, "")
+			t.Errorf("asked for the access keys of %q after a failure", call.Body)
+			return recordQueryError(recordIamNS, "AccessDenied")
 		case "ListInstanceProfiles":
 			return recordIamList(call, "InstanceProfiles", "", "")
 		}
@@ -283,11 +330,11 @@ func TestRecordIamKeepsUsersWhoseAccessKeysFail(t *testing.T) {
 
 	resources, err := listChecked(ctx, t, g, harvest.Settings{})
 
-	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "access keys of user alice") || !strings.Contains(err.Error(), "AccessDenied") {
-		t.Errorf("want the partial error of alice's access keys, got %v", err)
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "access keys of user bob") || !strings.Contains(err.Error(), "AccessDenied") {
+		t.Errorf("want the partial error of bob's access keys, got %v", err)
 	}
-	assertIDs(t, resources, "aws_iam_user", "alice", "bob")
-	assertIDs(t, resources, "aws_iam_access_key", "AKIABOB1")
+	assertIDs(t, resources, "aws_iam_user", "alice", "bob", "carol")
+	assertIDs(t, resources, "aws_iam_access_key", "AKIAALICE1")
 	assertIDs(t, resources, "aws_iam_role", "app")
 }
 

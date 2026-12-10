@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"maps"
 	"testing"
 
@@ -76,28 +77,33 @@ func TestRecordAutoScalingListsGroupsConfigurationsAndTemplates(t *testing.T) {
 	)
 }
 
-// Each of the three lists fails the service.
-func TestRecordAutoScalingReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordAutoScalingKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeAutoScalingGroups", "DescribeLaunchConfigurations", "DescribeLaunchTemplates"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &AutoScalingLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					if failing == "DescribeLaunchTemplates" {
 						return recordEC2Error()
 					}
 					return recordQueryError(recordAutoScalingNS, "UnauthorizedOperation")
+				}
+				switch call.Op {
 				case "DescribeAutoScalingGroups":
-					return recordQuery(call.Op, recordAutoScalingNS, `<AutoScalingGroups/>`)
+					return recordQuery(call.Op, recordAutoScalingNS, `<AutoScalingGroups><member><AutoScalingGroupName>web</AutoScalingGroupName></member></AutoScalingGroups>`)
 				case "DescribeLaunchConfigurations":
-					return recordQuery(call.Op, recordAutoScalingNS, `<LaunchConfigurations/>`)
+					return recordQuery(call.Op, recordAutoScalingNS, `<LaunchConfigurations><member><LaunchConfigurationName>web-v3</LaunchConfigurationName></member></LaunchConfigurations>`)
+				case "DescribeLaunchTemplates":
+					return recordEC2(call.Op, `<launchTemplates><item><launchTemplateId>lt-0a1</launchTemplateId><launchTemplateName>web</launchTemplateName></item></launchTemplates>`)
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &AutoScalingLister{}
-
-			assertRecordedError(t, listError(ctx, g), "UnauthorizedOperation")
-		})
-	}
+		},
+		"UnauthorizedOperation",
+		kindFailure{"DescribeAutoScalingGroups", "aws_autoscaling_group"},
+		kindFailure{"DescribeLaunchConfigurations", "aws_launch_configuration"},
+		kindFailure{"DescribeLaunchTemplates", "aws_launch_template"},
+	)
 }

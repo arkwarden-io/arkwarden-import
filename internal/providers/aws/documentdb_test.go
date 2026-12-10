@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"net/url"
 	"testing"
 
@@ -92,15 +93,14 @@ func TestRecordDocDBListsClustersSubnetAndParameterGroups(t *testing.T) {
 	)
 }
 
-// Each list fails the service.
-func TestRecordDocDBReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordDocDBKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeDBClusters", "DescribeDBClusterParameterGroups"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordDocDBAPI(t, failing))
-			g := &DocDBLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDenied")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &DocDBLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordDocDBAPI(t, failing)) },
+		"AccessDenied",
+		kindFailure{"DescribeDBClusters", "aws_docdb_cluster"},
+		kindFailure{"DescribeDBClusterParameterGroups", "aws_docdb_cluster_parameter_group"},
+	)
 }

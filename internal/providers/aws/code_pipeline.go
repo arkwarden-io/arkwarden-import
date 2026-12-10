@@ -18,8 +18,9 @@ type CodePipelineLister struct {
 	Service
 }
 
-// List lists the pipelines, then the webhooks. Either list
-// failing fails the service.
+// List lists the pipelines, then the webhooks, each on its own: a
+// list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Both lists failing fails the service.
 func (g *CodePipelineLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -30,10 +31,10 @@ func (g *CodePipelineLister) list() error {
 		return err
 	}
 	client := codepipeline.NewFromConfig(config)
-	if err := g.listPipelines(g.Context(), client); err != nil {
-		return err
-	}
-	return g.listWebhooks(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		kindList{"pipelines", func() error { return g.listPipelines(g.Context(), client) }},
+		kindList{"webhooks", func() error { return g.listWebhooks(g.Context(), client) }},
+	)
 }
 
 // listPipelines adds each pipeline as an aws_codepipeline, imported by its

@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -68,16 +69,15 @@ func TestRecordBatchListsEnvironmentsDefinitionsAndQueues(t *testing.T) {
 	)
 }
 
-func TestRecordBatchReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordBatchKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"/v1/describecomputeenvironments", "/v1/describejobdefinitions", "/v1/describejobqueues"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordBatchAPI(t, failing))
-			g := &BatchLister{}
-
-			_, err := listChecked(ctx, t, g, harvest.Settings{})
-
-			assertRecordedError(t, err, "ClientException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &BatchLister{} },
+		func(t *testing.T, failing string) context.Context { return useFakeAPI(t, recordBatchAPI(t, failing)) },
+		"ClientException",
+		kindFailure{"/v1/describecomputeenvironments", "aws_batch_compute_environment"},
+		kindFailure{"/v1/describejobdefinitions", "aws_batch_job_definition"},
+		kindFailure{"/v1/describejobqueues", "aws_batch_job_queue"},
+	)
 }

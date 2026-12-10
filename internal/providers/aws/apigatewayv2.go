@@ -33,8 +33,10 @@ type APIGatewayV2Lister struct {
 // HTTP API isn't asked for them. A part of an API that can't be read,
 // such as its routes, is left out, the API and its other parts are kept,
 // and the failure makes the listing partial (see harvest.Parts); an API
-// deleted since it was listed is left out. Any other error stops the
-// listing and is returned.
+// deleted since it was listed is left out. The APIs and the VPC links are
+// each listed on their own: a list that fails leaves out only its kind, and
+// the listing reads as partial (see listKinds); both failing fails the
+// service.
 func (g *APIGatewayV2Lister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -46,11 +48,21 @@ func (g *APIGatewayV2Lister) list() error {
 	}
 	svc := apigatewayv2.NewFromConfig(config)
 
-	apis, err := g.listAPIs(svc)
-	if err != nil {
-		return err
-	}
 	var parts harvest.Parts
+	return listKinds(&parts,
+		// The parts of an API are read for each API listed, those before a
+		// failure of the list included.
+		kindList{"APIs", func() error {
+			apis, err := g.listAPIs(svc)
+			g.listAPIParts(svc, apis, &parts)
+			return err
+		}},
+		kindList{"VPC links", func() error { return g.listVPCLinks(svc) }},
+	)
+}
+
+// listAPIParts lists the parts of each of apis, whose failures go to parts.
+func (g *APIGatewayV2Lister) listAPIParts(svc *apigatewayv2.Client, apis []apiV2Ref, parts *harvest.Parts) {
 	for _, api := range apis {
 		from := len(g.Resources)
 		// Each part takes a call or more per API, so those of types the
@@ -79,10 +91,6 @@ func (g *APIGatewayV2Lister) list() error {
 			parts.Add(awsCodes, "the "+part.what+" of API "+api.id, err)
 		}
 	}
-	if err := g.listVPCLinks(svc); err != nil {
-		return parts.Fail(err)
-	}
-	return parts.Err()
 }
 
 // apiV2Ref is a listed API: its ID, and whether it is an HTTP API, which

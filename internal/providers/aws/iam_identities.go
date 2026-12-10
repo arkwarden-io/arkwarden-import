@@ -6,7 +6,6 @@ package aws
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync/atomic"
 
@@ -34,17 +33,17 @@ type IamLister struct {
 // roles, with their inline policies, policy attachments and group
 // memberships, all come from the account's authorization details, a few
 // pages for the whole account rather than a few lists per user, group and
-// role; only access keys are still listed user by user. The first error
-// ends the listing and is returned, so that a failed list never passes for
-// an empty one; the exceptions are a user deleted between the details that
-// named it and the listing of its access keys (see iamGone), which is no
-// failure, and a user whose access keys fail to list otherwise, whose keys
-// are left out while the rest is kept, and which leaves the listing partial
-// (see harvest.Parts). Users
-// and roles come with their tags; the details and the lists of policies and
-// instance profiles carry none, so those are read one call each (see
-// iamTags), and one that fails to read, other than for want of permission,
-// leaves the listing partial.
+// role; only access keys are still listed user by user. The details and
+// the instance profiles are each listed on their own: a list that fails
+// leaves out only its kind, and the listing reads as partial (see
+// listKinds), so that a failed list never passes for an empty one; both
+// failing fails the service. Access keys that can't be listed are left out
+// from the first failure on, which makes the listing partial as well; the
+// one exception is a user deleted between the details that named it and the
+// listing of its access keys (see iamGone). Users and roles come with their
+// tags; the details and the lists of policies and instance profiles carry
+// none, so those are read one call each (see iamTags), and one that fails
+// to read, other than for want of permission, leaves the listing partial.
 func (g *IamLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -57,18 +56,22 @@ func (g *IamLister) list() error {
 	client := iam.NewFromConfig(config)
 	g.Resources = nil
 
-	details, err := g.getAuthorizationDetails(client)
-	if err != nil {
-		return fmt.Errorf("authorization details: %w", err)
-	}
-	g.addUsers(client, details.users)
-	g.addGroups(details.groups)
-	g.addPolicies(client, details.policies)
-	g.addRoles(details.roles)
-	if err := g.getInstanceProfiles(client); err != nil {
-		return fmt.Errorf("instance profiles: %w", err)
-	}
-	return g.parts.Err()
+	return listKinds(&g.parts,
+		// Users, groups, policies and roles come from one list, whose
+		// failure leaves all four out: none of them is read without it.
+		kindList{"authorization details", func() error {
+			details, err := g.getAuthorizationDetails(client)
+			if err != nil {
+				return err
+			}
+			g.addUsers(client, details.users)
+			g.addGroups(details.groups)
+			g.addPolicies(client, details.policies)
+			g.addRoles(details.roles)
+			return nil
+		}},
+		kindList{"instance profiles", func() error { return g.getInstanceProfiles(client) }},
+	)
 }
 
 // iamTags reads the tags of n resources of one type, one call each, a few
@@ -181,10 +184,12 @@ func (g *IamLister) getAuthorizationDetails(client *iam.Client) (iamAuthorizatio
 // policy attachments (as <user>/<policy ARN>), its group memberships (as
 // <user>/<group>) and its access keys, the one list read user by user. A
 // user deleted before its access keys are listed is logged and its keys
-// left out; any other failure to list a user's keys, such as a permission
-// the role lacks on that user, leaves out only those keys, and goes to
-// g.parts.
+// left out. When the access keys of a user fail to list, for any other
+// reason, the users stay, with no access keys from that user on, and the
+// failure goes to the lister's parts: the next users' lists would most
+// likely fail the same way, so they aren't asked.
 func (g *IamLister) addUsers(client *iam.Client, users []iamtypes.UserDetail) {
+	keysFailed := false
 	for _, user := range users {
 		name := aws.ToString(user.UserName)
 		g.add(name, name, "aws_iam_user", withIamTags(map[string]string{"force_destroy": "false"}, user.Tags))
@@ -208,15 +213,15 @@ func (g *IamLister) addUsers(client *iam.Client, users []iamtypes.UserDetail) {
 			})
 		}
 		// One call per user, for keys the default selection leaves out.
-		if !g.Wants("aws_iam_access_key") {
+		if keysFailed || !g.Wants("aws_iam_access_key") {
 			continue
 		}
 		if err := g.listUserAccessKeys(client, name); err != nil {
 			if iamGone(err) {
 				logging.Warnf("aws: iam: access keys of user %s: it no longer exists; leaving them out: %v", name, err)
-				continue
+			} else {
+				keysFailed = g.parts.Add(awsCodes, "access keys of user "+name, err)
 			}
-			g.parts.Add(awsCodes, "access keys of user "+name, err)
 		}
 	}
 }

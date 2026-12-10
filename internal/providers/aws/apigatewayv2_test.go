@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -128,4 +129,30 @@ func TestAPIGatewayV2NamesParts(t *testing.T) {
 	if len(resources) != len(want) {
 		t.Errorf("got %d resources, want %d", len(resources), len(want))
 	}
+}
+
+// A list of APIs or of VPC links that fails leaves out only its kind, and
+// the listing reads as partial.
+func TestAPIGatewayV2KeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &APIGatewayV2Lister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Path == failing {
+					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Path {
+				case "/v2/apis":
+					return `{"items":[{"apiId":"a1","name":"orders","protocolType":"HTTP"}]}`
+				case "/v2/vpclinks":
+					return `{"items":[{"vpcLinkId":"v1","name":"link"}]}`
+				}
+				// The parts of the API: it has none.
+				return `{"items":[]}`
+			})
+		},
+		"AccessDeniedException",
+		kindFailure{"/v2/apis", "aws_apigatewayv2_api"},
+		kindFailure{"/v2/vpclinks", "aws_apigatewayv2_vpc_link"},
+	)
 }

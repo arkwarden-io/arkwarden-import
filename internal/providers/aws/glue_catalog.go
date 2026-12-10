@@ -24,8 +24,11 @@ type GlueLister struct {
 // which is the account's, so the account is looked up first. A database
 // whose tables can't be read keeps those read before the failure, and the
 // failure makes the listing partial (see harvest.Parts); a database
-// deleted since it was listed is left out. Any other failure, the account
-// lookup included, fails the service.
+// deleted since it was listed is left out. The crawlers, the databases
+// with their tables, the jobs and the triggers are each listed on their
+// own: a list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Every list failing, or the account lookup
+// failing, fails the service.
 func (g *GlueLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -42,32 +45,29 @@ func (g *GlueLister) list() error {
 	account := aws.ToString(accountID)
 	client := glue.NewFromConfig(config)
 	ctx := g.Context()
-	if err := g.listCrawlers(ctx, client); err != nil {
-		return err
-	}
-	databases, err := g.listDatabases(ctx, client, account)
-	if err != nil {
-		return err
-	}
-	// A call per database, for tables the import may not keep.
-	if !g.Wants("aws_glue_catalog_table") {
-		databases = nil
-	}
 	var parts harvest.Parts
-	for _, database := range databases {
-		from := len(g.Resources)
-		err := g.listTables(ctx, client, account, database)
-		if !dropRecorded(&g.Resources, "aws_glue_catalog_database", account+":"+database, from, err) {
-			parts.Add(awsCodes, "the tables of database "+database, err)
-		}
-	}
-	if err := g.listJobs(ctx, client); err != nil {
-		return parts.Fail(err)
-	}
-	if err := g.listTriggers(ctx, client); err != nil {
-		return parts.Fail(err)
-	}
-	return parts.Err()
+	return listKinds(&parts,
+		kindList{"crawlers", func() error { return g.listCrawlers(ctx, client) }},
+		// The tables are listed with the databases they belong to, those
+		// listed before a failure included.
+		kindList{"databases", func() error {
+			databases, err := g.listDatabases(ctx, client, account)
+			// A call per database, for tables the import may not keep.
+			if !g.Wants("aws_glue_catalog_table") {
+				databases = nil
+			}
+			for _, database := range databases {
+				from := len(g.Resources)
+				err := g.listTables(ctx, client, account, database)
+				if !dropRecorded(&g.Resources, "aws_glue_catalog_database", account+":"+database, from, err) {
+					parts.Add(awsCodes, "the tables of database "+database, err)
+				}
+			}
+			return err
+		}},
+		kindList{"jobs", func() error { return g.listJobs(ctx, client) }},
+		kindList{"triggers", func() error { return g.listTriggers(ctx, client) }},
+	)
 }
 
 // listCrawlers adds each crawler as an aws_glue_crawler, imported by its
@@ -87,12 +87,13 @@ func (g *GlueLister) listCrawlers(ctx context.Context, client *glue.Client) erro
 
 // listDatabases adds each catalog database as an aws_glue_catalog_database,
 // imported as "<account>:<database>" and named after the database, and
-// returns the databases' names for listing their tables.
+// returns the databases' names for listing their tables, those listed
+// before an error included.
 func (g *GlueLister) listDatabases(ctx context.Context, client *glue.Client, account string) ([]string, error) {
 	var databases []string
 	for page, err := range pagesOf(ctx, glue.NewGetDatabasesPaginator(client, &glue.GetDatabasesInput{}, stopOnDuplicateToken)) {
 		if err != nil {
-			return nil, err
+			return databases, err
 		}
 		for _, database := range page.DatabaseList {
 			name := aws.ToString(database.Name)

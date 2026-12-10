@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -70,18 +71,15 @@ func TestRecordWafRegionalListsEveryType(t *testing.T) {
 	assertRecorded(t, resources, want...)
 }
 
-// An error from any list operation is returned, and the operations after it
-// are not called.
-func TestRecordWafRegionalReturnsErrors(t *testing.T) {
+// An error from a list operation leaves out only its kind, and the listing
+// reads as partial.
+func TestRecordWafRegionalKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, o := range recordWafOps {
-		t.Run(o.op, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordWafErrorAPI(t, o.op))
-			g := &WafRegionalLister{}
-
-			assertRecordedError(t, listError(ctx, g), "WAFInternalErrorException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &WafRegionalLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordWafErrorAPI(t, failing))
+		},
+		"WAFInternalErrorException", recordWafKinds("aws_wafregional_")...)
 }
 
 // An error listing a web ACL's resources, other than the two that skip a
@@ -101,13 +99,18 @@ func TestRecordWafRegionalReturnsAssociationErrors(t *testing.T) {
 }
 
 // A page that sends back the marker it was asked with is an error, not an
-// endless listing.
+// endless listing: it leaves the listing partial, as any other kind's.
 func TestRecordWafRegionalReturnsRepeatedMarkerError(t *testing.T) {
 	t.Parallel()
 	ctx := useFakeAPI(t, recordWafRepeatedMarkerAPI(t))
 	g := &WafRegionalLister{}
 
-	assertRecordedError(t, listError(ctx, g), "pagination did not advance")
+	err := listError(ctx, g)
+
+	assertRecordedError(t, err, "pagination did not advance")
+	if !harvest.IsPartial(err) {
+		t.Errorf("want a partial error, got %v", err)
+	}
 }
 
 // As in the WAF lister, an ID of eight characters or fewer ends the name

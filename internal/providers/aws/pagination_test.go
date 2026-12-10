@@ -453,8 +453,8 @@ func TestIamAccessKeysStopOnError(t *testing.T) {
 
 	_, err := listChecked(ctx, t, g, harvest.Settings{})
 
-	if err == nil || !strings.Contains(err.Error(), "Throttling") {
-		t.Errorf("want the ListAccessKeys error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "Throttling") || !harvest.IsPartial(err) {
+		t.Errorf("want the ListAccessKeys error, as a partial one, got %v", err)
 	}
 }
 

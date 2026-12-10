@@ -20,7 +20,9 @@ type WorkspacesLister struct {
 }
 
 // List lists the directories, then the workspaces, then the IP
-// groups. Any list failing fails the service.
+// groups, each on its own: a list that fails leaves out only its kind, and
+// the listing reads as partial (see listKinds). Every list failing fails
+// the service.
 func (g *WorkspacesLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -31,13 +33,11 @@ func (g *WorkspacesLister) list() error {
 		return err
 	}
 	client := workspaces.NewFromConfig(config)
-	if err := g.listDirectories(g.Context(), client); err != nil {
-		return err
-	}
-	if err := g.listWorkspaces(g.Context(), client); err != nil {
-		return err
-	}
-	return g.listIPGroups(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		kindList{"directories", func() error { return g.listDirectories(g.Context(), client) }},
+		kindList{"workspaces", func() error { return g.listWorkspaces(g.Context(), client) }},
+		kindList{"IP groups", func() error { return g.listIPGroups(g.Context(), client) }},
+	)
 }
 
 // listDirectories adds each directory registered with WorkSpaces as an

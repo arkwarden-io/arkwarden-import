@@ -27,7 +27,10 @@ type DocDBLister struct {
 }
 
 // List lists the clusters, the subnet groups and the cluster
-// parameter groups, in that order. Any error fails the service.
+// parameter groups, in that order, the clusters with their subnet groups
+// and the parameter groups each on its own: a list that fails leaves out
+// only its kind, and the listing reads as partial (see listKinds). Both
+// failing fails the service.
 func (g *DocDBLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -38,12 +41,16 @@ func (g *DocDBLister) list() error {
 		return err
 	}
 	client := docdb.NewFromConfig(config)
-	subnetGroups, err := g.listClusters(g.Context(), client)
-	if err != nil {
-		return err
-	}
-	g.addSubnetGroups(subnetGroups)
-	return g.listClusterParameterGroups(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		// The subnet groups are those of the clusters listed, so they are
+		// listed with them, those of the pages before a failure included.
+		kindList{"clusters", func() error {
+			subnetGroups, err := g.listClusters(g.Context(), client)
+			g.addSubnetGroups(subnetGroups)
+			return err
+		}},
+		kindList{"cluster parameter groups", func() error { return g.listClusterParameterGroups(g.Context(), client) }},
+	)
 }
 
 // listClusters adds each DocumentDB cluster as an aws_docdb_cluster,
@@ -51,7 +58,7 @@ func (g *DocDBLister) list() error {
 // identifier. Only the DocumentDB clusters are asked for, by an engine
 // filter, and the clusters of other engines an answer still has are left
 // out. It returns the subnet groups the clusters use, in the order first
-// used.
+// used, those of the clusters listed before an error included.
 func (g *DocDBLister) listClusters(ctx context.Context, client *docdb.Client) ([]string, error) {
 	var subnetGroups []string
 	p := docdb.NewDescribeDBClustersPaginator(client, &docdb.DescribeDBClustersInput{
@@ -59,7 +66,7 @@ func (g *DocDBLister) listClusters(ctx context.Context, client *docdb.Client) ([
 	}, stopOnDuplicateToken)
 	for page, err := range pagesOf(ctx, p) {
 		if err != nil {
-			return nil, err
+			return subnetGroups, err
 		}
 		for _, cluster := range page.DBClusters {
 			if aws.ToString(cluster.Engine) != docdbEngine {

@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -98,17 +99,18 @@ func TestDirectConnectGatewaysAreListedOnce(t *testing.T) {
 	}
 }
 
-// Each list fails its service.
-func TestRecordDirectConnectReturnsErrors(t *testing.T) {
+// A list that fails leaves out only its kind, and the listing reads as
+// partial; the gateways, a service of their own, fail it.
+func TestRecordDirectConnectKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeVirtualInterfaces", "DescribeConnections"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeCBOR(t, recordDirectConnectAPI(t, failing))
-			g := &DirectConnectLister{}
-
-			assertRecordedError(t, listError(ctx, g), "DirectConnectClientException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &DirectConnectLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeCBOR(t, recordDirectConnectAPI(t, failing))
+		},
+		"DirectConnectClientException",
+		kindFailure{"DescribeVirtualInterfaces", "aws_dx_private_virtual_interface"},
+		kindFailure{"DescribeConnections", "aws_dx_connection"},
+	)
 	ctx := useFakeCBOR(t, recordDirectConnectAPI(t, "DescribeDirectConnectGateways"))
 	g := &DirectConnectGatewayLister{}
 

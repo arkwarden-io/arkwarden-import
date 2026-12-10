@@ -19,8 +19,9 @@ type BeanstalkLister struct {
 	Service
 }
 
-// List lists the applications, then the environments. Either
-// call failing fails the service.
+// List lists the applications, then the environments, each on its
+// own: a list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Both failing fails the service.
 func (g *BeanstalkLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -31,10 +32,10 @@ func (g *BeanstalkLister) list() error {
 		return err
 	}
 	client := elasticbeanstalk.NewFromConfig(config)
-	if err := g.listApplications(g.Context(), client); err != nil {
-		return err
-	}
-	return g.listEnvironments(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		kindList{"applications", func() error { return g.listApplications(g.Context(), client) }},
+		kindList{"environments", func() error { return g.listEnvironments(g.Context(), client) }},
+	)
 }
 
 // listApplications adds each application as an

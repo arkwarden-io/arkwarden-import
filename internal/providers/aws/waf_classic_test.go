@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -77,40 +78,54 @@ func assertRecordedWaf(t *testing.T, resources []harvest.Resource, prefix string
 	assertRecorded(t, resources, recordedWaf(prefix)...)
 }
 
-// recordWafErrorAPI fails the operation failing and answers the operations
-// before it with no items. An operation after it is unexpected: the lister
-// stops at the first error.
+// recordWafErrorAPI fails the operation failing and answers the others as
+// recordWafAPI does, and a web ACL's resources with none.
 func recordWafErrorAPI(t *testing.T, failing string) func(apiCall) string {
-	failed := false
+	api := recordWafAPI(t)
 	return func(call apiCall) string {
-		if failed {
-			return recordUnexpected(t, call)
-		}
-		if call.Op == failing {
-			failed = true
+		switch call.Op {
+		case failing:
 			return recordJSONError("WAFInternalErrorException")
+		case "ListResourcesForWebACL":
+			return `{"ResourceArns":[]}`
 		}
-		for _, o := range recordWafOps {
-			if call.Op == o.op {
-				return fmt.Sprintf(`{%q:[]}`, o.list)
-			}
-		}
-		return recordUnexpected(t, call)
+		return api(call)
 	}
 }
 
 // recordWafRepeatedMarkerAPI answers ListWebACLs with a marker, and with the
-// same marker again when asked for it. Other operations are unexpected; at
-// most three calls are answered, so a lister that loops ends.
+// same marker again when asked for it; at most three of those calls are
+// answered, so a lister that loops ends. Every other list operation, and a
+// web ACL's resources, are answered with none.
 func recordWafRepeatedMarkerAPI(t *testing.T) func(apiCall) string {
 	calls := 0
 	return func(call apiCall) string {
-		calls++
-		if call.Op != "ListWebACLs" || calls > 3 {
+		if call.Op == "ListResourcesForWebACL" {
+			return `{"ResourceArns":[]}`
+		}
+		if call.Op != "ListWebACLs" {
+			for _, o := range recordWafOps {
+				if call.Op == o.op {
+					return fmt.Sprintf(`{%q:[]}`, o.list)
+				}
+			}
+			return recordUnexpected(t, call)
+		}
+		if calls++; calls > 3 {
 			return recordUnexpected(t, call)
 		}
 		return fmt.Sprintf(`{"WebACLs":[{"WebACLId":%q,"Name":"main"}],"NextMarker":%q}`, recordWafID(calls, 1), nextPageToken)
 	}
+}
+
+// recordWafKinds are the kinds of recordWafOps for assertKindFailures, the
+// types prefixed by prefix.
+func recordWafKinds(prefix string) []kindFailure {
+	kinds := make([]kindFailure, len(recordWafOps))
+	for i, o := range recordWafOps {
+		kinds[i] = kindFailure{o.op, prefix + o.typ}
+	}
+	return kinds
 }
 
 // recordWafShortIDAPI answers ListWebACLs with a web ACL whose ID is shorter
@@ -151,28 +166,30 @@ func TestRecordWafListsEveryType(t *testing.T) {
 	assertRecordedWaf(t, resources, "aws_waf_")
 }
 
-// An error from any list operation is returned, and the operations after it
-// are not called.
-func TestRecordWafReturnsErrors(t *testing.T) {
+// An error from a list operation leaves out only its kind, and the listing
+// reads as partial.
+func TestRecordWafKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, o := range recordWafOps {
-		t.Run(o.op, func(t *testing.T) {
-			ctx := useFakeAPI(t, recordWafErrorAPI(t, o.op))
-			g := &WafLister{}
-
-			assertRecordedError(t, listError(ctx, g), "WAFInternalErrorException")
-		})
-	}
+	assertKindFailures(t, func() harvest.Lister { return &WafLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordWafErrorAPI(t, failing))
+		},
+		"WAFInternalErrorException", recordWafKinds("aws_waf_")...)
 }
 
 // A page that sends back the marker it was asked with is an error, not an
-// endless listing.
+// endless listing: it leaves the listing partial, as any other kind's.
 func TestRecordWafReturnsRepeatedMarkerError(t *testing.T) {
 	t.Parallel()
 	ctx := useFakeAPI(t, recordWafRepeatedMarkerAPI(t))
 	g := &WafLister{}
 
-	assertRecordedError(t, listError(ctx, g), "pagination did not advance")
+	err := listError(ctx, g)
+
+	assertRecordedError(t, err, "pagination did not advance")
+	if !harvest.IsPartial(err) {
+		t.Errorf("want a partial error, got %v", err)
+	}
 }
 
 // An ID of eight characters or fewer ends the name whole. AWS gives

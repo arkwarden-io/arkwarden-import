@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -166,23 +167,35 @@ func TestRecordAlbListsBalancersListenersAndTargetGroups(t *testing.T) {
 	)
 }
 
-// Listing load balancers or target groups fails the service.
-func TestRecordAlbReturnsErrors(t *testing.T) {
+// Listing load balancers or target groups that fails leaves out only that
+// kind, and the listing reads as partial.
+func TestRecordAlbKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"DescribeLoadBalancers", "DescribeTargetGroups"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &AlbLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordQueryError(recordAlbNS, "AccessDenied")
+				}
+				switch call.Op {
 				case "DescribeLoadBalancers":
-					return recordQuery(call.Op, recordAlbNS, `<LoadBalancers/>`)
+					return recordQuery(call.Op, recordAlbNS, `<LoadBalancers><member>
+						<LoadBalancerArn>`+recordAlbWeb+`</LoadBalancerArn><LoadBalancerName>web</LoadBalancerName><Type>application</Type>
+						</member></LoadBalancers>`)
+				case "DescribeListeners":
+					return recordQuery(call.Op, recordAlbNS, `<Listeners/>`)
+				case "DescribeTargetGroups":
+					return recordQuery(call.Op, recordAlbNS, `<TargetGroups><member>
+						<TargetGroupArn>`+recordAlbWebGroup+`</TargetGroupArn><TargetGroupName>web</TargetGroupName><TargetType>instance</TargetType>
+						</member></TargetGroups>`)
+				case "DescribeTargetHealth":
+					return recordQuery(call.Op, recordAlbNS, `<TargetHealthDescriptions/>`)
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &AlbLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDenied")
-		})
-	}
+		},
+		"AccessDenied",
+		kindFailure{"DescribeLoadBalancers", "aws_lb"},
+		kindFailure{"DescribeTargetGroups", "aws_lb_target_group"},
+	)
 }

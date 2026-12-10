@@ -31,8 +31,10 @@ type DirectConnectLister struct {
 
 // List lists the virtual interfaces, then the connections, each by its ID,
 // leaving out those being deleted, deleted or rejected: Direct Connect
-// keeps reporting them for a while, and Terraform reads them as gone. Any
-// error fails the service.
+// keeps reporting them for a while, and Terraform reads them as gone. The
+// two lists are each on their own: a list that fails leaves out only its
+// kind, and the listing reads as partial (see listKinds); both failing
+// fails the service.
 func (g *DirectConnectLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -44,10 +46,10 @@ func (g *DirectConnectLister) list() error {
 	}
 	client := directconnect.NewFromConfig(config)
 	ctx := g.Context()
-	if err := g.listVirtualInterfaces(ctx, client); err != nil {
-		return err
-	}
-	return g.listConnections(ctx, client)
+	return listKinds(&harvest.Parts{},
+		kindList{"virtual interfaces", func() error { return g.listVirtualInterfaces(ctx, client) }},
+		kindList{"connections", func() error { return g.listConnections(ctx, client) }},
+	)
 }
 
 // DirectConnectGatewayLister lists the service "dx_gateway": the Direct

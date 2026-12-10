@@ -21,7 +21,9 @@ type EmrLister struct {
 }
 
 // List lists the clusters, then the security configurations.
-// Either list failing fails the service.
+// The two lists are each on their own: a list that fails leaves out only
+// its kind, and the listing reads as partial (see listKinds); both failing
+// fails the service.
 func (g *EmrLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -32,10 +34,10 @@ func (g *EmrLister) list() error {
 		return err
 	}
 	client := emr.NewFromConfig(config)
-	if err := g.listClusters(g.Context(), client); err != nil {
-		return err
-	}
-	return g.listSecurityConfigurations(g.Context(), client)
+	return listKinds(&harvest.Parts{},
+		kindList{"clusters", func() error { return g.listClusters(g.Context(), client) }},
+		kindList{"security configurations", func() error { return g.listSecurityConfigurations(g.Context(), client) }},
+	)
 }
 
 // emrLiveClusterStates are the states of the clusters to list. EMR reports

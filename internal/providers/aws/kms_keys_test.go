@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -104,7 +105,37 @@ func TestRecordKmsListsCustomerKeysGrantsAndAliases(t *testing.T) {
 	)
 }
 
-// Listing keys or aliases fails the service.
+// Listing keys or aliases that fails leaves out only that kind, and the
+// listing reads as partial: the keys then are named after their IDs, but
+// which are listed doesn't change.
+func TestRecordKmsKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &KmsLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
+					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Op {
+				case "ListKeys":
+					return `{"Keys":[{"KeyId":"k-app"}],"Truncated":false}`
+				case "ListAliases":
+					return `{"Aliases":[{"AliasName":"alias/app","TargetKeyId":"k-app"}],"Truncated":false}`
+				case "DescribeKey":
+					return recordKmsKeys[recordJSONField(call, "KeyId")]
+				case "ListGrants":
+					return `{"Grants":[],"Truncated":false}`
+				}
+				return recordUnexpected(t, call)
+			})
+		},
+		"AccessDeniedException",
+		kindFailure{"ListKeys", "aws_kms_key"},
+		kindFailure{"ListAliases", "aws_kms_alias"},
+	)
+}
+
+// Listing keys or aliases returns the error.
 func TestRecordKmsReturnsListErrors(t *testing.T) {
 	t.Parallel()
 	for _, failing := range []string{"ListKeys", "ListAliases"} {

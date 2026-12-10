@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -104,6 +105,22 @@ func TestRecordLambdaListsFunctionsMappingsAndLayers(t *testing.T) {
 		recordedResource{"aws_lambda_layer_version", recordLambdaARN + "layer:deps:3", "deps 3", nil},
 		recordedResource{"aws_lambda_layer_version", recordLambdaARN + "layer:deps:1", "deps 1", nil},
 		recordedResource{"aws_lambda_layer_version", recordLambdaARN + "layer:tools:1", "tools 1", nil},
+	)
+}
+
+// A list that fails leaves out only its kind, and the listing reads as
+// partial: a function list that fails leaves the layers its functions use
+// unknown, so only each layer's latest version is listed.
+func TestRecordLambdaKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &LambdaLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordLambdaAPI(t, map[string]string{failing: recordJSONError("AccessDeniedException")}))
+		},
+		"AccessDeniedException",
+		kindFailure{"/2015-03-31/functions", "aws_lambda_function"},
+		kindFailure{"/2015-03-31/event-source-mappings", "aws_lambda_event_source_mapping"},
+		kindFailure{"/2018-10-31/layers", "aws_lambda_layer_version"},
 	)
 }
 

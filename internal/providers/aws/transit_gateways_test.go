@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -75,7 +76,22 @@ func TestRecordTransitGatewayListsGatewaysRouteTablesAndAttachments(t *testing.T
 	)
 }
 
-// Each list fails the service.
+// A list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordTransitGatewayKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &TransitGatewayLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordTransitGatewayAPI(t, failing))
+		},
+		"UnauthorizedOperation",
+		kindFailure{"DescribeTransitGateways", "aws_ec2_transit_gateway"},
+		kindFailure{"DescribeTransitGatewayRouteTables", "aws_ec2_transit_gateway_route_table"},
+		kindFailure{"DescribeTransitGatewayVpcAttachments", "aws_ec2_transit_gateway_vpc_attachment"},
+	)
+}
+
+// Each list returns its error.
 func TestRecordTransitGatewayReturnsErrors(t *testing.T) {
 	t.Parallel()
 	for _, failing := range []string{"DescribeTransitGateways", "DescribeTransitGatewayRouteTables", "DescribeTransitGatewayVpcAttachments"} {

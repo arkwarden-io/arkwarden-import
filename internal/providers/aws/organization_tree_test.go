@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 
@@ -156,6 +157,47 @@ func TestRecordOrganizationLeavesTheOrganizationToItsManagementAccount(t *testin
 	}
 
 	assertRecorded(t, resources, recordOrgTree()...)
+}
+
+// The organization, the tree and the policies are each on their own: a
+// list that fails leaves out only its kind, and the listing reads as
+// partial.
+func TestRecordOrganizationKeepsTheKindsThatListed(t *testing.T) {
+	t.Parallel()
+	assertKindFailures(t, func() harvest.Lister { return &OrganizationLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, recordOrgAPI(t, "111111111111", failing))
+		},
+		"AccessDenied",
+		kindFailure{"DescribeOrganization", "aws_organizations_organization"},
+		kindFailure{"ListRoots", "aws_organizations_account"},
+		kindFailure{"ListPolicies", "aws_organizations_policy"},
+	)
+}
+
+// A tree that fails part of the way is left out whole, as a part of it
+// left out would leave out everything below it: no account or unit of it
+// is listed, and the organization and the policies are.
+func TestRecordOrganizationLeavesOutATreeThatFailedWhole(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, recordOrgAPI(t, "111111111111", "ListOrganizationalUnitsForParent"))
+
+	resources, err := listChecked(ctx, t, &OrganizationLister{}, harvest.Settings{})
+
+	assertRecordedError(t, err, "ListOrganizationalUnitsForParent")
+	if !harvest.IsPartial(err) {
+		t.Errorf("the listing failed whole, want it partial: %v", err)
+	}
+	for _, typ := range []string{"aws_organizations_account", "aws_organizations_organizational_unit"} {
+		if got := resourceIDs(resources, typ); len(got) > 0 {
+			t.Errorf("listed %s %v, of a tree that failed", typ, got)
+		}
+	}
+	for _, typ := range []string{"aws_organizations_organization", "aws_organizations_policy"} {
+		if len(resourceIDs(resources, typ)) == 0 {
+			t.Errorf("left out %s, which listed", typ)
+		}
+	}
 }
 
 // Every error is returned, the walk's included: a part of the tree left

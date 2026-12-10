@@ -42,8 +42,9 @@ func (api restAPIRef) part(parts ...string) string {
 // usage plans and API keys. A part of a REST API that can't be read, such
 // as its stages, is left out, the API and its other parts are kept, and
 // the failure makes the listing partial (see harvest.Parts); an API
-// deleted since it was listed is left out. Any other error stops the
-// listing and is returned.
+// deleted since it was listed is left out. The four lists are each on their
+// own: a list that fails leaves out only its kind, and the listing reads as
+// partial (see listKinds). Every list failing fails the service.
 func (g *APIGatewayLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -56,17 +57,12 @@ func (g *APIGatewayLister) list() error {
 	svc := apigateway.NewFromConfig(config)
 
 	var parts harvest.Parts
-	for _, list := range []func() error{
-		func() error { return g.listRestAPIs(svc, &parts) },
-		func() error { return g.listVPCLinks(svc) },
-		func() error { return g.listUsagePlans(svc) },
-		func() error { return g.listAPIKeys(svc) },
-	} {
-		if err := list(); err != nil {
-			return parts.Fail(err)
-		}
-	}
-	return parts.Err()
+	return listKinds(&parts,
+		kindList{"REST APIs", func() error { return g.listRestAPIs(svc, &parts) }},
+		kindList{"VPC links", func() error { return g.listVPCLinks(svc) }},
+		kindList{"usage plans", func() error { return g.listUsagePlans(svc) }},
+		kindList{"API keys", func() error { return g.listAPIKeys(svc) }},
+	)
 }
 
 // listRestAPIs lists the REST APIs that pass the tag filter, and after each

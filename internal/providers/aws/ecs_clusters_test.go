@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -133,23 +134,29 @@ func TestRecordEcsListsClustersServicesAndTaskDefinitions(t *testing.T) {
 	)
 }
 
-// Listing clusters or task definitions fails the service.
-func TestRecordEcsReturnsErrors(t *testing.T) {
+// Listing clusters or task definitions that fails leaves out only that
+// kind, and the listing reads as partial.
+func TestRecordEcsKeepsTheKindsThatListed(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"ListClusters", "ListTaskDefinitions"} {
-		t.Run(failing, func(t *testing.T) {
-			ctx := useFakeAPI(t, func(call apiCall) string {
-				switch call.Op {
-				case failing:
+	assertKindFailures(t, func() harvest.Lister { return &EcsLister{} },
+		func(t *testing.T, failing string) context.Context {
+			return useFakeAPI(t, func(call apiCall) string {
+				if call.Op == failing {
 					return recordJSONError("AccessDeniedException")
+				}
+				switch call.Op {
 				case "ListClusters":
-					return `{"clusterArns":[]}`
+					return `{"clusterArns":["` + recordEcsARN + `cluster/apps"]}`
+				case "ListServices":
+					return `{"serviceArns":[]}`
+				case "ListTaskDefinitions":
+					return `{"taskDefinitionArns":["` + recordEcsARN + `task-definition/web:7"]}`
 				}
 				return recordUnexpected(t, call)
 			})
-			g := &EcsLister{}
-
-			assertRecordedError(t, listError(ctx, g), "AccessDeniedException")
-		})
-	}
+		},
+		"AccessDeniedException",
+		kindFailure{"ListClusters", "aws_ecs_cluster"},
+		kindFailure{"ListTaskDefinitions", "aws_ecs_task_definition"},
+	)
 }
