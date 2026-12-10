@@ -42,8 +42,9 @@ func (az *NetworkInterfaceLister) list() error {
 		interfaces, err = listAll(ctx, client.NewListAllPager(nil),
 			func(p armnetwork.InterfacesClientListAllResponse) []*armnetwork.Interface { return p.Value })
 	}
-	if err != nil {
-		return err
+	failure := az.listFailure("azurerm: network_interface", len(interfaces), err)
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	for _, nic := range interfaces {
 		if nic.ID == nil || nic.Name == nil {
@@ -57,7 +58,7 @@ func (az *NetworkInterfaceLister) list() error {
 		}
 		az.Resources = append(az.Resources, harvest.Record(*nic.ID, *nic.Name, "azurerm_network_interface", az.Provider(), attributes))
 	}
-	return nil
+	return failure
 }
 
 // interfaceOwners returns the private endpoint and the Private Link

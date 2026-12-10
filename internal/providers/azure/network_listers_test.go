@@ -375,19 +375,128 @@ func TestNetworkSecurityGroupListsRules(t *testing.T) {
 	}
 }
 
-// A rule listing that fails fails the whole service.
-func TestNetworkSecurityGroupFailsWhenRulesFail(t *testing.T) {
+// A group whose rule listing fails leaves its own rules out and fails the
+// service in part, keeping the groups and the other groups' rules; one
+// deleted since it was listed is logged and left out.
+func TestNetworkSecurityGroupRulesThatFailArePartial(t *testing.T) {
 	t.Parallel()
-	const group = "/subscriptions/sub/resourceGroups/rg1/providers/Microsoft.Network/networkSecurityGroups/web"
-	transport := routed(map[string]string{
-		"/subscriptions/sub/resourceGroups/rg1/providers/Microsoft.Network/networkSecurityGroups": armList(armItem(group, "web", "")),
-	})
+	const (
+		groupA = "/subscriptions/sub/resourceGroups/rg-a/providers/Microsoft.Network/networkSecurityGroups/web"
+		groupB = "/subscriptions/sub/resourceGroups/rg-b/providers/Microsoft.Network/networkSecurityGroups/db"
+		groupC = "/subscriptions/sub/resourceGroups/rg-c/providers/Microsoft.Network/networkSecurityGroups/gone"
+	)
+	transport := providertest.New(armRoutes(map[string]string{
+		"/subscriptions/sub/providers/Microsoft.Network/networkSecurityGroups": armList(
+			armItem(groupA, "web", ""), armItem(groupB, "db", ""), armItem(groupC, "gone", "")),
+		groupB + "/securityRules": armList(armItem(groupB+"/securityRules/https", "https", "")),
+	}, map[string]int{groupA + "/securityRules": http.StatusForbidden}))
 	g := &NetworkSecurityGroupLister{}
+	g.SetSettings(fakeArgs(transport, ""))
+
+	resources, err := g.List(t.Context(), harvest.Settings{})
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), groupA) || strings.Contains(err.Error(), groupC) {
+		t.Fatalf("got %v, want a partial error naming only %s", err, groupA)
+	}
+	want := []listedResource{
+		{Type: "azurerm_network_security_group", ID: groupA, Name: "web"},
+		{Type: "azurerm_network_security_group", ID: groupB, Name: "db"},
+		{Type: "azurerm_network_security_rule", ID: groupB + "/securityRules/https", Name: "db_https"},
+		{Type: "azurerm_network_security_group", ID: groupC, Name: "gone"},
+	}
+	if got := listedResources(resources); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}
+
+// A network whose subnet listing fails leaves its own subnets out and fails
+// the service in part, keeping the other networks' subnets and the service
+// endpoint policies.
+func TestSubnetListingThatFailsForANetworkIsPartial(t *testing.T) {
+	t.Parallel()
+	const (
+		rg       = "/subscriptions/sub/resourceGroups/rg1/providers/Microsoft.Network/"
+		networkA = rg + "virtualNetworks/a"
+		networkB = rg + "virtualNetworks/b"
+		subnetB  = networkB + "/subnets/app"
+		policy   = rg + "serviceEndpointPolicies/storage"
+	)
+	transport := providertest.New(armRoutes(map[string]string{
+		rg + "virtualNetworks":         armList(armItem(networkA, "a", ""), armItem(networkB, "b", "")),
+		networkB + "/subnets":          armList(armItem(subnetB, "app", "")),
+		rg + "serviceEndpointPolicies": armList(armItem(policy, "storage", "")),
+	}, map[string]int{networkA + "/subnets": http.StatusForbidden}))
+	g := &SubnetLister{}
 	g.SetSettings(fakeArgs(transport, "rg1"))
 
 	resources, err := g.List(t.Context(), harvest.Settings{})
-	if err == nil {
-		t.Errorf("listed %v, want an error", resources)
+	if !harvest.IsPartial(err) || !strings.Contains(err.Error(), networkA) {
+		t.Fatalf("got %v, want a partial error naming %s", err, networkA)
+	}
+	want := []listedResource{
+		{Type: "azurerm_subnet", ID: subnetB, Name: "app"},
+		{Type: "azurerm_subnet_service_endpoint_storage_policy", ID: policy, Name: "storage"},
+	}
+	if got := listedResources(resources); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}
+
+// A page of a list that fails keeps the items of the pages before it and
+// fails the service in part, so that the items the failed pages held aren't
+// taken for deleted; a first page that fails lists nothing and fails the
+// service in full.
+func TestListersKeepThePagesBeforeAFailedPage(t *testing.T) {
+	t.Parallel()
+	const (
+		subscription = "00000000-0000-0000-0000-000000000001"
+		scope        = "/subscriptions/" + subscription + "/providers/"
+		host         = "https://management.azure.com"
+	)
+	for _, tc := range []struct {
+		name     string
+		lister   settledLister
+		path     string
+		item     string
+		wantType string
+	}{
+		{"virtual network", &VirtualNetworkLister{}, scope + "Microsoft.Network/virtualNetworks", "net1", "azurerm_virtual_network"},
+		{"public IP address", &PublicIPLister{}, scope + "Microsoft.Network/publicIPAddresses", "ip1", "azurerm_public_ip"},
+		{"public IP prefix", &PublicIPLister{}, scope + "Microsoft.Network/publicIPPrefixes", "prefix1", "azurerm_public_ip_prefix"},
+		{"network interface", &NetworkInterfaceLister{}, scope + "Microsoft.Network/networkInterfaces", "nic1", "azurerm_network_interface"},
+		{"network security group", &NetworkSecurityGroupLister{}, scope + "Microsoft.Network/networkSecurityGroups", "nsg1", "azurerm_network_security_group"},
+		{"management lock", &ManagementLockLister{}, scope + "Microsoft.Authorization/locks", "lock1", "azurerm_management_lock"},
+		{"security center contact", &SecurityCenterContactLister{}, scope + "Microsoft.Security/securityContacts", "contact1", "azurerm_security_center_contact"},
+		{"user assigned identity", &ManagedIdentityLister{}, scope + "Microsoft.ManagedIdentity/userAssignedIdentities", "id1", "azurerm_user_assigned_identity"},
+	} {
+		id := tc.path + "/" + tc.item
+		first := `{"value":[` + armItem(id, tc.item, "") + `],"nextLink":"` + host + tc.path + `/next"}`
+		bodies := map[string]string{tc.path: first}
+		// The public IP lister asks for the addresses, then the prefixes.
+		for _, other := range []string{"publicIPAddresses", "publicIPPrefixes"} {
+			if other := scope + "Microsoft.Network/" + other; other != tc.path {
+				bodies[other] = armList()
+			}
+		}
+
+		transport := providertest.New(armRoutes(bodies, map[string]int{tc.path + "/next": http.StatusForbidden}))
+		args := fakeArgs(transport, "")
+		args.subscriptionID = subscription
+		tc.lister.SetSettings(args)
+		resources, err := tc.lister.List(t.Context(), harvest.Settings{})
+		if !harvest.IsPartial(err) || !strings.Contains(err.Error(), "AuthorizationFailed") {
+			t.Errorf("%s, a later page failing: got %v, want the refusal as a partial error", tc.name, err)
+		}
+		if got := listedResources(resources); len(got) != 1 || got[0].ID != id || got[0].Type != tc.wantType {
+			t.Errorf("%s, a later page failing: listed %+v, want the first page's %s", tc.name, got, tc.item)
+		}
+
+		transport = providertest.New(armRoutes(nil, map[string]int{tc.path: http.StatusForbidden}))
+		args = fakeArgs(transport, "")
+		args.subscriptionID = subscription
+		tc.lister.SetSettings(args)
+		if _, err = tc.lister.List(t.Context(), harvest.Settings{}); err == nil || harvest.IsPartial(err) {
+			t.Errorf("%s, the first page failing: got %v, want a full failure", tc.name, err)
+		}
 	}
 }
 
