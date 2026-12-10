@@ -31,118 +31,195 @@ import (
 // argument. Nothing under the modules is edited, but a literal of a
 // generated module that calls or environments share (see promoteLiteral).
 func (e *driftEditor) locateInModule(cfg *driftConfig, c *Change) codeSource {
-	manual := func(reason string) codeSource {
-		return codeSource{Kind: sourceModule, Reason: "in the module call " + c.ModuleAddress + ": " + reason}
-	}
 	calls, resource, key, ok := splitModuleAddress(c.Address)
 	if !ok {
-		return manual("its address can't be read: edit the call by hand")
+		return moduleReason(c, "its address can't be read: edit the call by hand")
 	}
-	blocks := make([]driftBlock, len(calls))
-	mods := make([]*driftModule, len(calls))
-	parent := cfg
-	for i, call := range calls {
-		b, ok := parent.calls[call.name]
-		if !ok {
-			return manual("the code has no block for module." + call.name + ": edit it by hand")
-		}
-		blocks[i] = b
-		if mods[i] = e.modules[moduleKey(calls[:i+1])]; mods[i] == nil {
-			reason := "modules.json doesn't list the module, so what it sets can't be told: change the call by hand"
-			if why := e.unreadModule(moduleKey(calls[:i+1])); why != "" {
-				reason = why + ", so what it sets can't be told: change the call by hand"
-			}
-			src := manual(reason)
-			src.File, src.Range = blocks[0].file, blocks[0].b.DefRange()
-			return src
-		}
-		parent = mods[i].cfg
-	}
-	callSource := func(reason string) codeSource {
-		src := manual(reason)
-		src.File, src.Range = blocks[0].file, blocks[0].b.DefRange()
-		return src
+	l := &moduleLocation{e: e, cfg: cfg, c: c, calls: calls, resource: resource, key: key}
+	if src := l.resolveCalls(); src != nil {
+		return *src
 	}
 	if c.Kind == Deleted {
-		return callSource("deleted in the cloud: change the call by hand, or apply to create it again")
+		return l.callSource("deleted in the cloud: change the call by hand, or apply to create it again")
 	}
-	steps := splitPath(c.Attribute, e.pathValues(c.Address)...)
-	if len(steps) == 0 || steps[0].isIndex {
-		return callSource("edit the call by hand")
+	l.steps = splitPath(c.Attribute, e.pathValues(c.Address)...)
+	if len(l.steps) == 0 || l.steps[0].isIndex {
+		return l.callSource("edit the call by hand")
 	}
+	tr, src := l.traceModule()
+	if src != nil {
+		return *src
+	}
+	rest, src := l.traceUp(&tr)
+	if src != nil {
+		return *src
+	}
+	slices.Reverse(tr.via)
+	return l.editCall(tr, rest)
+}
 
-	// The module that sets the attribute: the innermost, or the curated
-	// one it is in.
-	level := len(calls) - 1
-	var adapter *adapters.Adapter
-	var t traced
-	var via []string
-	for i := range calls {
-		if adapter = curatedAdapter(blocks[i].b, e.adapters); adapter != nil {
-			var inner strings.Builder
-			for j := i + 1; j < len(calls); j++ {
-				if hasInstances(blocks[j].b) {
-					return callSource("its module, " + adapter.Source + ", calls module." + calls[j].name + " for several instances: edit the call by hand")
-				}
-				inner.WriteString("module." + calls[j].name + ".")
-			}
-			inner.WriteString(resource)
-			if t = inverseTrace(adapter, inner.String(), key, steps); t.reason != "" {
-				return callSource(t.reason + ": edit the call by hand")
-			}
-			via = append(via, fmt.Sprintf("%s %s: %s.%s from %s", adapter.Source, adapter.Version, inner.String(), pathText(steps[:t.at]), inputText(t)))
-			level = i
-			break
-		}
-	}
-	if adapter == nil {
-		m := mods[level]
-		b, ok := m.cfg.blocks[resource]
+// moduleLocation is what locateInModule knows of one change in a module
+// call: the chain of calls its address goes through, with their blocks
+// and modules, and the steps of the attribute.
+type moduleLocation struct {
+	e        *driftEditor
+	cfg      *driftConfig
+	c        *Change
+	calls    []moduleStep
+	blocks   []driftBlock
+	mods     []*driftModule
+	resource string
+	key      instanceKey
+	steps    []pathStep
+}
+
+// moduleTrace is where a module sets the attribute: the call level of
+// the module (the innermost, or the curated one it is in), the adapter
+// of a curated one, what traced back from it and how, for the report.
+type moduleTrace struct {
+	level   int
+	adapter *adapters.Adapter
+	t       traced
+	via     []string
+}
+
+// moduleReason is the source of a change in a module call that is left
+// to be edited by hand, for the reason.
+func moduleReason(c *Change, reason string) codeSource {
+	return codeSource{Kind: sourceModule, Reason: "in the module call " + c.ModuleAddress + ": " + reason}
+}
+
+// callSource is the source of the change left to be edited by hand at
+// the root's call of the module, for the reason.
+func (l *moduleLocation) callSource(reason string) codeSource {
+	src := moduleReason(l.c, reason)
+	src.File, src.Range = l.blocks[0].file, l.blocks[0].b.DefRange()
+	return src
+}
+
+// resolveCalls finds the block and module of each call in the address,
+// or says why one can't be found.
+func (l *moduleLocation) resolveCalls() *codeSource {
+	l.blocks = make([]driftBlock, len(l.calls))
+	l.mods = make([]*driftModule, len(l.calls))
+	parent := l.cfg
+	for i, call := range l.calls {
+		b, ok := parent.calls[call.name]
 		if !ok {
-			return callSource("the module " + m.dir + " has no block for " + resource + ": edit it by hand")
+			src := moduleReason(l.c, "the code has no block for module."+call.name+": edit it by hand")
+			return &src
 		}
-		tr := &moduleTracer{m: m, steps: steps, block: b.b, key: key}
-		if t = tr.body(b.file, b.b, 0); t.variable == "" {
-			if t.literal && len(calls) == 1 {
-				if src, ok := e.promoteLiteral(cfg, c, blocks[0], calls[0].name, m, b, t, steps); ok {
-					return src
-				}
+		l.blocks[i] = b
+		if l.mods[i] = l.e.modules[moduleKey(l.calls[:i+1])]; l.mods[i] == nil {
+			reason := "modules.json doesn't list the module, so what it sets can't be told: change the call by hand"
+			if why := l.e.unreadModule(moduleKey(l.calls[:i+1])); why != "" {
+				reason = why + ", so what it sets can't be told: change the call by hand"
 			}
-			return e.moduleManual(c, m, t)
+			src := moduleReason(l.c, reason)
+			src.File, src.Range = l.blocks[0].file, l.blocks[0].b.DefRange()
+			return &src
 		}
-		via = append(via, e.viaText(m, t))
+		parent = l.mods[i].cfg
 	}
-	// Up through the calls of modules inside modules, to the root's, each
-	// at its instance's key.
-	rest := steps[t.at:]
-	for i := level; i > 0; i-- {
-		callSteps := slices.Concat([]pathStep{{name: t.variable}}, t.sub, rest)
-		tr := &moduleTracer{m: mods[i-1], steps: callSteps, block: blocks[i].b, key: calls[i].key}
-		if t = tr.body(blocks[i].file, blocks[i].b, 0); t.variable == "" {
-			return e.moduleManual(c, mods[i-1], t)
-		}
-		via = append(via, e.viaText(mods[i-1], t))
-		rest = callSteps[t.at:]
-	}
-	slices.Reverse(via)
+	return nil
+}
 
-	b := blocks[0]
-	w := &driftWalk{e: e, cfg: cfg, c: c, file: b.file, f: b.f, address: "module." + calls[0].name, res: e.resources[c.Address]}
+// traceModule finds the module that sets the attribute, the innermost
+// or the curated one it is in, and traces the attribute back to the
+// variable the module sets it from, or says why it can't be.
+func (l *moduleLocation) traceModule() (moduleTrace, *codeSource) {
+	tr := moduleTrace{level: len(l.calls) - 1}
+	for i := range l.calls {
+		if tr.adapter = curatedAdapter(l.blocks[i].b, l.e.adapters); tr.adapter != nil {
+			return l.traceCurated(tr, i)
+		}
+	}
+	return l.traceUncurated(tr)
+}
+
+// traceCurated traces the attribute back through the Inverse of the
+// adapter of the curated module at the call level i.
+func (l *moduleLocation) traceCurated(tr moduleTrace, i int) (moduleTrace, *codeSource) {
+	adapter := tr.adapter
+	var inner strings.Builder
+	for j := i + 1; j < len(l.calls); j++ {
+		if hasInstances(l.blocks[j].b) {
+			src := l.callSource("its module, " + adapter.Source + ", calls module." + l.calls[j].name + " for several instances: edit the call by hand")
+			return tr, &src
+		}
+		inner.WriteString("module." + l.calls[j].name + ".")
+	}
+	inner.WriteString(l.resource)
+	if tr.t = inverseTrace(adapter, inner.String(), l.key, l.steps); tr.t.reason != "" {
+		src := l.callSource(tr.t.reason + ": edit the call by hand")
+		return tr, &src
+	}
+	tr.via = append(tr.via, fmt.Sprintf("%s %s: %s.%s from %s", adapter.Source, adapter.Version, inner.String(), pathText(l.steps[:tr.t.at]), inputText(tr.t)))
+	tr.level = i
+	return tr, nil
+}
+
+// traceUncurated traces the attribute back through the code of the
+// innermost module, which may be a literal the root's call can share.
+func (l *moduleLocation) traceUncurated(tr moduleTrace) (moduleTrace, *codeSource) {
+	m := l.mods[tr.level]
+	b, ok := m.cfg.blocks[l.resource]
+	if !ok {
+		src := l.callSource("the module " + m.dir + " has no block for " + l.resource + ": edit it by hand")
+		return tr, &src
+	}
+	mt := &moduleTracer{m: m, steps: l.steps, block: b.b, key: l.key}
+	if tr.t = mt.body(b.file, b.b, 0); tr.t.variable == "" {
+		if tr.t.literal && len(l.calls) == 1 {
+			if src, ok := l.e.promoteLiteral(l.cfg, l.c, l.blocks[0], l.calls[0].name, m, b, tr.t, l.steps); ok {
+				return tr, &src
+			}
+		}
+		src := l.e.moduleManual(l.c, m, tr.t)
+		return tr, &src
+	}
+	tr.via = append(tr.via, l.e.viaText(m, tr.t))
+	return tr, nil
+}
+
+// traceUp follows the variable up through the calls of modules inside
+// modules, to the root's, each at its instance's key. It returns the
+// steps of the attribute that the root's argument is left to set.
+func (l *moduleLocation) traceUp(tr *moduleTrace) ([]pathStep, *codeSource) {
+	rest := l.steps[tr.t.at:]
+	for i := tr.level; i > 0; i-- {
+		callSteps := slices.Concat([]pathStep{{name: tr.t.variable}}, tr.t.sub, rest)
+		mt := &moduleTracer{m: l.mods[i-1], steps: callSteps, block: l.blocks[i].b, key: l.calls[i].key}
+		if tr.t = mt.body(l.blocks[i].file, l.blocks[i].b, 0); tr.t.variable == "" {
+			src := l.e.moduleManual(l.c, l.mods[i-1], tr.t)
+			return nil, &src
+		}
+		tr.via = append(tr.via, l.e.viaText(l.mods[i-1], tr.t))
+		rest = callSteps[tr.t.at:]
+	}
+	return rest, nil
+}
+
+// editCall walks the root's call, at the argument that the traced
+// variable is set from, to the edit that takes the cloud's value.
+func (l *moduleLocation) editCall(tr moduleTrace, rest []pathStep) codeSource {
+	t, b := tr.t, l.blocks[0]
+	w := &driftWalk{e: l.e, cfg: l.cfg, c: l.c, file: b.file, f: b.f, address: "module." + l.calls[0].name, res: l.e.resources[l.c.Address]}
 	w.steps = slices.Concat([]pathStep{{name: t.variable}}, t.sub, rest)
-	w.mod = &callWalk{module: mods[0], adapter: adapter, prefix: steps[:len(steps)-len(rest)], offset: 1 + len(t.sub)}
-	if level > 0 {
+	w.mod = &callWalk{module: l.mods[0], adapter: tr.adapter, prefix: l.steps[:len(l.steps)-len(rest)], offset: 1 + len(t.sub)}
+	if tr.level > 0 {
 		w.mod.adapter = nil
 	}
 	var src codeSource
 	if hasInstances(b.b) {
-		src = w.instance(b.b, calls[0].key)
+		src = w.instance(b.b, l.calls[0].key)
 	} else {
 		src = w.body(b.b, nil, 0)
 	}
-	src.Module = strings.Join(via, "; ")
+	src.Module = strings.Join(tr.via, "; ")
 	if src.Edit == nil && src.Reason != "" {
-		src.Reason = "the module call " + c.ModuleAddress + " sets it from its argument " + pathText(slices.Concat([]pathStep{{name: t.variable}}, t.sub)) + ": " + src.Reason
-		if other := otherArgumentWithKey(blocks[0].b, t.variable, steps, c); adapter != nil && other != "" && strings.Contains(src.Reason, "doesn't have the key") {
+		src.Reason = "the module call " + l.c.ModuleAddress + " sets it from its argument " + pathText(slices.Concat([]pathStep{{name: t.variable}}, t.sub)) + ": " + src.Reason
+		if other := otherArgumentWithKey(b.b, t.variable, l.steps, l.c); tr.adapter != nil && other != "" && strings.Contains(src.Reason, "doesn't have the key") {
 			src.Reason += "; the call's argument " + other + " has the key, which the module may give this resource from there and others too: remove it from there if no resource should have it, else edit it by hand"
 		}
 	}
