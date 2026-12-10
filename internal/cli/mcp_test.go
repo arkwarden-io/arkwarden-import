@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -93,6 +94,29 @@ func TestChildEnvLeavesOutProfiles(t *testing.T) {
 			t.Parallel()
 			if got := childEnv(env, tc.policy); !slices.Equal(got, tc.want) {
 				t.Errorf("child environment: %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// mcp serves on standard input, which the option would read and discard:
+// it refuses the option, by its flag or its environment variable, before it
+// serves anything.
+func TestMCPRefusesStopOnStdinClose(t *testing.T) {
+	for name, set := range map[string]func(t *testing.T) []string{
+		"flag": func(*testing.T) []string { return []string{"mcp", "--stop-on-stdin-close"} },
+		"env": func(t *testing.T) []string {
+			t.Setenv(stopOnStdinCloseEnv, "true")
+			return []string{"mcp"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd := NewCmdRoot()
+			cmd.SetArgs(set(t))
+			cmd.SetOut(io.Discard)
+			cmd.SetErr(io.Discard)
+			if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, errMCPStopOnStdinClose) {
+				t.Errorf("got %v, want %v", err, errMCPStopOnStdinClose)
 			}
 		})
 	}

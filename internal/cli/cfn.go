@@ -18,6 +18,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 )
 
 // cfn translates CloudFormation templates, so only a build with AWS has it.
@@ -60,6 +61,9 @@ func newCfnConvertCmd() *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if args[0] == "-" && stdinstop.Reserved(cmd.Context()) {
+				return &importer.ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("the template can't be read from standard input while --%s reserves it: name a file", stopOnStdinCloseFlag)}
+			}
 			return convertTemplate(args[0], out, cfn.Options{StackName: stackName, PreventDestroy: preventDestroy}, allowPartial, cmd.InOrStdin(), cmd.ErrOrStderr())
 		},
 	}

@@ -8,6 +8,7 @@ ArkWarden Import is at version 0.x: the promises below hold within a minor relea
 |---|---|---|
 | [Commands and flags](#commands-and-flags) | Names, types and defaults are stable within a minor release | `internal/cli/testdata/cli_contract.golden.json`, tested |
 | [Exit codes](#exit-codes) | 0, 1, 2, 3, 4, 5, 6, 130 and 143 mean what the table says | this page, [Output](../output.md#exit-codes) and the code's tests |
+| [Stopping a run](#stopping-a-run) | `--stop-on-stdin-close` and `ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE` stop a run as Ctrl-C does, when standard input closes | the code's tests |
 | [stdout and stderr](#stdout-and-stderr) | stdout carries a command's output and nothing else; logs go to stderr | a test of the source |
 | [JSON documents](#json-documents) | Versioned, with a JSON Schema for each, which only gains keys within a version | the schemas and their tests |
 | [The version contract](#the-version-contract) | `arkwarden-import version --format json` says which contract the binary speaks | tested |
@@ -30,6 +31,7 @@ Within a minor release, a flag is neither removed, renamed nor given another typ
 | 5 | `drift --detailed-exitcode` only: a change it was told to accept failed verification, so its edit wasn't written (`rejected_by_plan` or `rejected_by_check` in `drift.json`) |
 | 6 | `import --policy-fail-on` only: a selected resource has a finding of the `--policy` rules at or above the level, so nothing was read from the cloud or generated (`policy.stopped` in `report.json`) |
 | 130 | Interrupted (Ctrl-C, SIGINT) |
+| 130 | Interrupted (Ctrl-C, SIGINT), or standard input closed with `--stop-on-stdin-close` (see [Stopping a run](#stopping-a-run)) |
 | 143 | Terminated (SIGTERM) |
 
 Codes 1, 3, 4, 5 and 6 are results, not failures to run: the command wrote its output, and the report, `drift.json` or the verify results say what was found. Only 2 means the output may be missing or an earlier run's.
@@ -40,6 +42,18 @@ Code 1 has these meanings, by command, and drift never exits with it:
 - `verify`: a check of the verification gate failed.
 
 [Output](../output.md#exit-codes) and [Drift](../drift.md#exit-codes) have each command's table in full.
+
+## Stopping a run
+
+A wrapper library on Windows can't send Ctrl-C to a child process. It can ask for the same stop by closing the child's standard input, if it starts the child with `--stop-on-stdin-close` or with `ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true` in its environment:
+
+- **Where it applies.** The commands that run long and catch Ctrl-C: the provider commands (`arkwarden-import aws`, `azure`, `google`, and `discover`), `verify`, `drift` and `policy`. The other commands finish before a wrapper would stop them.
+- **What happens.** When standard input reaches its end, or reading it fails, the command behaves as on the first Ctrl-C (SIGINT): Terraform is interrupted, the report is written, and the exit code is 130. Whatever is written to standard input before that is discarded. A second Ctrl-C or SIGTERM after that stops the process at once, as a second Ctrl-C does.
+- **No prompts.** While the option is on, nothing reads standard input for a prompt: the picker doesn't open (`discover` leaves the selection file to be edited), a role that needs an MFA code fails with an error, and `cfn convert -` refuses to read a template from standard input.
+- **Not for `mcp`.** `arkwarden-import mcp` serves the protocol on standard input, so it refuses the option, by the flag or by the variable, with an error and exit code 2.
+- **Older binaries.** A binary without the option ignores the variable, so a wrapper can set it for any version; set the flag only for a version whose [contract](cli.md) lists it. A wrapper must keep standard input open, with a pipe it holds, for as long as the run should go on: an input that is closed or empty from the start, such as `/dev/null`, stops the run at once.
+
+The flag overrides the variable, and `false` turns it off. A [configuration file](../configuration.md) can't set it.
 
 ## stdout and stderr
 

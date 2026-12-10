@@ -91,6 +91,7 @@ func TestApplyRejectsCommandLineFlags(t *testing.T) {
 		"version: 1\nsettings:\n  config: other.yaml\n",
 		"version: 1\nsettings:\n  lift-hashicorp-hold: true\n",
 		"version: 1\nproviders:\n  aws:\n    min-release-age: 0s\n",
+		"version: 1\nsettings:\n  stop-on-stdin-close: true\n",
 	} {
 		f, err := Load(write(t, content), testProfiles)
 		if err != nil {
@@ -101,10 +102,11 @@ func TestApplyRejectsCommandLineFlags(t *testing.T) {
 		fs.String("config", "", "")
 		fs.Bool("lift-hashicorp-hold", false, "")
 		fs.Duration("min-release-age", time.Hour, "")
+		fs.Bool("stop-on-stdin-close", false, "")
 		if err := f.Apply(fs, "aws"); err == nil || !strings.Contains(err.Error(), "for the command line") {
 			t.Errorf("%q: got %v, want it rejected", content, err)
 		}
-		if fs.Changed("check") || fs.Changed("config") || fs.Changed("lift-hashicorp-hold") || fs.Changed("min-release-age") {
+		if fs.Changed("check") || fs.Changed("config") || fs.Changed("lift-hashicorp-hold") || fs.Changed("min-release-age") || fs.Changed("stop-on-stdin-close") {
 			t.Errorf("%q: set a flag of the command line", content)
 		}
 	}

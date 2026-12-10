@@ -51,7 +51,7 @@ func withEngineRun(runE providers.RunFunc) func(*cobra.Command, []string) error 
 		}
 		// An interrupted run exits with the signal's code, in the report too.
 		err := run.Do(func() error { return importer.Interrupted(ctx, runE(c, args, run)) })
-		return pickSelection(run.SelectionToPick(), openPicker, interactive(), func(path string) error { return pick(path, run.OwnerKeys()) }, err)
+		return pickSelection(run.SelectionToPick(), openPicker, interactive(ctx), func(path string) error { return pick(ctx, path, run.OwnerKeys()) }, err)
 	}
 }
 

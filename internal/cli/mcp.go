@@ -22,8 +22,13 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/mcpserver"
+	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
+
+// errMCPStopOnStdinClose is why mcp refuses --stop-on-stdin-close: it serves
+// the protocol on standard input, which the option would read and discard.
+var errMCPStopOnStdinClose = fmt.Errorf("mcp serves on standard input, so --%s (or %s) can't be set: it ends when the client closes standard input, with no option", stopOnStdinCloseFlag, stopOnStdinCloseEnv)
 
 // newMCPCmd serves arkwarden-import to AI agents over MCP on stdin and stdout.
 func newMCPCmd() *cobra.Command {
@@ -41,6 +46,11 @@ func newMCPCmd() *cobra.Command {
 			"Nothing is ever applied, and the state is never changed.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// Standard input is the protocol's: a client closing it ends the
+			// session, and nothing may discard what it sends.
+			if stdinstop.Reserved(cmd.Context()) {
+				return errMCPStopOnStdinClose
+			}
 			self, err := os.Executable()
 			if err != nil {
 				return err

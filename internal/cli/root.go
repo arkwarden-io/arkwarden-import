@@ -18,6 +18,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
@@ -36,6 +37,16 @@ const (
 	// minReleaseAgeEnv) and ignore the hold's flags, which a tool call's
 	// arguments could otherwise smuggle in.
 	lockedEnv = "ARKWARDEN_IMPORT_HOLD_LOCKED"
+)
+
+// stopOnStdinCloseFlag and stopOnStdinCloseEnv are the flag, and the
+// environment variable that sets it where it isn't given, that make a
+// command stop as on the first Ctrl+C when its standard input closes (see
+// watchStdin). A client library sets the variable, which a binary that
+// doesn't have the option ignores.
+const (
+	stopOnStdinCloseFlag = "stop-on-stdin-close"
+	stopOnStdinCloseEnv  = "ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE"
 )
 
 // The groups of the root's commands in its help: the providers, whose
@@ -86,13 +97,22 @@ func NewCmdRoot() *cobra.Command {
 			if ctx == nil {
 				ctx = context.Background()
 			}
-			c.SetContext(holdlist.WithPolicy(ctx, policy))
+			ctx = holdlist.WithPolicy(ctx, policy)
+			stopOnClose, err := stopOnStdinClose(c, os.Getenv)
+			if err != nil {
+				return err
+			}
+			if stopOnClose {
+				ctx = stdinstop.Reserve(ctx)
+			}
+			c.SetContext(ctx)
 			return nil
 		},
 	}
 	cmd.PersistentFlags().Bool(verboseFlag, false, "log more, such as the requests to the cloud's APIs")
 	cmd.PersistentFlags().Bool(liftHoldFlag, false, "use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also "+liftHoldEnv+"=true; see "+providers.DocsURL+"versions/)")
 	cmd.PersistentFlags().Duration(minReleaseAgeFlag, holdlist.DefaultMinAge, "how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also "+minReleaseAgeEnv+"; see "+providers.DocsURL+"versions/)")
+	cmd.PersistentFlags().Bool(stopOnStdinCloseFlag, false, "stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also "+stopOnStdinCloseEnv+"=true; not for mcp, which serves on standard input)")
 	cmd.AddGroup(
 		&cobra.Group{ID: providerGroup, Title: "Providers (import from one):"},
 		&cobra.Group{ID: commandGroup, Title: "Commands:"},
@@ -177,6 +197,24 @@ func holdPolicy(c *cobra.Command, getenv func(string) string) (holdlist.Policy, 
 		logging.Warnf("the hold on HashiCorp releases published after %s is lifted", holdlist.Incident)
 	}
 	return policy, nil
+}
+
+// stopOnStdinClose reports whether the command c stops when its standard
+// input closes, from its flag, or from the environment where the flag isn't given.
+func stopOnStdinClose(c *cobra.Command, getenv func(string) string) (bool, error) {
+	if c.Flags().Changed(stopOnStdinCloseFlag) {
+		on, _ := c.Flags().GetBool(stopOnStdinCloseFlag)
+		return on, nil
+	}
+	env := getenv(stopOnStdinCloseEnv)
+	if env == "" {
+		return false, nil
+	}
+	on, err := strconv.ParseBool(env)
+	if err != nil {
+		return false, fmt.Errorf("%s: %q is not true or false", stopOnStdinCloseEnv, env)
+	}
+	return on, nil
 }
 
 // Execute runs the command the process's arguments name, profiled as the

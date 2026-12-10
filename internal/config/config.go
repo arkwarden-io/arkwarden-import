@@ -267,8 +267,9 @@ func required(values map[string]string) []string {
 // commandLineOnly are the flags that aren't settings: config names the
 // file itself, and check, set in it, would make every run that reads it
 // check its flags and import nothing; so are the release hold's flags, which
-// a file in a repository must not set for whoever runs it (see holdlist).
-var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age"}
+// a file in a repository must not set for whoever runs it (see holdlist);
+// and stop-on-stdin-close, which the program that runs the command decides.
+var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age", "stop-on-stdin-close"}
 
 // importOnly are settings of the import that discover, which has no such
 // flag, takes from a file and leaves: the Action passes one file to both,
