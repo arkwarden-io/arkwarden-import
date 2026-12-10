@@ -61,6 +61,13 @@
             { "type": "array", "items": { "$ref": "#/$defs/template" } }
           ]
         },
+        "state_id": {
+          "description": "Builds, from a resource's attributes in Terraform state and its state id ({id}), the ID the managed-state join finds a listed resource by, for a type whose state id is neither its lister's ID nor its import ID.",
+          "oneOf": [
+            { "$ref": "#/$defs/template" },
+            { "type": "array", "items": { "$ref": "#/$defs/template" } }
+          ]
+        },
         "not_importable": {
           "description": "Why Terraform can't import the type.",
           "type": "string",

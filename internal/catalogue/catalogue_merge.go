@@ -48,6 +48,7 @@ func (c *Catalogue) clone() *Catalogue {
 func (e *Entry) copy() *Entry {
 	copied := *e
 	copied.ImportID = slices.Clone(e.ImportID)
+	copied.StateID = slices.Clone(e.StateID)
 	copied.Omit, copied.Defaults, copied.StateOnly = slices.Clone(e.Omit), slices.Clone(e.Defaults), slices.Clone(e.StateOnly)
 	copied.KeepEmpty, copied.Children, copied.Remove = slices.Clone(e.KeepEmpty), slices.Clone(e.Children), slices.Clone(e.Remove)
 	if e.ProviderVersions != nil {

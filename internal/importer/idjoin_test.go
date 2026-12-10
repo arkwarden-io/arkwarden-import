@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 // stateWith writes a Terraform state holding one instance of typ whose ID
@@ -85,5 +88,203 @@ func TestListingFindsResourcesByImportID(t *testing.T) {
 				t.Errorf("%s %s, held by its import ID %q, is reported gone: %+v", tc.typ, tc.id, id, got)
 			}
 		})
+	}
+}
+
+// stateIDMismatch is a resource whose state id is neither the ID its lister
+// records nor the one Terraform imports it by. The state is shaped as the
+// provider writes it (the source line is the provider's release the import
+// pins: aws 6.73, google 8.12).
+type stateIDMismatch struct {
+	provider, typ string
+	// id and attributes are what the lister records; importID what the
+	// catalogue makes the import ID of them.
+	id         string
+	attributes map[string]string
+	importID   string
+	// state is the attributes the state has, id among them ("" for a
+	// state with none).
+	state map[string]string
+}
+
+var stateIDMismatches = []stateIDMismatch{
+	// lambda/permission.go: d.SetId(statementID).
+	{"aws", "aws_lambda_permission", "fn:AllowS3", map[string]string{"function_name": "fn", "statement_id": "AllowS3"}, "fn/AllowS3",
+		map[string]string{"id": "AllowS3", "function_name": "fn", "statement_id": "AllowS3", "qualifier": "", "principal": "s3.amazonaws.com"}},
+	// bedrock/guardrail.go: a Plugin Framework resource with guardrail_id,
+	// version and guardrail_arn, and no id or arn.
+	{"aws", "aws_bedrock_guardrail", "arn:aws:bedrock:eu-west-2:123456789012:guardrail/gr1", map[string]string{"version": "DRAFT"}, "gr1,DRAFT",
+		map[string]string{"guardrail_id": "gr1", "version": "DRAFT", "guardrail_arn": "arn:aws:bedrock:eu-west-2:123456789012:guardrail/gr1"}},
+	// apigateway/*.go: resourceMethodIDAttr and its siblings, the stage's
+	// and gateway response's fmt.Sprintf, and the others' d.SetId(output.Id).
+	{"aws", "aws_api_gateway_stage", "a1/prod", nil, "a1/prod",
+		map[string]string{"id": "ags-a1-prod", "rest_api_id": "a1", "stage_name": "prod", "deployment_id": "d1"}},
+	{"aws", "aws_api_gateway_deployment", "a1/d1", nil, "a1/d1", map[string]string{"id": "d1", "rest_api_id": "a1"}},
+	{"aws", "aws_api_gateway_resource", "a1/r1", nil, "a1/r1", map[string]string{"id": "r1", "rest_api_id": "a1", "path": "/pets"}},
+	{"aws", "aws_api_gateway_method", "a1/r1/GET", nil, "a1/r1/GET",
+		map[string]string{"id": "agm-a1-r1-GET", "rest_api_id": "a1", "resource_id": "r1", "http_method": "GET"}},
+	{"aws", "aws_api_gateway_integration", "a1/r1/GET", nil, "a1/r1/GET",
+		map[string]string{"id": "agi-a1-r1-GET", "rest_api_id": "a1", "resource_id": "r1", "http_method": "GET"}},
+	{"aws", "aws_api_gateway_method_response", "a1/r1/GET/200", nil, "a1/r1/GET/200",
+		map[string]string{"id": "agmr-a1-r1-GET-200", "rest_api_id": "a1", "resource_id": "r1", "http_method": "GET", "status_code": "200"}},
+	{"aws", "aws_api_gateway_integration_response", "a1/r1/GET/200", nil, "a1/r1/GET/200",
+		map[string]string{"id": "agir-a1-r1-GET-200", "rest_api_id": "a1", "resource_id": "r1", "http_method": "GET", "status_code": "200"}},
+	{"aws", "aws_api_gateway_model", "a1/Pet", nil, "a1/Pet", map[string]string{"id": "m1x2y3", "rest_api_id": "a1", "name": "Pet"}},
+	{"aws", "aws_api_gateway_gateway_response", "a1/DEFAULT_4XX", nil, "a1/DEFAULT_4XX",
+		map[string]string{"id": "aggr-a1-DEFAULT_4XX", "rest_api_id": "a1", "response_type": "DEFAULT_4XX"}},
+	{"aws", "aws_api_gateway_authorizer", "a1/au1", nil, "a1/au1", map[string]string{"id": "au1", "rest_api_id": "a1", "name": "jwt"}},
+	// apigatewayv2/*.go: d.SetId of the API's own ID for the part, with
+	// the stage's name for a stage (resourceStageImport).
+	{"aws", "aws_apigatewayv2_authorizer", "api1/au1", nil, "api1/au1", map[string]string{"id": "au1", "api_id": "api1"}},
+	{"aws", "aws_apigatewayv2_integration", "api1/i1", nil, "api1/i1", map[string]string{"id": "i1", "api_id": "api1"}},
+	{"aws", "aws_apigatewayv2_model", "api1/m1", nil, "api1/m1", map[string]string{"id": "m1", "api_id": "api1"}},
+	{"aws", "aws_apigatewayv2_route", "api1/rt1", nil, "api1/rt1", map[string]string{"id": "rt1", "api_id": "api1"}},
+	{"aws", "aws_apigatewayv2_route_response", "api1/rt1/rr1", nil, "api1/rt1/rr1", map[string]string{"id": "rr1", "api_id": "api1", "route_id": "rt1"}},
+	{"aws", "aws_apigatewayv2_stage", "api1/prod", nil, "api1/prod", map[string]string{"id": "prod", "api_id": "api1", "name": "prod"}},
+	// ses/receipt_rule.go: d.SetId(ruleName).
+	{"aws", "aws_ses_receipt_rule", "set1:rule1", nil, "set1:rule1", map[string]string{"id": "rule1", "rule_set_name": "set1", "name": "rule1"}},
+	// eks/pod_identity_association.go: the association's ID.
+	{"aws", "aws_eks_pod_identity_association", "c1,a-123", nil, "c1,a-123",
+		map[string]string{"id": "a-123", "association_id": "a-123", "cluster_name": "c1", "namespace": "default"}},
+	// iam/group_policy_attachment.go: d.SetId(sdkid.PrefixedUniqueId(group + "-")).
+	{"aws", "aws_iam_group_policy_attachment", "g1/arn:aws:iam::aws:policy/ReadOnlyAccess", map[string]string{"group": "g1", "policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}, "g1/arn:aws:iam::aws:policy/ReadOnlyAccess",
+		map[string]string{"id": "g1-20260101000000000000000001", "group": "g1", "policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}},
+	// codedeploy/app.go: appCreateResourceID(applicationID, name).
+	{"aws", "aws_codedeploy_app", "app1", nil, "app1", map[string]string{"id": "1111-2222:app1", "application_id": "1111-2222", "name": "app1"}},
+	// wafv2/*.go: d.SetId of the first part of the import ID.
+	{"aws", "aws_wafv2_ip_set", "id1/n1/REGIONAL", nil, "id1/n1/REGIONAL", map[string]string{"id": "id1", "name": "n1", "scope": "REGIONAL"}},
+	{"aws", "aws_wafv2_regex_pattern_set", "id1/n1/REGIONAL", nil, "id1/n1/REGIONAL", map[string]string{"id": "id1", "name": "n1", "scope": "REGIONAL"}},
+	{"aws", "aws_wafv2_rule_group", "id1/n1/CLOUDFRONT", nil, "id1/n1/CLOUDFRONT", map[string]string{"id": "id1", "name": "n1", "scope": "CLOUDFRONT"}},
+	{"aws", "aws_wafv2_web_acl", "id1/n1/REGIONAL", nil, "id1/n1/REGIONAL", map[string]string{"id": "id1", "name": "n1", "scope": "REGIONAL"}},
+	// logging/resource_logging_metric.go: "{{name}}".
+	{"google", "google_logging_metric", "projects/p1/metrics/m1", map[string]string{"asset.project": "p1"}, "p1 m1",
+		map[string]string{"id": "m1", "name": "m1", "project": "p1"}},
+	// resourcemanager/resource_google_project.go: "projects/%s" of the
+	// project ID, where the lister's name has the project's number.
+	{"google", "google_project", "projects/123", map[string]string{"asset.project": "p1"}, "p1",
+		map[string]string{"id": "projects/p1", "project_id": "p1", "number": "123"}},
+}
+
+// stateOf writes a Terraform state holding one instance of typ whose
+// attributes are attributes, and returns its path.
+func stateOf(t *testing.T, typ string, attributes map[string]string) string {
+	t.Helper()
+	content, err := json.Marshal(map[string]any{"version": 4, "resources": []any{map[string]any{
+		"mode": "managed", "type": typ, "name": "x",
+		"instances": []any{map[string]any{"attributes": attributes}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "terraform.tfstate")
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A resource whose state id is neither its lister's ID nor its import ID is
+// still left out as managed: the join builds the import ID from the
+// attributes the state has.
+func TestManagedStateFindsResourcesByTheirStateAttributes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range stateIDMismatches {
+		t.Run(tc.typ, func(t *testing.T) {
+			t.Parallel()
+			importID := importIDFunc(catalogue.MustBuiltin(catalogueName(tc.provider)))
+			r := harvest.Record(tc.id, "n", tc.typ, tc.provider, tc.attributes)
+			if got, _ := importID(r); got != tc.importID {
+				t.Fatalf("import ID %q, want %q", got, tc.importID)
+			}
+			if got := tc.state["id"]; got == tc.id || got == tc.importID {
+				t.Fatalf("state id %q is the lister's or the import ID: the type doesn't belong in the table", got)
+			}
+			listed := listing{resources: map[string][]harvest.Resource{"svc": {r}}}
+			sources := sourcesOf(t, listed, nil)
+			options := Options{ManagedState: []string{stateOf(t, tc.typ, tc.state)}}
+			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID); err != nil {
+				t.Fatal(err)
+			}
+			if sources.Reason(r) == "" {
+				t.Errorf("%s %s, which the state names %q, is not left out as managed", tc.typ, tc.id, tc.state["id"])
+			}
+		})
+	}
+}
+
+// What another resource of the type has in state isn't taken for the listed
+// one, though its state id is the same: two Lambda functions can have a
+// permission with one statement ID, and two APIs a stage of one name.
+func TestManagedStateDoesNotTakeAnotherResourceForIt(t *testing.T) {
+	t.Parallel()
+	for _, tc := range stateIDMismatches {
+		t.Run(tc.typ, func(t *testing.T) {
+			t.Parallel()
+			other := map[string]string{}
+			for k, v := range tc.state {
+				if k != "id" {
+					other[k] = v + "-other"
+				}
+			}
+			other["id"] = tc.state["id"]
+			importID := importIDFunc(catalogue.MustBuiltin(catalogueName(tc.provider)))
+			r := harvest.Record(tc.id, "n", tc.typ, tc.provider, tc.attributes)
+			listed := listing{resources: map[string][]harvest.Resource{"svc": {r}}}
+			sources := sourcesOf(t, listed, nil)
+			options := Options{ManagedState: []string{stateOf(t, tc.typ, other)}}
+			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID); err != nil {
+				t.Fatal(err)
+			}
+			if reason := sources.Reason(r); reason != "" {
+				t.Errorf("%s %s is left out as managed by a resource of the same state id with other attributes: %s", tc.typ, tc.id, reason)
+			}
+		})
+	}
+}
+
+// The types the table says have a state id of their own are those the
+// catalogue gives a state_id to, and those whose state attributes the state
+// reader keeps, and no others, so that a type changed in one of the three is
+// a test failing until the others follow. Each state_id's fields are the
+// attributes the reader keeps for the type, and the id.
+func TestStateIDMismatchesAreEveryTypeTheCatalogueJoinsByAttributes(t *testing.T) {
+	t.Parallel()
+	var derived, tabled, read []string
+	for _, provider := range []string{"aws", "azapi", "azurerm", "google"} {
+		cat := catalogue.MustBuiltin(provider)
+		for _, typ := range cat.Types() {
+			e, _ := cat.Entry(typ)
+			if len(e.StateID) == 0 {
+				continue
+			}
+			derived = append(derived, typ)
+			var fields []string
+			for _, tmpl := range e.StateID {
+				for _, f := range tmpl.Fields() {
+					if f != "id" && !slices.Contains(fields, f) {
+						fields = append(fields, f)
+					}
+				}
+			}
+			slices.Sort(fields)
+			kept := slices.Clone(tfstate.JoinAttributes(typ))
+			slices.Sort(kept)
+			if !slices.Equal(fields, kept) {
+				t.Errorf("%s: state_id uses %v, the state reader keeps %v", typ, fields, kept)
+			}
+		}
+	}
+	for _, tc := range stateIDMismatches {
+		tabled = append(tabled, tc.typ)
+		if len(tfstate.JoinAttributes(tc.typ)) > 0 {
+			read = append(read, tc.typ)
+		}
+	}
+	slices.Sort(derived)
+	slices.Sort(tabled)
+	slices.Sort(read)
+	if !slices.Equal(derived, tabled) || !slices.Equal(read, tabled) {
+		t.Errorf("the catalogue joins by state attributes\n%s\nthe table has\n%s\nthe state reader keeps attributes of\n%s",
+			strings.Join(derived, "\n"), strings.Join(tabled, "\n"), strings.Join(read, "\n"))
 	}
 }

@@ -43,5 +43,7 @@ types:
       ignore: [filename, source_code_hash]
       reason: "the layer's code was published outside Terraform; filename is a placeholder. To publish a new version with Terraform, put the package there, set source_code_hash to its filebase64sha256, and remove this"
   aws_lambda_permission:
+    # State: its state id is the statement ID alone, which another function's permission can have.
+    state_id: "{function_name}/{statement_id}"
     cloudformation_types: ["AWS::Lambda::Permission"]
     import_id: "{function_name}/{statement_id}"

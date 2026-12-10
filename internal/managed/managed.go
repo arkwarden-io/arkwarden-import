@@ -47,6 +47,9 @@ type Resources map[string]Resource
 // its id attribute, or its ARN where it has no id.
 type Resource struct {
 	Where, Type, Address, ID string
+	// Attributes are the state's attributes that name the resource, of the
+	// types whose state id doesn't (see tfstate.JoinAttributes).
+	Attributes map[string]string
 }
 
 // Find returns the managed resource of typ with any of ids.
@@ -158,8 +161,35 @@ func (r Resources) add(doc tfstate.Document) {
 		// has the resource identity, by that.
 		for _, id := range []string{i.ID, i.ARN, i.IdentityID} {
 			if id != "" {
-				r[key(i.Type, id)] = Resource{Where: doc.Source, Type: i.Type, Address: i.Address, ID: i.ID}
+				r[key(i.Type, id)] = Resource{Where: doc.Source, Type: i.Type, Address: i.Address, ID: i.ID, Attributes: i.Attributes}
 			}
+		}
+		// A resource whose state id isn't what it is found by is kept as it is,
+		// under a key no ID can be, for JoinIDs to find by its attributes: its
+		// state may have no id at all.
+		if len(i.Attributes) > 0 {
+			r[i.Type+"\x00"+doc.Source+"\x00"+i.Address] = Resource{Where: doc.Source, Type: i.Type, Address: i.Address, ID: i.ID, Attributes: i.Attributes}
+		}
+	}
+}
+
+// JoinIDs makes a resource whose state id isn't the one a listed resource is
+// found by findable by another: stateID gives, from the type and id of a
+// resource and its Attributes, the ID it is joined by (see
+// catalogue.Catalogue.StateID), and false for a type that has none. A lambda
+// permission's state id is its statement ID, which another function's
+// permission can have, so it is found by the function's name and the
+// statement's together.
+func (r Resources) JoinIDs(stateID func(typ, id string, attributes map[string]string) (string, bool)) {
+	var joined []Resource
+	for _, res := range r {
+		if len(res.Attributes) > 0 {
+			joined = append(joined, res)
+		}
+	}
+	for _, res := range joined {
+		if id, ok := stateID(res.Type, res.ID, res.Attributes); ok {
+			r[key(res.Type, id)] = res
 		}
 	}
 }

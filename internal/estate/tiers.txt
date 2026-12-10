@@ -31,7 +31,9 @@ aws_api_gateway_deployment compute
 aws_api_gateway_documentation_part compute
 aws_api_gateway_gateway_response compute
 aws_api_gateway_integration compute
+aws_api_gateway_integration_response compute
 aws_api_gateway_method compute
+aws_api_gateway_method_response compute
 aws_api_gateway_model compute
 aws_api_gateway_resource compute
 aws_api_gateway_rest_api network_edge
@@ -141,6 +143,7 @@ aws_glue_trigger compute
 aws_guardduty_detector audit
 aws_iam_access_key iam
 aws_iam_group iam
+aws_iam_group_policy_attachment iam
 aws_iam_instance_profile iam
 aws_iam_openid_connect_provider iam
 aws_iam_policy iam
