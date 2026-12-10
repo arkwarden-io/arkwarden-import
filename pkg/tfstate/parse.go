@@ -469,7 +469,7 @@ func addResource(doc *Document, res stateResource) {
 			inst.Trust, inst.TrustUnreadable = roleTrust(i.Attributes.AssumeRolePolicy)
 		}
 		if res.Mode == "managed" {
-			inst.Attributes = i.Attributes.joinFields.pick(res.Type, i.Attributes.azureAttributes)
+			inst.Attributes = i.Attributes.pick(res.Type, i.Attributes.azureAttributes)
 		}
 		if strings.HasPrefix(res.Type, "azurerm_") {
 			inst.Azure = azureRBAC(res.Type, i.Attributes.ID, i.Attributes.azureAttributes)
