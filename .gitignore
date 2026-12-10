@@ -21,6 +21,9 @@ dist/
 .mcp.json
 # GitNexus code-graph index
 .gitnexus/
+# Agent instruction files the GitNexus generator writes into a checkout
+/AGENTS.md
+/CLAUDE.md
 # Secrets and keys, never committed
 .env
 *.pem
