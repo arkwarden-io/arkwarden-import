@@ -89,3 +89,11 @@ check markdownlint-cli2 "$(pinned scripts/fast-checks.sh 's/^MARKDOWNLINT_CLI2_V
   npm markdownlint-cli2 scripts/fast-checks.sh
 check "Go toolchain" "$(pinned go.mod 's/^toolchain (go[0-9][^ ]*)$/\1/p')" \
   go go go.mod
+check go-licenses "$(pinned .github/scripts/third-party-notices.sh 's/^go_licenses=github\.com\/google\/go-licenses\/v2@(v[0-9][^ ]*)$/\1/p')" \
+  goproxy github.com/google/go-licenses/v2 .github/scripts/third-party-notices.sh
+# Held by .github/dependabot.yml (the HashiCorp breach of 5 Dec 2026), which
+# ignores both, so only this report shows a newer release.
+check "Terraform (held)" "$(pinned Dockerfile 's/^FROM hashicorp\/terraform:([0-9][^@ ]*)@.*$/\1/p')" \
+  github hashicorp/terraform Dockerfile
+check "setup-terraform (held)" "$(pinned .github/actions/setup-engines/action.yml 's/^.*uses: hashicorp\/setup-terraform@[0-9a-f]+ # (v[0-9][^ ]*)$/\1/p')" \
+  github hashicorp/setup-terraform .github/actions/setup-engines/action.yml
