@@ -95,11 +95,10 @@
       "description": "What the --policy directories said about the selection file's entries that include a resource, before the import read anything from the cloud: the inventory stage, judged as discover --policy does. Omitted without --policy and --selection. findings are by resource (its scope, type and ID), rule and message; level is deny for a rule that denies and warn for one that warns.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["fail_on", "stopped", "reused", "digest", "engine", "selected", "breaking", "failures", "warnings", "findings"],
+      "required": ["fail_on", "stopped", "digest", "engine", "selected", "breaking", "failures", "warnings", "findings"],
       "properties": {
         "fail_on": {"enum": ["failure", "warning", "never"], "description": "--policy-fail-on."},
         "stopped": {"type": "boolean", "description": "The findings reached fail_on: the import exited with 6 before it read anything from the cloud or generated anything."},
-        "reused": {"type": "boolean", "description": "The findings are those stored in the selection file, which the same policies and engine gave for its entries as they are, so the policies didn't run again."},
         "digest": {"type": "string"},
         "engine": {"type": "string"},
         "selected": {"$ref": "#/$defs/count"},

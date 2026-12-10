@@ -207,9 +207,9 @@ func verifyImportPolicies(ctx context.Context, options Options) (judge bool, err
 // judgeBeforeImport is the first stage of the policy checks on an import:
 // before the run reads anything from the cloud, it judges the entries of
 // the selection file that include a resource with the --policy directories
-// (see policycheck.Judge: findings the file stores are reused while the
-// policies, the engine and the entries are the ones that gave them), puts
-// what they found into the report, and, with --policy-fail-on, stops the
+// (see policycheck.Evaluate: always afresh, never from the findings the file
+// stores, which anyone who edits the file can change), puts what they found
+// into the report, and, with --policy-fail-on, stops the
 // run with exit code 6 when a selected resource has a finding at or above
 // the level: nothing is listed, read or generated. Findings never change
 // what is imported by themselves, and a resource the policies say nothing
@@ -222,7 +222,7 @@ func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
 	defer cancel()
-	summary, reused, err := policycheck.Judge(ctx, policyEngine, f, options.Policies)
+	summary, err := policycheck.Evaluate(ctx, policyEngine, f, options.Policies)
 	if err != nil {
 		return fmt.Errorf("--policy: could not judge the selection file's entries: %w", err)
 	}
@@ -230,7 +230,7 @@ func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
 	if failOn == "" {
 		failOn = report.PolicyFailOnNever
 	}
-	judged := report.NewImportPolicy(*summary, failOn, reused)
+	judged := report.NewImportPolicy(*summary, failOn)
 	// Whatever follows, the run has something to report.
 	r.used = true
 	r.options = options

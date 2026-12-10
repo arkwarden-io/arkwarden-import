@@ -71,20 +71,18 @@ func TestMarkdownPolicyBeforeImport(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		failOn string
-		reused bool
 		want   []string
 	}{
 		"stopped": {failOn: PolicyFailOnFailure, want: []string{"`--policy-fail-on=failure` stopped the import", "nothing was read from the cloud or generated", "2 of 5 selected resources break policy (1 failure, 1 warning)", "(failure) [owner]: no owner tag @<!-- -->team \\[x\\](http://e)", "(warning) [region]: outside eu-west-2"}},
 		"advice":  {failOn: PolicyFailOnNever, want: []string{"advice", "2 of 5 selected resources break policy"}},
 		"went on": {failOn: PolicyFailOnWarning, want: nil},
-		"reused":  {failOn: PolicyFailOnNever, reused: true, want: []string{"stored in the selection file", "didn't run again"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dd := d
 			if name == "went on" {
 				dd = DiscoveryPolicy{Selected: 5}
 			}
-			r := &Report{Policy: NewImportPolicy(dd, tc.failOn, tc.reused)}
+			r := &Report{Policy: NewImportPolicy(dd, tc.failOn)}
 			got := r.Markdown()
 			if name == "went on" {
 				tc.want = []string{"No finding reached `--policy-fail-on=warning`", "none of 5 selected resources breaks policy"}
@@ -118,7 +116,7 @@ func TestImportPolicyReaches(t *testing.T) {
 		{DiscoveryPolicy{Selected: 2, Breaking: 1, Failures: 1}, "", false},
 		{DiscoveryPolicy{Selected: 2}, PolicyFailOnWarning, false},
 	} {
-		if got := NewImportPolicy(tc.d, tc.failOn, false).Stopped; got != tc.want {
+		if got := NewImportPolicy(tc.d, tc.failOn).Stopped; got != tc.want {
 			t.Errorf("%+v with %q: stopped %v, want %v", tc.d, tc.failOn, got, tc.want)
 		}
 	}

@@ -188,7 +188,7 @@ func TestImportReportsTheFindingsItWentOnWith(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := g.report(t)
-	if r.Policy == nil || r.Policy.Selected != 2 || r.Policy.Breaking != 1 || r.Policy.Warnings != 1 || r.Policy.Reused || r.Policy.Engine != "conftest 1.0.0, OPA 2.0.0" {
+	if r.Policy == nil || r.Policy.Selected != 2 || r.Policy.Breaking != 1 || r.Policy.Warnings != 1 || r.Policy.Engine != "conftest 1.0.0, OPA 2.0.0" {
 		t.Fatalf("policy %+v", r.Policy)
 	}
 	md, _ := os.ReadFile(filepath.Join(g.options.Out, report.Dir, "report.md"))
@@ -197,10 +197,11 @@ func TestImportReportsTheFindingsItWentOnWith(t *testing.T) {
 	}
 }
 
-// Findings a selection file stores are reused while the policies, the
-// engine and the entries are the ones that gave them: the engine only
-// runs to check the policies compile. An edited policy judges again.
-func TestImportReusesTheFindingsTheSelectionStores(t *testing.T) {
+// The findings a selection file stores never decide the gate: anyone who
+// edits the file can delete them and keep the digests. A file whose stored
+// findings were edited out, with its policy header intact, still stops
+// with exit 6, as the policies judge the entries afresh each time.
+func TestImportGateIgnoresTheFindingsTheSelectionStores(t *testing.T) {
 	engine := &ownerEngine{}
 	policies := withPolicies(t, engine)
 	g := newGateRun(t, policies, owned, ownerless)
@@ -208,26 +209,35 @@ func TestImportReusesTheFindingsTheSelectionStores(t *testing.T) {
 	if err := Policy(t.Context(), PolicyOptions{Selection: g.options.Selection, Policies: []string{policies}, Stdout: &out}); err != nil {
 		t.Fatal(err)
 	}
-	engine.runs = 0
-	g.options.PolicyFailOn = report.PolicyFailOnFailure
-	err := g.do(t)
-	if ExitCode(err) != report.ExitPolicy || engine.runs != 1 {
-		t.Fatalf("got %v (exit %d), engine ran %d times: want exit %d, once, to check the policies", err, ExitCode(err), engine.runs, report.ExitPolicy)
-	}
-	if r := g.report(t); r.Policy == nil || !r.Policy.Reused || r.Policy.Failures != 1 {
-		t.Errorf("policy %+v", r.Policy)
-	}
-
-	// An edited policy gives another digest, so they are judged again.
-	if err := os.WriteFile(filepath.Join(policies, "owner.rego"), []byte("package inventory\n\n# edited\n"), 0o644); err != nil {
+	// Edit the findings out, leaving the header, whose digests still match.
+	f, err := selection.Load(g.options.Selection)
+	if err != nil {
 		t.Fatal(err)
 	}
-	engine.runs = 0
-	g = &gateRun{options: g.options, steps: newFakeSteps(), run: NewRun()}
-	if err := g.do(t); ExitCode(err) != report.ExitPolicy || engine.runs != 2 {
-		t.Fatalf("got %v, engine ran %d times: want exit %d and two runs", err, engine.runs, report.ExitPolicy)
+	if f.Policy == nil {
+		t.Fatal("the policy command left no header")
 	}
-	if r := g.report(t); r.Policy == nil || r.Policy.Reused {
+	for i := range f.Resources {
+		f.Resources[i].Policy = nil
+	}
+	if err := f.Save(g.options.Selection); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := selection.Load(g.options.Selection); again.Policy == nil || again.Policy.Digest != f.Policy.Digest {
+		t.Fatal("the header didn't survive")
+	}
+
+	engine.runs = 0
+	g.options.PolicyFailOn = report.PolicyFailOnFailure
+	err = g.do(t)
+	if ExitCode(err) != report.ExitPolicy {
+		t.Fatalf("got %v (exit %d), want exit %d", err, ExitCode(err), report.ExitPolicy)
+	}
+	// Once to check the policies compile, once to judge.
+	if engine.runs != 2 || len(g.steps.events) != 0 || g.planned != 0 {
+		t.Errorf("the engine ran %d times, calls %v, planned %d: want 2 runs and no call", engine.runs, g.steps.events, g.planned)
+	}
+	if r := g.report(t); r.Policy == nil || r.Policy.Failures != 1 || !r.Policy.Stopped {
 		t.Errorf("policy %+v", r.Policy)
 	}
 }

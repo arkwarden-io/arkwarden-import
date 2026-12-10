@@ -455,40 +455,6 @@ func TestDigestFollowsSymlinks(t *testing.T) {
 	}
 }
 
-// Judge runs the policies on a file nobody judged, and trusts the findings
-// of one the same policies and engine judged as its entries are now:
-// another engine, an edited policy or an edited entry judges again.
-func TestJudgeReusesFindingsWhileTheDigestsMatch(t *testing.T) {
-	t.Parallel()
-	policies := t.TempDir()
-	writePolicy(t, policies, "p.rego", "package inventory\n")
-	f := sample()
-	runner := &fakeRunner{report: ownerPolicy}
-	engine := fakeEngine{runner, "conftest 0.71.1, OPA 1.21.1"}
-
-	first, reused, err := Judge(t.Context(), engine, f, []string{policies})
-	if err != nil || reused || first.Breaking != 2 {
-		t.Fatalf("first: %+v reused %v, %v", first, reused, err)
-	}
-	runner.seen = nil
-	second, reused, err := Judge(t.Context(), engine, f, []string{policies})
-	if err != nil || !reused || second.Line() != first.Line() || len(runner.seen) != 0 {
-		t.Fatalf("same policies and entries: %+v reused %v, ran on %d inputs, %v", second, reused, len(runner.seen), err)
-	}
-
-	for name, change := range map[string]func(){
-		"engine": func() { engine.version = "conftest 0.72.0, OPA 1.22.0" },
-		"policy": func() { writePolicy(t, policies, "p.rego", "package inventory\n\n# edited\n") },
-		"entry":  func() { f.Resources[1].Tags = map[string]string{"owner": "platform"} },
-	} {
-		change()
-		runner.seen = nil
-		if _, reused, err := Judge(t.Context(), engine, f, []string{policies}); err != nil || reused || len(runner.seen) == 0 {
-			t.Errorf("after a change of the %s: reused %v, ran on %d inputs, %v", name, reused, len(runner.seen), err)
-		}
-	}
-}
-
 // A policy with no rule in package inventory is ErrNoRule, which an
 // import whose --policy is for the generated roots can tell from a policy
 // that doesn't compile.

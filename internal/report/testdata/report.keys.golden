@@ -233,7 +233,6 @@ policy.findings[].message string
 policy.findings[].resource string
 policy.findings[].rule string
 policy.findings[].stage string
-policy.reused boolean
 policy.selected number
 policy.stopped boolean
 policy.warnings number

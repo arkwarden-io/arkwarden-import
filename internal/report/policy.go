@@ -33,10 +33,6 @@ type ImportPolicy struct {
 	// with exit code 6 before it read anything from the cloud or
 	// generated anything.
 	Stopped bool `json:"stopped"`
-	// Reused says the findings are those stored in the selection file,
-	// which the same policies and engine gave for the entries as they are
-	// now, so that the policies didn't run again.
-	Reused bool `json:"reused"`
 	// Digest and Engine are the policy files and the conftest and OPA
 	// releases the findings are of (see DiscoveryPolicy).
 	Digest string `json:"digest"`
@@ -56,9 +52,9 @@ type ImportPolicy struct {
 // NewImportPolicy returns what d, the judgement of the selection file's
 // entries, means for an import with --policy-fail-on set to failOn, and
 // whether it stopped it.
-func NewImportPolicy(d DiscoveryPolicy, failOn string, reused bool) *ImportPolicy {
+func NewImportPolicy(d DiscoveryPolicy, failOn string) *ImportPolicy {
 	p := &ImportPolicy{
-		FailOn: failOn, Reused: reused,
+		FailOn: failOn,
 		Digest: d.Digest, Engine: d.Engine,
 		Selected: d.Selected, Breaking: d.Breaking, Failures: d.Failures, Warnings: d.Warnings,
 		Findings: d.Findings,
@@ -108,9 +104,6 @@ func (r *Report) policyMarkdown(b *strings.Builder) {
 		fmt.Fprintf(b, "No finding reached `--policy-fail-on=%s`, so the import went on.\n\n", p.FailOn)
 	}
 	b.WriteString(strings.TrimPrefix(p.Line(), "policy: ") + ".\n")
-	if p.Reused {
-		b.WriteString("\nThe findings are those stored in the selection file, which these policies and this engine gave for its entries as they are, so the policies didn't run again.\n")
-	}
 	if len(p.Findings) == 0 {
 		return
 	}
