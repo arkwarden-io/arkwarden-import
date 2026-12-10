@@ -330,7 +330,7 @@ func scriptSecret(value string) string {
 		for _, re := range scriptAssignment {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
 				key, v := m[1], strings.Trim(m[2], `"'`)
-				if IsName(key) && scriptValue(v) && Reason(key, v, true) != "" {
+				if IsName(key) && scriptValue(m[2]) && Reason(key, v, true) != "" {
 					return "the script sets " + key + ", whose name says it is a secret"
 				}
 			}
@@ -339,11 +339,40 @@ func scriptSecret(value string) string {
 	return ""
 }
 
-// scriptValue reports whether a value a script sets is written in it, not
-// read from a variable, a command or a file.
+// scriptValue reports whether a value a script sets, as it is written
+// there with its quotes, is a value of its own, not a reference to a
+// variable, a command, a file or a secret store. Only the shapes that are
+// references count as one: $ followed by { ( or an identifier character, a
+// command in backticks, << (a here-document), @Microsoft.KeyVault(, %(name)s
+// and %NAME%. $, @, % and < otherwise begin a password like any other
+// character, and a $ inside single quotes is not one at all.
 func scriptValue(v string) bool {
+	literal := len(v) > 1 && v[0] == '\'' && v[len(v)-1] == '\''
 	v = strings.Trim(v, `"'`)
-	return v != "" && !strings.ContainsAny(v[:1], "$`<@%") && !strings.Contains(v, "$(") && !strings.Contains(v, "${")
+	if v == "" {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(v, "<<"), strings.HasPrefix(v, "@Microsoft.KeyVault("):
+		return false
+	case valueReference.MatchString(v):
+		return false
+	case literal:
+		return true
+	case v[0] == '`', strings.Contains(v, "$(") || strings.Contains(v, "${"):
+		return false
+	case v[0] == '$' && len(v) > 1 && (v[1] == '{' || v[1] == '(' || v[1] == '_' || isASCIIAlnum(v[1])):
+		return false
+	}
+	return true
+}
+
+// valueReference matches a value that begins with a reference: a Python-style
+// %(name)s format key or a Windows %NAME% variable.
+var valueReference = regexp.MustCompile(`^(?:%\([A-Za-z_][A-Za-z0-9_]*\)s|%[A-Za-z_][A-Za-z0-9_]*%)`)
+
+func isASCIIAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // Reason says why value, going by key, is a secret, or returns "" (see
