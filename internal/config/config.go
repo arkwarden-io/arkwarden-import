@@ -270,6 +270,12 @@ func required(values map[string]string) []string {
 // a file in a repository must not set for whoever runs it (see holdlist).
 var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age"}
 
+// importOnly are settings of the import that discover, which has no such
+// flag, takes from a file and leaves: the Action passes one file to both,
+// and discover only reports what --policy-fail-on would stop on. On the
+// command line the flag is still unknown to discover.
+var importOnly = []string{"policy-fail-on"}
+
 // Apply sets the flags the command line didn't, from the provider's section
 // and the file's settings: a key of the provider's section replaces the
 // same key of the settings, a list's too. It fails on a setting that isn't
@@ -290,6 +296,9 @@ func (f *File) Apply(flags *pflag.FlagSet, provider string) error {
 				return fmt.Errorf("%q is for the command line, not a setting of the configuration file", name)
 			}
 			if flags.Lookup(name) == nil {
+				if slices.Contains(importOnly, name) {
+					continue
+				}
 				return fmt.Errorf("%q isn't a setting of arkwarden-import %s", name, provider)
 			}
 			if _, replaced := section[name]; replaced && i == 1 {

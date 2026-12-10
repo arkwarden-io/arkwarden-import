@@ -398,7 +398,7 @@ The gate judges the entries of the selection file that include a resource, with 
 
 `--policy` on an import has always checked the generated roots too, in the verification gate (G5), and the same directories do both, each with its own rules: `package inventory` rules judge the selection, and the rules of other packages judge the roots' HCL. Policies with no rule in `package inventory` leave an import without `--policy-fail-on` as it was (it logs that the selection isn't judged); with `--policy-fail-on` they are an error, since a gate that judges nothing would pass everything. conftest evaluates every package against the roots in G5, so write an inventory rule that only means something for an entry, as the example above does with `input.resource.include`, so that it finds nothing in HCL.
 
-`discover` and `policy` only report, so they have no `--policy-fail-on`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
+`discover` and `policy` only report, so they have no `--policy-fail-on` flag. A `policy-fail-on` setting in a configuration file shared with `discover`, as the Action passes one file to both, is left alone by `discover`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
 
 ## Services
 
