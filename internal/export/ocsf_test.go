@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/estate"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -147,7 +148,7 @@ func TestOCSFInventory(t *testing.T) {
 	if want := []ocsfTag{{"env", "prod"}, {keepTagKey, keepTagValue}}; !slices.Equal(logs.Tags, want) {
 		t.Errorf("tags: %v, want %v", logs.Tags, want)
 	}
-	if want := []string{"status:unmanaged", "status_basis:none"}; !slices.Equal(logs.Labels, want) {
+	if want := []string{"status:unmanaged", "status_basis:none", "severity:high", "severity_why:data"}; !slices.Equal(logs.Labels, want) {
 		t.Errorf("labels: %v, want %v", logs.Labels, want)
 	}
 	if want := (&iacSource{Tool: "terraform", Address: ocsfBucketAddr, Path: ocsfDir, RepoURL: ocsfRepo, CommitSHA: ocsfCommit, OutcomeID: 1, Outcome: importWritten}); logs.IaC == nil || *logs.IaC != *want {
@@ -683,5 +684,69 @@ func TestOCSFInventoryCloudID(t *testing.T) {
 	}
 	if content := string(build(t, Options{Out: out, Document: DocOCSFInventory, HashKey: key})); strings.Contains(content, "arn-bucket") {
 		t.Errorf("the hashed document holds the ARN or the import ID:\n%s", content)
+	}
+}
+
+// Every resource has its type's tier and kind as labels, after the labels
+// that say what manages it, and a document with them still passes the schema
+// as it was before they were added: the labels are free text, so an older
+// consumer reads the document and ignores what it doesn't know.
+func TestOCSFInventoryLabelsTheTier(t *testing.T) {
+	t.Parallel()
+	content := build(t, Options{Out: writeOCSFOut(t, ocsfDir), Document: DocOCSFInventory, RepoURL: ocsfRepo, CommitSHA: ocsfCommit})
+	if err := validate(DocOCSFInventory, content); err != nil {
+		t.Fatalf("a document with the severity labels fails the schema: %v", err)
+	}
+	doc := decodeOCSF(t, content)
+	if len(doc.Events) == 0 {
+		t.Fatal("no events")
+	}
+	for _, e := range doc.Events {
+		res := e.Resources[0]
+		rating := estate.Rate(res.Type)
+		var tier, why []string
+		var rest []string
+		for _, l := range res.Labels {
+			switch {
+			case strings.HasPrefix(l, "severity:"):
+				tier = append(tier, l)
+			case strings.HasPrefix(l, "severity_why:"):
+				why = append(why, l)
+			default:
+				rest = append(rest, l)
+			}
+		}
+		if !slices.Equal(tier, []string{"severity:" + string(rating.Tier)}) || !slices.Equal(why, []string{"severity_why:" + string(rating.Kind)}) {
+			t.Errorf("%s: severity labels %v %v, want the tier %s and kind %s", res.Type, tier, why, rating.Tier, rating.Kind)
+		}
+		// They come last, so what an older reader looks for is where it was.
+		if len(res.Labels) < len(rest)+2 || !slices.Equal(res.Labels[:len(rest)], rest) {
+			t.Errorf("%s: labels %v: the severity labels aren't last", res.Type, res.Labels)
+		}
+		if len(rest) < 2 || rest[0] == "" || !strings.HasPrefix(rest[0], "status:") || !strings.HasPrefix(rest[1], "status_basis:") {
+			t.Errorf("%s: labels %v: status and status_basis aren't first", res.Type, res.Labels)
+		}
+	}
+	// An older consumer's view: the same document without the new labels.
+	var raw map[string]any
+	if err := json.Unmarshal(content, &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range raw["events"].([]any) {
+		res := e.(map[string]any)["resources"].([]any)[0].(map[string]any)
+		var kept []any
+		for _, l := range res["labels"].([]any) {
+			if s := l.(string); !strings.HasPrefix(s, "severity:") && !strings.HasPrefix(s, "severity_why:") {
+				kept = append(kept, s)
+			}
+		}
+		res["labels"] = kept
+	}
+	older, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validate(DocOCSFInventory, older); err != nil {
+		t.Errorf("the document without the severity labels fails the schema: %v", err)
 	}
 }

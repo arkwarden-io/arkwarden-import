@@ -8,6 +8,8 @@ provider: google
 service: cloud_asset
 types:
   google_project:
+    # State: its state id is projects/<project ID>.
+    state_id: "{project_id}"
     inventory: { type: cloudresourcemanager.googleapis.com/Project }
     import_id:
       - "{asset.project}"

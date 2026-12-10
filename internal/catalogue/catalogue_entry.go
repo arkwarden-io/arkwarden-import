@@ -29,6 +29,15 @@ type Entry struct {
 	// its lister recorded: the first template whose fields all have
 	// values (see Template). Without it, the lister's ID is the import ID.
 	ImportID Templates `yaml:"import_id,omitempty"`
+	// StateID builds, from the attributes a resource has in Terraform state
+	// (see tfstate.JoinAttributes) and its state id, the ID the resource is
+	// imported by, for a type whose state id is neither its lister's ID nor
+	// its import ID: a Lambda permission's is its statement ID alone, an API
+	// Gateway method's a hash of its parts. The managed-state join finds a
+	// listed resource by it. The first template whose fields all have
+	// values counts; {id} is the state id. Without it, state's id and ARN
+	// are all the join has.
+	StateID Templates `yaml:"state_id,omitempty"`
 	// NotImportable says why Terraform can't import the type: the import
 	// reports its resources as not importable instead of trying.
 	NotImportable string `yaml:"not_importable,omitempty"`

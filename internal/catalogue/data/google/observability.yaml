@@ -7,6 +7,8 @@ provider: google
 service: cloud_asset
 types:
   google_logging_metric:
+    # State: its state id is the metric's name.
+    state_id: "{project} {name}"
     inventory: { type: logging.googleapis.com/LogMetric }
     import_id:
       - "{asset.project} {id|after_last:/metrics/}"

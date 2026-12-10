@@ -479,3 +479,37 @@ func TestParseKeysByIdentity(t *testing.T) {
 		t.Errorf("got %d keys, want 4: %v", len(r), r)
 	}
 }
+
+// A resource whose state has no id of its own to find it by is found by the
+// ID built from its attributes, which the type's catalogue says how to make.
+func TestJoinIDs(t *testing.T) {
+	t.Parallel()
+	r := Resources{}
+	if err := r.Parse([]byte(`{"version": 4, "resources": [
+	  {"mode": "managed", "type": "aws_lambda_permission", "name": "a", "instances": [{"attributes": {"id": "AllowS3", "function_name": "fn", "statement_id": "AllowS3"}}]},
+	  {"mode": "managed", "type": "aws_bedrock_guardrail", "name": "b", "instances": [{"attributes": {"guardrail_id": "gr1", "version": "DRAFT"}}]}
+	]}`), "s"); err != nil {
+		t.Fatal(err)
+	}
+	r.JoinIDs(func(typ, id string, attributes map[string]string) (string, bool) {
+		switch typ {
+		case "aws_lambda_permission":
+			return attributes["function_name"] + "/" + id, true
+		case "aws_bedrock_guardrail":
+			return attributes["guardrail_id"] + "," + attributes["version"], true
+		}
+		return "", false
+	})
+	for _, tc := range []struct{ typ, id, address string }{
+		{"aws_lambda_permission", "fn/AllowS3", "aws_lambda_permission.a"},
+		{"aws_lambda_permission", "AllowS3", "aws_lambda_permission.a"},
+		{"aws_bedrock_guardrail", "gr1,DRAFT", "aws_bedrock_guardrail.b"},
+	} {
+		if got, ok := r.Find(tc.typ, tc.id); !ok || got.Address != tc.address {
+			t.Errorf("%s %s: found %+v, %v; want %s", tc.typ, tc.id, got, ok, tc.address)
+		}
+	}
+	if _, ok := r.Find("aws_lambda_permission", "other/AllowS3"); ok {
+		t.Error("another function's permission is found")
+	}
+}

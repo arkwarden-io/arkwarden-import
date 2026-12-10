@@ -30,7 +30,8 @@ func newPickCmd() *cobra.Command {
 			"resources by account, region and type, to include or exclude one at a time or a\n" +
 			"group at once, with each resource's owner, a search by it (owner:name),\n" +
 			"and a summary of what an import of it would bring under\n" +
-			"Terraform. s saves the file; q leaves it as it was.",
+			"Terraform. A resource that policies found fault with shows deny or warn and the rules\n" +
+			"(see Policy before import in the usage guide). s saves the file; q leaves it as it was.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(*cobra.Command, []string) error {

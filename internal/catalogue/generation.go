@@ -45,6 +45,7 @@ var builtinOnly = map[string]func(*Entry) bool{
 	"principal":          func(e *Entry) bool { return e.Principal != nil },
 	"root_lookup":        func(e *Entry) bool { return e.RootLookup != nil },
 	"secret_when":        func(e *Entry) bool { return e.SecretWhen != nil },
+	"state_id":           func(e *Entry) bool { return len(e.StateID) > 0 },
 	"unstable_id_suffix": func(e *Entry) bool { return e.UnstableIDSuffix != "" },
 }
 

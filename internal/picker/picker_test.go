@@ -786,3 +786,49 @@ func TestOwnerFilterAndRow(t *testing.T) {
 		}
 	}
 }
+
+// A resource the policies found fault with shows it: deny and warn by the
+// rules that said so, in plain text, and the summary counts the selected
+// ones. A badge leaves include alone.
+func TestPolicyBadges(t *testing.T) {
+	f := testFile()
+	f.Resources[0].Policy = []selection.PolicyFinding{
+		{Rule: "owner-tag", Level: "deny", Message: "logs has no owner tag", Stage: "inventory"},
+		{Rule: "required-tag", Level: "deny", Message: "logs has no env tag", Stage: "inventory"},
+		{Rule: "required-tag", Level: "deny", Message: "logs has no cost tag", Stage: "inventory"},
+		{Rule: "wanted-tag", Level: "warn", Message: "logs has no cost-centre tag", Stage: "inventory"},
+	}
+	f.Resources[1].Policy = []selection.PolicyFinding{{Rule: "wanted-tag", Level: "warn", Message: "assets has no cost-centre tag", Stage: "inventory"}}
+	f.Resources[2].Policy = []selection.PolicyFinding{{Rule: "owner-tag", Level: "deny", Message: "vpc-default has no owner tag", Stage: "inventory"}}
+	m := New("selection.yaml", f, nil)
+
+	for index, want := range map[int][]string{
+		0: {"deny owner-tag, required-tag", "warn wanted-tag"},
+		1: {"warn wanted-tag"},
+		2: {"deny owner-tag"},
+	} {
+		row := m.renderRow(row{depth: 2, label: f.Resources[index].ID, resources: []int{index}})
+		for _, w := range want {
+			if !strings.Contains(row, w) {
+				t.Errorf("row %q lacks the badge %q", row, w)
+			}
+		}
+	}
+	if row := m.renderRow(row{depth: 2, label: "ci", resources: []int{3}}); strings.Contains(row, "deny") || strings.Contains(row, "warn") {
+		t.Errorf("row %q of a resource without findings has a badge", row)
+	}
+	// A badge says nothing about including: that stays the person's.
+	if !f.Resources[0].Include || f.Resources[2].Include {
+		t.Error("a finding changed include")
+	}
+	// Resource 2 is excluded, so only the selected ones count.
+	summary := m.summary()
+	for _, want := range []string{"1 break policy", "1 with policy warnings"} {
+		if !strings.Contains(summary, want) {
+			t.Errorf("summary %q misses %q", summary, want)
+		}
+	}
+	if got := New("selection.yaml", testFile(), nil).summary(); strings.Contains(got, "policy") {
+		t.Errorf("summary %q of a file without findings mentions policy", got)
+	}
+}

@@ -137,3 +137,15 @@ func catalogueVerifyOptions(cat *catalogue.Catalogue, v *goversion.Version) engi
 func catalogueDriftOptions(cat *catalogue.Catalogue, v *goversion.Version) engine.Options {
 	return engine.Options{StateOnly: cat.StateOnly(v), Defaults: cat.Defaults(v), Omit: cat.Omit(v)}
 }
+
+// stateIDOf is the ID a resource of typ in state is joined to a listed one
+// by, from the catalogue of the provider the type belongs to (see
+// catalogue.Catalogue.StateID); false for a type with none.
+func stateIDOf(typ, id string, attributes map[string]string) (string, bool) {
+	provider, _, _ := strings.Cut(typ, "_")
+	switch provider {
+	case "aws", "azapi", "azurerm", "google":
+		return catalogue.MustBuiltin(provider).StateID(typ, id, attributes)
+	}
+	return "", false
+}

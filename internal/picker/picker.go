@@ -9,6 +9,7 @@ package picker
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -546,10 +547,46 @@ func (m *Model) renderRow(r row) string {
 	if owner := m.owner(res); owner != "" {
 		line += " " + faintStyle.Render("· owner "+logging.Printable(owner))
 	}
+	deny, warn := policyBadges(res.Policy)
+	if deny != "" {
+		line += " " + newStyle.Render(deny)
+	}
+	if warn != "" {
+		line += " " + warn
+	}
 	if res.Reason != "" {
 		line += " " + faintStyle.Render("· "+logging.Printable(res.Reason))
 	}
 	return line
+}
+
+// policyBadges says in plain text what the policies found about an entry,
+// by the rules that found it: "deny owner-tag, region" and "warn
+// wanted-tag", each empty when the entry has no finding of that level.
+// Findings are advice: a badge never changes whether the entry is
+// included.
+func policyBadges(findings []selection.PolicyFinding) (deny, warn string) {
+	var denied, warned []string
+	for _, f := range findings {
+		rule := logging.Printable(f.Rule)
+		switch f.Level {
+		case "deny":
+			if !slices.Contains(denied, rule) {
+				denied = append(denied, rule)
+			}
+		case "warn":
+			if !slices.Contains(warned, rule) {
+				warned = append(warned, rule)
+			}
+		}
+	}
+	if len(denied) > 0 {
+		deny = "deny " + strings.Join(denied, ", ")
+	}
+	if len(warned) > 0 {
+		warn = "warn " + strings.Join(warned, ", ")
+	}
+	return deny, warn
 }
 
 func (m *Model) included(indexes []int) int {
@@ -567,6 +604,7 @@ func (m *Model) included(indexes []int) int {
 // become curated module calls, and what is left to review.
 func (m *Model) summary() string {
 	included, newCount := 0, 0
+	denied, warned := 0, 0
 	scopes := map[string]bool{}
 	calls := map[string]int{}
 	for _, r := range m.file.Resources {
@@ -578,6 +616,11 @@ func (m *Model) summary() string {
 		}
 		included++
 		scopes[r.Scope] = true
+		if deny, warn := policyBadges(r.Policy); deny != "" {
+			denied++
+		} else if warn != "" {
+			warned++
+		}
 		if source, ok := m.calls[r.Type]; ok {
 			calls[source]++
 		}
@@ -596,6 +639,12 @@ func (m *Model) summary() string {
 	}
 	if newCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d new to review", newCount))
+	}
+	if denied > 0 {
+		parts = append(parts, fmt.Sprintf("%d break policy", denied))
+	}
+	if warned > 0 {
+		parts = append(parts, fmt.Sprintf("%d with policy warnings", warned))
 	}
 	if m.changed {
 		parts = append(parts, "unsaved changes")

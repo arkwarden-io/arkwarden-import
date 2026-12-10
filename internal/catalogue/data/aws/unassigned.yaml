@@ -14,17 +14,27 @@ types:
   aws_api_gateway_api_key:
     cloudformation_types: ["AWS::ApiGateway::ApiKey"]
   aws_api_gateway_authorizer:
+    # State: its state id is the authorizer's ID.
+    state_id: "{rest_api_id}/{id}"
     cloudformation_types: ["AWS::ApiGateway::Authorizer"]
   aws_api_gateway_documentation_part:
     cloudformation_types: ["AWS::ApiGateway::DocumentationPart"]
   aws_api_gateway_gateway_response:
+    # State: its state id is aggr-<API>-<response type>.
+    state_id: "{rest_api_id}/{response_type}"
     cloudformation_types: ["AWS::ApiGateway::GatewayResponse"]
   aws_api_gateway_method:
+    # State: its state id is agm-<API>-<resource>-<method>.
+    state_id: "{rest_api_id}/{resource_id}/{http_method}"
     cloudformation_types:
       - { type: "AWS::ApiGateway::Method", also: [aws_api_gateway_method_response, aws_api_gateway_integration, aws_api_gateway_integration_response] }
   aws_api_gateway_resource:
+    # State: its state id is the resource's ID.
+    state_id: "{rest_api_id}/{id}"
     cloudformation_types: ["AWS::ApiGateway::Resource"]
   aws_api_gateway_stage:
+    # State: its state id is ags-<API>-<stage>.
+    state_id: "{rest_api_id}/{stage_name}"
     cloudformation_types:
       - { type: "AWS::ApiGateway::Stage", also: [aws_api_gateway_method_settings] }
   aws_api_gateway_usage_plan:
@@ -32,12 +42,20 @@ types:
   aws_api_gateway_vpc_link:
     cloudformation_types: ["AWS::ApiGateway::VpcLink"]
   aws_apigatewayv2_authorizer:
+    # State: its state id is the authorizer's ID.
+    state_id: "{api_id}/{id}"
     cloudformation_types: ["AWS::ApiGatewayV2::Authorizer"]
   aws_apigatewayv2_model:
+    # State: its state id is the model's ID.
+    state_id: "{api_id}/{id}"
     cloudformation_types: ["AWS::ApiGatewayV2::Model"]
   aws_apigatewayv2_route:
+    # State: its state id is the route's ID.
+    state_id: "{api_id}/{id}"
     cloudformation_types: ["AWS::ApiGatewayV2::Route"]
   aws_apigatewayv2_route_response:
+    # State: its state id is the response's ID.
+    state_id: "{api_id}/{route_id}/{id}"
     cloudformation_types: ["AWS::ApiGatewayV2::RouteResponse"]
   aws_apigatewayv2_vpc_link:
     cloudformation_types: ["AWS::ApiGatewayV2::VpcLink"]
@@ -116,6 +134,8 @@ types:
   aws_eks_node_group:
     cloudformation_types: ["AWS::EKS::Nodegroup"]
   aws_eks_pod_identity_association:
+    # State: its state id is the association's ID.
+    state_id: "{cluster_name},{association_id}"
     cloudformation_types: ["AWS::EKS::PodIdentityAssociation"]
   aws_elastic_beanstalk_environment:
     cloudformation_types: ["AWS::ElasticBeanstalk::Environment"]
@@ -187,6 +207,8 @@ types:
     cloudformation_types:
       - { type: "AWS::SES::EmailIdentity", also: [aws_ses_domain_identity, aws_sesv2_email_identity] }
   aws_ses_receipt_rule:
+    # State: its state id is the rule's name.
+    state_id: "{rule_set_name}:{name}"
     cloudformation_types: ["AWS::SES::ReceiptRule"]
   aws_ses_receipt_rule_set:
     cloudformation_types: ["AWS::SES::ReceiptRuleSet"]
@@ -200,15 +222,23 @@ types:
   aws_sqs_queue_policy:
     cloudformation_types: ["AWS::SQS::QueuePolicy"]
   aws_wafv2_ip_set:
+    # State: its state id is the set's ID.
+    state_id: "{id}/{name}/{scope}"
     cloudformation_types: ["AWS::WAFv2::IPSet"]
     resource_explorer: ["wafv2:ipset"]
   aws_wafv2_regex_pattern_set:
+    # State: its state id is the set's ID.
+    state_id: "{id}/{name}/{scope}"
     cloudformation_types: ["AWS::WAFv2::RegexPatternSet"]
     resource_explorer: ["wafv2:regexpatternset"]
   aws_wafv2_rule_group:
+    # State: its state id is the group's ID.
+    state_id: "{id}/{name}/{scope}"
     cloudformation_types: ["AWS::WAFv2::RuleGroup"]
     resource_explorer: ["wafv2:rulegroup"]
   aws_wafv2_web_acl:
+    # State: its state id is the ACL's ID.
+    state_id: "{id}/{name}/{scope}"
     cloudformation_types: ["AWS::WAFv2::WebACL"]
     # Associations and logging configurations need their web ACL.
     resource_explorer: ["wafv2:webacl"]
@@ -221,3 +251,12 @@ types:
     skip:
       - reason: the Default sampling rule, which X-Ray creates in every region and which can't be deleted
         ids: [Default]
+  aws_api_gateway_method_response:
+    # State: its state id is agmr-<API>-<resource>-<method>-<status>.
+    state_id: "{rest_api_id}/{resource_id}/{http_method}/{status_code}"
+  aws_api_gateway_integration_response:
+    # State: its state id is agir-<API>-<resource>-<method>-<status>.
+    state_id: "{rest_api_id}/{resource_id}/{http_method}/{status_code}"
+  aws_iam_group_policy_attachment:
+    # State: its state id is a generated one, <group>- and a timestamp.
+    state_id: "{group}/{policy_arn}"
