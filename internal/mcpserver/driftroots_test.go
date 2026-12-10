@@ -529,7 +529,7 @@ provider "aws" {
 // Every provider the drift tools take has the settings arkwarden-import
 // configures it with, and the provider blocks and backends arkwarden-import
 // writes pass the check.
-func TestDriftSettingsOfWhatArkwardenImportGenerates(t *testing.T) {
+func TestDriftSettingsOfWhatArkWardenImportGenerates(t *testing.T) {
 	allowed := newDriftAllowed(compiled)
 	for source := range allowed.sources {
 		if allowed.providers[source] == nil {
