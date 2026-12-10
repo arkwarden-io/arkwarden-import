@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"google.golang.org/api/googleapi"
@@ -211,16 +212,28 @@ func sqlPrimaries(ctx context.Context, svc *sqladmin.Service, project, region st
 // listed once for all of them rather than once for each, as searchOnce
 // searches, and they only read it. A list that fails is kept too, so that
 // the other imports don't make it again; only one whose context ended
-// isn't, so the next import lists again.
+// isn't, so the next import lists again. A list the API warns may be
+// incomplete, as when a region can't be reached, fails too, naming the
+// regions: the instances missing from it would read as deleted.
 func sqlInstancesOnce(ctx context.Context, svc *sqladmin.Service, project string) ([]*sqladmin.DatabaseInstance, error) {
 	return cachesOf(ctx).sqlInstances.once(project, func() ([]*sqladmin.DatabaseInstance, error) {
 		var instances []*sqladmin.DatabaseInstance
+		var incomplete []string
 		err := svc.Instances.List(project).Pages(ctx, func(page *sqladmin.InstancesListResponse) error {
 			instances = append(instances, page.Items...)
+			for _, w := range page.Warnings {
+				if w != nil && (w.Code == "REGION_UNREACHABLE" || w.Code == "MAX_RESULTS_EXCEEDS_LIMIT") {
+					incomplete = append(incomplete, sqlWarning(w))
+				}
+			}
 			return nil
 		})
 		if err != nil {
 			return nil, fmt.Errorf("listing the Cloud SQL instances of project %s: %w", project, err)
+		}
+		if len(incomplete) > 0 {
+			slices.Sort(incomplete)
+			return nil, fmt.Errorf("listing the Cloud SQL instances of project %s: the list may be incomplete: %s", project, strings.Join(slices.Compact(incomplete), ", "))
 		}
 		return instances, nil
 	})
@@ -251,4 +264,14 @@ func sqlDatabase(project string, instance *sqladmin.DatabaseInstance, name, prov
 		"name":             name,
 		"database_version": instance.DatabaseVersion,
 	})
+}
+
+// sqlWarning names what a warning of the instance list says is missing: the
+// region it couldn't reach, or the warning's code when it names none, as for
+// a page size over the limit.
+func sqlWarning(w *sqladmin.ApiWarning) string {
+	if w.Region != "" {
+		return w.Region + " can't be reached"
+	}
+	return w.Code
 }
