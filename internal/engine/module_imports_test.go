@@ -36,7 +36,7 @@ func TestGoldenModuleImports(t *testing.T) {
 	t.Parallel()
 	dir, modulesDir := moduleRoot(t, twoBuckets)
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("want one module, got created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -95,7 +95,7 @@ func TestModuleImportsFallBackToTheRoot(t *testing.T) {
 	imports = strings.ReplaceAll(imports, "id = \"logs\"", "identity = { name = \"logs\" }")
 	writeConfig(t, dir, rootfile.ImportsFileName, imports)
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -117,7 +117,7 @@ func modularizeImporting(t *testing.T) (dir, module string) {
 	t.Helper()
 	dir, modulesDir := moduleRoot(t, twoBuckets)
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -161,7 +161,7 @@ func TestModuleImportsOfEveryResource(t *testing.T) {
 }
 `, "", 1))
 	ws := rootWorkspace(t, dir)
-	if _, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true); err != nil || !changed {
+	if _, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, true); err != nil || !changed {
 		t.Fatalf("changed=%v err=%v", changed, err)
 	}
 	flushed(t, ws)

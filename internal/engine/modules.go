@@ -103,47 +103,105 @@ type moduleGroup struct {
 // cluster. Values the clusters share stay in the module; values that differ,
 // or refer to anything outside the cluster, become variables. It returns
 // the module directories it wrote, and holds the ones it calls in refs
-// (see ModuleRefs.hold); it changes nothing when no shape repeats, or when moving
-// would break a reference it can't follow.
-func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas, moduleImports bool) ([]string, bool, error) {
+// (see ModuleRefs.hold); it changes nothing when no shape repeats. A shape
+// whose module can't be built, or whose resources something outside refers
+// to in a way the module can't follow, stays in the root, and the others
+// still move: skipped says, for each such shape, which and why.
+func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, schemas *tfjson.ProviderSchemas, moduleImports bool) (created []string, changed bool, skipped []string, err error) {
 	generated, err := ws.Load(rootfile.GeneratedFileName)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	groups := groupClusters(findClusters(generated))
 	if len(groups) == 0 {
-		return nil, false, nil
+		return nil, false, nil, nil
 	}
 	if moduleImports {
 		if err := assignImportIDs(ws, groups); err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 	}
-	moved := map[string]string{} // member address -> "call.slot"
+	groups, skipped, err = buildableGroups(generated, groups, schemas)
+	if err != nil || len(groups) == 0 {
+		return nil, false, skipped, err
+	}
+	created, err = writeModules(ws, modulesDir, refs, groups)
+	if err != nil {
+		return created, false, skipped, err
+	}
+	if err := rewriteRoot(ws, generated, groups, modulesDir, taken); err != nil {
+		return created, false, skipped, err
+	}
+	return created, true, skipped, nil
+}
+
+// buildableGroups builds the module of each of groups and returns those that
+// can move into one, with a line for each of the others saying which it is
+// and why it stays in the root. A group's module and its calls depend on the
+// others only through references between their resources: what a skipped
+// group leaves in the root is referred to by its root address, which the
+// calls of the other groups pass as they are, and what the others move is
+// referred to by outputs, which a group is skipped for lacking (see
+// unfollowableGroups).
+func buildableGroups(generated *hclfile.File, groups []*moduleGroup, schemas *tfjson.ProviderSchemas) ([]*moduleGroup, []string, error) {
+	why := map[*moduleGroup]string{}
+	var built []*moduleGroup
 	for _, g := range groups {
 		ok, err := buildModule(g, schemas)
-		if err != nil || !ok {
-			return nil, false, err
+		if err != nil {
+			return nil, nil, err
 		}
-		for _, c := range g.clusters {
-			for i, m := range c.members {
-				moved[m.Address] = c.members[0].Address + "\x00" + c.slots[i]
-			}
+		if !ok {
+			why[g] = "a value that differs between its clusters refers to a resource inside its cluster, which a variable can't pass"
+			continue
 		}
+		built = append(built, g)
 	}
-	if !externalReferencesFollowable(generated, moved, groups) {
-		return nil, false, nil
+	for g, reason := range unfollowableGroups(generated, built) {
+		why[g] = reason
 	}
+	var lifted []*moduleGroup
+	var skipped []string
+	for _, g := range groups {
+		if reason, ok := why[g]; ok {
+			skipped = append(skipped, g.skipped(reason))
+			continue
+		}
+		lifted = append(lifted, g)
+	}
+	return lifted, skipped, nil
+}
 
+// skipped is the warning for a group that stays in the root: its clusters,
+// by their parents' addresses, and why.
+func (g *moduleGroup) skipped(why string) string {
+	const shown = 3
+	parents := make([]string, 0, len(g.clusters))
+	for _, c := range g.clusters {
+		parents = append(parents, c.members[0].Address)
+	}
+	list := strings.Join(parents[:min(shown, len(parents))], ", ")
+	if len(parents) > shown {
+		list += fmt.Sprintf(" and %d more", len(parents)-shown)
+	}
+	return fmt.Sprintf("%s%d clusters of %s stay in the root, not in a local module: %s", localModuleMark, len(parents), list, why)
+}
+
+// localModuleMark starts each of the warnings of local modules.
+const localModuleMark = "local modules: "
+
+// writeModules writes the module directory of each of groups, holding it in
+// refs, and returns those it wrote: the others are another root's.
+func writeModules(ws *run.Workspace, modulesDir string, refs *ModuleRefs, groups []*moduleGroup) ([]string, error) {
 	versions, err := moduleVersionsFile(ws, nil)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	var importingVersions []byte
 	for _, g := range groups {
 		if g.importIDs != nil {
 			if importingVersions, err = moduleVersionsFile(ws, tfrun.ModuleImportsMinimum); err != nil {
-				return nil, false, err
+				return nil, err
 			}
 			break
 		}
@@ -157,16 +215,13 @@ func modularize(ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Na
 		}
 		wrote, err := refs.Hold(ws.Dir, path, func(at string) error { return writeModule(at, g, versions) })
 		if err != nil {
-			return created, false, err
+			return created, err
 		}
 		if wrote {
 			created = append(created, path)
 		}
 	}
-	if err := rewriteRoot(ws, generated, groups, modulesDir, taken); err != nil {
-		return created, false, err
-	}
-	return created, true, nil
+	return created, nil
 }
 
 // findClusters finds each resource's children: resources whose type is the
@@ -500,23 +555,27 @@ func renameIn(body *hclwrite.Body, search, replacement []string) {
 	}
 }
 
-// externalReferencesFollowable reports whether every reference from outside
-// the moved resources to them names an attribute the module outputs.
-func externalReferencesFollowable(f *hclfile.File, moved map[string]string, groups []*moduleGroup) bool {
+// unfollowableGroups returns, for each of groups that something outside its
+// own calls refers to in a way its module can't follow, why: a reference to
+// one of its resources as a whole or by an index, or to an attribute the
+// module doesn't output. A reference from a resource of another group
+// counts, whether or not that group moves.
+func unfollowableGroups(f *hclfile.File, groups []*moduleGroup) map[*moduleGroup]string {
 	outputs := map[string]bool{}
+	moved := map[string]string{} // member address -> "call.slot"
+	groupOf := map[string]*moduleGroup{}
 	for _, g := range groups {
 		for _, o := range g.outputs {
 			outputs[g.name+"\x00"+o] = true
 		}
-	}
-	moduleOf := map[string]string{}
-	for _, g := range groups {
 		for _, c := range g.clusters {
-			for _, m := range c.members {
-				moduleOf[m.Address] = g.name
+			for i, m := range c.members {
+				moved[m.Address] = c.members[0].Address + "\x00" + c.slots[i]
+				groupOf[m.Address] = g
 			}
 		}
 	}
+	unfollowable := map[*moduleGroup]string{}
 	for r := range f.ResourceSyntax() {
 		_, isMoved := moved[r.Address]
 		for _, t := range hclfile.Traversals(r.Syntax.Body) {
@@ -525,20 +584,27 @@ func externalReferencesFollowable(f *hclfile.File, moved map[string]string, grou
 			if !ok || (isMoved && sameCall(moved[r.Address], call)) {
 				continue
 			}
-			if len(t) < 3 {
-				return false
+			g := groupOf[target]
+			if _, done := unfollowable[g]; done {
+				continue
 			}
-			attr, ok := t[2].(hcl.TraverseAttr)
-			if !ok {
-				return false
+			attr, isAttr := "", false
+			if len(t) >= 3 {
+				if a, ok := t[2].(hcl.TraverseAttr); ok {
+					attr, isAttr = a.Name, true
+				}
+			}
+			if !isAttr {
+				unfollowable[g] = fmt.Sprintf("%s is referred to as a whole or by an index, which no module output gives", target)
+				continue
 			}
 			_, slot, _ := strings.Cut(call, "\x00")
-			if !outputs[moduleOf[target]+"\x00"+outputName(slot, attr.Name)] {
-				return false
+			if !outputs[g.name+"\x00"+outputName(slot, attr)] {
+				unfollowable[g] = fmt.Sprintf("%s.%s is referred to from outside, and the module has no output for it", target, attr)
 			}
 		}
 	}
-	return true
+	return unfollowable
 }
 
 func sameCall(a, b string) bool {
@@ -788,15 +854,20 @@ func redirectImports(imports *hclfile.File, plan *moduleCallPlan) {
 // installs them, as the module calls need. The pass keeps the change only if
 // the plan is still Exact to the baseline. Undoing it releases the modules
 // it wrote, but for those another root calls (see ModuleRefs). The module calls of taken are not
-// reused for the calls it adds.
-func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, moduleImports bool) *tidyEdit {
+// reused for the calls it adds. The clusters it leaves in the root, with
+// why, are added to notes once the pass is settled, unless the plan
+// undoes the modules it moved the others into.
+func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, modulesDir string, refs *ModuleRefs, taken Names, moduleImports bool, notes *[]string) *tidyEdit {
+	var skipped []string
+	changedRoot := false
 	return &tidyEdit{
 		edit: func(*tidyAttempt) (edited, error) {
 			schemas, err := tf.ProvidersSchema(ctx)
 			if err != nil {
 				return edited{}, fmt.Errorf("terraform providers schema: %w", err)
 			}
-			_, changed, err := modularize(ws, modulesDir, refs, taken, schemas, moduleImports)
+			_, changed, left, err := modularize(ws, modulesDir, refs, taken, schemas, moduleImports)
+			skipped, changedRoot = left, changed
 			if err != nil || !changed {
 				return edited{}, err
 			}
@@ -807,6 +878,12 @@ func liftModules(ctx context.Context, tf tfrun.Terraform, ws *run.Workspace, mod
 			return edited{other: true}, nil
 		},
 		undo: func() error { return refs.Release(ws.Dir) },
+		finish: func(kept bool) error {
+			if kept || !changedRoot {
+				*notes = append(*notes, skipped...)
+			}
+			return nil
+		},
 	}
 }
 

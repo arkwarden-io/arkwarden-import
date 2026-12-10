@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
@@ -71,7 +72,7 @@ func postProcess(ctx context.Context, tf tfrun.Terraform, dir string, r *run.Run
 	if err := t.run(t.passes(ctx)); err != nil {
 		return nil, nil, err
 	}
-	return t.declined, append(t.policyNotes.list(), t.folds.lines...), nil
+	return t.declined, slices.Concat(t.moduleNotes, t.policyNotes.list(), t.folds.lines), nil
 }
 
 // The passes of postProcess, by name (see tidyPass).
@@ -227,7 +228,7 @@ func (t *tidying) localModules() (*tidyEdit, error) {
 	if t.r.Opts.ModulesDir == "" {
 		return nil, nil
 	}
-	return liftModules(t.ctx, t.tf, t.ws, t.r.Opts.ModulesDir, t.r.Modules, t.r.Taken, t.r.Opts.ModuleImports), nil
+	return liftModules(t.ctx, t.tf, t.ws, t.r.Opts.ModulesDir, t.r.Modules, t.r.Taken, t.r.Opts.ModuleImports, &t.moduleNotes), nil
 }
 
 // liftLiteralsValidated lifts repeated identifiers when the configuration

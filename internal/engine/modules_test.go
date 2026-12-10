@@ -89,7 +89,7 @@ func TestModularize(t *testing.T) {
 	dir, modulesDir := moduleRoot(t, twoBuckets)
 
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("want one module, got created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -170,7 +170,7 @@ resource "aws_s3_bucket_versioning" "logs" {
 `)
 
 	ws := rootWorkspace(t, dir)
-	if _, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false); err != nil || changed {
+	if _, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false); err != nil || changed {
 		t.Errorf("want no change, got changed=%v err=%v", changed, err)
 	}
 	flushed(t, ws)
@@ -185,7 +185,7 @@ func TestModularizeDeclines(t *testing.T) {
 		"bucket = aws_s3_bucket.state.bucket", `bucket = "${aws_s3_bucket.state.bucket}-b"`, 1))
 
 	ws := rootWorkspace(t, dir)
-	if _, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false); err != nil || changed {
+	if _, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false); err != nil || changed {
 		t.Errorf("want no change, got changed=%v err=%v", changed, err)
 	}
 	flushed(t, ws)
@@ -261,7 +261,7 @@ func TestModularizeMarksSecretInputsSensitive(t *testing.T) {
 		"bucket = \"state\"\n", "bucket = \"state\"\n  key    = var.aws_s3_bucket_state_key\n", 1))
 
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("want one module, got created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -317,7 +317,7 @@ func TestModuleNameCoversVariablesAndOutputs(t *testing.T) {
 	t.Parallel()
 	dir, modulesDir := moduleRoot(t, twoBuckets)
 	ws := rootWorkspace(t, dir)
-	created, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	created, _, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
 	if err != nil || len(created) != 1 {
 		t.Fatalf("got created=%v err=%v", created, err)
 	}
@@ -331,7 +331,7 @@ func TestModuleNameCoversVariablesAndOutputs(t *testing.T) {
 	}}
 	other, otherModules := moduleRoot(t, twoBuckets)
 	otherWS := rootWorkspace(t, other)
-	createdLess, _, err := modularize(otherWS, otherModules, &ModuleRefs{}, nil, less, false)
+	createdLess, _, _, err := modularize(otherWS, otherModules, &ModuleRefs{}, nil, less, false)
 	if err != nil || len(createdLess) != 1 {
 		t.Fatalf("got created=%v err=%v", createdLess, err)
 	}
@@ -370,7 +370,7 @@ func TestModularizeIntoTheRootsOwnModulesDir(t *testing.T) {
 	modulesDir := filepath.Join(dir, hclfile.ModulesDirName)
 
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("want one module, got created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -402,7 +402,7 @@ func TestModularizeLaysOutTheModule(t *testing.T) {
 	dir, modulesDir := moduleRoot(t, twoBuckets)
 
 	ws := rootWorkspace(t, dir)
-	created, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	created, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
 	if err != nil || !changed || len(created) != 1 {
 		t.Fatalf("want one module, got created=%v changed=%v err=%v", created, changed, err)
 	}
@@ -422,7 +422,7 @@ func TestModularizeDoesNotReuseModuleCallNames(t *testing.T) {
 	dir, modulesDir := moduleRoot(t, twoBuckets+"\nmodule \"logs\" {\n  source = \"terraform-aws-modules/s3-bucket/aws\"\n}\n")
 
 	ws := rootWorkspace(t, dir)
-	if _, changed, err := modularize(ws, modulesDir, &ModuleRefs{}, Names{"module.state": true}, bucketSchemas, false); err != nil || !changed {
+	if _, changed, _, err := modularize(ws, modulesDir, &ModuleRefs{}, Names{"module.state": true}, bucketSchemas, false); err != nil || !changed {
 		t.Fatalf("changed=%v err=%v", changed, err)
 	}
 	flushed(t, ws)
@@ -462,6 +462,161 @@ func TestModuleVersionsFileSkipsVersionsThatAreNotStrings(t *testing.T) {
 	for _, want := range []string{`aws = { source = "hashicorp/aws" }`, `random = { source = "hashicorp/random" }`, `version = ">= 0.12"`} {
 		if !strings.Contains(versions, want) {
 			t.Errorf("versions.tf misses %q:\n%s", want, got)
+		}
+	}
+}
+
+// queueSchemas are bucketSchemas with SQS queues and the policies that
+// extend them, a second shape for the root to lift.
+var queueSchemas = func() *tfjson.ProviderSchemas {
+	schemas := &tfjson.ProviderSchemas{Schemas: map[string]*tfjson.ProviderSchema{}}
+	aws := &tfjson.ProviderSchema{ResourceSchemas: map[string]*tfjson.Schema{}}
+	for typ, schema := range bucketSchemas.Schemas["registry.terraform.io/hashicorp/aws"].ResourceSchemas {
+		aws.ResourceSchemas[typ] = schema
+	}
+	aws.ResourceSchemas["aws_sqs_queue"] = &tfjson.Schema{Block: &tfjson.SchemaBlock{Attributes: map[string]*tfjson.SchemaAttribute{
+		"id": {AttributeType: cty.String}, "arn": {AttributeType: cty.String}, "name": {AttributeType: cty.String},
+		"kms_master_key_id": {AttributeType: cty.String},
+	}}}
+	aws.ResourceSchemas["aws_sqs_queue_policy"] = &tfjson.Schema{Block: &tfjson.SchemaBlock{Attributes: map[string]*tfjson.SchemaAttribute{
+		"id": {AttributeType: cty.String}, "queue_url": {AttributeType: cty.String}, "policy": {AttributeType: cty.String},
+	}}}
+	schemas.Schemas["registry.terraform.io/hashicorp/aws"] = aws
+	return schemas
+}()
+
+// twoQueues are two queues with a policy each, which have the same shape.
+const twoQueues = `resource "aws_sqs_queue" "jobs" {
+  name = "jobs"
+}
+
+resource "aws_sqs_queue" "events" {
+  name = "events"
+}
+
+resource "aws_sqs_queue_policy" "jobs" {
+  queue_url = aws_sqs_queue.jobs.id
+  policy    = "{}"
+}
+
+resource "aws_sqs_queue_policy" "events" {
+  queue_url = aws_sqs_queue.events.id
+  policy    = "{}"
+}
+`
+
+// A value that differs between the clusters of one shape and refers inside
+// its cluster can't be a variable: that shape stays in the root, as does
+// what refers to the others, and the shapes that can be built move into
+// modules.
+func TestModularizeSkipsOnlyTheGroupItCantBuild(t *testing.T) {
+	t.Parallel()
+	buckets := strings.Replace(strings.Replace(twoBuckets,
+		"bucket = aws_s3_bucket.logs.bucket", `bucket = "${aws_s3_bucket.logs.bucket}-a"`, 1),
+		"bucket = aws_s3_bucket.state.bucket", `bucket = "${aws_s3_bucket.state.bucket}-b"`, 1)
+	// A resource of the skipped shape that refers to a queue that moves.
+	buckets += `
+resource "aws_iam_policy" "queue" {
+  policy = aws_sqs_queue.jobs.arn
+}
+`
+	dir, modulesDir := moduleRoot(t, buckets+"\n"+twoQueues)
+
+	ws := rootWorkspace(t, dir)
+	created, changed, skipped, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, queueSchemas, false)
+	if err != nil || !changed || len(created) != 1 || !strings.HasPrefix(filepath.Base(created[0]), "sqs_queue_") {
+		t.Fatalf("want the queues' module, got created=%v changed=%v err=%v", created, changed, err)
+	}
+	flushed(t, ws)
+
+	if len(skipped) != 1 || !strings.HasPrefix(skipped[0], localModuleMark+"2 clusters of aws_s3_bucket.logs, aws_s3_bucket.state stay in the root") ||
+		!strings.Contains(skipped[0], "a variable can't pass") {
+		t.Errorf("skipped: got %q", skipped)
+	}
+	root := readFile(t, dir, rootfile.GeneratedFileName)
+	for _, want := range []string{`resource "aws_s3_bucket" "logs" {`, `resource "aws_s3_bucket" "state" {`, `resource "aws_s3_bucket_versioning" "state" {`, `module "jobs" {`, `module "events" {`} {
+		if !strings.Contains(root, want) {
+			t.Errorf("generated.tf misses %q:\n%s", want, root)
+		}
+	}
+	if strings.Contains(root, `resource "aws_sqs_queue"`) {
+		t.Errorf("a queue stayed in the root:\n%s", root)
+	}
+	// What stayed refers to the moved queue by the module's output.
+	if !strings.Contains(root, "policy = module.jobs.arn") {
+		t.Errorf("the flat policy doesn't read the module's output:\n%s", root)
+	}
+	if entries, _ := os.ReadDir(modulesDir); len(entries) != 1 {
+		t.Errorf("want only the queues' module: %v", entries)
+	}
+}
+
+// A resource outside the clusters of a shape that refers to an attribute its
+// module doesn't output keeps that shape in the root, and so does what the
+// others' calls refer to there: they pass the resource's root address as it is.
+func TestModularizeSkipsTheGroupOutsideReferencesCantFollow(t *testing.T) {
+	t.Parallel()
+	// A tag isn't one of the outputs of a bucket's module.
+	generated := strings.Replace(twoBuckets, "aws_s3_bucket.logs.arn", "aws_s3_bucket.logs.tags", 1) + "\n" +
+		strings.ReplaceAll(twoQueues, `name = "`, "kms_master_key_id = aws_s3_bucket.logs.arn\n  name = \"")
+	dir, modulesDir := moduleRoot(t, generated)
+
+	ws := rootWorkspace(t, dir)
+	created, changed, skipped, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, queueSchemas, false)
+	if err != nil || !changed || len(created) != 1 || !strings.HasPrefix(filepath.Base(created[0]), "sqs_queue_") {
+		t.Fatalf("want the queues' module, got created=%v changed=%v err=%v", created, changed, err)
+	}
+	flushed(t, ws)
+
+	if len(skipped) != 1 || !strings.Contains(skipped[0], "aws_s3_bucket.logs.tags is referred to from outside, and the module has no output for it") {
+		t.Errorf("skipped: got %q", skipped)
+	}
+	root := readFile(t, dir, rootfile.GeneratedFileName)
+	if !strings.Contains(root, `resource "aws_s3_bucket" "logs" {`) || strings.Contains(root, `module "logs"`) {
+		t.Errorf("the buckets moved:\n%s", root)
+	}
+	// The queue's call passes the bucket where it stayed, not a module's output.
+	if !strings.Contains(root, "kms_master_key_id = aws_s3_bucket.logs.arn") || strings.Contains(root, "module.logs") {
+		t.Errorf("the call doesn't pass the bucket's root address:\n%s", root)
+	}
+}
+
+// Every shape skipped leaves the root as it was, and says why for each.
+func TestModularizeSkippingEveryGroupChangesNothing(t *testing.T) {
+	t.Parallel()
+	generated := strings.Replace(twoBuckets, "aws_s3_bucket.logs.arn", "aws_s3_bucket.logs.tags", 1)
+	dir, modulesDir := moduleRoot(t, generated)
+
+	ws := rootWorkspace(t, dir)
+	created, changed, skipped, err := modularize(ws, modulesDir, &ModuleRefs{}, nil, bucketSchemas, false)
+	if err != nil || changed || len(created) != 0 || len(skipped) != 1 {
+		t.Fatalf("want nothing lifted and one skipped, got created=%v changed=%v skipped=%q err=%v", created, changed, skipped, err)
+	}
+	flushed(t, ws)
+	if got := readFile(t, dir, rootfile.GeneratedFileName); got != generated {
+		t.Errorf("generated.tf changed:\n%s", got)
+	}
+}
+
+// The pass reports the clusters it left in the root once it keeps the others'
+// modules, and drops the report with the modules the plan undoes.
+func TestLiftModulesReportsTheSkippedGroups(t *testing.T) {
+	t.Parallel()
+	generated := strings.Replace(twoBuckets, "aws_s3_bucket.logs.arn", "aws_s3_bucket.logs.tags", 1) + "\n" + twoQueues
+	for name, plans := range map[string][]fakePlan{
+		"kept":     nil,
+		"rejected": {{summary: tfrun.ChangeSummary{Change: 1}}},
+	} {
+		dir, modulesDir := moduleRoot(t, generated)
+		tf := &fakeTerraform{dir: dir, schemas: queueSchemas, plans: plans}
+		ws := rootWorkspace(t, dir)
+		d := tidier(tf, ws, Baseline{})
+		kept, err := settleEdit(t, d, passLocalModules, liftModules(d.ctx, d.tf, ws, modulesDir, &ModuleRefs{}, nil, false, &d.moduleNotes))
+		if err != nil || kept != (name == "kept") {
+			t.Fatalf("%s: kept=%v err=%v", name, kept, err)
+		}
+		if got := len(d.moduleNotes); got != map[bool]int{true: 1, false: 0}[kept] {
+			t.Errorf("%s: notes %q", name, d.moduleNotes)
 		}
 	}
 }
