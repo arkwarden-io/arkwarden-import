@@ -14,11 +14,12 @@ version: 2
 project_name: arkwarden-import
 
 # The third-party notices of each cloud's build (the licences of the Go modules
-# compiled in), written to third-party-notices/<cloud>.txt for the archives and
-# images below.
-before:
-  hooks:
-    - .github/scripts/third-party-notices.sh third-party-notices
+# compiled in) are third-party-notices/<cloud>.txt, for the archives and images
+# below. Not written here: GoReleaser runs with the release credentials, and the
+# tool that writes them (.github/scripts/third-party-notices.sh) is third-party
+# code, so the release workflow's notices job writes them and the release job
+# downloads them; the release check and a local snapshot run the script first.
+# A missing file fails the archives and images that name it.
 
 builds:
   - id: arkwarden-import-aws
@@ -69,7 +70,7 @@ builds:
 # whose licence and source MPL-2.0 section 3.2 asks it to name, and OPA's
 # Apache-2.0 capabilities file (internal/engine), whose licence and NOTICE
 # Apache-2.0 section 4 asks it to carry. So do the third-party notices (see
-# before): the MIT, BSD and Apache-2.0 modules it is built from ask that their
+# the top): the MIT, BSD and Apache-2.0 modules it is built from ask that their
 # licences travel with it.
 archives:
   - id: aws

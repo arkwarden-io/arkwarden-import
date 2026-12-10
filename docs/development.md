@@ -274,6 +274,8 @@ The `release` workflow publishes a release from `main`: it first checks (`.githu
 1. Run `gh workflow run release.yml --ref main -f version=v0.2.0`. A version with a suffix, such as `v0.2.0-rc.1`, is published as a prerelease, which GitHub never counts as the latest: the install script and the image's `latest` tag skip it.
 2. After the release, open a pull request that sets `devVersion` in `internal/version/version.go` to the next version with `-dev` (`v0.3.0-dev`), so builds from `main` don't report the version just released or one before it.
 
+The third-party notices in each archive and image (the licences of the Go modules a cloud's build compiles in) are written by `.github/scripts/third-party-notices.sh`, which the `release` workflow runs in a separate read-only `notices` job, so that go-licenses never runs with the release credentials. To build a snapshot locally, regenerate them first: `.github/scripts/third-party-notices.sh third-party-notices` (from the repository's root; the directory is git-ignored).
+
 ## Checks
 
 | Check | Before committing | On GitHub |

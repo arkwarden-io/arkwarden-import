@@ -81,6 +81,12 @@ jobs:
           # The shared cache holds test builds, which a -trimpath release
           # build can't reuse; this job restores its own below.
           cache: false
+      # This job has a read-only token and no secrets, so the tool the script
+      # installs (go-licenses, at an exact version the Go checksum database
+      # verifies) runs with no credentials, unlike in the release job, which
+      # downloads what the notices job of the release workflow wrote.
+      - name: Write the third-party notices
+        run: .github/scripts/third-party-notices.sh third-party-notices
       - name: Choose the targets
         id: targets
         env:

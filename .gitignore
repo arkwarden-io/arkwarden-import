@@ -14,7 +14,7 @@ vendor/
 *.pprof
 # GoReleaser output
 dist/
-# The third-party notices GoReleaser's before hook writes
+# The third-party notices (.github/scripts/third-party-notices.sh writes them)
 /third-party-notices/
 # mkdocs build output
 /site/

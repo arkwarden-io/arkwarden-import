@@ -4,10 +4,11 @@
 
 # Writes, for each cloud, the licence texts (and the NOTICE files) of the Go
 # modules compiled into that cloud's build (-tags minimal,<cloud>), plus the
-# Go standard library's licence, to <directory>/<cloud>.txt. GoReleaser runs
-# it before the builds (.goreleaser.yaml) and puts the file in each archive
-# and image: the MIT, BSD and Apache-2.0 licences of the modules ask that
-# their notices travel with a binary.
+# Go standard library's licence, to <directory>/<cloud>.txt. The release
+# workflow runs it in a read-only job, never in the job that holds the release
+# credentials, and GoReleaser puts the file in each archive and image
+# (.goreleaser.yaml): the MIT, BSD and Apache-2.0 licences of the modules ask
+# that their notices travel with a binary.
 #
 # The modules are what the three targets' operating systems compile, read by
 # go-licenses (pinned below); the script fails when a module the build
