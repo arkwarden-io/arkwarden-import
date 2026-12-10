@@ -136,8 +136,9 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 			return nil
 		}
 		// A script, such as an instance's user data, is looked into
-		// line by line: a secret it sets moves the whole script.
-		if !tags && scriptKey(key) {
+		// line by line: a secret it sets moves the whole script. So is
+		// any other text that holds commands (see commandText).
+		if !tags && (scriptKey(key) || commandText(key, value, false)) {
 			if reason := scriptSecret(value); reason != "" {
 				return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
 			}
@@ -243,7 +244,11 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 			if condition {
 				keyName = ""
 			}
-			if reason := Reason(keyName, v, true); reason != "" {
+			reason := Reason(keyName, v, true)
+			if reason == "" && !condition && commandText(name, v, true) {
+				reason = scriptSecret(v)
+			}
+			if reason != "" {
 				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
 			}
 		case map[string]any:
@@ -287,6 +292,38 @@ func scriptKey(key string) bool {
 		return true
 	}
 	return false
+}
+
+// commandKey reports whether key is an argument or a key of a JSON document
+// that holds commands, or a list of them, that something runs: a CodeBuild
+// buildspec, an SSM document's runCommand, a VM extension's
+// commandToExecute, a Cloud Build step's script, args and env (a list of
+// NAME=value).
+func commandKey(key string) bool {
+	switch strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(key)) {
+	case "buildspec", "commandtoexecute", "runcommand", "command", "commands", "script", "scripts",
+		"args", "arguments", "entrypoint", "cmd", "env", "inline", "precommands", "postcommands":
+		return true
+	}
+	return false
+}
+
+// commandText reports whether the string value under key is to be looked
+// into as a script (see scriptSecret): it is under a key that holds
+// commands, or it has several lines. A string that is itself a JSON
+// document is not, unless inJSON says it is a string within one: its
+// values are looked into one by one.
+func commandText(key, value string, inJSON bool) bool {
+	if commandKey(key) {
+		return true
+	}
+	if !strings.Contains(strings.TrimSpace(value), "\n") {
+		return false
+	}
+	if t := strings.TrimSpace(value); !inJSON && (t[0] == '{' || t[0] == '[') {
+		return false
+	}
+	return true
 }
 
 var (
