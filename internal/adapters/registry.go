@@ -120,14 +120,6 @@ func SecurityGroup() Adapter { return awsSecurityGroup.clone() }
 // Azure/avm-res-managedidentity-userassignedidentity/azurerm.
 func AzureUserAssignedIdentity() Adapter { return azureUserAssignedIdentity.clone() }
 
-// AzureRedisCache returns a copy of the adapter of
-// Azure/avm-res-cache-redis/azurerm.
-func AzureRedisCache() Adapter { return azureRedisCache.clone() }
-
-// AzureServiceBusNamespace returns a copy of the adapter of
-// Azure/avm-res-servicebus-namespace/azurerm.
-func AzureServiceBusNamespace() Adapter { return azureServiceBusNamespace.clone() }
-
 // GoogleNetwork returns a copy of the adapter of
 // terraform-google-modules/network/google.
 func GoogleNetwork() Adapter { return googleNetwork.clone() }
