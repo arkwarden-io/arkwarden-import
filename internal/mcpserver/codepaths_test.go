@@ -47,7 +47,9 @@ func TestWriteTargetsRefuseGitAndGithubDirectories(t *testing.T) {
 			if err == nil {
 				t.Fatalf("withinForWrite(%q) = %q, want it refused", tt.path, got)
 			}
-			for _, want := range []string{"out", tt.path, tt.refused + " directory"} {
+			// The error quotes the absolute path, with the system's separators
+			// (doubled by the quoting on Windows), so look for its last element.
+			for _, want := range []string{"out", filepath.Base(tt.path), tt.refused + " directory"} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error %q lacks %q", err, want)
 				}
