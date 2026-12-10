@@ -272,3 +272,52 @@ func TestPartialTypes(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// A role definition Resource Graph returns twice, once without its GUID's
+// dashes, is listed once, with them, and its assignments name it.
+func TestRoleAssignmentListsARoleDefinitionOnce(t *testing.T) {
+	t.Parallel()
+	dashless := roleSubscription + roleDefinitionsSegment + "BBBBBBBB000000000000000000000001"
+	transport := byTable(graphRows(
+		roleRow(deployerRole, "App Deployer", "CustomRole", roleSubscription),
+		roleRow(dashless, "App Deployer", "CustomRole", roleSubscription),
+		assignmentRow(roleSubscription+roleAssignmentsSegment+"22222222-2222-2222-2222-222222222222", roleSubscription, dashless, "Group"),
+	), roleGroups)
+	g := &RoleAssignmentLister{}
+	g.SetSettings(roleArgs(transport, ""))
+
+	resources, err := g.List(t.Context(), harvest.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var definitions []string
+	for _, r := range resources {
+		switch r.Address.Type {
+		case "azurerm_role_definition":
+			definitions = append(definitions, r.Observed.ID)
+		case "azurerm_role_assignment":
+			if r.Observed.Attributes["role_definition_listed"] != "true" {
+				t.Errorf("assignment %s: role_definition_listed = %q, want true", r.Observed.ID, r.Observed.Attributes["role_definition_listed"])
+			}
+		}
+	}
+	want := []string{deployerRole + "|" + roleSubscription}
+	if !reflect.DeepEqual(definitions, want) {
+		t.Errorf("role definitions: %v, want %v", definitions, want)
+	}
+}
+
+func TestRoleGUID(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[string]string{
+		"/x/roleDefinitions/927968ACE1E90EF633AD8C59D27BC3F9":     "927968ac-e1e9-0ef6-33ad-8c59d27bc3f9",
+		"/x/roleDefinitions/927968ac-e1e9-0ef6-33ad-8c59d27bc3f9": "927968ac-e1e9-0ef6-33ad-8c59d27bc3f9",
+		"/x/roleDefinitions/not-a-guid":                           "not-a-guid",
+		"/x/roleDefinitions/927968ace1e90ef633ad8c59d27bc3fz":     "927968ace1e90ef633ad8c59d27bc3fz",
+	} {
+		if got := roleGUID(id); got != want {
+			t.Errorf("roleGUID(%q) = %q, want %q", id, got, want)
+		}
+	}
+}
