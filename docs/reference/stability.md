@@ -71,7 +71,7 @@ A version only gains: within it, keys are added and never removed, renamed or gi
 
 ## The version contract
 
-```
+```console
 $ arkwarden-import version --format json
 {
   "version": "v0.1.0",

@@ -28,6 +28,8 @@ Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at 
 - [Install](docs/install.md): releases, the container image, the install script, Go.
 - [Usage](docs/usage.md): commands, choosing what to import, services and filters, day-to-day runs, and which options go together.
 - [Audit](docs/audit.md): what in an account no Terraform state or other tool manages, without importing anything.
+- [Drift](docs/drift.md) and [Estate](docs/estate.md): what changed in the cloud since you applied, and a ranked view of what nothing manages.
+- [Export](docs/export.md): the metadata of an import as JSON documents, for a control plane or to keep.
 - [Configuration](docs/configuration.md): the configuration file and the state backend.
 - [Output](docs/output.md): what each root holds, applying it, how the configuration is tidied, the report and the verification gate.
 - [Modules](docs/modules.md): the curated modules clusters of resources move into, your own modules, and generated local modules.
@@ -37,6 +39,7 @@ Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at 
 - [Performance](docs/performance.md): measured times and memory for estates of thousands of resources, and how to tune an import.
 - [Troubleshooting](docs/troubleshooting.md): what an error message or exit code means, and what to do.
 - [Terraform or OpenTofu](docs/terraform-or-opentofu.md) and [Coverage and limits](docs/limits.md): which engine does what, and what is and is not imported.
+- [Provider and Terraform releases](docs/versions.md): which releases are chosen, and the hold on recent HashiCorp ones. [Clean-plan rate](docs/clean-plan-rate.md): the share of imported resources whose generated Terraform plans with no changes.
 - [Provider errors](docs/provider-errors.md): what Terraform's `generate-config` and plan errors mean, what is in `rejected.hcl`, and the provider bugs to know.
 - [GitHub Action](action/README.md): scheduled imports that open a pull request.
 - [GitLab CI and Azure Pipelines](docs/ci.md): templates for scheduled imports that open a merge request or pull request.
@@ -134,6 +137,7 @@ See [Applying the roots](docs/output.md#applying-the-roots).
 | Check roots after editing them | `arkwarden-import verify`, before deleting `imports.tf` |
 | See what changed in the cloud since applying | `arkwarden-import drift`: which changes the next apply would revert (see [Drift](docs/drift.md)) |
 | Rank what nothing manages | `arkwarden-import estate`, after `discover` (see [Estate](docs/estate.md)) |
+| Translate a CloudFormation template from a file | `arkwarden-import cfn convert <template>` writes Terraform files for it (see the [command-line reference](docs/reference/cli.md#arkwarden-import-cfn-convert)) |
 | Print the report again | `arkwarden-import report`, with `--format json` for JSON |
 | Import faster | `--parallel` for accounts and regions (default 1), `--list-parallel` for services (default 4) |
 | Lay out the roots | `--layout`, and `--env-tags` for roots per environment |

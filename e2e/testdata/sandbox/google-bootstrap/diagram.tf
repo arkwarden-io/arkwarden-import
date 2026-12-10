@@ -147,7 +147,7 @@ resource "google_project_iam_custom_role" "diagram_service_enabler" {
   count = local.diagram
 
   role_id     = "arkwardenDiagramServiceEnabler"
-  title       = "Arkwarden Diagram service enabler"
+  title       = "ArkWarden Diagram service enabler"
   description = "Enable APIs, and nothing else: no disabling, so the APIs the sign-in uses stay on."
   project     = var.project_id
   permissions = ["serviceusage.services.enable"]
@@ -157,8 +157,8 @@ resource "google_iam_workload_identity_pool" "diagram" {
   count = local.diagram
 
   workload_identity_pool_id = var.diagram_pool_id
-  display_name              = "Arkwarden Diagram GitHub"
-  description               = "GitHub Actions jobs of the Arkwarden Diagram sandbox environment."
+  display_name              = "ArkWarden Diagram GitHub"
+  description               = "GitHub Actions jobs of the ArkWarden Diagram sandbox environment."
 
   depends_on = [google_project_service.enabled]
 }
@@ -201,8 +201,8 @@ resource "google_service_account" "diagram" {
   count = local.diagram
 
   account_id   = "arkwarden-diagram-ci-sandbox"
-  display_name = "Arkwarden Diagram CI sandbox"
-  description  = "Arkwarden Diagram sandbox: creates and destroys what its Google Cloud plans hold."
+  display_name = "ArkWarden Diagram CI sandbox"
+  description  = "ArkWarden Diagram sandbox: creates and destroys what its Google Cloud plans hold."
 
   depends_on = [google_project_service.enabled]
 }
@@ -236,7 +236,7 @@ resource "google_project_iam_member" "diagram_iam" {
 
   condition {
     title       = "arkwarden-diagram-sandbox-grantable-roles"
-    description = "Only the roles the Arkwarden Diagram plans grant their own service accounts."
+    description = "Only the roles the ArkWarden Diagram plans grant their own service accounts."
     expression  = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([${join(", ", formatlist("'%s'", local.diagram_grantable_roles))}])"
   }
 }

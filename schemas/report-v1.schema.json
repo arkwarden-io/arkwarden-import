@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://arkwarden-io.github.io/arkwarden-import/schemas/report-v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/report-v1.schema.json",
   "title": "arkwarden-import import report, version 1",
   "description": "What arkwarden-import import writes into _reports/report.json, and prints with --format json and arkwarden-import report --format json: the versions used, what the listers found by type and directory, what became of each resource (imported, left out, excluded, skipped or lost to a failure), the checks of the verification gate and the import's exit code. Arrays the writer doesn't leave out when empty are empty arrays in a report that has nothing for them, never null.",
   "type": "object",
