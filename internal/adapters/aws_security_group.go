@@ -6,7 +6,6 @@ package adapters
 import (
 	"maps"
 	"slices"
-	"strconv"
 
 	"github.com/hashicorp/hcl/v2/hclwrite"
 	"github.com/zclconf/go-cty/cty"
@@ -112,7 +111,11 @@ func mapSecurityGroup(c Cluster) (*Call, error) {
 		if err != nil {
 			return nil, err
 		}
-		call.Addresses[m.Address()] = m.Type + ".this[" + strconv.Quote(key) + "]"
+		address, err := indexedAddress(m.Type+".this", key)
+		if err != nil {
+			return nil, err
+		}
+		call.Addresses[m.Address()] = address
 	}
 	if len(ingress.entries) > 0 {
 		call.Set("ingress_rules", ingress.tokens())
