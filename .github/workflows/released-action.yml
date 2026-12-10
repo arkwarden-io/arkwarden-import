@@ -55,7 +55,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
           fi
-          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
             echo "::error::not a release tag: $tag"
             exit 1
           fi
@@ -120,7 +120,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
           fi
-          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
             echo "::error::not a release tag: $tag"
             exit 1
           fi

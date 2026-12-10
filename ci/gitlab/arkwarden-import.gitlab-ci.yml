@@ -45,7 +45,7 @@
         echo "arkwarden-import: set ARKWARDEN_IMPORT_VERSION to a release, such as v0.1.0" >&2
         exit 2
       fi
-      if ! printf '%s\n' "$ARKWARDEN_IMPORT_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
+      if ! printf '%s\n' "$ARKWARDEN_IMPORT_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
         [ "$(printf '%s\n' "$ARKWARDEN_IMPORT_VERSION" | wc -l)" != 1 ]; then
         echo "arkwarden-import: ARKWARDEN_IMPORT_VERSION must look like v0.1.0, not $ARKWARDEN_IMPORT_VERSION" >&2
         exit 2

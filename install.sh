@@ -101,14 +101,14 @@ main() {
     v*) ;;
     *) version="v$version" ;;
   esac
-  # A release tag, v1.2.3 or v1.2.3-rc.1, and nothing else: the version
+  # A release tag, v1.2.3 or v1.2.3-rc.1 (or a snapshot build, v1.2.3-SNAPSHOT-abc1234), and nothing else: the version
   # goes into the download URLs and the API paths. The first check, of the
   # characters, also refuses a value of several lines, which grep would
   # check a line at a time.
   case "$version" in
     *[!0-9A-Za-z.v-]*) fail "the version must look like v1.2.3, got '$version'" ;;
   esac
-  printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
+  printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
     fail "the version must look like v1.2.3, got '$version'"
   number="${version#v}"
   base="${ARKWARDEN_IMPORT_BASE_URL:-https://github.com/$repo/releases/download/$version}"
