@@ -5,6 +5,7 @@ package azure
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"
@@ -111,4 +112,22 @@ func listAll[P any, T any](ctx context.Context, pager *runtime.Pager[P], items f
 		}
 	}
 	return collected, nil
+}
+
+// listFailure is how a lister whose list of what stopped at a page that
+// failed (listAll's error err, after listed items) goes on: nil for no
+// failure; err itself when nothing was listed or the run's context ended,
+// which fails the listing in full; otherwise the failure as a partial
+// one (see harvest.Partial), for the lister to record the items listed
+// before the page and return, so that those the failed pages held aren't
+// taken for deleted. A lister checks harvest.IsPartial on it, and returns
+// a failure that isn't partial at once.
+func (az *Service) listFailure(what string, listed int, err error) error {
+	if err == nil {
+		return nil
+	}
+	if listed == 0 || az.Context().Err() != nil {
+		return err
+	}
+	return harvest.Partial(fmt.Errorf("%s: listed %d before a page of the list failed: %w", what, listed, err))
 }

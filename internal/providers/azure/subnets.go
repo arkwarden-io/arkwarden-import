@@ -9,6 +9,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v11"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // SubnetLister lists the subnets of every virtual network the
@@ -30,7 +31,12 @@ var subnetTypes = []string{
 }
 
 // List lists the subnets, their associations and the service
-// endpoint policies. Any listing that fails fails the service.
+// endpoint policies. A list of the networks or the policies that fails
+// at a later page keeps what was listed before, and a network whose
+// subnets can't be listed leaves its own out, not the other networks':
+// each fails the service in part (see harvest.Partial); a network deleted
+// since it was listed is logged and left out. A first page that fails,
+// with nothing else listed, fails the service in full.
 func (az *SubnetLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return az.Run(ctx, s, az.list)
 }
@@ -40,10 +46,14 @@ func (az *SubnetLister) list() error {
 	// The networks, and a network without its subnets, take a call each,
 	// for subnets and associations the import may not keep.
 	var networks []*armnetwork.VirtualNetwork
+	var parts harvest.Parts
 	if az.WantsAny(subnetTypes...) {
-		var err error
-		if networks, err = az.listVirtualNetworks(); err != nil {
-			return err
+		var failure error
+		if networks, failure = az.listVirtualNetworks(); failure != nil {
+			if !harvest.IsPartial(failure) {
+				return failure
+			}
+			parts.Add(nil, "", failure)
 		}
 	}
 	subnetsClient, err := armnetwork.NewSubnetsClient(subscriptionID, credential, options)
@@ -56,13 +66,22 @@ func (az *SubnetLister) list() error {
 			continue
 		}
 		subnets, err := az.subnetsOf(subnetsClient, network)
-		if err != nil {
-			return err
-		}
 		for _, subnet := range subnets {
 			if subnet != nil {
 				az.appendSubnet(subnet)
 			}
+		}
+		if err != nil {
+			// A network whose subnets can't be listed leaves its own out,
+			// not the other networks'.
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if azureCodes.Classify(err) == harvest.OutcomeGone {
+				logging.Warnf("azurerm: subnet: %s is gone: %v", *network.ID, err)
+				continue
+			}
+			parts.Add(nil, "azurerm: subnet: listing the subnets of "+*network.ID, err)
 		}
 	}
 
@@ -82,8 +101,11 @@ func (az *SubnetLister) list() error {
 				return p.Value
 			})
 	}
-	if err != nil {
-		return err
+	if failure := az.listFailure("azurerm: subnet: service endpoint policies", len(policies), err); failure != nil {
+		if !harvest.IsPartial(failure) && len(az.Resources) == 0 {
+			return parts.Fail(failure)
+		}
+		parts.Add(nil, "", failure)
 	}
 	for _, policy := range policies {
 		if policy.ID == nil || policy.Name == nil {
@@ -91,7 +113,7 @@ func (az *SubnetLister) list() error {
 		}
 		az.recordTagged(*policy.ID, *policy.Name, "azurerm_subnet_service_endpoint_storage_policy", policy.Tags)
 	}
-	return nil
+	return parts.Err()
 }
 
 // subnetsOf returns the subnets network carries in its properties, which a

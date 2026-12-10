@@ -19,16 +19,27 @@ type PublicIPLister struct {
 }
 
 // List lists the addresses, then the prefixes. Either listing
-// failing fails the service.
+// failing fails the service; one whose later page failed keeps the
+// pages before it, and fails the service in part (see harvest.Partial).
 func (az *PublicIPLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return az.Run(ctx, s, az.list)
 }
 
 func (az *PublicIPLister) list() error {
+	var parts harvest.Parts
 	if err := az.appendAddresses(); err != nil {
-		return err
+		if !harvest.IsPartial(err) {
+			return err
+		}
+		parts.Add(nil, "", err)
 	}
-	return az.appendPrefixes()
+	if err := az.appendPrefixes(); err != nil {
+		if !harvest.IsPartial(err) {
+			return parts.Fail(err)
+		}
+		parts.Add(nil, "", err)
+	}
+	return parts.Err()
 }
 
 // appendAddresses lists the public IP addresses.
@@ -49,8 +60,9 @@ func (az *PublicIPLister) appendAddresses() error {
 				return p.Value
 			})
 	}
-	if err != nil {
-		return err
+	failure := az.listFailure("azurerm: public_ip", len(addresses), err)
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	for _, address := range addresses {
 		if address.ID == nil || address.Name == nil {
@@ -58,7 +70,7 @@ func (az *PublicIPLister) appendAddresses() error {
 		}
 		az.recordTagged(*address.ID, *address.Name, "azurerm_public_ip", address.Tags)
 	}
-	return nil
+	return failure
 }
 
 // appendPrefixes lists the public IP prefixes.
@@ -77,8 +89,9 @@ func (az *PublicIPLister) appendPrefixes() error {
 		prefixes, err = listAll(ctx, client.NewListAllPager(nil),
 			func(p armnetwork.PublicIPPrefixesClientListAllResponse) []*armnetwork.PublicIPPrefix { return p.Value })
 	}
-	if err != nil {
-		return err
+	failure := az.listFailure("azurerm: public_ip", len(prefixes), err)
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	for _, prefix := range prefixes {
 		if prefix.ID == nil || prefix.Name == nil {
@@ -86,5 +99,5 @@ func (az *PublicIPLister) appendPrefixes() error {
 		}
 		az.recordTagged(*prefix.ID, *prefix.Name, "azurerm_public_ip_prefix", prefix.Tags)
 	}
-	return nil
+	return failure
 }

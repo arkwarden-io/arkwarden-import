@@ -9,6 +9,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v11"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // NetworkSecurityGroupLister lists network security groups as
@@ -22,8 +23,12 @@ type NetworkSecurityGroupLister struct {
 
 // List lists the security groups and their rules. The rules come from
 // the group list, which carries them; only a group that came back without
-// them, as some emulators answer, has its rules listed on their own. Any
-// listing that fails fails the service.
+// them, as some emulators answer, has its rules listed on their own. A
+// list of the groups that fails fails the service, or in part (see
+// harvest.Partial) when a later page failed, keeping the groups before it.
+// A group whose rules can't be listed fails it in part, keeping every
+// other group's rules; one deleted since it was listed is logged and
+// left out.
 func (az *NetworkSecurityGroupLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return az.Run(ctx, s, az.list)
 }
@@ -47,8 +52,12 @@ func (az *NetworkSecurityGroupLister) list() error {
 		groups, err = listAll(ctx, groupsClient.NewListAllPager(nil),
 			func(p armnetwork.SecurityGroupsClientListAllResponse) []*armnetwork.SecurityGroup { return p.Value })
 	}
-	if err != nil {
-		return err
+	var parts harvest.Parts
+	if failure := az.listFailure("azurerm: network_security_group", len(groups), err); failure != nil {
+		if !harvest.IsPartial(failure) {
+			return failure
+		}
+		parts.Add(nil, "", failure)
 	}
 	for _, group := range groups {
 		if group.ID == nil || group.Name == nil {
@@ -61,9 +70,6 @@ func (az *NetworkSecurityGroupLister) list() error {
 			continue
 		}
 		rules, err := az.rulesOf(rulesClient, group)
-		if err != nil {
-			return err
-		}
 		for _, rule := range rules {
 			if rule == nil || rule.ID == nil || rule.Name == nil {
 				continue
@@ -72,8 +78,20 @@ func (az *NetworkSecurityGroupLister) list() error {
 			// group's name leads the label.
 			az.recordBare(*rule.ID, *group.Name+"_"+*rule.Name, "azurerm_network_security_rule")
 		}
+		if err != nil {
+			// A group whose rules can't be listed leaves its own out, not
+			// the other groups'.
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if azureCodes.Classify(err) == harvest.OutcomeGone {
+				logging.Warnf("azurerm: network_security_group: %s is gone: %v", *group.ID, err)
+				continue
+			}
+			parts.Add(nil, "azurerm: network_security_group: listing the rules of "+*group.ID, err)
+		}
 	}
-	return nil
+	return parts.Err()
 }
 
 // rulesOf returns the rules group carries in its properties, which a

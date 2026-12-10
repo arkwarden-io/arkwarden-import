@@ -95,8 +95,9 @@ func workspaceDataSources(ctx context.Context, credential azcore.TokenCredential
 					logging.Warnf("azurerm: resource_graph: workspace %s is gone: %v", res.Id, err)
 					continue
 				}
+				// The sources of the pages before the one that failed are
+				// kept, below.
 				parts.Add(nil, fmt.Sprintf("azurerm: resource_graph: listing the %s data sources of %s", k.kind, res.Id), err)
-				continue
 			}
 			for _, source := range sources {
 				name := ""

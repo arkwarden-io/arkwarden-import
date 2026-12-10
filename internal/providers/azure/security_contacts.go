@@ -36,8 +36,9 @@ func (az *SecurityCenterContactLister) list() error {
 	}
 	contacts, err := listAll(az.Context(), client.NewListPager(nil),
 		func(p armsecurity.ContactsClientListResponse) []*armsecurity.Contact { return p.Value })
-	if err != nil {
-		return err
+	failure := az.listFailure("azurerm: security_center_contact", len(contacts), err)
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	for _, contact := range contacts {
 		if contact.ID == nil || contact.Name == nil {
@@ -45,5 +46,5 @@ func (az *SecurityCenterContactLister) list() error {
 		}
 		az.recordBare(*contact.ID, *contact.Name, "azurerm_security_center_contact")
 	}
-	return nil
+	return failure
 }

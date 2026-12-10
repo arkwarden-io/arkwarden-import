@@ -50,10 +50,13 @@ func (az *ManagedIdentityLister) list() error {
 				return p.Value
 			})
 	}
-	if err != nil {
-		return err
-	}
 	var parts harvest.Parts
+	if failure := az.listFailure("azurerm: managed_identity", len(listed), err); failure != nil {
+		if !harvest.IsPartial(failure) {
+			return failure
+		}
+		parts.Add(nil, "", failure)
+	}
 	for _, identity := range listed {
 		if identity.ID == nil || identity.Name == nil {
 			continue

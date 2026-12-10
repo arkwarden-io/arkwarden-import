@@ -24,9 +24,9 @@ func (az *VirtualNetworkLister) List(ctx context.Context, s harvest.Settings) ([
 }
 
 func (az *VirtualNetworkLister) list() error {
-	networks, err := az.listVirtualNetworks()
-	if err != nil {
-		return err
+	networks, failure := az.listVirtualNetworks()
+	if failure != nil && !harvest.IsPartial(failure) {
+		return failure
 	}
 	for _, network := range networks {
 		if network.ID == nil || network.Name == nil {
@@ -34,12 +34,14 @@ func (az *VirtualNetworkLister) list() error {
 		}
 		az.recordTagged(*network.ID, *network.Name, "azurerm_virtual_network", network.Tags)
 	}
-	return nil
+	return failure
 }
 
 // listVirtualNetworks returns the virtual networks in --resource-group, or
-// in the subscription when no group is set. It lives on Service because
-// the subnet lister walks the same networks.
+// in the subscription when no group is set. A page of the list that fails
+// leaves the networks of the pages before it with a partial failure (see
+// listFailure). It lives on Service because the subnet lister walks the
+// same networks.
 func (az *Service) listVirtualNetworks() ([]*armnetwork.VirtualNetwork, error) {
 	subscriptionID, resourceGroup, credential, options := az.clientSettings()
 	client, err := armnetwork.NewVirtualNetworksClient(subscriptionID, credential, options)
@@ -47,12 +49,15 @@ func (az *Service) listVirtualNetworks() ([]*armnetwork.VirtualNetwork, error) {
 		return nil, err
 	}
 	ctx := az.Context()
+	var networks []*armnetwork.VirtualNetwork
 	if resourceGroup != "" {
-		return listAll(ctx, client.NewListPager(resourceGroup, nil),
+		networks, err = listAll(ctx, client.NewListPager(resourceGroup, nil),
 			func(p armnetwork.VirtualNetworksClientListResponse) []*armnetwork.VirtualNetwork { return p.Value })
+	} else {
+		networks, err = listAll(ctx, client.NewListAllPager(nil),
+			func(p armnetwork.VirtualNetworksClientListAllResponse) []*armnetwork.VirtualNetwork { return p.Value })
 	}
-	return listAll(ctx, client.NewListAllPager(nil),
-		func(p armnetwork.VirtualNetworksClientListAllResponse) []*armnetwork.VirtualNetwork { return p.Value })
+	return networks, az.listFailure("azurerm: virtual_network", len(networks), err)
 }
 
 // resourceGroupOf returns the resource group an ARM resource ID names. Child

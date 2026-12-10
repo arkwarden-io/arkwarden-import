@@ -129,16 +129,16 @@ func (az *DiagnosticSettingLister) list() error {
 }
 
 // listDiagnosticSettings returns target's diagnostic settings, as records
-// of provider, or the error of a list that failed.
+// of provider, with the error of a list that failed: the records are those
+// of the pages before the one that failed.
 func listDiagnosticSettings(ctx context.Context, client *armmonitor.DiagnosticSettingsClient, target diagnosticTarget, provider string) ([]harvest.Resource, error) {
 	// The client puts the URI after a slash of its own.
 	pager := client.NewListPager(strings.TrimPrefix(target.id, "/"), nil)
 	settings, err := listAll(ctx, pager, func(p armmonitor.DiagnosticSettingsClientListResponse) []*armmonitor.DiagnosticSettingsResource {
 		return p.Value
 	})
-	if err != nil {
-		return nil, err
-	}
+	// The settings of the pages before a page that failed are kept, with
+	// its error.
 	var records []harvest.Resource
 	for _, setting := range settings {
 		if setting.Name == nil || *setting.Name == "" {
@@ -154,7 +154,7 @@ func listDiagnosticSettings(ctx context.Context, client *armmonitor.DiagnosticSe
 		id := target.id + "/providers/Microsoft.Insights/diagnosticSettings/" + name
 		records = append(records, harvest.Record(id, target.label+"_"+name, diagnosticSettingType, provider, attributes))
 	}
-	return records, nil
+	return records, err
 }
 
 // diagnosticTargets returns the resources of listed whose diagnostic
