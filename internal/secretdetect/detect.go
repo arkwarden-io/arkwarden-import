@@ -33,6 +33,7 @@ func PlainValue(value string) bool {
 // value. An AWS access key ID on its own isn't a credential.
 var credentialPatterns = []credentialPattern{
 	credential("API key", `\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}\b`),
+	credential("Azure AD client secret", `[A-Za-z0-9_.-]{3}8Q~[A-Za-z0-9_.~-]{30,}`),
 	credential("Azure SAS token", `[?&]sig=[A-Za-z0-9%+/=]{20,}`),
 	credential("Azure shared access key", `SharedAccessKey=[A-Za-z0-9+/=]{20,}`),
 	credential("Azure storage key", `AccountKey=[A-Za-z0-9+/=]{40,}`),
@@ -50,8 +51,9 @@ var credentialPatterns = []credentialPattern{
 	credential("Stripe secret key", `\bsk_live_[0-9A-Za-z]{20,}\b`),
 	wholeValueCredential("Zapier webhook", `https://hooks\.zapier\.com/hooks/catch/[0-9]+/[A-Za-z0-9]+`),
 	credential("npm token", `\bnpm_[A-Za-z0-9]{36}\b`),
-	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"]+:[^/\s@"]+@`),
+	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"]*:[^/\s@"]+@`),
 	valueCredential("password in a connection string", `(?im)(^|;)\s*(password|pwd)\s*=\s*[^;\s]+`),
+	valueCredential("password in a connection string", `(?im)(^|[,\s])(password|pwd|pass)=[^\s;,$'"<({][^\s;,]*`),
 	credential("private key", `-----BEGIN [A-Z ]*PRIVATE KEY-----`),
 }
 
@@ -173,6 +175,11 @@ func CredentialFormat(value string) string {
 	}
 	if queryCredential(value) {
 		return "secret in a URL query"
+	}
+	if v := strings.TrimSpace(value); urlPattern.MatchString(v) {
+		if u, err := url.Parse(v); err == nil && tokenUserinfo(u) {
+			return "token in a URL"
+		}
 	}
 	return ""
 }

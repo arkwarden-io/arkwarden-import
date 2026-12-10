@@ -7,12 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/policycheck"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 )
 
 // DiscoverInput is the discover tool's input.
@@ -115,8 +118,11 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	// discover reads the cloud with the credentials this server has, and
 	// returns what it lists to the agent. A profile, which the agent or the
 	// configuration file names, reads it with another identity of the
-	// user's: the user confirms that, as for an import.
-	if scope.Profile != "" {
+	// user's, and accounts, an organization, folders or a management group,
+	// or other subscriptions or projects than the credentials' own, read
+	// more of the cloud with the same identity: the user confirms that, as
+	// for an import. The credentials' own default scope isn't confirmed.
+	if why := widerScope(scope); why != "" {
 		profile, err := t.providers.profile(in.Provider)
 		if err != nil {
 			return nil, nil, err
@@ -125,13 +131,17 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 		if err != nil {
 			return nil, nil, err
 		}
+		with := ""
+		if scope.Profile != "" {
+			with = fmt.Sprintf(", with the credentials of the profile %q", scope.Profile)
+		}
 		if asked := t.confirm(req, userConfirmation{
 			name:      discoverConfirmation,
 			state:     confirmationState(args, config.sum()),
-			message:   fmt.Sprintf("List %s into %q, with the credentials of the profile %q? What it lists, its names and tags, is shown to the agent. arkwarden-import reads the cloud and writes the selection file; it never changes your cloud or your state.", reads, in.Selection, scope.Profile) + config.message(),
+			message:   fmt.Sprintf("List %s into %q%s? It reads %s. What it lists, its names and tags, is shown to the agent. arkwarden-import reads the cloud and writes the selection file; it never changes your cloud or your state.", reads, in.Selection, with, why) + config.message(),
 			command:   args,
-			cannotAsk: "The user has to confirm listing with another profile",
-			declined:  "The user didn't confirm listing with that profile, so nothing was listed.",
+			cannotAsk: "The user has to confirm listing with another profile or a wider scope",
+			declined:  "The user didn't confirm listing with that profile or scope, so nothing was listed.",
 		}); asked != nil {
 			return asked, nil, nil
 		}
@@ -189,4 +199,54 @@ func summarize(path string) (*SelectionSummary, error) {
 		summary.Exclusions = append(summary.Exclusions, fmt.Sprintf("%s %s: %s", e.Type, e.ID, e.Reason))
 	}
 	return summary, nil
+}
+
+// widerScope says why scope reads more than the credentials this server has
+// would read by default, in words that follow "It reads", or returns "" if
+// it doesn't: another profile, accounts, an organization, folders or a
+// management group, or more subscriptions or projects than one, or one
+// other than the environment's own, where it names one.
+func widerScope(s Scope) string {
+	var why []string
+	if s.Profile != "" {
+		why = append(why, "the profile "+s.Profile+"'s identity")
+	}
+	if len(s.Accounts) > 0 {
+		why = append(why, "accounts other than the credentials' own ("+strings.Join(s.Accounts, ", ")+")")
+	}
+	if s.Organization != "" {
+		why = append(why, "every active project of the organization "+s.Organization)
+	}
+	if len(s.Folders) > 0 {
+		why = append(why, "every active project of the folders "+strings.Join(s.Folders, ", "))
+	}
+	if s.ManagementGroup != "" {
+		why = append(why, "every enabled subscription under the management group "+s.ManagementGroup)
+	}
+	if otherThanDefault(s.Subscriptions, "ARM_SUBSCRIPTION_ID") {
+		why = append(why, "the subscriptions "+strings.Join(s.Subscriptions, ", "))
+	}
+	if otherThanDefault(s.Projects, "GOOGLE_CLOUD_PROJECT", "GOOGLE_PROJECT", "CLOUDSDK_CORE_PROJECT") {
+		why = append(why, "the projects "+strings.Join(s.Projects, ", "))
+	}
+	return sentence.List(why, "and")
+}
+
+// otherThanDefault reports whether ids name more than one, or one that is
+// not the value of any of the environment variables, which hold the
+// credentials' own. A single one with no default set to compare with is
+// what the credentials need to run at all, so it isn't wider.
+func otherThanDefault(ids []string, env ...string) bool {
+	switch len(ids) {
+	case 0:
+		return false
+	case 1:
+		for _, name := range env {
+			if v := os.Getenv(name); v != "" {
+				return v != ids[0]
+			}
+		}
+		return false
+	}
+	return true
 }

@@ -181,3 +181,32 @@ func TestShortKeys(t *testing.T) {
 		t.Errorf("CheckKey(nil), which hashes nothing: %v", err)
 	}
 }
+
+// The shapes of credentials that a URL, a connection string or an Azure AD
+// client secret holds are found by the public detector as by the internal
+// one, and an ordinary URL or string is not.
+func TestCredentialFormatShapes(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ value, want string }{
+		"redis, empty user":  {"redis://:" + "Xk9mPq2Lz" + "R8vNw4@cache.example.com:6379", "password in a URL"},
+		"rediss, empty user": {"rediss://:" + "Xk9mPq2Lz" + "R8vNw4@cache.example.com:6380/0", "password in a URL"},
+		"comma password":     {"x.redis.cache.windows.net:6380,password=" + "Xk9mPq2Lz" + "R8vNw4,ssl=True", "password in a connection string"},
+		"libpq password":     {"host=h port=5432 user=u password=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
+		"libpq pwd":          {"host=h user=u pwd=" + "Xk9mPq2Lz", "password in a connection string"},
+		"libpq pass":         {"host=h user=u pass=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
+		"Azure AD secret":    {"ab" + "c8Q~" + "Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ", "Azure AD client secret"},
+		"token as the user":  {"https://" + "a7k2m5q9x3c8v1b6n4z0p2l7w5e3r1t8y6u4i2o0s9d7f5g3h1j" + "@dev.azure.com/org/proj/_git/repo", "token in a URL"},
+		"git user":           {"ssh://git@github.com/org/repo.git", ""},
+		"oauth2 user":        {"https://oauth2@gitlab.com/group/project.git", ""},
+		"e-mail user":        {"https://jane.doe%40example.com@example.com/repo", ""},
+		"no password":        {"host=h port=5432 dbname=d user=u sslmode=require", ""},
+		"empty password":     {"redis://:@cache.example.com:6379", ""},
+	} {
+		if got := secretscan.CredentialFormat(c.value); got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+		if got := secretscan.LooksSecret("setting", c.value); got != (c.want != "") {
+			t.Errorf("%s: LooksSecret: %v", name, got)
+		}
+	}
+}

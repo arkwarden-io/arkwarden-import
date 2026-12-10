@@ -43,8 +43,10 @@ type foundSecret struct {
 }
 
 // tagAttribute reports whether an attribute or block holds tags or labels:
-// metadata anyone who can list the resource reads, which only the
-// credential formats of credentialPatterns are looked for in.
+// metadata anyone who can list the resource reads, which the credential
+// formats of credentialPatterns and a key that names a secret (see IsName)
+// make a secret of, as in an export, but not the shape of a value: a hash
+// or an ID is what tags often hold.
 func tagAttribute(name string) bool {
 	switch name {
 	case "tags", "tags_all", "labels", "tag", "terraform_labels", "effective_labels", "default_labels", "user_labels", "resource_labels":
@@ -95,7 +97,7 @@ func secretsInBody(body *hclsyntax.Body, prefix string) []foundSecret {
 		if tagAttribute(b.Type) {
 			// Tags written as blocks, such as an Auto Scaling group's.
 			for _, f := range secretsInBody(b.Body, prefix+segment+".") {
-				if f.reason != "" && CredentialFormat(f.value) != "" {
+				if f.reason != "" && (CredentialFormat(f.value) != "" || IsName(f.key)) {
 					found = append(found, f)
 				}
 			}
@@ -121,7 +123,8 @@ func IsReferenceType(t string) bool {
 // freeForm says the key is a name someone chose, such as a map key, rather
 // than an argument of the provider's schema: only then do the name and the
 // shape of a value make it a secret, while credential formats count
-// everywhere. Tags have only the credential formats looked for.
+// everywhere. Tags have the credential formats looked for, and the key's
+// name, but not the shape of a value.
 func secretsInExpr(expr hclsyntax.Expression, path, key string, freeForm, tags bool) []foundSecret {
 	return secretsInPolicy(expr, path, key, freeForm, tags, false)
 }
@@ -136,8 +139,9 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 			return nil
 		}
 		// A script, such as an instance's user data, is looked into
-		// line by line: a secret it sets moves the whole script.
-		if !tags && scriptKey(key) {
+		// line by line: a secret it sets moves the whole script. So is
+		// any other text that holds commands (see commandText).
+		if !tags && (scriptKey(key) || commandText(key, value, false)) {
 			if reason := scriptSecret(value); reason != "" {
 				return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
 			}
@@ -154,7 +158,10 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 		if condition {
 			keyName = ""
 		}
-		if reason := Reason(keyName, value, freeForm && !tags); reason != "" {
+		// A tag has the name of its key looked at too, not the shape of
+		// its value (see Reason: a value whose key names a secret is one
+		// unless it holds none at all).
+		if reason := Reason(keyName, value, freeForm && !tags || tags && IsName(keyName)); reason != "" {
 			return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
 		}
 		return nil
@@ -185,8 +192,24 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 		return found
 	case *hclsyntax.TupleConsExpr:
 		var found []foundSecret
+		// The value of a flag that names a secret is the entry after
+		// it, in a list of arguments (see splitSecret).
+		var entries []string
+		if !tags && !condition && commandKey(key) {
+			entries = make([]string, len(e.Exprs))
+			for i, item := range e.Exprs {
+				entries[i] = hclfile.StringLiteral(item)
+			}
+		}
 		for i, item := range e.Exprs {
-			found = append(found, secretsInPolicy(item, fmt.Sprintf("%s[%d]", path, i), key, freeForm, tags, condition)...)
+			at := fmt.Sprintf("%s[%d]", path, i)
+			if literal, ok := item.(*hclsyntax.TemplateExpr); ok && entries != nil {
+				if k, reason := splitSecret(entries, i); reason != "" {
+					found = append(found, foundSecret{attribute: at, key: k, value: entries[i], reason: reason, literal: literal, whole: true})
+					continue
+				}
+			}
+			found = append(found, secretsInPolicy(item, at, key, freeForm, tags, condition)...)
 		}
 		return found
 	case *hclsyntax.FunctionCallExpr:
@@ -235,6 +258,44 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 	// AWS's condition keys, such as token.actions.githubusercontent.com:sub,
 	// not names someone chose: they don't make a value a secret, though a
 	// credential or a random-looking value there still is one.
+	// walkTags looks at the tags of a document: an object of keys and
+	// values, or a list of objects that pair a key with a value, as an ECS
+	// container definition has them ({"key": .., "value": ..}, "Key" and
+	// "Value", or "name" and "value").
+	var walkTags func(v any, at, name string)
+	walkTags = func(v any, at, name string) {
+		switch v := v.(type) {
+		case string:
+			if reason := Reason(name, v, IsName(name)); reason != "" {
+				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for k := range v {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			pairName := tagPairName(v)
+			for _, k := range keys {
+				itemKey := k
+				if pairName != "" {
+					// The value goes by the pair's key, which is no secret
+					// on its own.
+					switch k {
+					case "key", "Key", "name", "Name":
+						continue
+					case "value", "Value":
+						itemKey = pairName
+					}
+				}
+				walkTags(v[k], at+pathSegment(k), itemKey)
+			}
+		case []any:
+			for i, item := range v {
+				walkTags(item, fmt.Sprintf("%s[%d]", at, i), name)
+			}
+		}
+	}
 	var walk func(v any, at, name string, condition bool)
 	walk = func(v any, at, name string, condition bool) {
 		switch v := v.(type) {
@@ -243,7 +304,11 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 			if condition {
 				keyName = ""
 			}
-			if reason := Reason(keyName, v, true); reason != "" {
+			reason := Reason(keyName, v, true)
+			if reason == "" && !condition && commandText(name, v, true) {
+				reason = scriptSecret(v)
+			}
+			if reason != "" {
 				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
 			}
 		case map[string]any:
@@ -258,6 +323,12 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 			}
 			for _, k := range keys {
 				if tagAttribute(strings.ToLower(k)) {
+					// Tags have the credential formats and the key's name looked
+					// at, as an HCL tag does, but not the shape of a value.
+					// Below a Condition the keys are AWS's, and no tags.
+					if !condition {
+						walkTags(v[k], at+pathSegment(k), k)
+					}
 					continue
 				}
 				itemKey := k
@@ -267,13 +338,43 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 				walk(v[k], at+pathSegment(k), itemKey, condition || k == "Condition")
 			}
 		case []any:
+			var entries []string
+			if !condition && commandKey(name) {
+				entries = make([]string, len(v))
+				for i, item := range v {
+					entries[i], _ = item.(string)
+				}
+			}
 			for i, item := range v {
-				walk(item, fmt.Sprintf("%s[%d]", at, i), name, condition)
+				itemAt := fmt.Sprintf("%s[%d]", at, i)
+				if entries != nil {
+					if k, reason := splitSecret(entries, i); reason != "" {
+						found = append(found, foundSecret{attribute: itemAt, key: k, value: entries[i], reason: reason, literal: e, outer: path, outerKey: key})
+						continue
+					}
+				}
+				walk(item, itemAt, name, condition)
 			}
 		}
 	}
 	walk(doc, "jsondecode("+path+")", key, false)
 	return found
+}
+
+// tagPairName returns the key of a tag written as a pair, an object with a
+// "key" or "name" and a "value", in any case of the first letter, or "".
+func tagPairName(m map[string]any) string {
+	if _, ok := m["value"]; !ok {
+		if _, ok := m["Value"]; !ok {
+			return ""
+		}
+	}
+	for _, k := range []string{"key", "Key", "name", "Name"} {
+		if s, ok := m[k].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 // scriptKey reports whether key is an argument or metadata key that holds
@@ -287,6 +388,38 @@ func scriptKey(key string) bool {
 		return true
 	}
 	return false
+}
+
+// commandKey reports whether key is an argument or a key of a JSON document
+// that holds commands, or a list of them, that something runs: a CodeBuild
+// buildspec, an SSM document's runCommand, a VM extension's
+// commandToExecute, a Cloud Build step's script, args and env (a list of
+// NAME=value).
+func commandKey(key string) bool {
+	switch strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(key)) {
+	case "buildspec", "commandtoexecute", "runcommand", "command", "commands", "script", "scripts",
+		"args", "arguments", "entrypoint", "cmd", "env", "inline", "precommands", "postcommands":
+		return true
+	}
+	return false
+}
+
+// commandText reports whether the string value under key is to be looked
+// into as a script (see scriptSecret): it is under a key that holds
+// commands, or it has several lines. A string that is itself a JSON
+// document is not, unless inJSON says it is a string within one: its
+// values are looked into one by one.
+func commandText(key, value string, inJSON bool) bool {
+	if commandKey(key) {
+		return true
+	}
+	if !strings.Contains(strings.TrimSpace(value), "\n") {
+		return false
+	}
+	if t := strings.TrimSpace(value); !inJSON && (t[0] == '{' || t[0] == '[') {
+		return false
+	}
+	return true
 }
 
 var (
@@ -330,7 +463,7 @@ func scriptSecret(value string) string {
 		for _, re := range scriptAssignment {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
 				key, v := m[1], strings.Trim(m[2], `"'`)
-				if IsName(key) && scriptValue(v) && Reason(key, v, true) != "" {
+				if IsName(key) && scriptValue(m[2]) && Reason(key, v, true) != "" {
 					return "the script sets " + key + ", whose name says it is a secret"
 				}
 			}
@@ -339,11 +472,70 @@ func scriptSecret(value string) string {
 	return ""
 }
 
-// scriptValue reports whether a value a script sets is written in it, not
-// read from a variable, a command or a file.
+// flagPattern finds an entry of a command array that is a flag with its
+// value in the entry after it: --password, -client-secret.
+var flagPattern = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9-]*)$`)
+
+// splitSecret says whether entry i of a command array (args, command,
+// entrypoint) is the value of a flag whose name says it is a secret, which
+// the entry before it gives, as ["--password", "x"] does: it returns the
+// key the value goes by and why it is a secret. The value is judged as one a
+// script sets is (see scriptValue), so that "$DB_PASSWORD" and a file stay.
+// Only the value is one: the flag is only a name. mysql's -p is not one of
+// these flags: followed by an entry of its own, it asks for the password, and
+// that entry is the database.
+func splitSecret(entries []string, i int) (key, reason string) {
+	if i == 0 {
+		return "", ""
+	}
+	m := flagPattern.FindStringSubmatch(entries[i-1])
+	if m == nil {
+		return "", ""
+	}
+	key = m[1]
+	if !IsName(key) {
+		return "", ""
+	}
+	if !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
+		return "", ""
+	}
+	return key, "the command gives " + entries[i-1] + ", whose name says it is a secret, a value of its own"
+}
+
+// scriptValue reports whether a value a script sets, as it is written
+// there with its quotes, is a value of its own, not a reference to a
+// variable, a command, a file or a secret store. Only the shapes that are
+// references count as one: $ followed by { ( or an identifier character, a
+// command in backticks, << (a here-document), @Microsoft.KeyVault(, %(name)s
+// and %NAME%. $, @, % and < otherwise begin a password like any other
+// character, and a $ inside single quotes is not one at all.
 func scriptValue(v string) bool {
+	literal := len(v) > 1 && v[0] == '\'' && v[len(v)-1] == '\''
 	v = strings.Trim(v, `"'`)
-	return v != "" && !strings.ContainsAny(v[:1], "$`<@%") && !strings.Contains(v, "$(") && !strings.Contains(v, "${")
+	if v == "" {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(v, "<<"), strings.HasPrefix(v, "@Microsoft.KeyVault("):
+		return false
+	case valueReference.MatchString(v):
+		return false
+	case literal:
+		return true
+	case v[0] == '`', strings.Contains(v, "$(") || strings.Contains(v, "${"):
+		return false
+	case v[0] == '$' && len(v) > 1 && (v[1] == '{' || v[1] == '(' || v[1] == '_' || isASCIIAlnum(v[1])):
+		return false
+	}
+	return true
+}
+
+// valueReference matches a value that begins with a reference: a Python-style
+// %(name)s format key or a Windows %NAME% variable.
+var valueReference = regexp.MustCompile(`^(?:%\([A-Za-z_][A-Za-z0-9_]*\)s|%[A-Za-z_][A-Za-z0-9_]*%)`)
+
+func isASCIIAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // Reason says why value, going by key, is a secret, or returns "" (see
