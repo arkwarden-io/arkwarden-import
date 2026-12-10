@@ -68,6 +68,11 @@ var credentialShapeCases = []struct {
 	{"shell variable set from a command", "pass=$(cat /run/secrets/db)", ""},
 	{"password set from a variable", "host=h user=u password=${var.db_password}", ""},
 	{"a word before the equals", "the password is set in the console", ""},
+	{"Azure AD client secret", "ab" + "c8Q~" + "Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ", "Azure AD client secret"},
+	{"Azure AD client secret with dashes", "a-." + "8Q~" + "Xy0Z1-aBcDeFgHiJkLmNoPqRsTuVwXy~Z0", "Azure AD client secret"},
+	{"short text with the marker", "ab" + "c8Q~" + "short", ""},
+	{"token as the user of an Azure DevOps URL", "https://" + "a7k2m5q9x3c8v1b6n4z0p2l7w5e3r1t8y6u4i2o0s9d7f5g3h1j" + "@dev.azure.com/org/proj/_git/repo", "token in a URL"},
+	{"token as the user of a GitLab URL", "https://" + "x4Zq9KpL2mNv8RtY6uIo3AsDf5GhJ1wE" + "@gitlab.com/group/project.git", "token in a URL"},
 	{"git user", "ssh://git@github.com/org/repo.git", ""},
 	{"git user over https", "https://git@github.com/org/repo.git", ""},
 	{"oauth2 user", "https://oauth2@gitlab.com/group/project.git", ""},
@@ -112,11 +117,12 @@ func TestTokenUserinfoIsNotPlain(t *testing.T) {
 	}
 }
 
-// The file scan finds an empty-user password URL, and not a connection string, which only a value tells.
+// The file scan finds an empty-user password URL and an Azure AD client
+// secret, and not a connection string, which only a value tells.
 func TestFileCredentialsShapes(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(FileCredentials("cache = \"redis://:"+"Xk9mPq2Lz"+"R8vNw4@h:6379\"\nsecret = \"ab"+"c8Q~"+"Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ\"\nx = \"a,password="+"Xk9m"+"\"\n"), ",")
-	if got != "password in a URL" {
+	if got != "Azure AD client secret,password in a URL" {
 		t.Errorf("got %q", got)
 	}
 }

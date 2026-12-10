@@ -33,6 +33,7 @@ func PlainValue(value string) bool {
 // value. An AWS access key ID on its own isn't a credential.
 var credentialPatterns = []credentialPattern{
 	credential("API key", `\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}\b`),
+	credential("Azure AD client secret", `[A-Za-z0-9_.-]{3}8Q~[A-Za-z0-9_.~-]{30,}`),
 	credential("Azure SAS token", `[?&]sig=[A-Za-z0-9%+/=]{20,}`),
 	credential("Azure shared access key", `SharedAccessKey=[A-Za-z0-9+/=]{20,}`),
 	credential("Azure storage key", `AccountKey=[A-Za-z0-9+/=]{40,}`),
