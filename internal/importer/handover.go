@@ -483,7 +483,7 @@ func departures(x *outputIndex, assigned map[engine.External]string, s *shared) 
 // root.
 func assignedAs(assigned map[engine.External]string, p engine.Managed) (engine.External, string, bool) {
 	for _, typ := range append([]string{p.Type}, tftypes.Aliases(p.Type)...) {
-		key := engine.External{Type: typ, ID: p.ID}
+		key := engine.ResourceKey(typ, p.ID)
 		if to, ok := assigned[key]; ok {
 			return key, to, true
 		}

@@ -308,7 +308,7 @@ func mergedHandovers(out, stack string, members []mergeMember, now map[string]ma
 	held := map[engine.External]string{}
 	for env, ids := range now {
 		for address, id := range ids {
-			held[engine.External{Type: engine.AddressType(address), ID: id}] = env
+			held[engine.ResourceKey(engine.AddressType(address), id)] = env
 		}
 	}
 	path := relativePath(out, stack)
