@@ -454,3 +454,16 @@ func TestDigestFollowsSymlinks(t *testing.T) {
 		t.Error("a broken link is no error")
 	}
 }
+
+// A policy with no rule in package inventory is ErrNoRule, which an
+// import whose --policy is for the generated roots can tell from a policy
+// that doesn't compile.
+func TestVerifyNoRuleIsErrNoRule(t *testing.T) {
+	t.Parallel()
+	policies := t.TempDir()
+	writePolicy(t, policies, "p.rego", "package main\n")
+	runner := &fakeRunner{report: func(map[string]Input) any { return []any{} }}
+	if err := Verify(t.Context(), runner, []string{policies}); !errors.Is(err, ErrNoRule) {
+		t.Errorf("got %v, want ErrNoRule", err)
+	}
+}

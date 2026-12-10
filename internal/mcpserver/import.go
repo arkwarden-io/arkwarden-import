@@ -223,7 +223,30 @@ func importMessage(in ImportInput, summary *SelectionSummary, reads string) stri
 	if in.WithDependencies {
 		text += " It also imports the resources the selection leaves out that the ones it includes refer to, as far as the listing says, instead of reading them through data sources."
 	}
-	return text
+	return text + policyNote(summary)
+}
+
+// policyNote tells the user, for the confirmation, what the selection file
+// records of what OPA policies said about its entries. The file is
+// editable, so these are claims, never the policies' verdict: the note says
+// they are recorded and not verified, and never says the policies found
+// nothing. The tool takes no policy directories, so it judges nothing; the
+// command line's import judges the selection again with --policy before it
+// reads anything, and --policy-fail-on can stop it on the findings. It is
+// empty for a file no policies judged.
+func policyNote(summary *SelectionSummary) string {
+	p := summary.Policy
+	if p == nil {
+		return ""
+	}
+	text := fmt.Sprintf(" The selection file records policy findings on %d of its %d selected resources (%d with a failure, %d with warnings alone), recorded in the file, not verified: the file can be edited. This import doesn't check them or stop on them.", p.Breaking, p.Selected, p.Failures, p.Warnings)
+	if p.Breaking == 0 {
+		text = fmt.Sprintf(" The selection file records no policy findings on its %d selected resources, recorded in the file, not verified: the file can be edited, so this doesn't say the policies found nothing. This import doesn't check them.", p.Selected)
+	}
+	if p.Stale {
+		text += " Entries were edited after they were judged, so what the file records may be out of date."
+	}
+	return text + " To have policies judge the selection afresh, run arkwarden-import with --policy, which judges it before reading anything from the cloud, and --policy-fail-on to stop on findings."
 }
 
 // importQuestion is importMessage without what with_dependencies adds.

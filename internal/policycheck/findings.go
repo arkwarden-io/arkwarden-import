@@ -6,6 +6,7 @@ package policycheck
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -101,7 +102,7 @@ func parseReport(out []byte, keys []string) ([]Finding, error) {
 		evaluated += r.Successes + len(r.Failures) + len(r.Warnings)
 	}
 	if len(keys) > 0 && evaluated == 0 {
-		return nil, fmt.Errorf("no rule in package %s evaluated: check the policies' package name", Namespace)
+		return nil, fmt.Errorf("%w: check the policies' package name", ErrNoRule)
 	}
 	for _, r := range results {
 		for _, f := range r.Failures {
@@ -142,3 +143,9 @@ func cleanMessage(msg string) string {
 	}
 	return b.String()
 }
+
+// ErrNoRule is why a check finds no rule of the policies in package
+// inventory to evaluate: policies that are in another package, or have
+// none. A command whose --policy also checks the generated roots, as
+// import does, can tell policies written for those from a typo.
+var ErrNoRule = errors.New("no rule in package " + Namespace + " evaluated")

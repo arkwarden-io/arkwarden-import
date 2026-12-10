@@ -380,6 +380,28 @@ Findings are about an entry as the policies saw it, so they don't outlive a chan
 
 `--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Policies that don't compile stop `discover` before it lists. Once the listing is written, the findings are advice and nothing more: if conftest then fails while judging, `discover` logs a warning, says `could not judge` in the summary (`policy.error` with `--format json`), leaves the file as it listed it and exits as it would without `--policy`.
 
+### Stopping an import on findings
+
+`import --selection <file> --policy <dir>` judges the same entries with the same policies before it reads anything from the cloud, and puts what they found into the report's "Policy before import" section (`policy` in `report.json`). `--policy-fail-on` says when that stops the import:
+
+```sh
+arkwarden-import aws --selection selection.yaml --policy policies --policy-fail-on=failure
+```
+
+| `--policy-fail-on` | The import stops, with exit code 6, when a selected resource has |
+|---|---|
+| `never` (the default) | Nothing: the findings are listed in the log and the report, and the import goes on |
+| `failure` | A finding of a `deny` rule |
+| `warning` | A finding of a `deny` or a `warn` rule |
+
+A stopped import lists, reads and generates nothing, so no call is made to the cloud and no credentials are resolved: it exits 6 with `policy findings on selected resources; nothing generated`, the findings, and the path of the report, which it still writes into `--out` (`exit_code` 6 and `policy.stopped` in `report.json`). A resource the policies say nothing about, such as one whose tags weren't read and whose rules skip it (`unread`), has no finding and never stops the import. Policies that don't compile, or no conftest, are exit 2 before anything is listed, with or without `--policy-fail-on`, and `--check` finds them.
+
+The gate judges the entries of the selection file that include a resource, with the policies as they are now: it never takes the findings the file stores, which anyone who edits the file could delete, so it always runs the policies again (the file is not rewritten). The gate judges only entries, so it refuses, with exit code 2 before anything is listed, a file that would import something no entry names: a rule with `include`, `defaults.include: true`, or `--with-dependencies`. Those resources would be imported without being judged, and a gate that passes what it never saw would be worse than none. Rules that only `exclude` are fine, as they take resources out. Run `discover` to give every resource to import an entry, drop the include rules and the include default, or run without `--policy-fail-on` (the findings of the entries are still listed).
+
+`--policy` on an import has always checked the generated roots too, in the verification gate (G5), and the same directories do both, each with its own rules: `package inventory` rules judge the selection, and the rules of other packages judge the roots' HCL. Policies with no rule in `package inventory` leave an import without `--policy-fail-on` as it was (it logs that the selection isn't judged); with `--policy-fail-on` they are an error, since a gate that judges nothing would pass everything. conftest evaluates every package against the roots in G5, so write an inventory rule that only means something for an entry, as the example above does with `input.resource.include`, so that it finds nothing in HCL.
+
+`discover` and `policy` only report, so they have no `--policy-fail-on` flag. A `policy-fail-on` setting in a configuration file shared with `discover`, as the Action passes one file to both, is left alone by `discover`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
+
 ## Services
 
 A provider lists its resources service by service, and `--services` (`-s`) says which services: `--services=vpc,subnet,sg,s3`. Every provider command and `discover` needs it, on the command line or in the [configuration file](configuration.md). `--services='*'` stands for all of the provider's services except the opt-in ones (quote the `*` so the shell leaves it alone). `--skip` then leaves services out, whether they were named one by one or through `*`:

@@ -384,3 +384,32 @@ func TestApplyProviderSectionWinsOverSettings(t *testing.T) {
 		t.Errorf("command line: got engine=%s tag=%q", *engine, *tags)
 	}
 }
+
+// One file serves import and discover, as the Action passes it to both:
+// policy-fail-on, which only import has, is taken by the import and left by
+// discover, under settings or a provider's section, while a typo still fails.
+func TestApplyLeavesImportOnlySettingsToDiscover(t *testing.T) {
+	t.Parallel()
+	content := "version: 1\nsettings:\n  policy-fail-on: failure\nproviders:\n  aws:\n    policy-fail-on: warning\n"
+	f, err := Load(write(t, content), testProfiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discover, _, _, _, _ := flags()
+	if err := f.Apply(discover, "aws"); err != nil {
+		t.Errorf("discover: %v", err)
+	}
+	imp, _, _, _, _ := flags()
+	failOn := imp.String("policy-fail-on", "never", "")
+	if err := f.Apply(imp, "aws"); err != nil || *failOn != "warning" {
+		t.Errorf("import: %v, policy-fail-on=%s, want the provider's warning", err, *failOn)
+	}
+	typo, err := Load(write(t, "version: 1\nsettings:\n  policy-fail-no: failure\n"), testProfiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discover, _, _, _, _ = flags()
+	if err := typo.Apply(discover, "aws"); err == nil || !strings.Contains(err.Error(), `"policy-fail-no"`) {
+		t.Errorf("a typo: got %v", err)
+	}
+}

@@ -102,6 +102,7 @@ Over MCP, `drift_accept` takes the same rules in `rules` (`accept attribute=tags
 | 3 | Partial, with `--allow-partial` | | |
 | 4 | | Drift is left that the next apply reverts | |
 | 5 | | An accepted change failed verification and wasn't written | |
+| 6 | `--policy-fail-on`: policy findings on selected resources; nothing was read or generated | | |
 | 130, 143 | Interrupted or terminated | Interrupted or terminated | Interrupted or terminated |
 
 `verify` exits 0 when every check passed, 1 when one failed and 2 when a root couldn't be checked. Drift and verify exit 0, saying there is nothing to check, for an output directory with no roots.

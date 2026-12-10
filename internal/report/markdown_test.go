@@ -56,3 +56,68 @@ func TestMarkdownMatch(t *testing.T) {
 		t.Errorf("a repository that gave nothing isn't said so:\n%s", md)
 	}
 }
+
+// The section of the policies' findings on the selection says whether the
+// import stopped for them, quotes what comes from outside, and has no
+// section without --policy.
+func TestMarkdownPolicyBeforeImport(t *testing.T) {
+	findings := []DiscoveryPolicyFinding{
+		{Resource: "aws/1/eu-west-2 aws_s3_bucket logs", Rule: "owner", Level: "deny", Message: "no owner tag @team [x](http://e)", Stage: "inventory"},
+		{Resource: "aws/1/us-east-1 aws_s3_bucket scratch", Rule: "region", Level: "warn", Message: "outside eu-west-2", Stage: "inventory"},
+	}
+	d := DiscoveryPolicy{Selected: 5, Breaking: 2, Failures: 1, Warnings: 1, Findings: findings}
+	if got := (&Report{}).Markdown(); strings.Contains(got, "Policy before import") {
+		t.Errorf("a report without policies has the section:\n%s", got)
+	}
+	for name, tc := range map[string]struct {
+		failOn string
+		want   []string
+	}{
+		"stopped": {failOn: PolicyFailOnFailure, want: []string{"`--policy-fail-on=failure` stopped the import", "nothing was read from the cloud or generated", "2 of 5 selected resources break policy (1 failure, 1 warning)", "(failure) [owner]: no owner tag @<!-- -->team \\[x\\](http://e)", "(warning) [region]: outside eu-west-2"}},
+		"advice":  {failOn: PolicyFailOnNever, want: []string{"advice", "2 of 5 selected resources break policy"}},
+		"went on": {failOn: PolicyFailOnWarning, want: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dd := d
+			if name == "went on" {
+				dd = DiscoveryPolicy{Selected: 5}
+			}
+			r := &Report{Policy: NewImportPolicy(dd, tc.failOn)}
+			got := r.Markdown()
+			if name == "went on" {
+				tc.want = []string{"No finding reached `--policy-fail-on=warning`", "none of 5 selected resources breaks policy"}
+				if r.Policy.Stopped {
+					t.Error("stopped without findings")
+				}
+			} else if !strings.Contains(got, "## Policy before import") {
+				t.Fatalf("no section:\n%s", got)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("report lacks %q:\n%s", w, got)
+				}
+			}
+		})
+	}
+}
+
+// Whether findings reach --policy-fail-on: failure takes denies alone,
+// warning any finding, never none.
+func TestImportPolicyReaches(t *testing.T) {
+	for _, tc := range []struct {
+		d      DiscoveryPolicy
+		failOn string
+		want   bool
+	}{
+		{DiscoveryPolicy{Selected: 2, Breaking: 1, Warnings: 1}, PolicyFailOnFailure, false},
+		{DiscoveryPolicy{Selected: 2, Breaking: 1, Warnings: 1}, PolicyFailOnWarning, true},
+		{DiscoveryPolicy{Selected: 2, Breaking: 1, Failures: 1}, PolicyFailOnFailure, true},
+		{DiscoveryPolicy{Selected: 2, Breaking: 1, Failures: 1}, PolicyFailOnNever, false},
+		{DiscoveryPolicy{Selected: 2, Breaking: 1, Failures: 1}, "", false},
+		{DiscoveryPolicy{Selected: 2}, PolicyFailOnWarning, false},
+	} {
+		if got := NewImportPolicy(tc.d, tc.failOn).Stopped; got != tc.want {
+			t.Errorf("%+v with %q: stopped %v, want %v", tc.d, tc.failOn, got, tc.want)
+		}
+	}
+}

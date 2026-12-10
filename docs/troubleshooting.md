@@ -8,10 +8,11 @@ Find the message you see, or the exit code, below. ArkWarden Import logs to stde
 |---|---|---|
 | 0 | Everything found was imported | Nothing to do |
 | 1 | Something couldn't be imported; the log ends with `output is incomplete` and says what to pass. Most often it is `output is incomplete; rerun with --allow-partial to accept partial output`. When roots were left as they were, it says to pass what each one names | `report.json`, below |
-| 2 | The import couldn't run: no credentials, no Terraform, a registry out of reach, state that can't be read | The last line of the log |
+| 2 | The import couldn't run: no credentials, no Terraform, a registry out of reach, state that can't be read, or `--policy-fail-on` refused a selection file with an `include` rule, `defaults.include: true` or `--with-dependencies`, which import resources no entry names, so the gate could not judge them (give every resource an entry with `discover`, drop those, or run without `--policy-fail-on`; see [Policy before import](usage.md#policy-before-import)) | The last line of the log |
 | 3 | Something couldn't be imported, `--allow-partial` is set (`output is incomplete (--allow-partial is set)`), and the output has the rest | `report.json`, below |
 | 4 | `arkwarden-import drift --detailed-exitcode` found drift the code doesn't take yet | `_reports/drift.md` (see [Drift](drift.md)) |
 | 5 | `arkwarden-import drift --detailed-exitcode`: a change it was told to accept failed verification, so its edit wasn't written | `_reports/drift.md`: the change's reason (see [Drift](drift.md#accepting-changes)) |
+| 6 | `--policy-fail-on` stopped the import: a selected resource has a finding of your `--policy` rules at or above the level, and nothing was read or generated | `_reports/report.md`, "Policy before import" (see [Policy before import](usage.md#stopping-an-import-on-findings)) |
 | 130 | The import was interrupted with Ctrl-C (SIGINT) | `report.json` lists what was done before it stopped |
 | 143 | The import was terminated (SIGTERM), as by a CI runner cancelling the job or a timeout | `report.json`, as for 130 |
 

@@ -35,6 +35,8 @@
 // judges the entries and records the findings on them, with a header that
 // digests the policies and the engine's releases (see Apply). Findings
 // are advice by nature: nothing here decides an exit code or changes an
-// entry's include. Gating an import on them (--policy-fail-on, exit code
-// 6) is a later step.
+// entry's include. Import --policy calls it too, before it reads anything, and the
+// importer decides what --policy-fail-on makes of the findings: the
+// findings a file stores never decide that, as anyone can edit the file
+// (the digests don't sign them), so the entries are always judged afresh.
 package policycheck

@@ -81,7 +81,9 @@ type Call struct {
 // --merge-environments against the configuration file's environments
 // (see config.CheckMergeEnvironments), the --policy directories (see
 // resolvePolicies) and the rest (see checkOptions), then the provider's
-// own flags, and with CheckOnly stops there; else it plans the scopes,
+// own flags, and with CheckOnly stops there; else it judges the selection
+// file's entries with --policy before anything is read (see
+// judgeBeforeImport), plans the scopes,
 // imports each (see Run.importScope), and merges the roots of each
 // stack's environments (see mergePhase.run). A scope that fails is
 // recorded and the others go on (see Run.importEach).
@@ -115,12 +117,27 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if err := checkOptions(cmd.Provider, options); err != nil {
 		return err
 	}
+	// With a selection file the same --policy directories also judge its
+	// entries before anything is read (see judgeBeforeImport): checked now,
+	// so that policies that don't compile cost no listing, and --check
+	// finds them.
+	judgeEntries := false
+	if options.judgesSelection() {
+		var err error
+		if judgeEntries, err = verifyImportPolicies(ctx, options); err != nil {
+			return err
+		}
+	}
 	// A --selection file that doesn't load is rejected before anything is
 	// listed (discover writes it instead). The run keeps what it loaded,
 	// so the file is read once.
 	if options.Selection != "" && !options.discovers() {
-		if _, err := r.selectionFile(options); err != nil {
+		f, err := r.selectionFile(options)
+		if err != nil {
 			return fmt.Errorf("--selection: %w", err)
+		}
+		if err := checkGateable(f, options); err != nil {
+			return err
 		}
 	}
 	// A repository to --match that can't be read is rejected before anything
@@ -156,6 +173,14 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	}
 	if cmd.CheckOnly {
 		return nil
+	}
+	// Before the scopes are planned, which resolves credentials, and before
+	// anything is listed or read: what the policies say of the selection
+	// is all they can say without the cloud.
+	if judgeEntries {
+		if err := r.judgeBeforeImport(ctx, options); err != nil {
+			return err
+		}
 	}
 	// The scopes are planned in the run, so that what the providers
 	// resolve to plan them, such as the credentials, serves the Import
