@@ -101,6 +101,9 @@ type Instance struct {
 	// definitions and management groups (see AzureRBAC); nil for any other
 	// resource.
 	Azure *AzureRBAC `json:",omitempty"`
+	// Attributes are the attributes of JoinAttributes(Type) the state has,
+	// by name; nil for any other type.
+	Attributes map[string]string `json:",omitempty"`
 }
 
 // Output is an output of the root module: its name, and whether
@@ -272,6 +275,8 @@ type stateInstance struct {
 		Workspace        json.RawMessage  `json:"workspace"`
 		// The Azure RBAC types read the attributes of azureAttributes (see
 		// AzureRBAC).
+		// The types of joinAttributes read the attributes of joinFields.
+		joinFields
 		azureAttributes
 	} `json:"attributes"`
 }
@@ -462,6 +467,9 @@ func addResource(doc *Document, res stateResource) {
 		inst.Tags = mergeTags(i.Attributes.Labels, i.Attributes.Tags, i.Attributes.TagsAll)
 		if res.Mode == "managed" && res.Type == "aws_iam_role" {
 			inst.Trust, inst.TrustUnreadable = roleTrust(i.Attributes.AssumeRolePolicy)
+		}
+		if res.Mode == "managed" {
+			inst.Attributes = i.Attributes.joinFields.pick(res.Type, i.Attributes.azureAttributes)
 		}
 		if strings.HasPrefix(res.Type, "azurerm_") {
 			inst.Azure = azureRBAC(res.Type, i.Attributes.ID, i.Attributes.azureAttributes)

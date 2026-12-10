@@ -182,6 +182,23 @@ func (c *Catalogue) ImportID(typ, id string, attributes map[string]string) (stri
 	return "", false, fmt.Sprintf("missing a field of every import ID template: %s", templateList(e.ImportID))
 }
 
+// StateID returns the ID a resource of typ in Terraform state is joined to a
+// listed one by, from the id it has there and its attributes (see
+// Entry.StateID), and false where the type has no such template or no
+// template's fields all have values.
+func (c *Catalogue) StateID(typ, id string, attributes map[string]string) (string, bool) {
+	e, ok := c.entries[typ]
+	if !ok {
+		return "", false
+	}
+	for _, t := range e.StateID {
+		if rendered, ok := t.Render(id, attributes); ok {
+			return rendered, true
+		}
+	}
+	return "", false
+}
+
 // FallbackImportID returns the import ID of a resource of typ to import it
 // by should Terraform reject the one ImportID gives: that of the next of
 // the entry's templates that renders, and renders otherwise, such as an

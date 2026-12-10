@@ -3,6 +3,8 @@ provider: aws
 service: api_gateway
 types:
   aws_api_gateway_deployment:
+    # State: its state id is the deployment's ID.
+    state_id: "{rest_api_id}/{id}"
     cloudformation_types:
       - { type: "AWS::ApiGateway::Deployment", also: [aws_api_gateway_stage] }
     # As the provider's documentation recommends. Its triggers, which
@@ -12,12 +14,16 @@ types:
       create_before_destroy: true
       reason: "a stage refers to its deployment, so a new one must exist before the old one goes. To redeploy when the API changes, add triggers = { redeployment = sha1(jsonencode([...])) } listing the IDs of its resources, methods and integrations; the next apply then replaces this deployment once"
   aws_api_gateway_integration:
+    # State: its state id is agi-<API>-<resource>-<method>.
+    state_id: "{rest_api_id}/{resource_id}/{http_method}"
     # The cache namespace AWS gives an integration that sets none: its
     # resource's ID.
     omit: ["cache_namespace={resource_id}"]
     # What AWS gives an integration that doesn't set them.
     defaults: [connection_type=INTERNET, passthrough_behavior=WHEN_NO_MATCH, response_transfer_mode=BUFFERED, timeout_milliseconds=29000]
   aws_api_gateway_model:
+    # State: its state id is the model's ID, the import ID has its name.
+    state_id: "{rest_api_id}/{name}"
     cloudformation_types: ["AWS::ApiGateway::Model"]
     skip:
       - reason: a model AWS creates with every REST API

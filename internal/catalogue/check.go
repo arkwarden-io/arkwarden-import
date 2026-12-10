@@ -78,7 +78,7 @@ func (c *Catalogue) checkType(typ string, e *Entry) []error {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 	if typ == AllTypes {
-		if len(e.ImportID) > 0 || e.NotImportable != "" || len(e.Children) > 0 || e.DataSource != nil ||
+		if len(e.ImportID) > 0 || len(e.StateID) > 0 || e.NotImportable != "" || len(e.Children) > 0 || e.DataSource != nil ||
 			e.ARN != nil || e.CloudControl != nil || len(e.CloudFormationTypes) > 0 || e.ResourceExplorer != nil || e.Inventory != nil || e.Service != "" || len(e.Defaults) > 0 || e.Lifecycle != nil {
 			fail("the entry for every type only takes omit, state_only, provider_versions, skip and unstable_id_suffix")
 		}
@@ -94,6 +94,11 @@ func (c *Catalogue) checkType(typ string, e *Entry) []error {
 	for _, t := range e.ImportID {
 		if len(t.Fields()) == 0 {
 			fail("import_id %q has no field: every resource would import with the same ID", t)
+		}
+	}
+	for _, t := range e.StateID {
+		if len(t.Fields()) == 0 {
+			fail("state_id %q has no field: every resource would join the same ID", t)
 		}
 	}
 	return errs
