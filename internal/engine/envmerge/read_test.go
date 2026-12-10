@@ -52,18 +52,18 @@ import {
 		}
 	}
 	data := map[string]map[string]string{
-		"aws_caller_identity": {"account_id": "680077350850", "id": "680077350850"},
+		"aws_caller_identity": {"account_id": "123456789012", "id": "123456789012"},
 		"aws_region":          {"region": "eu-west-2", "name": "eu-west-2", "id": "eu-west-2"},
 	}
-	root, reason, err := readEnvRoot(MergeRoot{Env: "dev", Dir: dir, Scope: "680077350850", Region: "eu-west-2", Data: data, Provider: rootfile.Provider{Name: "aws"}}, t.TempDir())
+	root, reason, err := readEnvRoot(MergeRoot{Env: "dev", Dir: dir, Scope: "123456789012", Region: "eu-west-2", Data: data, Provider: rootfile.Provider{Name: "aws"}}, t.TempDir())
 	if err != nil || reason != "" {
 		t.Fatalf("readEnvRoot: %v %s", err, reason)
 	}
 	got := string(root.file.Edit().Bytes())
 	for _, want := range []string{
-		`function_name = "arn:aws:lambda:eu-west-2:680077350850:function:proxy-fn"`,
-		`alarm_actions = ["arn:aws:sns:eu-west-2:680077350850:events"]`,
-		`account       = "680077350850"`,
+		`function_name = "arn:aws:lambda:eu-west-2:123456789012:function:proxy-fn"`,
+		`alarm_actions = ["arn:aws:sns:eu-west-2:123456789012:events"]`,
+		`account       = "123456789012"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the root doesn't read %s:\n%s", want, got)

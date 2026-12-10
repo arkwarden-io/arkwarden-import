@@ -18,11 +18,11 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 )
 
-// awsScope is what an AWS root of account 680077350850 reads of its own
+// awsScope is what an AWS root of account 123456789012 reads of its own
 // account and region, "" for a root of global services, as the importer
 // fills it from the provider's profile.
 func awsScope(region string) *ScopeLocals {
-	s := &ScopeLocals{Account: ScopeValue{ID: "680077350850", Data: "aws_caller_identity.current", Local: "aws_account_id", Expr: "data.aws_caller_identity.current.account_id"}}
+	s := &ScopeLocals{Account: ScopeValue{ID: "123456789012", Data: "aws_caller_identity.current", Local: "aws_account_id", Expr: "data.aws_caller_identity.current.account_id"}}
 	if region != "" {
 		s.Region = ScopeValue{ID: region, Data: "aws_region.current", Local: "aws_region", Expr: "data.aws_region.current.region"}
 	}
@@ -30,29 +30,29 @@ func awsScope(region string) *ScopeLocals {
 }
 
 const scopeGenerated = `resource "aws_lambda_permission" "proxy" {
-  function_name = "arn:aws:lambda:eu-west-2:680077350850:function:example-proxy-fn"
+  function_name = "arn:aws:lambda:eu-west-2:123456789012:function:example-proxy-fn"
   principal     = "sns.amazonaws.com"
 }
 
 resource "aws_cloudwatch_metric_alarm" "errors" {
-  alarm_actions = ["arn:aws:sns:eu-west-2:680077350850:ih-sbx-terraform-events"]
+  alarm_actions = ["arn:aws:sns:eu-west-2:123456789012:ih-sbx-terraform-events"]
   tags = {
-    Account = "680077350850"
+    Account = "123456789012"
   }
 }
 
 resource "aws_iam_policy" "deploy" {
   policy = jsonencode({
     Statement = [{
-      Resource  = "arn:aws:iam::680077350850:role/example-proxy-*"
-      Condition = { StringEquals = { "aws:SourceAccount" = "680077350850", "680077350850" = "key" } }
+      Resource  = "arn:aws:iam::123456789012:role/example-proxy-*"
+      Condition = { StringEquals = { "aws:SourceAccount" = "123456789012", "123456789012" = "key" } }
     }]
   })
 }
 
 resource "aws_subnet" "a" {
   availability_zone = "eu-west-2a"
-  owner_id          = "680077350850"
+  owner_id          = "123456789012"
 }
 `
 
@@ -85,8 +85,8 @@ func TestLiftScopeReadsTheRootsAccountAndRegion(t *testing.T) {
 		`alarm_actions = ["arn:aws:sns:${local.aws_region}:${local.aws_account_id}:ih-sbx-terraform-events"]`,
 		`Resource  = "arn:aws:iam::${local.aws_account_id}:role/example-proxy-*"`,
 		`"aws:SourceAccount" = local.aws_account_id`,
-		`"680077350850" = "key"`,
-		`Account = "680077350850"`,
+		`"123456789012" = "key"`,
+		`Account = "123456789012"`,
 		`availability_zone = "eu-west-2a"`,
 		`owner_id          = local.aws_account_id`,
 	} {
@@ -107,7 +107,7 @@ func TestLiftScopeReadsTheRootsAccountAndRegion(t *testing.T) {
 			t.Errorf("locals.tf doesn't have %s:\n%s", want, locals)
 		}
 	}
-	sameValues(t, scopeGenerated, got, map[string]cty.Value{"aws_account_id": cty.StringVal("680077350850"), "aws_region": cty.StringVal("eu-west-2")})
+	sameValues(t, scopeGenerated, got, map[string]cty.Value{"aws_account_id": cty.StringVal("123456789012"), "aws_region": cty.StringVal("eu-west-2")})
 }
 
 // sameValues fails the test where an argument of after, with locals, has
@@ -192,11 +192,11 @@ func TestLiftScopeKeepsLocalsWritable(t *testing.T) {
 	t.Parallel()
 	ws := lifted(t, map[string]string{
 		rootfile.GeneratedFileName: "resource \"aws_iam_role_policy_attachment\" \"a\" {\n  role = local.role_arn\n}\n",
-		rootfile.LocalsFileName:    "locals {\n  role_arn = \"arn:aws:iam::680077350850:role/app\"\n  tags = {\n    Account = \"680077350850\"\n  }\n}\n",
+		rootfile.LocalsFileName:    "locals {\n  role_arn = \"arn:aws:iam::123456789012:role/app\"\n  tags = {\n    Account = \"123456789012\"\n  }\n}\n",
 	}, awsScope("eu-west-2"), nil)
 
 	locals := strings.Join(strings.Fields(wsFile(t, ws, rootfile.LocalsFileName)), " ")
-	for _, want := range []string{`role_arn = "arn:aws:iam::${local.aws_account_id}:role/app"`, `Account = "680077350850"`, "aws_account_id = data.aws_caller_identity.current.account_id"} {
+	for _, want := range []string{`role_arn = "arn:aws:iam::${local.aws_account_id}:role/app"`, `Account = "123456789012"`, "aws_account_id = data.aws_caller_identity.current.account_id"} {
 		if !strings.Contains(locals, want) {
 			t.Errorf("locals.tf doesn't have %s:\n%s", want, locals)
 		}
@@ -221,7 +221,7 @@ func TestLiftScopeKeepsLocalsWritable(t *testing.T) {
 // import adds to, which reads it the same way, has it read from its local.
 func TestLiftScopeLeavesANameTaken(t *testing.T) {
 	t.Parallel()
-	src := "resource \"aws_sns_topic_policy\" \"a\" {\n  arn = \"arn:aws:sns:eu-west-2:680077350850:alerts\"\n}\n"
+	src := "resource \"aws_sns_topic_policy\" \"a\" {\n  arn = \"arn:aws:sns:eu-west-2:123456789012:alerts\"\n}\n"
 	scope := &ScopeLocals{Account: awsScope("").Account}
 
 	ws := lifted(t, map[string]string{rootfile.GeneratedFileName: src, rootfile.LocalsFileName: "locals {\n  aws_account_id = \"111111111111\"\n}\n"}, scope, nil)
