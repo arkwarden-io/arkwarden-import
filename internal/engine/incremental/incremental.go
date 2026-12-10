@@ -370,7 +370,34 @@ func merge(staging string, ws *run.Workspace, existing map[run.External]string, 
 	if err != nil {
 		return nil, err
 	}
-	// Where root reads or has each resource, by data source type and ID.
+	rootData := rootDataSources(rootFiles, existing, sources)
+	declared := rootDeclarations(rootFiles)
+	data, err := stagedData(staging, generated, rootData, declared, sources)
+	if err != nil {
+		return nil, err
+	}
+	variables, err := stagedVariables(staging, declared, generated)
+	if err != nil {
+		return nil, err
+	}
+	names, blocksFor := blocksByFile(generated, ws, fileOf)
+	var added []string
+	for _, name := range names {
+		added = append(added, name)
+		if err := ws.AppendBlocks(name, "", blocksFor[name]); err != nil {
+			return added, err
+		}
+	}
+	if err := mergeStagedFiles(staging, ws, rootFiles, data, variables); err != nil {
+		return added, err
+	}
+	return added, nil
+}
+
+// rootDataSources returns where root reads or has each resource, by data
+// source type and ID: the resource block of each of existing, and the
+// data source of each of rootFiles that no resource block has.
+func rootDataSources(rootFiles []*hclfile.File, existing map[run.External]string, sources map[string]run.DataSource) map[string][]string {
 	rootData := map[string][]string{}
 	for e, address := range existing {
 		if source, ok := sources[e.Type]; ok && address != "" {
@@ -388,40 +415,45 @@ func merge(staging string, ws *run.Workspace, existing map[run.External]string, 
 			}
 		}
 	}
-	declared := rootDeclarations(rootFiles)
+	return rootData
+}
+
+// stagedData returns the data sources of staging's data file that root
+// has no equivalent of (see rootDataSources and rootDeclarations), and
+// makes the references in generated to the others use root's.
+func stagedData(staging string, generated *hclfile.File, rootData, declared map[string][]string, sources map[string]run.DataSource) ([]*hclwrite.Block, error) {
 	var data []*hclwrite.Block
 	staged, err := hclfile.LoadOptional(filepath.Join(staging, rootfile.DataFileName))
-	if err != nil {
+	if err != nil || staged == nil {
 		return nil, err
 	}
-	if staged != nil {
-		blocks := staged.Edit().Body().Blocks()
-		for i, b := range staged.Syntax.Blocks {
-			if b.Type != "data" || len(b.Labels) != 2 || i >= len(blocks) {
-				continue
-			}
-			replacement, ok := rootData[dataKey(b, sources)]
-			if !ok {
-				// A data source root declares the same, such as a lookup
-				// of the tenant: the staged one has another name.
-				replacement, ok = declared[declarationKey(b, staged.Src)]
-			}
-			if !ok {
-				data = append(data, blocks[i])
-				continue
-			}
-			for _, block := range generated.Edit().Body().Blocks() {
-				replaceTraversals(block.Body(), []string{"data", b.Labels[0], b.Labels[1]}, replacement)
-			}
+	blocks := staged.Edit().Body().Blocks()
+	for i, b := range staged.Syntax.Blocks {
+		if b.Type != "data" || len(b.Labels) != 2 || i >= len(blocks) {
+			continue
+		}
+		replacement, ok := rootData[dataKey(b, sources)]
+		if !ok {
+			// A data source root declares the same, such as a lookup
+			// of the tenant: the staged one has another name.
+			replacement, ok = declared[declarationKey(b, staged.Src)]
+		}
+		if !ok {
+			data = append(data, blocks[i])
+			continue
+		}
+		for _, block := range generated.Edit().Body().Blocks() {
+			replaceTraversals(block.Body(), []string{"data", b.Labels[0], b.Labels[1]}, replacement)
 		}
 	}
-	variables, err := stagedVariables(staging, declared, generated)
-	if err != nil {
-		return nil, err
-	}
+	return data, nil
+}
 
-	// The blocks for each file, in the order they come; those without one
-	// go to the next file of their own.
+// blocksByFile returns the names of the files the blocks of generated go
+// to, sorted, and the blocks for each file, in the order they come: those
+// fileOf names a file for go to it, and those without one go to the next
+// file of their own.
+func blocksByFile(generated *hclfile.File, ws *run.Workspace, fileOf map[string]string) ([]string, map[string][]*hclwrite.Block) {
 	own := ""
 	var names []string
 	blocksFor := map[string][]*hclwrite.Block{}
@@ -439,48 +471,49 @@ func merge(staging string, ws *run.Workspace, existing map[run.External]string, 
 		blocksFor[name] = append(blocksFor[name], b)
 	}
 	slices.Sort(names)
-	var added []string
-	for _, name := range names {
-		added = append(added, name)
-		if err := ws.AppendBlocks(name, "", blocksFor[name]); err != nil {
-			return added, err
-		}
-	}
+	return names, blocksFor
+}
+
+// mergeStagedFiles adds to ws's root what staging has besides the
+// resources: the data sources data and variables, the import blocks, the
+// locals, the providers, the rejected resources, and the lock file where
+// root has none.
+func mergeStagedFiles(staging string, ws *run.Workspace, rootFiles []*hclfile.File, data, variables []*hclwrite.Block) error {
 	if err := ws.AppendBlocks(rootfile.DataFileName, rootfile.DataFileHeader, data); err != nil {
-		return added, err
+		return err
 	}
 	imports, err := hclfile.LoadOptional(filepath.Join(staging, rootfile.ImportsFileName))
 	if err != nil {
-		return added, err
+		return err
 	}
 	if imports != nil {
 		if err := ws.AppendBlocks(rootfile.ImportsFileName, "", imports.Edit().Body().Blocks()); err != nil {
-			return added, err
+			return err
 		}
 	}
 	if err := ws.AppendBlocks(hclfile.VariablesFileName, "", variables); err != nil {
-		return added, err
+		return err
 	}
 	if err := mergeLocals(staging, ws); err != nil {
-		return added, err
+		return err
 	}
 	if err := mergeProviders(staging, ws, rootFiles); err != nil {
-		return added, err
+		return err
 	}
 	if rejected, err := os.ReadFile(filepath.Join(staging, rootfile.RejectedFileName)); err == nil {
 		if err := appendFile(ws.Path(rootfile.RejectedFileName), rejected); err != nil {
-			return added, err
+			return err
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return added, err
+		return err
 	}
 	lock := ws.Path(tfrun.LockFileName)
 	if _, err := os.Stat(lock); errors.Is(err, fs.ErrNotExist) {
 		if content, err := os.ReadFile(filepath.Join(staging, tfrun.LockFileName)); err == nil {
-			return added, fsutil.WriteFile(lock, content, 0o644)
+			return fsutil.WriteFile(lock, content, 0o644)
 		}
 	}
-	return added, nil
+	return nil
 }
 
 // replaceTraversals replaces the start of references that begin with
@@ -673,27 +706,7 @@ func mergeLocals(staging string, ws *run.Workspace) error {
 // module call would run on a provider root neither configures nor pins.
 // rootFiles are root's files before the merge.
 func mergeProviders(staging string, ws *run.Workspace, rootFiles []*hclfile.File) error {
-	configured := map[string]bool{}
-	required := map[string]bool{}
-	for _, f := range rootFiles {
-		for _, b := range f.Syntax.Blocks {
-			switch b.Type {
-			case "provider":
-				if len(b.Labels) == 1 {
-					configured[b.Labels[0]] = true
-				}
-			case "terraform":
-				for _, nested := range b.Body.Blocks {
-					if nested.Type != "required_providers" {
-						continue
-					}
-					for name := range nested.Body.Attributes {
-						required[name] = true
-					}
-				}
-			}
-		}
-	}
+	configured, required := rootProviders(rootFiles)
 	providers, err := hclfile.LoadOptional(filepath.Join(staging, rootfile.ProvidersFileName))
 	if err != nil {
 		return err
@@ -713,6 +726,39 @@ func mergeProviders(staging string, ws *run.Workspace, rootFiles []*hclfile.File
 	if err != nil || versions == nil {
 		return err
 	}
+	return addRequiredProviders(ws, rootFiles, missingProviders(versions, configured, required))
+}
+
+// rootProviders returns the providers rootFiles configure with a provider
+// block, and those they require in required_providers.
+func rootProviders(rootFiles []*hclfile.File) (configured, required map[string]bool) {
+	configured = map[string]bool{}
+	required = map[string]bool{}
+	for _, f := range rootFiles {
+		for _, b := range f.Syntax.Blocks {
+			switch b.Type {
+			case "provider":
+				if len(b.Labels) == 1 {
+					configured[b.Labels[0]] = true
+				}
+			case "terraform":
+				for _, nested := range b.Body.Blocks {
+					if nested.Type != "required_providers" {
+						continue
+					}
+					for name := range nested.Body.Attributes {
+						required[name] = true
+					}
+				}
+			}
+		}
+	}
+	return configured, required
+}
+
+// missingProviders returns, by name, the requirement of each provider
+// versions requires that root doesn't (see rootProviders).
+func missingProviders(versions *hclfile.File, configured, required map[string]bool) map[string]hclwrite.Tokens {
 	missing := map[string]hclwrite.Tokens{}
 	for _, b := range versions.Edit().Body().Blocks() {
 		if b.Type() != "terraform" {
@@ -731,6 +777,12 @@ func mergeProviders(staging string, ws *run.Workspace, rootFiles []*hclfile.File
 			}
 		}
 	}
+	return missing
+}
+
+// addRequiredProviders adds the providers missing to the required_providers
+// of ws's root, in the file of rootFiles that has it.
+func addRequiredProviders(ws *run.Workspace, rootFiles []*hclfile.File, missing map[string]hclwrite.Tokens) error {
 	if len(missing) == 0 {
 		return nil
 	}
