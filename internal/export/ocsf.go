@@ -14,6 +14,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
+	"github.com/arkwarden-io/arkwarden-import/internal/estate"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 )
 
@@ -339,6 +340,11 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud || e.owner == report.OwnerSelection {
 			res.Labels = append(res.Labels, "owner:"+e.owner)
 		}
+		// What the resource's type is says how much it matters that nothing
+		// manages it: the type's tier, and the kind of type that sets it, as
+		// codes. The tier is a property of the type, so every resource has it.
+		rating := estate.Rate(e.typ)
+		res.Labels = append(res.Labels, "severity:"+string(rating.Tier), "severity_why:"+string(rating.Kind))
 		if res.IaC, err = iacOf(e, tool, opts, red); err != nil {
 			return nil, err
 		}
