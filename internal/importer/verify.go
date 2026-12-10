@@ -303,9 +303,13 @@ type verifyTarget struct {
 
 // verifyTargetsOf returns what verify checks of roots, the roots in out:
 // each root, or, for a root environments share, each of its environments
-// that environments names (every one when it names none).
+// that environments names (every one when it names none). An environment
+// of environments that none of the roots environments share has is a
+// target that can't be checked, as drift refuses it: checking nothing is
+// not a pass. Without such roots, environments has nothing to apply to.
 func verifyTargetsOf(out string, roots, environments []string) []verifyTarget {
 	var targets []verifyTarget
+	found := map[string]bool{}
 	for _, dir := range roots {
 		path := relativePath(out, dir)
 		envs, err := hclfile.MergedEnvironments(dir)
@@ -314,9 +318,15 @@ func verifyTargetsOf(out string, roots, environments []string) []verifyTarget {
 			continue
 		}
 		for _, env := range envs {
+			found[env] = true
 			if len(environments) == 0 || slices.Contains(environments, env) {
 				targets = append(targets, verifyTarget{dir: dir, path: path, env: env})
 			}
+		}
+	}
+	for _, env := range environments {
+		if len(found) > 0 && !found[env] {
+			targets = append(targets, verifyTarget{path: "--environment " + env, err: errors.New("no root the environments share has it under vars/")})
 		}
 	}
 	return targets

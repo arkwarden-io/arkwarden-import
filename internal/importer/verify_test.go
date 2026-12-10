@@ -346,3 +346,42 @@ func TestFinishVerifyKeepsTheExitCodeWhenTheFileCantBeWritten(t *testing.T) {
 		})
 	}
 }
+
+// An environment no root the environments share has is a target that can't
+// be checked, not a check of nothing; the environments named are the ones
+// planned, and plain roots are checked whatever is named.
+func TestVerifyTargetsOfEnvironments(t *testing.T) {
+	t.Parallel()
+	out := t.TempDir()
+	shared := filepath.Join(out, "aws", "shared")
+	for _, env := range []string{"dev", "prod"} {
+		writeRootFiles(t, filepath.Join(shared, filepath.FromSlash(filepath.Dir(hclfile.EnvVarsPath(env)))), map[string]string{filepath.Base(hclfile.EnvVarsPath(env)): "\n"})
+	}
+	plain := filepath.Join(out, "aws", "plain")
+	writeRootFiles(t, plain, map[string]string{rootfile.ProvidersFileName: "\n"})
+	for _, tc := range []struct {
+		name  string
+		roots []string
+		envs  []string
+		want  []string
+	}{
+		{name: "every environment", roots: []string{shared}, want: []string{"aws/shared (dev)", "aws/shared (prod)"}},
+		{name: "one environment", roots: []string{shared}, envs: []string{"prod"}, want: []string{"aws/shared (prod)"}},
+		{name: "a misspelt environment", roots: []string{shared}, envs: []string{"prd"}, want: []string{"--environment prd: no root the environments share has it under vars/"}},
+		{name: "one of two misspelt", roots: []string{shared}, envs: []string{"dev", "prd"}, want: []string{"aws/shared (dev)", "--environment prd: no root the environments share has it under vars/"}},
+		{name: "a plain root", roots: []string{plain}, envs: []string{"prd"}, want: []string{"aws/plain"}},
+		{name: "a plain root beside shared", roots: []string{plain, shared}, envs: []string{"prod"}, want: []string{"aws/plain", "aws/shared (prod)"}},
+	} {
+		var got []string
+		for _, target := range verifyTargetsOf(out, tc.roots, tc.envs) {
+			name := verifiedRoot{Path: target.path, Environment: target.env}.name()
+			if target.err != nil {
+				name += ": " + target.err.Error()
+			}
+			got = append(got, name)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
