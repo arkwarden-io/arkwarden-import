@@ -61,7 +61,7 @@ func noSecret(value string) bool {
 		if err != nil {
 			return false
 		}
-		if _, hasPassword := u.User.Password(); hasPassword {
+		if _, hasPassword := u.User.Password(); hasPassword || tokenUserinfo(u) {
 			return false
 		}
 		for k := range u.Query() {
@@ -72,6 +72,28 @@ func noSecret(value string) bool {
 		return true
 	}
 	return false
+}
+
+// userinfoTokenPattern is what a token used as a URL's user name is made
+// of: https://<token>@dev.azure.com/..., how git is given a token that has
+// no password to go with it.
+var userinfoTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_.~-]{20,}$`)
+
+// tokenUserinfo reports whether u's user name, with no password, is a
+// token: 20 or more characters with letters and digits, random enough by
+// Shannon entropy and not mostly separators, which names such as
+// git, oauth2 or an account's e-mail address are not.
+func tokenUserinfo(u *url.URL) bool {
+	if u == nil || u.User == nil {
+		return false
+	}
+	name := u.User.Username()
+	if !userinfoTokenPattern.MatchString(name) ||
+		!strings.ContainsAny(name, "0123456789") || !strings.ContainsAny(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") ||
+		strings.Count(name, "-")+strings.Count(name, "_")+strings.Count(name, ".") > len(name)/8 {
+		return false
+	}
+	return entropy(name) >= 3.2
 }
 
 // keyWords splits a key into upper-case words at separators and case

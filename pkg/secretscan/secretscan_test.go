@@ -194,6 +194,10 @@ func TestCredentialFormatShapes(t *testing.T) {
 		"libpq password":     {"host=h port=5432 user=u password=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
 		"libpq pwd":          {"host=h user=u pwd=" + "Xk9mPq2Lz", "password in a connection string"},
 		"libpq pass":         {"host=h user=u pass=" + "Xk9mPq2Lz" + " sslmode=require", "password in a connection string"},
+		"token as the user":  {"https://" + "a7k2m5q9x3c8v1b6n4z0p2l7w5e3r1t8y6u4i2o0s9d7f5g3h1j" + "@dev.azure.com/org/proj/_git/repo", "token in a URL"},
+		"git user":           {"ssh://git@github.com/org/repo.git", ""},
+		"oauth2 user":        {"https://oauth2@gitlab.com/group/project.git", ""},
+		"e-mail user":        {"https://jane.doe%40example.com@example.com/repo", ""},
 		"no password":        {"host=h port=5432 dbname=d user=u sslmode=require", ""},
 		"empty password":     {"redis://:@cache.example.com:6379", ""},
 	} {
