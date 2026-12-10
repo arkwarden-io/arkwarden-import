@@ -404,3 +404,30 @@ func TestOpenRetriesAndHidesTheURL(t *testing.T) {
 		t.Errorf("want an error without the signed URL, got %v", err)
 	}
 }
+
+// A current state version without a download URL is an error, not a
+// workspace without state, which the API answers with 404.
+func TestStateVersionWithoutDownloadURL(t *testing.T) {
+	t.Parallel()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body any
+		switch r.URL.Path {
+		case "/api/v2/organizations/acme/workspaces/prod":
+			body = map[string]any{"data": map[string]any{"id": "ws-prod"}}
+		case "/api/v2/workspaces/ws-prod/current-state-version":
+			body = map[string]any{"data": map[string]any{"attributes": map[string]any{"hosted-state-download-url": nil}}}
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(body)
+	}))
+	defer api.Close()
+	h := &Store{client: api.Client(), base: api.URL + "/api/v2", token: "api-token"}
+	if content, err := h.Get(t.Context(), "acme", "prod"); err == nil || content != nil || !strings.Contains(err.Error(), "no download URL") {
+		t.Errorf("Get: %q, %v", content, err)
+	}
+	if in, err := h.Open(t.Context(), "acme", "prod"); err == nil || in != nil {
+		t.Errorf("Open: %v, %v", in, err)
+	}
+}

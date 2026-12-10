@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNewClient(t *testing.T) {
@@ -144,5 +146,49 @@ func TestListAndGet(t *testing.T) {
 	}
 	if _, err := store.Get(ctx, "tfstate", "imported/missing.tfstate"); err == nil {
 		t.Error("want an error for a blob that doesn't exist")
+	}
+}
+
+// A server that stops sending a state half way fails the read after the
+// request time limit, rather than holding it for ever.
+func TestReadsOfAStalledServerTimeOut(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte(`{"version": 4, `))
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+	client, err := newClient(server.URL+"/", func(k string) string {
+		if k == "ARM_SAS_TOKEN" {
+			return "sv=2022-11-02&sig=x"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &Store{client: client}
+	defer func(was time.Duration) { requestTimeout = was }(requestTimeout)
+	requestTimeout = 200 * time.Millisecond
+	start := time.Now()
+	if _, err := store.Get(t.Context(), "tfstate", "a.tfstate"); err == nil {
+		t.Error("Get: want an error for a stalled download")
+	}
+	in, err := store.Open(t.Context(), "tfstate", "a.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if _, err := io.ReadAll(in); err == nil {
+		t.Error("Open: want an error for a stalled download")
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

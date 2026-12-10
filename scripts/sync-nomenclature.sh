@@ -28,11 +28,14 @@ trap 'rm -rf "$work"' EXIT
 
 registry=${NPM_REGISTRY:-https://registry.npmjs.org}
 url=$registry/@arkwarden/nomenclature/-/nomenclature-$version.tgz
-curl -fsSL -o "$work/package.tgz" "$url"
+# Bounded, so that a stalled or endless answer fails rather than hangs or
+# fills the disk: a release of the package is far below the size cap.
+curl_opts=(-fsSL --connect-timeout 20 --max-time 300 --max-filesize 16777216)
+curl "${curl_opts[@]}" -o "$work/package.tgz" "$url"
 
 # The tarball must be the one the registry says it published: its dist.integrity
 # (sha512, base64), which the registry serves apart from the tarball.
-integrity=$(curl -fsSL "$registry/@arkwarden/nomenclature/$version" | grep -o '"integrity":"sha512-[^"]*"' | head -n 1 | cut -d'"' -f4)
+integrity=$(curl "${curl_opts[@]}" "$registry/@arkwarden/nomenclature/$version" | grep -o '"integrity":"sha512-[^"]*"' | head -n 1 | cut -d'"' -f4)
 if [ -z "$integrity" ]; then
   echo "the registry gives no sha512 integrity for @arkwarden/nomenclature $version" >&2
   exit 1
@@ -43,7 +46,21 @@ if [ "$actual" != "$integrity" ]; then
   exit 1
 fi
 mkdir "$work/package"
-tar -xzf "$work/package.tgz" -C "$work/package"
+# Only the files vendored, and each must be a regular file, not a link to
+# another file of this machine, which cp would copy into the repository.
+members=()
+for cloud in azure google aws; do members+=("package/dist/data/$cloud/rules.json"); done
+tar -xzf "$work/package.tgz" -C "$work/package" "${members[@]}" 2>/dev/null || {
+  echo "$url has no data/{azure,google,aws}/rules.json" >&2
+  exit 1
+}
+for cloud in azure google aws; do
+  file=$work/package/package/dist/data/$cloud/rules.json
+  if [ -L "$file" ] || ! [ -f "$file" ] || ! [ -s "$file" ]; then
+    echo "$url has no regular data/$cloud/rules.json" >&2
+    exit 1
+  fi
+done
 
 {
   echo "# The release of @arkwarden/nomenclature the rules.json files here were copied from,"
@@ -57,7 +74,6 @@ tar -xzf "$work/package.tgz" -C "$work/package"
 
 for cloud in azure google aws; do
   file=$work/package/package/dist/data/$cloud/rules.json
-  [ -s "$file" ] || { echo "$url has no data/$cloud/rules.json" >&2; exit 1; }
   mkdir -p "$dest/$cloud"
   cp "$file" "$dest/$cloud/rules.json"
   echo "$cloud=$(sha256sum "$file" | cut -d' ' -f1)" >> "$work/SOURCE"

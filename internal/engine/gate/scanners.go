@@ -417,6 +417,7 @@ func runScanners(ctx context.Context, dir string, scanners []Scanner, slots *Sca
 			continue
 		}
 		locateFindings(dir, findings)
+		redactFindings(findings)
 		for i := range findings {
 			findings[i].Scanner = s.Name
 		}
@@ -449,6 +450,11 @@ func runScanners(ctx context.Context, dir string, scanners []Scanner, slots *Sca
 			}
 			check.Details = append(check.Details, s.Name+": "+f.String())
 		}
+	}
+	// Whatever a scanner said is redacted again as it is rendered, so that no
+	// field of a finding, or an error, is left out.
+	for i, d := range check.Details {
+		check.Details[i] = redactSecrets(d)
 	}
 	return check
 }
