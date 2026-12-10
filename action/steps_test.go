@@ -243,7 +243,7 @@ func TestInstallStepTwiceInOneJob(t *testing.T) {
 		"arkwarden-import_0.1.0_SHA256SUMS.sigstore.json": []byte("{}"),
 	}
 	for file, content := range files {
-		if err := os.WriteFile(filepath.Join(release, file), []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(release, file), content, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
