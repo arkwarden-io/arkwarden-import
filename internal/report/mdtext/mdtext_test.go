@@ -27,6 +27,11 @@ func TestProse(t *testing.T) {
 		{"wow! a|b", "wow! a\\|b"},
 		{"a\\[x]", "a\\\\\\[x\\]"},
 		{"`[x](u)` [y](u)", "`[x](u)` \\[y\\](u)"},
+		// Text that hides or reorders what is around it, and entities.
+		{"prod\u202e db\u200b\u2066x\ufeff", "prod  db  x "},
+		{"a\U000E0041\U000E007Fb\u00adc\u180ed\ufff9e", "a  b c d e"},
+		{"keep \ufe0f selector", "keep \ufe0f selector"},
+		{"a &#64;someone &amp; `b & c`", "a &amp;#64;someone &amp;amp; `b & c`"},
 	}
 	for _, tt := range tests {
 		if got := Prose(tt.in); got != tt.want {
@@ -43,6 +48,8 @@ func TestCode(t *testing.T) {
 		{"two\nlines", "`two lines`"},
 		{"<!-- @x -->", "`<!-- @x -->`"},
 		{"", "`  `"},
+		{"prod\u202e db\u200b\u2066x", "`prod  db  x`"},
+		{"a\U000E0041b\u00adc", "`a b c`"},
 	}
 	for _, tt := range tests {
 		if got := Code(tt.in); got != tt.want {
