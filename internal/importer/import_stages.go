@@ -108,7 +108,7 @@ func listCall(ctx context.Context, run *Run, provider harvest.Provider, options 
 	// Children follow their parent: only selected resources have them.
 	var resources callResources
 	var childFailures []error
-	resources.byService, resources.parents, childFailures = withChildImports(ctx, provider, listed.selected, childParallel(provider, options))
+	resources.byService, resources.parents, childFailures = withChildImports(ctx, provider, listed.selected, childParallel(provider, options), options.ListTimeout)
 	var here *listedHere
 	if options.Roots == RootsIncremental {
 		var why string

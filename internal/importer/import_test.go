@@ -534,7 +534,7 @@ func TestWithChildImportsAsksInParallelAndKeepsTheOrder(t *testing.T) {
 		"a": {harvest.RecordBare("id-0", "zero", "fake_thing", "fake"), harvest.RecordBare("id-1", "lone", "fake_thing", "fake"), harvest.RecordBare("id-2", "two", "fake_thing", "fake")},
 	}
 
-	all, parents, failures := withChildImports(t.Context(), p, byService, 2)
+	all, parents, failures := withChildImports(t.Context(), p, byService, 2, 0)
 
 	ids := func(resources []harvest.Resource) []string {
 		var got []string
@@ -591,7 +591,7 @@ func TestWithChildImportsStartsParallelGoroutines(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		withChildImports(t.Context(), p, map[string][]harvest.Resource{"a": resources}, 4)
+		withChildImports(t.Context(), p, map[string][]harvest.Resource{"a": resources}, 4, 0)
 	}()
 	for p.started.Load() < 4 {
 		runtime.Gosched()
@@ -610,4 +610,54 @@ func TestWithChildImportsStartsParallelGoroutines(t *testing.T) {
 // options name as they are.
 func callOf(options Options, scope string) *callContext {
 	return &callContext{options: options, services: options.Services, scope: scope}
+}
+
+// faultyChildren is fakeProvider whose ChildImports panics for a resource
+// named "panics" and waits for the context to end for one named "hangs".
+type faultyChildren struct {
+	fakeProvider
+}
+
+func (p *faultyChildren) ChildImports(ctx context.Context, r harvest.Resource) ([]harvest.Resource, error) {
+	switch r.RawName {
+	case "panics":
+		panic("a bug in the provider")
+	case "hangs":
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return []harvest.Resource{harvest.RecordBare(r.Observed.ID, r.RawName, "fake_child", "fake")}, nil
+}
+
+// A provider that panics for one resource fails that resource, not the
+// process, and one that stalls is stopped at --list-timeout: the other
+// resources keep their children.
+func TestWithChildImportsSurvivesAPanicAndAHang(t *testing.T) {
+	p := &faultyChildren{}
+	byService := map[string][]harvest.Resource{"a": {
+		harvest.RecordBare("id-0", "fine", "fake_thing", "fake"),
+		harvest.RecordBare("id-1", "panics", "fake_thing", "fake"),
+		harvest.RecordBare("id-2", "hangs", "fake_thing", "fake"),
+		harvest.RecordBare("id-3", "fine", "fake_thing", "fake"),
+	}}
+
+	done := make(chan struct{})
+	var all map[string][]harvest.Resource
+	var failures []error
+	go func() {
+		defer close(done)
+		all, _, failures = withChildImports(t.Context(), p, byService, 2, 50*time.Millisecond)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("withChildImports didn't stop a hanging call at the timeout")
+	}
+
+	if len(all["a"]) != 6 {
+		t.Errorf("got %d resources, want the 4 and the 2 children of the fine ones", len(all["a"]))
+	}
+	if len(failures) != 2 || !strings.Contains(failures[0].Error(), "panic:") || !strings.Contains(failures[1].Error(), "--list-timeout 50ms") {
+		t.Errorf("failures %v, want the panic's then the timeout's", failures)
+	}
 }

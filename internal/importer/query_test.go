@@ -324,7 +324,7 @@ func TestImportBlocksByIdentity(t *testing.T) {
 func TestChildImportsSkipsIdentities(t *testing.T) {
 	t.Parallel()
 	r := harvest.RecordIdentity(map[string]string{"name": "lone"}, "lone", "fake_volume", "fake")
-	got, _, failures := withChildImports(t.Context(), &childrenProvider{}, map[string][]harvest.Resource{harvest.QueryService: {r}}, 1)
+	got, _, failures := withChildImports(t.Context(), &childrenProvider{}, map[string][]harvest.Resource{harvest.QueryService: {r}}, 1, 0)
 	if len(failures) > 0 || len(got[harvest.QueryService]) != 1 {
 		t.Errorf("got %v, %v", got, failures)
 	}
