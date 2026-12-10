@@ -206,50 +206,7 @@ func addRootVariables(ws *run.Workspace, others []RootResource, arns map[string]
 	if err != nil {
 		return nil, err
 	}
-	used := map[string]bool{}
-	for name := range taken {
-		if v, ok := strings.CutPrefix(name, "var."); ok {
-			used[v] = true
-		}
-	}
-	if variables != nil {
-		for _, b := range variables.Syntax.Blocks {
-			if b.Type == "variable" && len(b.Labels) == 1 {
-				used[b.Labels[0]] = true
-			}
-		}
-	}
-	names := map[string]string{} // by value and what it is
-	var blocks []*hclwrite.Block
-	variable := func(v rootValue, value string) string {
-		key := v.address() + "." + v.attribute + "\x00" + value
-		if name, ok := names[key]; ok {
-			return name
-		}
-		label := v.resource.Name
-		if label == "" {
-			label = v.resource.ID
-		}
-		label = hclfile.Label(label)
-		if word := v.resource.Type[strings.LastIndex(v.resource.Type, "_")+1:]; !slices.Contains(strings.Split(label, "_"), word) && !strings.HasPrefix(v.attribute, word+"_") {
-			label += "_" + word
-		}
-		base := label + "_" + v.attribute
-		name := base
-		for n := 2; used[name]; n++ {
-			name = fmt.Sprintf("%s_%d", base, n)
-		}
-		used[name] = true
-		names[key] = name
-		block := hclwrite.NewBlock("variable", []string{name})
-		block.Body().SetAttributeValue("description", cty.StringVal(fmt.Sprintf(
-			"%s of %s, which the root %s manages. The default is its value when this root was imported.",
-			attributeWords[v.attribute], v.address(), v.resource.Root)))
-		block.Body().SetAttributeRaw("type", hclwrite.TokensForIdentifier("string"))
-		block.Body().SetAttributeValue("default", cty.StringVal(value))
-		blocks = append(blocks, block)
-		return name
-	}
+	namer := &rootVariableNamer{used: usedVariableNames(taken, variables), names: map[string]string{}}
 	data, err := newDataBlocks(ws, taken)
 	if err != nil {
 		return nil, err
@@ -269,7 +226,7 @@ func addRootVariables(ws *run.Workspace, others []RootResource, arns map[string]
 			if l, ok := rootLookup(v); ok && level == 0 {
 				return data.reference(l), true
 			}
-			return hclwrite.TokensForTraversal(hcl.Traversal{hcl.TraverseRoot{Name: "var"}, hcl.TraverseAttr{Name: variable(v, value)}}), true
+			return hclwrite.TokensForTraversal(hcl.Traversal{hcl.TraverseRoot{Name: "var"}, hcl.TraverseAttr{Name: namer.name(v, value)}}), true
 		}
 		if eachLiteral(r.Syntax.Body, r.Write.Body(), "", generated.Src, replace) {
 			edited[r.Address] = true
@@ -282,5 +239,64 @@ func addRootVariables(ws *run.Workspace, others []RootResource, arns map[string]
 	if err := data.write(); err != nil {
 		return nil, err
 	}
-	return edited, ws.AppendBlocks(hclfile.VariablesFileName, "", blocks)
+	return edited, ws.AppendBlocks(hclfile.VariablesFileName, "", namer.blocks)
+}
+
+// usedVariableNames returns the variable names taken in names (as "var.x")
+// or declared in variables.tf, which a new variable must not reuse.
+func usedVariableNames(taken Names, variables *hclfile.File) map[string]bool {
+	used := map[string]bool{}
+	for name := range taken {
+		if v, ok := strings.CutPrefix(name, "var."); ok {
+			used[v] = true
+		}
+	}
+	if variables != nil {
+		for _, b := range variables.Syntax.Blocks {
+			if b.Type == "variable" && len(b.Labels) == 1 {
+				used[b.Labels[0]] = true
+			}
+		}
+	}
+	return used
+}
+
+// rootVariableNamer names and declares the variables addRootVariables
+// adds, one per value and what it is.
+type rootVariableNamer struct {
+	used   map[string]bool
+	names  map[string]string // by value and what it is
+	blocks []*hclwrite.Block
+}
+
+// name returns the variable that holds value, the attribute of v's resource,
+// declaring it on first use.
+func (n *rootVariableNamer) name(v rootValue, value string) string {
+	key := v.address() + "." + v.attribute + "\x00" + value
+	if name, ok := n.names[key]; ok {
+		return name
+	}
+	label := v.resource.Name
+	if label == "" {
+		label = v.resource.ID
+	}
+	label = hclfile.Label(label)
+	if word := v.resource.Type[strings.LastIndex(v.resource.Type, "_")+1:]; !slices.Contains(strings.Split(label, "_"), word) && !strings.HasPrefix(v.attribute, word+"_") {
+		label += "_" + word
+	}
+	base := label + "_" + v.attribute
+	name := base
+	for i := 2; n.used[name]; i++ {
+		name = fmt.Sprintf("%s_%d", base, i)
+	}
+	n.used[name] = true
+	n.names[key] = name
+	block := hclwrite.NewBlock("variable", []string{name})
+	block.Body().SetAttributeValue("description", cty.StringVal(fmt.Sprintf(
+		"%s of %s, which the root %s manages. The default is its value when this root was imported.",
+		attributeWords[v.attribute], v.address(), v.resource.Root)))
+	block.Body().SetAttributeRaw("type", hclwrite.TokensForIdentifier("string"))
+	block.Body().SetAttributeValue("default", cty.StringVal(value))
+	n.blocks = append(n.blocks, block)
+	return name
 }
