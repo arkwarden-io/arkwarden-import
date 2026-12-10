@@ -401,8 +401,9 @@ runs:
         number="${VERSION#v}"
         sums="arkwarden-import_${number}_SHA256SUMS"
         archive="arkwarden-import_${number}_${PROVIDER}_${os}_${arch}.${ext}"
-        dir="$RUNNER_TEMP/arkwarden-import"
-        mkdir -p "$dir"
+        # A directory of its own, so that a second use of the action in the
+        # job doesn't meet the first one's files, which gh won't overwrite.
+        dir=$(mktemp -d "$RUNNER_TEMP/arkwarden-import.XXXXXX")
         gh release download "$VERSION" -R arkwarden-io/arkwarden-import -D "$dir" -p "$archive" -p "$sums" -p "$sums.sigstore.json"
         # The commit the release's tag names. The release workflow runs from
         # main, so its certificate names main, not the tag; it names the
