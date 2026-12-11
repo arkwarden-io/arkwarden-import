@@ -7,4 +7,4 @@ mkdocs==1.6.1
 mkdocs-material==9.8.2
 # Not used directly: requests, which mkdocs-material needs, pulls it in.
 # Pinned past PYSEC-2026-215, fixed in 3.15.
-idna==3.20
+idna==3.21
