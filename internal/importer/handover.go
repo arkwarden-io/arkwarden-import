@@ -287,19 +287,7 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 	if len(live) == 0 || live[0].options.Roots != RootsRegenerate {
 		return nil
 	}
-	callOf := map[string]*listedCall{}
-	assigned := map[engine.External]string{}
-	for _, c := range live {
-		for _, dir := range sortedDirs(c.byDir) {
-			callOf[filepath.Clean(dir)] = c
-			for _, imp := range c.byDir[dir] {
-				key := engine.ResourceKey(imp.Type, imp.ID)
-				if _, ok := assigned[key]; !ok {
-					assigned[key] = filepath.Clean(dir)
-				}
-			}
-		}
-	}
+	callOf, assigned := assignRoots(live)
 	// What the roots' own state says they have, if --managed-state read it.
 	var s *shared
 	if live[0].run != nil {
@@ -313,17 +301,61 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 	// What stays in the root it was in, by type and import ID, with that
 	// root relative to out.
 	stays := map[engine.External]string{}
+	problems, err := planRemovals(x, h, gone, callOf, s, stays)
+	if err != nil {
+		return err
+	}
+	refuseUnhandable(h, out, gone, problems, stays)
+	// And what goes from the roots environments share to other roots.
+	if err := planMergedHandovers(x, h, callOf, assigned, stays); err != nil {
+		return err
+	}
+	recordArrivals(h, out, gone)
+	if len(h.vacating) > 0 && live[0].run != nil {
+		live[0].run.vacating = append(live[0].run.vacating, h)
+	}
+	for _, c := range live {
+		c.handovers = h
+		referToKept(&c.opts, c.run.leaveOutStaying(c.scope, c.byDir, stays, h.removals))
+	}
+	return nil
+}
+
+// assignRoots maps each root of the calls to its call, and each resource
+// the calls import to the first root that imports it.
+func assignRoots(live []*listedCall) (callOf map[string]*listedCall, assigned map[engine.External]string) {
+	callOf = map[string]*listedCall{}
+	assigned = map[engine.External]string{}
+	for _, c := range live {
+		for _, dir := range sortedDirs(c.byDir) {
+			callOf[filepath.Clean(dir)] = c
+			for _, imp := range c.byDir[dir] {
+				key := engine.ResourceKey(imp.Type, imp.ID)
+				if _, ok := assigned[key]; !ok {
+					assigned[key] = filepath.Clean(dir)
+				}
+			}
+		}
+	}
+	return callOf, assigned
+}
+
+// planRemovals works out the removed blocks of each root that hands
+// resources over, in h.removals. It returns why roots can't hand theirs
+// over, by root, and records in stays what stays in a root the run doesn't
+// generate, which keeps some of its resources.
+func planRemovals(x *outputIndex, h *handovers, gone map[string][]departing, callOf map[string]*listedCall, s *shared, stays map[engine.External]string) (map[string][]string, error) {
 	problems := map[string][]string{}
 	for _, dir := range sortedDirs(gone) {
 		leaving := gone[dir]
 		if _, inRun := callOf[dir]; !inRun {
 			previous, err := s.previousAddressesOf(x, dir)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(leaving) < len(previous) {
 				for _, d := range leaving {
-					stays[d.now] = relativePath(out, dir)
+					stays[d.now] = relativePath(x.out, dir)
 				}
 				continue
 			}
@@ -336,7 +368,7 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 		}
 		removals, why, err := handOver(x, dir, leaving, s)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if len(why) > 0 {
 			problems[dir] = why
@@ -344,6 +376,13 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 		}
 		h.removals[dir] = removals
 	}
+	return problems, nil
+}
+
+// refuseUnhandable leaves as they were the roots that can't hand their
+// resources over, and those that hand them to such a root, recording why in
+// h.refused and what stays in each.
+func refuseUnhandable(h *handovers, out string, gone map[string][]departing, problems map[string][]string, stays map[engine.External]string) {
 	// A root that hands resources over to a root left as it was would
 	// leave them in neither.
 	for changed := true; changed; {
@@ -365,10 +404,11 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 			stays[d.now] = relativePath(out, dir)
 		}
 	}
-	// And what goes from the roots environments share to other roots.
-	if err := planMergedHandovers(x, h, callOf, assigned, stays); err != nil {
-		return err
-	}
+}
+
+// recordArrivals records in h.arrivals, for each root a resource goes to,
+// that the root that hands it over does so with a removed block.
+func recordArrivals(h *handovers, out string, gone map[string][]departing) {
 	for _, dir := range sortedDirs(h.removals) {
 		root := relativePath(out, dir)
 		for _, d := range gone[dir] {
@@ -380,14 +420,6 @@ func planHandovers(x *outputIndex, calls []*listedCall) error {
 			h.arrivals[d.to] = append(h.arrivals[d.to], arrival)
 		}
 	}
-	if len(h.vacating) > 0 && live[0].run != nil {
-		live[0].run.vacating = append(live[0].run.vacating, h)
-	}
-	for _, c := range live {
-		c.handovers = h
-		referToKept(&c.opts, c.run.leaveOutStaying(c.scope, c.byDir, stays, h.removals))
-	}
-	return nil
 }
 
 // leaveOutStaying removes from byDir the imports of what stays in the

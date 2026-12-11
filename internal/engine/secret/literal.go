@@ -134,84 +134,11 @@ func secretsInExpr(expr hclsyntax.Expression, path, key string, freeForm, tags b
 func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags, condition bool) []foundSecret {
 	switch e := expr.(type) {
 	case *hclsyntax.TemplateExpr:
-		value := hclfile.StringLiteral(e)
-		if value == "" {
-			return nil
-		}
-		// A script, such as an instance's user data, is looked into
-		// line by line: a secret it sets moves the whole script. So is
-		// any other text that holds commands (see commandText).
-		if !tags && (scriptKey(key) || commandText(key, value, false)) {
-			if reason := scriptSecret(value); reason != "" {
-				return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
-			}
-		}
-		// A JSON document is looked into first, so that a secret in it
-		// becomes a variable of its own and the rest keeps its text; the
-		// whole value is judged only when nothing in it is a secret.
-		if !tags {
-			if found := secretsInJSONString(e, value, path, key); len(found) > 0 {
-				return found
-			}
-		}
-		keyName := key
-		if condition {
-			keyName = ""
-		}
-		// A tag has the name of its key looked at too, not the shape of
-		// its value (see Reason: a value whose key names a secret is one
-		// unless it holds none at all).
-		if reason := Reason(keyName, value, freeForm && !tags || tags && IsName(keyName)); reason != "" {
-			return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
-		}
-		return nil
+		return secretsInTemplate(e, path, key, freeForm, tags, condition)
 	case *hclsyntax.ObjectConsExpr:
-		values := map[string]string{}
-		for _, item := range e.Items {
-			if k := hclfile.ObjectKey(item.KeyExpr); k != "" {
-				values[k] = hclfile.StringLiteral(item.ValueExpr)
-			}
-		}
-		pairName := firstOf(values, "name", "Name", "key", "Key")
-		reference := IsReferenceType(firstOf(values, "type", "Type"))
-		var found []foundSecret
-		for _, item := range e.Items {
-			k := hclfile.ObjectKey(item.KeyExpr)
-			if k == "" {
-				continue
-			}
-			itemKey := k
-			if (k == "value" || k == "Value") && pairName != "" {
-				if reference {
-					continue
-				}
-				itemKey = pairName
-			}
-			found = append(found, secretsInPolicy(item.ValueExpr, path+pathSegment(k), itemKey, true, tags, condition || k == "Condition")...)
-		}
-		return found
+		return secretsInObject(e, path, tags, condition)
 	case *hclsyntax.TupleConsExpr:
-		var found []foundSecret
-		// The value of a flag that names a secret is the entry after
-		// it, in a list of arguments (see splitSecret).
-		var entries []string
-		if !tags && !condition && commandKey(key) {
-			entries = make([]string, len(e.Exprs))
-			for i, item := range e.Exprs {
-				entries[i] = hclfile.StringLiteral(item)
-			}
-		}
-		for i, item := range e.Exprs {
-			at := fmt.Sprintf("%s[%d]", path, i)
-			if literal, ok := item.(*hclsyntax.TemplateExpr); ok && entries != nil {
-				if k, reason := splitSecret(entries, i); reason != "" {
-					found = append(found, foundSecret{attribute: at, key: k, value: entries[i], reason: reason, literal: literal, whole: true})
-					continue
-				}
-			}
-			found = append(found, secretsInPolicy(item, at, key, freeForm, tags, condition)...)
-		}
-		return found
+		return secretsInTuple(e, path, key, freeForm, tags, condition)
 	case *hclsyntax.FunctionCallExpr:
 		if e.Name == "jsonencode" && len(e.Args) == 1 {
 			return secretsInPolicy(e.Args[0], path, key, true, tags, condition)
@@ -220,6 +147,94 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 		return secretsInPolicy(e.Expression, path, key, freeForm, tags, condition)
 	}
 	return nil
+}
+
+// secretsInTemplate is secretsInPolicy for a string literal.
+func secretsInTemplate(e *hclsyntax.TemplateExpr, path, key string, freeForm, tags, condition bool) []foundSecret {
+	value := hclfile.StringLiteral(e)
+	if value == "" {
+		return nil
+	}
+	// A script, such as an instance's user data, is looked into
+	// line by line: a secret it sets moves the whole script. So is
+	// any other text that holds commands (see commandText).
+	if !tags && (scriptKey(key) || commandText(key, value, false)) {
+		if reason := scriptSecret(value); reason != "" {
+			return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
+		}
+	}
+	// A JSON document is looked into first, so that a secret in it
+	// becomes a variable of its own and the rest keeps its text; the
+	// whole value is judged only when nothing in it is a secret.
+	if !tags {
+		if found := secretsInJSONString(e, value, path, key); len(found) > 0 {
+			return found
+		}
+	}
+	keyName := key
+	if condition {
+		keyName = ""
+	}
+	// A tag has the name of its key looked at too, not the shape of
+	// its value (see Reason: a value whose key names a secret is one
+	// unless it holds none at all).
+	if reason := Reason(keyName, value, freeForm && !tags || tags && IsName(keyName)); reason != "" {
+		return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true}}
+	}
+	return nil
+}
+
+// secretsInObject is secretsInPolicy for an object.
+func secretsInObject(e *hclsyntax.ObjectConsExpr, path string, tags, condition bool) []foundSecret {
+	values := map[string]string{}
+	for _, item := range e.Items {
+		if k := hclfile.ObjectKey(item.KeyExpr); k != "" {
+			values[k] = hclfile.StringLiteral(item.ValueExpr)
+		}
+	}
+	pairName := firstOf(values, "name", "Name", "key", "Key")
+	reference := IsReferenceType(firstOf(values, "type", "Type"))
+	var found []foundSecret
+	for _, item := range e.Items {
+		k := hclfile.ObjectKey(item.KeyExpr)
+		if k == "" {
+			continue
+		}
+		itemKey := k
+		if (k == "value" || k == "Value") && pairName != "" {
+			if reference {
+				continue
+			}
+			itemKey = pairName
+		}
+		found = append(found, secretsInPolicy(item.ValueExpr, path+pathSegment(k), itemKey, true, tags, condition || k == "Condition")...)
+	}
+	return found
+}
+
+// secretsInTuple is secretsInPolicy for a list.
+func secretsInTuple(e *hclsyntax.TupleConsExpr, path, key string, freeForm, tags, condition bool) []foundSecret {
+	var found []foundSecret
+	// The value of a flag that names a secret is the entry after
+	// it, in a list of arguments (see splitSecret).
+	var entries []string
+	if !tags && !condition && commandKey(key) {
+		entries = make([]string, len(e.Exprs))
+		for i, item := range e.Exprs {
+			entries[i] = hclfile.StringLiteral(item)
+		}
+	}
+	for i, item := range e.Exprs {
+		at := fmt.Sprintf("%s[%d]", path, i)
+		if literal, ok := item.(*hclsyntax.TemplateExpr); ok && entries != nil {
+			if k, reason := splitSecret(entries, i); reason != "" {
+				found = append(found, foundSecret{attribute: at, key: k, value: entries[i], reason: reason, literal: literal, whole: true})
+				continue
+			}
+		}
+		found = append(found, secretsInPolicy(item, at, key, freeForm, tags, condition)...)
+	}
+	return found
 }
 
 func firstOf(values map[string]string, keys ...string) string {
@@ -253,112 +268,137 @@ func secretsInJSONString(e *hclsyntax.TemplateExpr, value, path, key string) []f
 	if decoder.Decode(&doc) != nil {
 		return nil
 	}
-	var found []foundSecret
-	// condition is set below an IAM policy's Condition, whose keys are
-	// AWS's condition keys, such as token.actions.githubusercontent.com:sub,
-	// not names someone chose: they don't make a value a secret, though a
-	// credential or a random-looking value there still is one.
-	// walkTags looks at the tags of a document: an object of keys and
-	// values, or a list of objects that pair a key with a value, as an ECS
-	// container definition has them ({"key": .., "value": ..}, "Key" and
-	// "Value", or "name" and "value").
-	var walkTags func(v any, at, name string)
-	walkTags = func(v any, at, name string) {
-		switch v := v.(type) {
-		case string:
-			if reason := Reason(name, v, IsName(name)); reason != "" {
-				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
-			}
-		case map[string]any:
-			keys := make([]string, 0, len(v))
-			for k := range v {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			pairName := tagPairName(v)
-			for _, k := range keys {
-				itemKey := k
-				if pairName != "" {
-					// The value goes by the pair's key, which is no secret
-					// on its own.
-					switch k {
-					case "key", "Key", "name", "Name":
-						continue
-					case "value", "Value":
-						itemKey = pairName
-					}
-				}
-				walkTags(v[k], at+pathSegment(k), itemKey)
-			}
-		case []any:
-			for i, item := range v {
-				walkTags(item, fmt.Sprintf("%s[%d]", at, i), name)
-			}
+	w := &jsonSecretWalk{e: e, path: path, key: key}
+	w.walk(doc, "jsondecode("+path+")", key, false)
+	return w.found
+}
+
+// jsonSecretWalk collects the secrets in a JSON document held by the string
+// literal e, which is at path under key.
+type jsonSecretWalk struct {
+	e     *hclsyntax.TemplateExpr
+	path  string
+	key   string
+	found []foundSecret
+}
+
+// add records a secret at at, by name, of value v, for reason.
+func (w *jsonSecretWalk) add(at, name, v, reason string) {
+	w.found = append(w.found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: w.e, outer: w.path, outerKey: w.key})
+}
+
+// walkTags looks at the tags of a document: an object of keys and
+// values, or a list of objects that pair a key with a value, as an ECS
+// container definition has them ({"key": .., "value": ..}, "Key" and
+// "Value", or "name" and "value").
+func (w *jsonSecretWalk) walkTags(v any, at, name string) {
+	switch v := v.(type) {
+	case string:
+		if reason := Reason(name, v, IsName(name)); reason != "" {
+			w.add(at, name, v, reason)
 		}
-	}
-	var walk func(v any, at, name string, condition bool)
-	walk = func(v any, at, name string, condition bool) {
-		switch v := v.(type) {
-		case string:
-			keyName := name
-			if condition {
-				keyName = ""
-			}
-			reason := Reason(keyName, v, true)
-			if reason == "" && !condition && commandText(name, v, true) {
-				reason = scriptSecret(v)
-			}
-			if reason != "" {
-				found = append(found, foundSecret{attribute: at, key: name, value: v, reason: reason, literal: e, outer: path, outerKey: key})
-			}
-		case map[string]any:
-			keys := make([]string, 0, len(v))
-			for k := range v {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			pairName, _ := v["name"].(string)
-			if pairName == "" {
-				pairName, _ = v["Name"].(string)
-			}
-			for _, k := range keys {
-				if tagAttribute(strings.ToLower(k)) {
-					// Tags have the credential formats and the key's name looked
-					// at, as an HCL tag does, but not the shape of a value.
-					// Below a Condition the keys are AWS's, and no tags.
-					if !condition {
-						walkTags(v[k], at+pathSegment(k), k)
-					}
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		pairName := tagPairName(v)
+		for _, k := range keys {
+			itemKey := k
+			if pairName != "" {
+				// The value goes by the pair's key, which is no secret
+				// on its own.
+				switch k {
+				case "key", "Key", "name", "Name":
 					continue
-				}
-				itemKey := k
-				if (k == "value" || k == "Value") && pairName != "" {
+				case "value", "Value":
 					itemKey = pairName
 				}
-				walk(v[k], at+pathSegment(k), itemKey, condition || k == "Condition")
 			}
-		case []any:
-			var entries []string
-			if !condition && commandKey(name) {
-				entries = make([]string, len(v))
-				for i, item := range v {
-					entries[i], _ = item.(string)
-				}
-			}
-			for i, item := range v {
-				itemAt := fmt.Sprintf("%s[%d]", at, i)
-				if entries != nil {
-					if k, reason := splitSecret(entries, i); reason != "" {
-						found = append(found, foundSecret{attribute: itemAt, key: k, value: entries[i], reason: reason, literal: e, outer: path, outerKey: key})
-						continue
-					}
-				}
-				walk(item, itemAt, name, condition)
-			}
+			w.walkTags(v[k], at+pathSegment(k), itemKey)
+		}
+	case []any:
+		for i, item := range v {
+			w.walkTags(item, fmt.Sprintf("%s[%d]", at, i), name)
 		}
 	}
-	walk(doc, "jsondecode("+path+")", key, false)
-	return found
+}
+
+// walk looks at v, at at, by name. condition is set below an IAM policy's
+// Condition, whose keys are AWS's condition keys, such as
+// token.actions.githubusercontent.com:sub, not names someone chose: they
+// don't make a value a secret, though a credential or a random-looking
+// value there still is one.
+func (w *jsonSecretWalk) walk(v any, at, name string, condition bool) {
+	switch v := v.(type) {
+	case string:
+		keyName := name
+		if condition {
+			keyName = ""
+		}
+		reason := Reason(keyName, v, true)
+		if reason == "" && !condition && commandText(name, v, true) {
+			reason = scriptSecret(v)
+		}
+		if reason != "" {
+			w.add(at, name, v, reason)
+		}
+	case map[string]any:
+		w.walkObject(v, at, condition)
+	case []any:
+		w.walkList(v, at, name, condition)
+	}
+}
+
+// walkObject is walk for an object.
+func (w *jsonSecretWalk) walkObject(v map[string]any, at string, condition bool) {
+	keys := make([]string, 0, len(v))
+	for k := range v {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	pairName, _ := v["name"].(string)
+	if pairName == "" {
+		pairName, _ = v["Name"].(string)
+	}
+	for _, k := range keys {
+		if tagAttribute(strings.ToLower(k)) {
+			// Tags have the credential formats and the key's name looked
+			// at, as an HCL tag does, but not the shape of a value.
+			// Below a Condition the keys are AWS's, and no tags.
+			if !condition {
+				w.walkTags(v[k], at+pathSegment(k), k)
+			}
+			continue
+		}
+		itemKey := k
+		if (k == "value" || k == "Value") && pairName != "" {
+			itemKey = pairName
+		}
+		w.walk(v[k], at+pathSegment(k), itemKey, condition || k == "Condition")
+	}
+}
+
+// walkList is walk for a list.
+func (w *jsonSecretWalk) walkList(v []any, at, name string, condition bool) {
+	var entries []string
+	if !condition && commandKey(name) {
+		entries = make([]string, len(v))
+		for i, item := range v {
+			entries[i], _ = item.(string)
+		}
+	}
+	for i, item := range v {
+		itemAt := fmt.Sprintf("%s[%d]", at, i)
+		if entries != nil {
+			if k, reason := splitSecret(entries, i); reason != "" {
+				w.add(itemAt, k, entries[i], reason)
+				continue
+			}
+		}
+		w.walk(item, itemAt, name, condition)
+	}
 }
 
 // tagPairName returns the key of a tag written as a pair, an object with a

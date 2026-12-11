@@ -41,11 +41,43 @@ override.tf.json
 // secret variables to set, what was left out, and the steps to take it
 // under management.
 func readmeFile(result *Result) []byte {
+	total := len(result.Imported)
+	if total == 0 && len(result.Removed) > 0 {
+		return handedOverReadme(result)
+	}
+	var b strings.Builder
+	b.WriteString("# Imported resources\n\n")
+	fmt.Fprintf(&b, "arkwarden-import generated this configuration for %d existing %s:\n\n", total, plural(total, "resource", "resources"))
+	b.WriteString(importedTypesTable(result.Imported))
+
+	b.WriteString("\n## Next steps\n\n")
+	step := 1
+	if len(result.Secrets) > 0 {
+		b.WriteString(secretsStep(step, result.Secrets))
+		step++
+	}
+	removes := len(result.Removed) > 0 || len(result.Retyped) > 0 || len(result.Forgotten) > 0
+	b.WriteString(planStep(step, result, removes))
+	fmt.Fprintf(&b, "%d. %s\n", step+1, applyStepText(result))
+	if len(result.Moves) > 0 || removes {
+		fmt.Fprintf(&b, "%d. Delete `%s` and `%s`: the import, moved and removed blocks have done their job.\n", step+2, rootfile.ImportsFileName, rootfile.MovesFileName)
+	} else {
+		fmt.Fprintf(&b, "%d. Delete `%s`: the import blocks have done their job.\n", step+2, rootfile.ImportsFileName)
+	}
+	if calls := importingCalls(result); len(calls) > 0 {
+		b.WriteString(moduleImportsStep(step+3, calls))
+	}
+	b.WriteString(readmeClosingSections(result))
+	return []byte(b.String())
+}
+
+// importedTypesTable is the README table of how many resources of each type
+// were imported, by type name.
+func importedTypesTable(imported []rootfile.Import) string {
 	types := map[string]int{}
-	for _, imp := range result.Imported {
+	for _, imp := range imported {
 		types[imp.Type]++
 	}
-	total := len(result.Imported)
 	names := make([]string, 0, len(types))
 	for t := range types {
 		names = append(names, t)
@@ -53,28 +85,29 @@ func readmeFile(result *Result) []byte {
 	sort.Strings(names)
 
 	var b strings.Builder
-	if total == 0 && len(result.Removed) > 0 {
-		return handedOverReadme(result)
-	}
-	b.WriteString("# Imported resources\n\n")
-	fmt.Fprintf(&b, "arkwarden-import generated this configuration for %d existing %s:\n\n", total, plural(total, "resource", "resources"))
 	b.WriteString("| Type | Count |\n|---|---|\n")
 	for _, t := range names {
 		fmt.Fprintf(&b, "| `%s` | %d |\n", t, types[t])
 	}
+	return b.String()
+}
 
-	b.WriteString("\n## Next steps\n\n")
-	step := 1
-	if len(result.Secrets) > 0 {
-		fmt.Fprintf(&b, "%d. Set the secret variables in `%s`. arkwarden-import never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n", step, hclfile.VariablesFileName)
-		for _, s := range result.Secrets {
-			fmt.Fprintf(&b, "   - `%s`: %s of `%s`\n", s.Variable, s.Attribute, s.Address)
-		}
-		b.WriteString("\n")
-		step++
+// secretsStep is the README step n that lists the secret variables to set.
+func secretsStep(n int, secrets []secret.Variable) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d. Set the secret variables in `%s`. arkwarden-import never writes secret values into the configuration: set each from your secret store, such as AWS Secrets Manager, Azure Key Vault or Google Secret Manager, or with `TF_VAR_<name>`, and keep the values out of version control (`.gitignore` excludes `.tfvars` files):\n\n", n, hclfile.VariablesFileName)
+	for _, s := range secrets {
+		fmt.Fprintf(&b, "   - `%s`: %s of `%s`\n", s.Variable, s.Attribute, s.Address)
 	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// planStep is the README step n that runs terraform init and plan, saying
+// what the plan should show; removes is whether the root removes, retypes or
+// forgets resources.
+func planStep(n int, result *Result, removes bool) string {
 	planned := "Every resource should be planned for import,"
-	removes := len(result.Removed) > 0 || len(result.Retyped) > 0 || len(result.Forgotten) > 0
 	switch {
 	case len(result.Moves) > 0 && removes:
 		planned = fmt.Sprintf("Every resource should be planned for import, or as moved for those `%s` moves, or as forgotten, not destroyed, for those it removes (see Moves),", rootfile.MovesFileName)
@@ -85,29 +118,30 @@ func readmeFile(result *Result) []byte {
 	}
 	if stateOnlyUpdates(result.Gate) {
 		// Such as Google Cloud labels, which an import leaves out of state.
-		fmt.Fprintf(&b, "%d. Run `terraform init` and `terraform plan`. %s with no changes but the updates the checks below list: to arguments the provider keeps only in state, which the import leaves unset.\n", step, planned)
-	} else {
-		fmt.Fprintf(&b, "%d. Run `terraform init` and `terraform plan`. %s with no changes.\n", step, planned)
+		return fmt.Sprintf("%d. Run `terraform init` and `terraform plan`. %s with no changes but the updates the checks below list: to arguments the provider keeps only in state, which the import leaves unset.\n", n, planned)
 	}
-	apply := "Run `terraform apply` to record the resources in state. It changes nothing in the cloud."
+	return fmt.Sprintf("%d. Run `terraform init` and `terraform plan`. %s with no changes.\n", n, planned)
+}
+
+// applyStepText is the text of the README step that applies, which says in
+// what order to apply the roots that hand resources over.
+func applyStepText(result *Result) string {
 	switch {
 	case len(result.Removed) > 0 && len(result.Arrived) > 0:
-		apply = "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports come from, and before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
+		return "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports come from, and before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
 	case len(result.Removed) > 0:
-		apply = "Run `terraform apply` to record the resources in state, before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
+		return "Run `terraform apply` to record the resources in state, before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
 	case len(result.Arrived) > 0:
-		apply = "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports from other roots come from (see Moves). It changes nothing in the cloud."
+		return "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports from other roots come from (see Moves). It changes nothing in the cloud."
 	}
-	fmt.Fprintf(&b, "%d. %s\n", step+1, apply)
-	if len(result.Moves) > 0 || removes {
-		fmt.Fprintf(&b, "%d. Delete `%s` and `%s`: the import, moved and removed blocks have done their job.\n", step+2, rootfile.ImportsFileName, rootfile.MovesFileName)
-	} else {
-		fmt.Fprintf(&b, "%d. Delete `%s`: the import blocks have done their job.\n", step+2, rootfile.ImportsFileName)
-	}
-	if calls := importingCalls(result); len(calls) > 0 {
-		b.WriteString(moduleImportsStep(step+3, calls))
-	}
+	return "Run `terraform apply` to record the resources in state. It changes nothing in the cloud."
+}
 
+// readmeClosingSections is what follows the README's next steps: the left
+// out resources, moves, those gone from the cloud, modules, warnings and the
+// gate's checks.
+func readmeClosingSections(result *Result) string {
+	var b strings.Builder
 	if len(result.Rejected) > 0 {
 		fmt.Fprintf(&b, "\n## Left out\n\nTerraform couldn't import these resources, or generate valid configuration for them. `%s` has their blocks and errors: fix them and move the import blocks into `%s` and the resources into the configuration, or leave the resources out.\n\n", rootfile.RejectedFileName, rootfile.ImportsFileName)
 		for _, r := range result.Rejected {
@@ -128,7 +162,7 @@ func readmeFile(result *Result) []byte {
 		}
 	}
 	b.WriteString(gate.ChecksSection(result.Gate))
-	return []byte(b.String())
+	return b.String()
 }
 
 // handedOverReadme describes a root whose resources all go to other roots

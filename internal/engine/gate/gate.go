@@ -216,9 +216,7 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 	}
 	sensitive := slices.Clone(p.Sensitive)
 	var others []Gate
-	// clean is whether the secrets checks of the other plans pass, and
-	// held names those that don't.
-	clean := true
+	// held names the other plans whose secrets checks don't pass.
 	var held []string
 	if p.runs(CheckPlan) {
 		planned, values, err := p.Plan()
@@ -226,20 +224,9 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 			return nil, nil, err
 		}
 		sensitive = append(sensitive, values...)
-		for _, other := range p.Others {
-			otherPlanned, otherValues, err := other.Run()
-			if err != nil {
-				return nil, nil, err
-			}
-			secrets, err := scanSecrets(dir, append(slices.Clone(p.Sensitive), otherValues...))
-			if err != nil {
-				return nil, nil, err
-			}
-			others = append(others, Gate{otherPlanned, secrets})
-			if !secrets.Passed {
-				clean = false
-				held = append(held, other.Name)
-			}
+		others, held, err = p.otherPlans(dir)
+		if err != nil {
+			return nil, nil, err
 		}
 		if add(planned) {
 			return gate, others, nil
@@ -265,21 +252,8 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 		if err != nil {
 			return nil, nil, err
 		}
-		if p.runs(CheckScanners) {
-			scanners := Check{Name: CheckScanners, Passed: true, Skipped: true, Reason: ReasonNotRun, Details: []string{"not run, as " + CheckSecrets + " found secret values"}}
-			if secrets.Passed {
-				scanners.Details = append(scanners.Details, held...)
-				if p.Withheld != nil {
-					clean = clean && p.Withheld.Passed
-					scanners.Details = append(scanners.Details, p.Withheld.Details...)
-				}
-				if clean {
-					scanners = runScanners(ctx, dir, p.Scanners, p.Slots)
-				}
-			}
-			if add(scanners) {
-				return gate, others, nil
-			}
+		if p.runs(CheckScanners) && add(p.scannersCheck(ctx, dir, secrets, held)) {
+			return gate, others, nil
 		}
 		if p.Withheld != nil && !p.Withheld.Passed {
 			secrets.Passed = false
@@ -297,6 +271,47 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 		add(c)
 	}
 	return gate, others, nil
+}
+
+// otherPlans runs each of p.Others and checks dir for the secrets of its
+// plan, returning their gates and the names of those whose secrets check
+// fails.
+func (p Policy) otherPlans(dir string) (others []Gate, held []string, err error) {
+	for _, other := range p.Others {
+		otherPlanned, otherValues, err := other.Run()
+		if err != nil {
+			return nil, nil, err
+		}
+		secrets, err := scanSecrets(dir, append(slices.Clone(p.Sensitive), otherValues...))
+		if err != nil {
+			return nil, nil, err
+		}
+		others = append(others, Gate{otherPlanned, secrets})
+		if !secrets.Passed {
+			held = append(held, other.Name)
+		}
+	}
+	return others, held, nil
+}
+
+// scannersCheck is the scanners' check: not run where the secrets check
+// found secret values, or where another plan's secrets check (held) or the
+// withheld one failed, and run on dir otherwise.
+func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, held []string) Check {
+	scanners := Check{Name: CheckScanners, Passed: true, Skipped: true, Reason: ReasonNotRun, Details: []string{"not run, as " + CheckSecrets + " found secret values"}}
+	if !secrets.Passed {
+		return scanners
+	}
+	clean := len(held) == 0
+	scanners.Details = append(scanners.Details, held...)
+	if p.Withheld != nil {
+		clean = clean && p.Withheld.Passed
+		scanners.Details = append(scanners.Details, p.Withheld.Details...)
+	}
+	if clean {
+		return runScanners(ctx, dir, p.Scanners, p.Slots)
+	}
+	return scanners
 }
 
 // format runs the format check. Where the gate blames edited files, only
