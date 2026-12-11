@@ -48,6 +48,8 @@ Then add a pipeline schedule for the default branch.
 | `ARKWARDEN_IMPORT_MR_TOKEN` | A project access token with the `write_repository` scope, as a masked, protected CI/CD variable. Without one, the job imports and keeps the result as an artifact, and opens no merge request. |
 | `ARKWARDEN_IMPORT_MR_BRANCH` | The branch the merge request comes from; `arkwarden-import/import` by default. Each run replaces it. |
 
+The job runs with the default branch's credentials and the `ARKWARDEN_IMPORT_MR_TOKEN`, and a pipeline started by hand (`web`) can set any variable. So in Settings, CI/CD, Variables, set **Minimum role to use pipeline variables** to no one (**Restrict user-defined variables** on older versions), or drop the `web` source from the template's rule. Otherwise a user who may run pipelines can also set `ARKWARDEN_IMPORT_ARGS`, which is split into flags. As a second guard, the template refuses an `ARKWARDEN_IMPORT_VERSION` that isn't a release tag such as `v0.1.0`, and an `ARKWARDEN_IMPORT_MR_BRANCH` that isn't a valid branch name or is the default branch, which it force-pushes to.
+
 Pipelines that GitLab starts for a push made with a project access token run as usual, so your checks (`terraform plan`, tflint, policy checks) run on the merge request.
 
 Credentials, with GitLab's ID tokens:
@@ -98,14 +100,14 @@ steps:
 
 | Parameter | |
 | --- | --- |
-| `version` | The release, such as `v0.1.0`. Required. |
+| `version` | The release, such as `v0.1.0`. Required. The template refuses anything that isn't a release tag. |
 | `provider` | `aws`, `azure` or `google`. |
 | `args` | The import's flags, as for GitLab's `ARKWARDEN_IMPORT_ARGS`. |
 | `out` | Where the roots and the report go; `infrastructure` by default. |
 | `mode` | `auto` (the default), `import` or `incremental`. As GitLab's `ARKWARDEN_IMPORT_MODE`: `auto` runs `--incremental` when the out directory holds roots. |
 | `allowPartial` | `true`: a partial import (exit code 3) still opens the pull request. |
 | `pullRequest` | `false` to only import. With `true`, the default, the project's build service needs Contribute, Create branch and Contribute to pull requests on the repository, and the checkout `persistCredentials: true`. |
-| `pullRequestBranch` | The branch the pull request comes from; `arkwarden-import/import` by default. |
+| `pullRequestBranch` | The branch the pull request comes from; `arkwarden-import/import` by default. Each run replaces it, so the template refuses a name that isn't a valid branch name, or that is the branch the run is on. |
 | `env` | The cloud's credentials, as environment variables, which the template passes into the container by name. Map secret variables here: they don't reach steps otherwise. |
 | `cosignImage` | The cosign image that checks the release image's signature. Pin it by digest (`ghcr.io/sigstore/cosign/cosign:v2.4.1@sha256:<digest>`) so that the tool that checks cannot change under you. |
 

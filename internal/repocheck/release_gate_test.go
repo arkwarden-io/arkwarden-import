@@ -89,6 +89,8 @@ func TestReleaseGate(t *testing.T) {
 		run("Sandbox (Azure)", "success", "2026-11-10T10:00:00Z"),
 		run("Sandbox (Google Cloud)", "success", "2026-11-10T10:00:00Z"),
 	}
+	releaseCheck := run("Release check", "success", "2026-11-10T10:00:00Z")
+	byHand := append([]gateRun{releaseCheck}, sandboxes...)
 	for _, tt := range []struct {
 		name          string
 		release, head []gateRun
@@ -101,19 +103,19 @@ func TestReleaseGate(t *testing.T) {
 	}{
 		{
 			name:    "everything passed on the release commit",
-			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			want:    "Tests: success on the release commit",
 		},
 		{
 			name:    "the tests passed on the pull request",
-			release: sandboxes,
+			release: byHand,
 			head:    []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
 			merged:  true,
 			want:    "Tests: none on the release commit, success on the pull request",
 		},
 		{
 			name:    "a later run failed",
-			release: sandboxes,
+			release: byHand,
 			head: []gateRun{
 				run("Tests", "success", "2026-11-09T09:00:00Z"), run("Tests", "failure", "2026-11-09T11:00:00Z"),
 				run("MegaLinter", "success", "2026-11-09T09:00:00Z"),
@@ -124,7 +126,7 @@ func TestReleaseGate(t *testing.T) {
 		},
 		{
 			name:    "a failure that a later run passes",
-			release: sandboxes,
+			release: byHand,
 			head: []gateRun{
 				run("Tests", "failure", "2026-11-09T09:00:00Z"), run("Tests", "success", "2026-11-09T11:00:00Z"),
 				run("MegaLinter", "success", "2026-11-09T09:00:00Z"),
@@ -134,47 +136,67 @@ func TestReleaseGate(t *testing.T) {
 		},
 		{
 			name:    "a run still going",
-			release: append([]gateRun{run("Tests", "", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release: append([]gateRun{run("Tests", "", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			status:  1,
 			want:    "Tests: pending on the release commit",
 		},
 		{
+			name:    "no Release check on the release commit",
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			status:  1,
+			want:    "::error::Release check hasn't passed",
+		},
+		{
+			name:    "a failed Release check",
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z"), run("Release check", "failure", "2026-11-10T10:00:00Z")}, sandboxes...),
+			status:  1,
+			want:    "::error::Release check hasn't passed",
+		},
+		{
+			name:    "a Release check that passed only on the pull request",
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			head:    []gateRun{releaseCheck},
+			merged:  true,
+			status:  1,
+			want:    "::error::Release check hasn't passed",
+		},
+		{
 			name:    "a sandbox not run",
-			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes[:2]...),
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand[:3]...),
 			status:  1,
 			want:    "::error::Sandbox (Google Cloud) hasn't passed",
 		},
 		{
 			name:   "a sandbox passed only on the pull request",
-			head:   append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			head:   append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			merged: true,
 			status: 1,
 			want:   "::error::Sandbox (AWS) hasn't passed",
 		},
 		{
 			name:        "the e2e jobs were skipped on the release commit and its pull request",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			releaseJobs: e2eJobs("skipped", "skipped", "skipped"),
 			status:      1,
 			want:        "::error::Tests hasn't run the e2e-aws jobs to success",
 		},
 		{
 			name:        "the e2e jobs of one cloud failed",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			releaseJobs: e2eJobs("success", "failure", "success"),
 			status:      1,
 			want:        "e2e-google: failure on the release commit, not run on the pull request",
 		},
 		{
 			name:        "the e2e jobs of one cloud never ran",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			releaseJobs: e2eJobs("success", "success", ""),
 			status:      1,
 			want:        "::error::Tests hasn't run the e2e-azure jobs to success",
 		},
 		{
 			name:        "the e2e jobs passed on the pull request alone",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			releaseJobs: e2eJobs("skipped", "skipped", "skipped"),
 			head:        []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
 			headJobs:    e2eJobs("success", "success", "success"),
@@ -183,7 +205,7 @@ func TestReleaseGate(t *testing.T) {
 		},
 		{
 			name:        "each cloud's e2e jobs passed on one of the two",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
+			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
 			releaseJobs: e2eJobs("success", "skipped", "skipped"),
 			head:        []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
 			headJobs:    e2eJobs("skipped", "success", "success"),

@@ -10,7 +10,7 @@ name: Release
 # is a new one, above every existing tag (release-version.sh); the release job
 # checks it again right before the tag. The checks job then checks that the
 # commit passed the tests (the e2e jobs of every cloud having run, not
-# skipped), lint and sandbox runs a release depends on (release-gate.sh). The tests run in a
+# skipped), lint, Release check and sandbox runs a release depends on (release-gate.sh). The tests run in a
 # job of their own, with a read-only token: no test or
 # dependency code runs where the token can write the repository or packages
 # or mint the OIDC token cosign signs with. GoReleaser publishes a draft
@@ -86,7 +86,7 @@ jobs:
 
   # The release commit, or the pull request it merged, must have passed
   # Tests (the race and e2e jobs among them) and MegaLinter, and the
-  # sandbox round trips must have passed on the commit itself
+  # Release check and the sandbox round trips must have passed on the commit itself
   # (.github/scripts/release-gate.sh). The unchecked input skips this, for
   # a release that can't wait, such as a security fix while a sandbox
   # account is down.
@@ -135,10 +135,43 @@ jobs:
       - name: Test
         run: go test ./...
 
+  # The third-party notices (the licences of the Go modules each cloud's build
+  # compiles in) are made by go-licenses, a third-party tool with its own
+  # dependencies, so they are made here, with a read-only token, no secrets
+  # and no OIDC token, and the release job only downloads them: nothing that
+  # runs with the release credentials is a tool it fetched. The tool is
+  # installed at an exact version, which the Go checksum database verifies.
+  notices:
+    needs: guard
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # never restore a cache into a release run
+      - name: Write the third-party notices
+        run: .github/scripts/third-party-notices.sh third-party-notices
+      - name: Upload the third-party notices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: third-party-notices/
+          if-no-files-found: error
+          retention-days: 1
+
   release:
-    needs: [guard, test]
+    needs: [guard, test, notices]
     # Said outright: a skipped checks job would otherwise skip this one too.
-    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.test.result == 'success' }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.test.result == 'success' && needs.notices.result == 'success' }}
     runs-on: ubuntu-latest
     # A reviewer of the release environment approves the release before it
     # runs, as one of the sandbox environment approves a sandbox run; the
@@ -179,6 +212,21 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false # never restore a cache into a release build
+      # Written by the notices job (see there); GoReleaser's archives and
+      # images name these files, and the check says which is missing.
+      - name: Download the third-party notices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
+          path: third-party-notices
+      - name: Check the third-party notices
+        run: |
+          for cloud in aws azure google; do
+            test -s "third-party-notices/$cloud.txt" || {
+              echo "::error::third-party-notices/$cloud.txt is missing or empty"
+              exit 1
+            }
+          done
       # Again, with the tags as they are now: the approval of the environment's
       # reviewers can come long after the guard job ran.
       - name: Check the branch and the version

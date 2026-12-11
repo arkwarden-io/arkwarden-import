@@ -9,6 +9,7 @@ name: Released action
 # workflow covers the action of each commit, with a binary built from it;
 # this one covers what is already out. It imports a queue from the Floci AWS
 # emulator, so no cloud account is involved.
+# A second job runs install.sh, with its signature check, for each cloud.
 #
 # The release workflow starts it once a release is published; it also runs
 # once a week (a release's assets or the sigstore services it is checked
@@ -54,7 +55,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
           fi
-          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
             echo "::error::not a release tag: $tag"
             exit 1
           fi
@@ -94,3 +95,60 @@ jobs:
           grep -r --include=imports.tf "aws_sqs_queue" "$RUNNER_TEMP/out"
           # The action puts the release it installed on PATH.
           arkwarden-import version | tee /dev/stderr | grep -qx "arkwarden-import $TAG"
+
+  # install.sh as a user runs it, against the published release: the
+  # signature check with cosign (the Release check workflow's run of the
+  # script can only skip it, for a snapshot is unsigned), then the binary it
+  # installed. install.sh is taken from the tag, like the action above.
+  install-script:
+    name: install.sh (${{ matrix.cloud }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        cloud: [aws, azure, google]
+    steps:
+      - name: Choose the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'; then
+            echo "::error::not a release tag: $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: Install with install.sh, verifying the signature
+        env:
+          ARKWARDEN_IMPORT_CLOUD: ${{ matrix.cloud }}
+          ARKWARDEN_IMPORT_VERSION: ${{ steps.release.outputs.tag }}
+          ARKWARDEN_IMPORT_INSTALL_DIR: ${{ runner.temp }}/bin
+          GITHUB_TOKEN: ${{ github.token }}
+        run: sh install.sh
+      - name: Run the installed binary
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          CLOUD: ${{ matrix.cloud }}
+          INSTALL_DIR: ${{ runner.temp }}/bin
+        run: |
+          got=$("$INSTALL_DIR/arkwarden-import" version)
+          echo "$got"
+          test "$got" = "arkwarden-import $TAG"
+          providers=$("$INSTALL_DIR/arkwarden-import" import --help | sed -En 's/^ +(aws|azure|google) +.*/\1/p' | paste -sd, -)
+          test "$providers" = "$CLOUD"

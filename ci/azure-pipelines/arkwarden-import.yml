@@ -94,6 +94,17 @@ parameters:
 steps:
   - bash: |
       set -euo pipefail
+      # A release tag and one of the three clouds, and nothing else: they
+      # name the image that runs with the pipeline's credentials. A run
+      # started by hand may set the parameters.
+      if [[ ! "$ARKWARDEN_IMPORT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        echo "##vso[task.logissue type=error]version must look like v0.1.0, not $ARKWARDEN_IMPORT_VERSION"
+        exit 1
+      fi
+      case "$ARKWARDEN_IMPORT_PROVIDER" in
+        aws | azure | google) ;;
+        *) echo "##vso[task.logissue type=error]provider must be aws, azure or google, not $ARKWARDEN_IMPORT_PROVIDER"; exit 1 ;;
+      esac
       # One image per cloud: <release>-<cloud>.
       repository=ghcr.io/arkwarden-io/arkwarden-import
       tag="$repository:${ARKWARDEN_IMPORT_VERSION}-${ARKWARDEN_IMPORT_PROVIDER}"
@@ -166,6 +177,13 @@ steps:
   - ${{ if eq(parameters.pullRequest, true) }}:
       - bash: |
           set -euo pipefail
+          target="${BUILD_SOURCEBRANCH#refs/heads/}"
+          # The branch the step force-pushes to: a valid branch name, and
+          # never the branch the run is on. A run started by hand may set it.
+          if ! git check-ref-format "refs/heads/$BRANCH" || [[ "$BRANCH" == "$target" || "$BRANCH" == -* ]]; then
+            echo "##vso[task.logissue type=error]pullRequestBranch must be a branch name other than $target, not $BRANCH"
+            exit 1
+          fi
           git add -- "$ARKWARDEN_IMPORT_OUT"
           if git diff --cached --quiet; then
             echo "Nothing new to import: no pull request"
@@ -174,7 +192,6 @@ steps:
           git -c user.name="arkwarden-import" -c user.email="arkwarden-import@dev.azure.com" \
             commit -q -m "feat: import existing resources with arkwarden-import"
           git push --force origin "HEAD:refs/heads/$BRANCH"
-          target="${BUILD_SOURCEBRANCH#refs/heads/}"
           existing=$(az repos pr list --source-branch "$BRANCH" --target-branch "$target" --status active \
             --org "$SYSTEM_COLLECTIONURI" --project "$SYSTEM_TEAMPROJECT" --repository "$BUILD_REPOSITORY_NAME" \
             --query 'length(@)' -o tsv)

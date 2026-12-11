@@ -19,15 +19,19 @@
 #     succeeded. A pull request that left a cloud alone doesn't qualify: run
 #     Tests on main by hand (gh workflow run test.yml --ref main), which
 #     runs every job.
-#   - The sandbox round trips are started by hand on main, so each workflow
-#     in SANDBOXES must have passed on the release commit itself.
+#   - Release check, which builds a snapshot of the release as GoReleaser
+#     would, and the sandbox round trips are started by hand on main (a pull
+#     request runs Release check only when it changes what the release
+#     builds from), so each workflow in BY_HAND_CHECKS must have passed on
+#     the release commit itself. A tag is made before GoReleaser runs, so a
+#     build it can't finish burns the version.
 #
 # For each workflow the latest run on a commit counts: a failed run that a
 # later run passes is fine; a later failure is not. Runs still going count
 # as not passed.
 #
 # Usage: release-gate.sh (with GH_TOKEN, GH_REPO and SHA set; gh and jq on
-# PATH). PULL_REQUEST_CHECKS and SANDBOXES are newline-separated workflow
+# PATH). PULL_REQUEST_CHECKS and BY_HAND_CHECKS are newline-separated workflow
 # names, and E2E_CLOUDS a newline-separated list of the clouds whose e2e
 # jobs (named "e2e-<cloud> (...)" in Tests) must have run, defaulting to the
 # ones below.
@@ -36,7 +40,7 @@ set -euo pipefail
 repo=${GH_REPO:?}
 sha=${SHA:?}
 pull_request_checks=${PULL_REQUEST_CHECKS:-$'Tests\nMegaLinter'}
-sandboxes=${SANDBOXES:-$'Sandbox (AWS)\nSandbox (Azure)\nSandbox (Google Cloud)'}
+by_hand_checks=${BY_HAND_CHECKS:-$'Release check\nSandbox (AWS)\nSandbox (Azure)\nSandbox (Google Cloud)'}
 e2e_clouds=${E2E_CLOUDS:-$'aws\ngoogle\nazure'}
 
 status=0
@@ -123,6 +127,6 @@ while IFS= read -r workflow; do
   if [ "$release" != success ]; then
     fail "$workflow hasn't passed on $sha: run it on main (gh workflow run) before releasing"
   fi
-done <<<"$sandboxes"
+done <<<"$by_hand_checks"
 
 exit "$status"

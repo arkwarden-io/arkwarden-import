@@ -25,6 +25,8 @@ var toolVersionFiles = []string{
 	".github/scripts/govulncheck-gate.sh",
 	".github/workflows/remote.yml",
 	"scripts/fast-checks.sh",
+	".github/scripts/third-party-notices.sh",
+	"Dockerfile",
 	"go.mod",
 }
 
@@ -70,7 +72,7 @@ esac
 	repo.env = append(repo.env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	out := repo.commandAt(repo.dir, 0, "bash", toolVersionsScript)
 
-	for _, tool := range []string{"GoReleaser", "cosign", "cosign (Action)", "conftest", "TFLint", "Trivy", "golangci-lint", "MegaLinter", "govulncheck", "benchstat", "markdownlint-cli2"} {
+	for _, tool := range []string{"GoReleaser", "cosign", "cosign (Action)", "conftest", "TFLint", "Trivy", "golangci-lint", "MegaLinter", "govulncheck", "benchstat", "markdownlint-cli2", "go-licenses", "Terraform (held)", "setup-terraform (held)"} {
 		if !strings.Contains(out, "| "+tool+" | ") {
 			t.Errorf("no row for %s:\n%s", tool, out)
 		}

@@ -10,7 +10,12 @@
 # alone modules at a pseudo-version or a +incompatible release, and
 # pre-releases, but for aztft and azlist, which it moves to the head of
 # their main branch (they have no releases to follow). It prints a Markdown table of what it updated, and exits 3
-# if it updated nothing.
+# if it updated nothing. For those two, whose new commits nobody has
+# released or tagged, it also writes to the file UPSTREAM_FILE (default none)
+# a section with the upstream compare link and diffstat of the new commit
+# range, and a request to read the diff before merging: the weekly pull
+# request carries it, as a table of versions doesn't show what code a build
+# takes in.
 set -euo pipefail
 
 cooldown=${COOLDOWN_DAYS:-7}
@@ -50,7 +55,30 @@ released() {
 # e2e can't read tags. Drop it once Floci serves CBOR.
 held=" github.com/aws/aws-sdk-go-v2/service/resourcegroupstaggingapi "
 
+# upstream_diff module from to writes the compare link and the diffstat of the
+# commits from one pseudo-version of module (a GitHub repository) to another,
+# read from the GitHub API (with GITHUB_TOKEN, if set), or says it couldn't.
+upstream_diff() {
+  local module=$1 from=${2##*-} to=${3##*-} repo=${1#github.com/} stat
+  local -a auth=()
+  [ -z "${GITHUB_TOKEN:-}" ] || auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  echo "#### \`$module\`"
+  echo
+  echo "https://github.com/$repo/compare/$from...$to"
+  echo
+  if stat=$(curl -sSf --retry 3 "${auth[@]}" "https://api.github.com/repos/$repo/compare/$from...$to" |
+    jq -r '"\(.total_commits) commits, \(.files | length) files changed, +\(.files | map(.additions) | add // 0) -\(.files | map(.deletions) | add // 0)", (.files[:40][] | "- \(.filename) (+\(.additions) -\(.deletions))"), (if (.files | length) > 40 then "- and \((.files | length) - 40) more files" else empty end)'); then
+    echo "\`\`\`text"
+    echo "$stat"
+    echo "\`\`\`"
+  else
+    echo "The diffstat couldn't be read from the GitHub API: open the compare link."
+  fi
+  echo
+}
+
 updated=()
+upstream=()
 while read -r module current; do
   if [[ "$held" == *" $module "* ]]; then
     continue
@@ -82,6 +110,7 @@ for module in github.com/magodo/aztft github.com/magodo/azlist; do
   if [ "$head" != "$current" ] && [ "$at" -le "$cutoff" ]; then
     updated+=("| \`$module\` | $current | $head |")
     go get "$module@$head" >/dev/null
+    upstream+=("$(upstream_diff "$module" "$current" "$head")")
   fi
 done
 
@@ -93,3 +122,13 @@ go mod tidy
 echo "| Module | From | To |"
 echo "| --- | --- | --- |"
 printf '%s\n' "${updated[@]}"
+
+if [ ${#upstream[@]} -gt 0 ] && [ -n "${UPSTREAM_FILE:-}" ]; then
+  {
+    echo "### Upstream changes to read before merging"
+    echo
+    echo "These modules have no releases to follow, so the version above is a commit of the upstream's main branch. A build takes in whatever that range of commits changed: read the diff, not just the version, before merging this pull request."
+    echo
+    printf '%s\n' "${upstream[@]}"
+  } > "$UPSTREAM_FILE"
+fi

@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -36,6 +38,8 @@ jobs:
           selection: selection.yaml
           pull-request: "true"
 ```
+
+`persist-credentials: false` keeps the job's token out of `.git/config`, where the providers and modules Terraform runs could read it. The action's push and pull request steps take their own token (`pull-request-token`, `github.token` by default), so they need nothing from the checkout.
 
 The role only needs read access: [permissions/aws](../permissions/aws) creates it. To let this workflow assume it with its OIDC token, apply the template with the repository's subjects (`create_github_oidc_provider=true` too, if the account has no GitHub OIDC provider yet):
 
@@ -53,6 +57,8 @@ The action takes what it runs from the repository the job checked out, not only 
 - The roots in `out`, which an incremental import adds to and verifies, and drift checks, run Terraform's init and plan with the providers and modules they name, and with any provider a `terraform.d` directory beside them holds.
 
 So run the action on the default branch, on a schedule, a manual dispatch or a push, never on a pull request's content: not on `pull_request_target`, or `workflow_run`, with the pull request's head checked out, and not on `pull_request` with credentials. GitHub gives a `pull_request` run from a fork no secrets and no OIDC token, but a pull request from a branch of the repository runs that branch's workflow, so trust only the default branch's subject (`repo:<owner>/<repository>:ref:refs/heads/main`) in the cloud role, as [the example](#example-a-scheduled-import-that-opens-a-pull-request) passes it to the permissions template, never `repo:<owner>/<repository>:pull_request`.
+
+The action refuses the two events that make this mistake easy: with `pull_request_target` or `workflow_run`, an incremental import, `drift` and `verify` fail before anything is installed or run, because those events run the base repository's workflow with its secrets and OIDC token, usually on a pull request's checkout. Set `allow-untrusted-event: "true"` only for a job that checks out the default branch and nothing a pull request can change. The action can't see what a job checked out, so this is a guard, not a check of the checkout.
 
 What the action writes can't be led out of the repository by a link it commits, whatever runs it: the action refuses `out` or `drift-decisions` when it, or a directory it is in, is a symbolic link; ArkWarden Import refuses a link under `out` to a directory, or to a file outside `out`; and the reports go into the job summary and the pull request only when they aren't read through a link. A `managed-state` source sends credentials only to its cloud's hosts: Blob Storage URLs must be on Azure's Blob Storage hosts, and a `tfc://` source's `?host=` gets only the token Terraform has for that host (`TF_TOKEN_<host>` or `terraform login`), none if it has none.
 
@@ -95,6 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -166,6 +174,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
@@ -366,6 +376,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-drift
@@ -406,6 +418,8 @@ jobs:
             role: arn:aws:iam::222222222222:role/arkwarden-import-drift
     steps:
       - uses: actions/checkout@<sha>
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@<sha>
         with:
           role-to-assume: ${{ matrix.role }}
@@ -547,6 +561,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 | `sign-evidence` | `false` | Write the export documents, a copy of the report and a `manifest.json`, with a signed `SHA256SUMS` of them all, to `_reports/evidence/` in `out`, and upload them with `control-plane-url` (see [Signed evidence](#signed-evidence)). Needs `id-token: write` and `import: "true"` |
 | `diagram` | `false` | Draw the imported estate as a Mermaid diagram in the job summary and the pull request's body, only what changed when the repository has the graph a run with `sign-evidence` signed (see [Diagram of the imported estate](#diagram-of-the-imported-estate)). Needs `import: "true"`; not with `discover` or `verify` |
 | `estate-summary` | `false` | After `discover`, add the [estate ranking](../docs/estate.md) of what nothing manages to the job summary. Needs `discover: "true"` (see [Discover and verify](#discover-and-verify)) |
+| `allow-untrusted-event` | `false` | Run an incremental import, `drift` or `verify` on a `pull_request_target` or `workflow_run` event, which the action refuses otherwise (see [Run it on code you trust](#run-it-on-code-you-trust)) |
 
 ## Outputs
 

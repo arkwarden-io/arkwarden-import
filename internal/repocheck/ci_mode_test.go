@@ -29,11 +29,14 @@ func TestCITemplatesImportIncrementallyIntoRoots(t *testing.T) {
 	gitlabStep := func(t *testing.T) string {
 		doc := readYAML(t, "ci/gitlab/arkwarden-import.gitlab-ci.yml")
 		script, _ := field(t, doc, ".arkwarden-import-import", "script").([]any)
-		if len(script) == 0 {
-			t.Fatal("no script")
+		// The entry that runs the import: the others check the branch and open the merge request.
+		for _, entry := range script {
+			if s, _ := entry.(string); strings.Contains(s, "ARKWARDEN_IMPORT_MODE") {
+				return s
+			}
 		}
-		s, _ := script[0].(string)
-		return s
+		t.Fatal("no import entry in the script")
+		return ""
 	}
 	azureStep := func(t *testing.T) string {
 		doc := readYAML(t, azurePipelinesTemplate)
@@ -111,6 +114,96 @@ func TestCITemplatesImportIncrementallyIntoRoots(t *testing.T) {
 			}
 			if got != tc.want {
 				t.Errorf("ran %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// The GitLab template and install.sh refuse a version that is not a
+// release tag, and the GitLab merge request job a branch that is not a
+// branch name or is the default branch, before they download or push
+// anything.
+func TestCITemplatesRefuseUnsafeInputs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	doc := readYAML(t, "ci/gitlab/arkwarden-import.gitlab-ci.yml")
+	entry := func(t *testing.T, section, marker string) string {
+		list, _ := field(t, doc, section, map[string]string{".arkwarden-import": "before_script", ".arkwarden-import-import": "script"}[section]).([]any)
+		for _, e := range list {
+			if s, _ := e.(string); strings.Contains(s, marker) {
+				return s
+			}
+		}
+		t.Fatalf("no %q entry in %s", marker, section)
+		return ""
+	}
+	run := func(t *testing.T, script string, env ...string) (string, error) {
+		cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
+		cmd.Dir = t.TempDir()
+		cmd.Env = append(os.Environ(), env...)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	versionCheck := entry(t, ".arkwarden-import", "must look like")
+	branchCheck := entry(t, ".arkwarden-import-import", "check-ref-format")
+	installer := filepath.Join("..", "..", "install.sh")
+
+	for _, tc := range []struct {
+		name    string
+		version string
+		ok      bool
+	}{
+		{"release", "v1.2.3", true},
+		{"prerelease", "v1.2.3-rc.1", true},
+		{"no v", "1.2.3", false},
+		{"a branch", "main", false},
+		{"a path", "v1.2.3/../../x", false},
+		{"a query", "v1.2.3?x=1", false},
+		{"a second line", "v1.2.3\nv1.2.4", false},
+		{"trailing text", "v1.2.3 ", false},
+	} {
+		t.Run("gitlab version, "+tc.name, func(t *testing.T) {
+			out, err := run(t, versionCheck, "ARKWARDEN_IMPORT_VERSION="+tc.version)
+			if tc.ok != (err == nil) {
+				t.Errorf("version %q: err = %v, want accepted = %v\n%s", tc.version, err, tc.ok, out)
+			}
+		})
+		// install.sh adds a missing v itself.
+		if tc.ok || tc.name == "no v" {
+			continue
+		}
+		t.Run("install.sh version, "+tc.name, func(t *testing.T) {
+			cmd := exec.CommandContext(t.Context(), "sh", installer)
+			cmd.Env = append(os.Environ(), "ARKWARDEN_IMPORT_CLOUD=aws", "ARKWARDEN_IMPORT_VERSION="+tc.version, "ARKWARDEN_IMPORT_BASE_URL=http://127.0.0.1:1")
+			got, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(got), "the version must look like v1.2.3") {
+				t.Errorf("install.sh accepted version %q: %v\n%s", tc.version, err, got)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name   string
+		branch string
+		ok     bool
+	}{
+		{"the template default", "arkwarden-import/import", true},
+		{"a plain name", "import-2026", true},
+		{"the default branch", "main", false},
+		{"empty", "", false},
+		{"an option", "--force", false},
+		{"a leading dash", "-x", false},
+		{"two dots", "a..b", false},
+		{"a space", "a b", false},
+		{"a trailing slash", "a/", false},
+		{"a lock suffix", "a.lock", false},
+		{"a colon", "a:b", false},
+	} {
+		t.Run("gitlab branch, "+tc.name, func(t *testing.T) {
+			out, err := run(t, branchCheck, "ARKWARDEN_IMPORT_MR_BRANCH="+tc.branch, "CI_DEFAULT_BRANCH=main")
+			if tc.ok != (err == nil) {
+				t.Errorf("branch %q: err = %v, want accepted = %v\n%s", tc.branch, err, tc.ok, out)
 			}
 		})
 	}

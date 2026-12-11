@@ -41,6 +41,7 @@ updates:
       default-days: 7
     # HashiCorp CI breach (5 Dec 2026): held until HashiCorp confirms it has rotated
     # its signing keys; setup-terraform installs a pinned Terraform.
+    # Review by 2027-01-10 (tool-versions.sh reports the held versions weekly).
     ignore:
       - dependency-name: "hashicorp/*"
 
@@ -56,6 +57,7 @@ updates:
       default-days: 7
     # HashiCorp CI breach (5 Dec 2026): hold hashicorp/terraform at 1.17.2, built
     # before the breach, until HashiCorp confirms it has rotated its signing keys.
+    # Review by 2027-01-10 (tool-versions.sh reports the held version weekly).
     ignore:
       - dependency-name: "hashicorp/terraform"
 
@@ -84,5 +86,6 @@ updates:
     # HashiCorp CI breach (5 Dec 2026): the HashiCorp providers are pinned and
     # locked to releases before it, and held until HashiCorp confirms it has
     # rotated its signing keys.
+    # Review by 2027-01-10.
     ignore:
       - dependency-name: "hashicorp/*"
