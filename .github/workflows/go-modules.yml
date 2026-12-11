@@ -53,12 +53,18 @@ jobs:
         run: |
           status=0
           .github/scripts/go-modules-refresh.sh > "$RUNNER_TEMP/updated.md" || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            exit "$status"
+          fi
+          if [ -s "$RUNNER_TEMP/upstream.md" ]; then
+            echo "::warning title=Upstream commits not taken::Modules pinned at a commit have newer upstream commits; the run summary has their diffs to read before pinning one."
+          fi
           if [ "$status" -eq 3 ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
+            if [ -s "$RUNNER_TEMP/upstream.md" ]; then
+              cat "$RUNNER_TEMP/upstream.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
-          fi
-          if [ "$status" -ne 0 ]; then
-            exit "$status"
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/updated.md" >> "$GITHUB_STEP_SUMMARY"

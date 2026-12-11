@@ -8,14 +8,14 @@
 # Dependabot's grouped Go update did before it outgrew a job's time limit.
 # It keeps to a module's major version (the path names it), and leaves
 # alone modules at a pseudo-version or a +incompatible release, and
-# pre-releases, but for aztft and azlist, which it moves to the head of
-# their main branch (they have no releases to follow). It prints a Markdown table of what it updated, and exits 3
-# if it updated nothing. For those two, whose new commits nobody has
-# released or tagged, it also writes to the file UPSTREAM_FILE (default none)
-# a section with the upstream compare link and diffstat of the new commit
-# range, and a request to read the diff before merging: the weekly pull
-# request carries it, as a table of versions doesn't show what code a build
-# takes in.
+# pre-releases. It prints a Markdown table of what it updated, and exits 3
+# if it updated nothing. Modules with no releases to follow (aztft, azlist,
+# armid, workerpool and cfn2tf) stay at the commit go.mod pins, the one a
+# person read: it never moves them. For each whose main branch has a newer
+# commit at least COOLDOWN_DAYS old, it writes to the file UPSTREAM_FILE
+# (default none) the upstream compare link and diffstat of the new commit
+# range and the command that pins it, for a person to read the diff and then
+# pin the commit in a change of their own.
 set -euo pipefail
 
 cooldown=${COOLDOWN_DAYS:-7}
@@ -57,7 +57,8 @@ held=" github.com/aws/aws-sdk-go-v2/service/resourcegroupstaggingapi "
 
 # upstream_diff module from to writes the compare link and the diffstat of the
 # commits from one pseudo-version of module (a GitHub repository) to another,
-# read from the GitHub API (with GITHUB_TOKEN, if set), or says it couldn't.
+# read from the GitHub API (with GITHUB_TOKEN, if set), or says it couldn't,
+# and the command that pins the newer one.
 upstream_diff() {
   local module=$1 from=${2##*-} to=${3##*-} repo=${1#github.com/} stat
   local -a auth=()
@@ -65,6 +66,8 @@ upstream_diff() {
   echo "#### \`$module\`"
   echo
   echo "https://github.com/$repo/compare/$from...$to"
+  echo
+  echo "Once the diff is read: \`go get $module@$3 && go mod tidy\`"
   echo
   if stat=$(curl -sSf --retry 3 "${auth[@]}" "https://api.github.com/repos/$repo/compare/$from...$to" |
     jq -r '"\(.total_commits) commits, \(.files | length) files changed, +\(.files | map(.additions) | add // 0) -\(.files | map(.deletions) | add // 0)", (.files[:40][] | "- \(.filename) (+\(.additions) -\(.deletions))"), (if (.files | length) > 40 then "- and \((.files | length) - 40) more files" else empty end)'); then
@@ -97,22 +100,30 @@ while read -r module current; do
   done
 done < <(go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}} {{.Version}}{{end}}' all)
 
-# aztft and azlist, which map and list Azure resources, have no release
-# that follows their main branch (azlist has no tags, aztft's last is from
-# 2022), so go.mod pins them at pseudo-versions of main, which the loop
-# above leaves alone. Move each to main's head once its commit is at least
-# COOLDOWN_DAYS old.
-for module in github.com/magodo/aztft github.com/magodo/azlist; do
+# aztft, azlist, armid and workerpool (Azure) and cfn2tf (CloudFormation)
+# have no release that follows their main branch (azlist has no tags,
+# aztft's last is from 2022), so go.mod pins each at a pseudo-version of
+# main, which the loop above leaves alone. No release or tag vouches for a
+# newer commit, so a person reads the diff and pins it; this only shows it.
+for module in github.com/magodo/aztft github.com/magodo/azlist github.com/magodo/armid github.com/magodo/workerpool github.com/IgnatG/cfn2tf; do
   current=$(go list -m -f '{{.Version}}' "$module")
   info=$(curl -sSf --retry 3 "$proxy/$(escape "$module")/@v/main.info")
   head=$(jq -r .Version <<<"$info")
   at=$(date -u -d "$(jq -r .Time <<<"$info")" +%s)
   if [ "$head" != "$current" ] && [ "$at" -le "$cutoff" ]; then
-    updated+=("| \`$module\` | $current | $head |")
-    go get "$module@$head" >/dev/null
     upstream+=("$(upstream_diff "$module" "$current" "$head")")
   fi
 done
+
+if [ ${#upstream[@]} -gt 0 ] && [ -n "${UPSTREAM_FILE:-}" ]; then
+  {
+    echo "### Upstream commits not taken: read the diff, then pin"
+    echo
+    echo "These modules have no releases to follow, so go.mod pins a commit of the upstream's main branch, and this workflow never moves it. Each has newer commits: a build would take in whatever that range changed, so read the diff, and only then pin the new commit in a pull request of its own."
+    echo
+    printf '%s\n' "${upstream[@]}"
+  } > "$UPSTREAM_FILE"
+fi
 
 if [ ${#updated[@]} -eq 0 ]; then
   echo "Every direct module is at its newest release at least $cooldown days old." >&2
@@ -122,13 +133,3 @@ go mod tidy
 echo "| Module | From | To |"
 echo "| --- | --- | --- |"
 printf '%s\n' "${updated[@]}"
-
-if [ ${#upstream[@]} -gt 0 ] && [ -n "${UPSTREAM_FILE:-}" ]; then
-  {
-    echo "### Upstream changes to read before merging"
-    echo
-    echo "These modules have no releases to follow, so the version above is a commit of the upstream's main branch. A build takes in whatever that range of commits changed: read the diff, not just the version, before merging this pull request."
-    echo
-    printf '%s\n' "${upstream[@]}"
-  } > "$UPSTREAM_FILE"
-fi
