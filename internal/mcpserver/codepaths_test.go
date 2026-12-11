@@ -14,7 +14,9 @@ import (
 
 // A write target that is, or lies inside, a .git or .github directory
 // under the root is refused, whatever its case: a file written there could
-// plant a workflow or a hook that runs code.
+// plant a workflow or a hook that runs code. So is one named by a Windows short
+// name (GIT~1, GI7F3A~1), with trailing dots or spaces, or with an NTFS
+// stream after a colon, on any system.
 func TestWriteTargetsRefuseGitAndGithubDirectories(t *testing.T) {
 	root := t.TempDir()
 	tools := newTools(&fakeRunner{}, root)
@@ -28,12 +30,26 @@ func TestWriteTargetsRefuseGitAndGithubDirectories(t *testing.T) {
 		{"nested git hooks", "sub/.git/hooks", ".git"},
 		{"upper case git", "sub/.GIT/config", ".GIT"},
 		{"trailing dot", "sub/.git./hooks", ".git."},
+		{"trailing space", "sub/.git /hooks", ".git "},
+		{"short name of git", "sub/GIT~1/hooks", "GIT~1"},
+		{"lower case short name", "git~1", "git~1"},
+		{"short name of github", "GITHUB~1/workflows", "GITHUB~1"},
+		{"dotted upper case", ".GIT", ".GIT"},
 		{"absolute", filepath.Join(root, ".github", "workflows", "ci.yml"), ".github"},
 		{"normal", "generated", ""},
 		{"nested normal", "sub/generated/aws", ""},
 		{"similar name", ".github-notes", ""},
 		{"similar nested", "sub/.gitignore-dir/out", ""},
 		{"name inside a file name", "sub/my.git/out", ""},
+		{"git without the dot", "git", ""},
+		{"another short name", "GIT~2", "GIT~2"},
+		{"hashed short name", "sub/GI7F3A~1/hooks", "GI7F3A~1"},
+		{"ntfs stream", ".git::$INDEX_ALLOCATION/hooks", ".git::$INDEX_ALLOCATION"},
+		{"named stream of github", ".github:x/workflows", ".github:x"},
+		{"tilde in another name", "backup~1", ""},
+		{"gitignore", ".gitignore", ""},
+		{"github pages", ".github-pages", ""},
+		{"gitlab", "gitlab", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

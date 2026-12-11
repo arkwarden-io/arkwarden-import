@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -351,9 +352,7 @@ func (t *tools) withinForWrite(what, path string) (string, error) {
 // checkNotCodeRun checks that path, which is absolute and under root,
 // neither is nor lies inside a .git or .github directory under root, and
 // nor does where it leads: a file written there could plant a workflow or
-// a hook that runs code. Names are compared without regard to case, and
-// without trailing dots and spaces, which Windows and macOS file systems
-// ignore or fold.
+// a hook that runs code. Names are checked by namesCodeRunDir.
 func checkNotCodeRun(what, root, path string) error {
 	candidates := []string{path}
 	if resolvedRoot, err := resolve(root); err == nil {
@@ -370,11 +369,29 @@ func checkNotCodeRun(what, root, path string) error {
 			return err
 		}
 		for _, part := range strings.Split(rel, string(filepath.Separator)) {
-			name := strings.TrimRight(part, ". ")
-			if strings.EqualFold(name, ".git") || strings.EqualFold(name, ".github") {
+			if namesCodeRunDir(part) {
 				return fmt.Errorf("%s %q is, or is inside, a %s directory, where a file could plant a workflow or a hook that runs code; choose a path elsewhere under %s", what, path, part, root)
 			}
 		}
 	}
 	return nil
 }
+
+// namesCodeRunDir reports whether a path element names a .git or .github
+// directory: whatever its case, without trailing dots and spaces, with an
+// NTFS stream after a colon (.git::$INDEX_ALLOCATION opens the directory),
+// and as an 8.3 short name Windows gives such a directory (GIT~1, GIT~2,
+// GITHUB~1, or the hashed GI7F3A~1), which opens it too. It applies on every
+// system, as the output may be committed and checked out on Windows. A short
+// name of a directory that exists is also caught after resolve, which
+// expands it to the long name on Windows.
+func namesCodeRunDir(part string) bool {
+	name, _, _ := strings.Cut(part, ":")
+	name = strings.ToLower(strings.TrimRight(name, ". "))
+	return name == ".git" || name == ".github" || shortNameOfCodeRunDir.MatchString(name)
+}
+
+// shortNameOfCodeRunDir matches the 8.3 short names Windows can give .git
+// and .github: the name without its dot, or its first two letters and four
+// hex digits once names collide, then ~ and a number.
+var shortNameOfCodeRunDir = regexp.MustCompile(`^(git|github|gi[0-9a-f]{4})~[0-9]+$`)
