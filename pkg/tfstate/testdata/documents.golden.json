@@ -482,5 +482,122 @@
         "Workspace": ""
       }
     ]
+  },
+  "sensitive-tags.tfstate": {
+    "Source": "testdata/sensitive-tags.tfstate",
+    "Serial": 3,
+    "Lineage": "5f0f6a4e-0000-4000-8000-000000000001",
+    "TerraformVersion": "1.16.6",
+    "Instances": [
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "aws_s3_bucket",
+        "Name": "keyed",
+        "Address": "aws_s3_bucket.keyed",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+        "ID": "keyed",
+        "ARN": "arn:aws:s3:::keyed",
+        "IdentityID": "",
+        "Tags": {
+          "env": "dev",
+          "support_pin": "Hunter2-Prod-9931",
+          "team": "platform"
+        },
+        "SensitiveTagKeys": [
+          "support_pin"
+        ],
+        "Dependencies": null
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "aws_sqs_queue",
+        "Name": "whole",
+        "Address": "aws_sqs_queue.whole[0]",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+        "ID": "q0",
+        "ARN": "arn:aws:sqs:eu-west-2:123456789012:q0",
+        "IdentityID": "",
+        "Tags": {
+          "a": "1",
+          "b": "2",
+          "c": "3"
+        },
+        "SensitiveTagKeys": [
+          "a",
+          "b",
+          "c"
+        ],
+        "Dependencies": null
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "aws_sqs_queue",
+        "Name": "whole",
+        "Address": "aws_sqs_queue.whole[1]",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+        "ID": "q1",
+        "ARN": "arn:aws:sqs:eu-west-2:123456789012:q1",
+        "IdentityID": "",
+        "Tags": {
+          "a": "1"
+        },
+        "Dependencies": null
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "google_storage_bucket",
+        "Name": "labelled",
+        "Address": "google_storage_bucket.labelled",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/google\"]",
+        "ID": "labelled",
+        "ARN": "",
+        "IdentityID": "",
+        "Tags": {
+          "owner": "x",
+          "token": "y"
+        },
+        "SensitiveTagKeys": [
+          "owner",
+          "token"
+        ],
+        "Dependencies": null
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "aws_vpc",
+        "Name": "odd",
+        "Address": "aws_vpc.odd",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+        "ID": "vpc-1",
+        "ARN": "",
+        "IdentityID": "",
+        "Tags": {
+          "team": "platform"
+        },
+        "Dependencies": null
+      },
+      {
+        "Mode": "managed",
+        "Module": "",
+        "Type": "aws_vpc",
+        "Name": "garbage",
+        "Address": "aws_vpc.garbage",
+        "Provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+        "ID": "vpc-2",
+        "ARN": "",
+        "IdentityID": "",
+        "Tags": {
+          "team": "platform"
+        },
+        "Dependencies": null
+      }
+    ],
+    "Outputs": null,
+    "RemoteStates": null
   }
 }

@@ -36,7 +36,7 @@ func fixture(t testing.TB, name string) []byte {
 func TestParseGolden(t *testing.T) {
 	t.Parallel()
 	docs := map[string]Document{}
-	for _, name := range []string{"modules.tfstate", "remote-states.tfstate", "lenient.tfstate", "azure-rbac.tfstate"} {
+	for _, name := range []string{"modules.tfstate", "remote-states.tfstate", "lenient.tfstate", "azure-rbac.tfstate", "sensitive-tags.tfstate"} {
 		doc, err := Parse(fixture(t, name), "testdata/"+name)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
