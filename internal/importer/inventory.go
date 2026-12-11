@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
@@ -331,7 +332,7 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 	listed := listing{resources: resources}
 	leaveOutQueryOverlap(provider.Name(), listed.resources)
 	var tagsErr error
-	listed.tags, tagsErr = readTags(ctx, provider, listed.resources)
+	listed.tags, tagsErr = readTags(ctx, provider, listed.resources, options.ListTimeout)
 	if tagsErr != nil {
 		failures = append(failures, tagsErr)
 	}
@@ -353,8 +354,9 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 // read them, it returns what it has with the error: the import goes on, but
 // fails as partial (see checkFailures), since selection rules, owner
 // detection, layouts by environment and the report's counts by tag don't
-// see the tags it missed.
-func readTags(ctx context.Context, provider harvest.Provider, resources map[string][]harvest.Resource) (map[string]map[string]string, error) {
+// see the tags it missed. The provider's call is bounded by timeout, as a
+// service's listing is (see WithinListTimeout).
+func readTags(ctx context.Context, provider harvest.Provider, resources map[string][]harvest.Resource, timeout time.Duration) (map[string]map[string]string, error) {
 	tags := map[string]map[string]string{}
 	var all []harvest.Resource
 	for _, rs := range resources {
@@ -369,7 +371,9 @@ func readTags(ctx context.Context, provider harvest.Provider, resources map[stri
 	if !ok || len(all) == 0 {
 		return tags, nil
 	}
-	read, err := withTags.Tags(ctx, all)
+	read, err := WithinListTimeout(ctx, timeout, func(ctx context.Context) (map[string]map[string]string, error) {
+		return withTags.Tags(ctx, all)
+	})
 	if err != nil {
 		err = fmt.Errorf("%s couldn't read them, so selection rules, owner detection and counts by tag miss them: %w", tagsFailure, err)
 	}

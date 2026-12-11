@@ -23,11 +23,11 @@ import (
 
 func TestAWSAccounts(t *testing.T) {
 	ctx := context.Background()
-	accounts, err := (&awsScope{accounts: []string{"111122223333", "444455556666"}, assumeRole: DefaultAssumeRole}).accountsToImport(ctx)
+	accounts, err := (&awsScope{accounts: []string{"111122223333", "444455556666"}, assumeRole: DefaultAssumeRole}).accountsToImport(ctx, 0)
 	if err != nil || !reflect.DeepEqual(accounts, []string{"111122223333", "444455556666"}) {
 		t.Errorf("accounts: %v, %v", accounts, err)
 	}
-	if accounts, err := (&awsScope{assumeRole: DefaultAssumeRole}).accountsToImport(ctx); err != nil || accounts != nil {
+	if accounts, err := (&awsScope{assumeRole: DefaultAssumeRole}).accountsToImport(ctx, 0); err != nil || accounts != nil {
 		t.Errorf("one account: %v, %v", accounts, err)
 	}
 	if err := (&awsScope{accounts: []string{"111122223333"}, organization: true, assumeRole: DefaultAssumeRole}).check(importer.Options{}); err == nil {

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/pflag"
 
@@ -200,7 +201,7 @@ func (s *awsScope) plan(ctx context.Context, options importer.Options) (plan, er
 	if len(s.stacks) > 0 {
 		return s.planStacks(ctx, options)
 	}
-	accounts, err := s.accountsToImport(ctx)
+	accounts, err := s.accountsToImport(ctx, options.ListTimeout)
 	if err != nil {
 		return plan{}, err
 	}
@@ -240,7 +241,9 @@ func (s *awsScope) planStacks(ctx context.Context, options importer.Options) (pl
 	if err != nil {
 		return plan{}, fmt.Errorf("--catalogue: %w", err)
 	}
-	scope, err := awsprovider.ResolveStacks(ctx, s.profile, s.role(roleARN), region, s.stacks, cat)
+	scope, err := importer.WithinListTimeout(ctx, options.ListTimeout, func(ctx context.Context) (*awsprovider.StackScope, error) {
+		return awsprovider.ResolveStacks(ctx, s.profile, s.role(roleARN), region, s.stacks, cat)
+	})
 	if err != nil {
 		return plan{}, err
 	}
@@ -287,8 +290,9 @@ func (s *awsScope) newProvider() harvest.Provider {
 }
 
 // accountsToImport returns the accounts --accounts or --organization
-// names, or nil to import the one account the credentials reach.
-func (s *awsScope) accountsToImport(ctx context.Context) ([]string, error) {
+// names, or nil to import the one account the credentials reach. Listing
+// the organization's accounts is bounded by timeout (--list-timeout).
+func (s *awsScope) accountsToImport(ctx context.Context, timeout time.Duration) ([]string, error) {
 	if !s.organization && len(s.accounts) == 0 {
 		return nil, nil
 	}
@@ -296,7 +300,9 @@ func (s *awsScope) accountsToImport(ctx context.Context) ([]string, error) {
 		// Even a single account goes through the role, as --accounts asks.
 		return s.accounts, nil
 	}
-	accounts, err := awsprovider.OrganizationAccounts(ctx, s.profile)
+	accounts, err := importer.WithinListTimeout(ctx, timeout, func(ctx context.Context) ([]string, error) {
+		return awsprovider.OrganizationAccounts(ctx, s.profile)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list the organization's accounts: %w", err)
 	}
