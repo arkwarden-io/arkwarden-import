@@ -111,7 +111,7 @@ func (t *tools) driftArgs(command, tool string, in *DriftInput) ([]string, *tool
 	if in.Out == "" {
 		return nil, nil, nil, errors.New("out is required")
 	}
-	out, err := t.within("out", in.Out)
+	out, err := t.withinForWrite("out", in.Out)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -143,6 +143,9 @@ func (t *tools) driftArgs(command, tool string, in *DriftInput) ([]string, *tool
 		}
 		// drift reads every file under it.
 		if err := t.linksStayUnder("catalogue", catalogue); err != nil {
+			return nil, nil, nil, err
+		}
+		if err := t.filesStayUnder("catalogue", catalogue); err != nil {
 			return nil, nil, nil, err
 		}
 		args = append(args, "--catalogue="+catalogue)
@@ -219,7 +222,7 @@ func (t *tools) driftAccept(ctx context.Context, req *mcp.CallToolRequest, in Dr
 		target = in.Decisions
 	}
 	if in.WriteDecisions {
-		if _, err := t.within("decisions", target); err != nil {
+		if _, err := t.withinForWrite("decisions", target); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -465,9 +468,9 @@ func (t *tools) runDrift(ctx context.Context, req *mcp.CallToolRequest, args []s
 	d, err := decodeDrift(stdout)
 	if err != nil {
 		if stopped(code) {
-			return nil, code, errorResult(fmt.Sprintf("%s was stopped (exit code %d):\n%s", what, code, tail(stderr))), nil
+			return nil, code, outputErrorResult(fmt.Sprintf("%s was stopped (exit code %d):\n%s", what, code, tail(stderr))), nil
 		}
-		return nil, code, errorResult(fmt.Sprintf("%s couldn't run (exit code %d):\n%s", what, code, tail(stderr))), nil
+		return nil, code, outputErrorResult(fmt.Sprintf("%s couldn't run (exit code %d):\n%s", what, code, tail(stderr))), nil
 	}
 	return d, code, nil, nil
 }

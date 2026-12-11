@@ -252,7 +252,7 @@ func (k *keptRoots) split(resourcesByService map[string][]harvest.Resource, dirO
 				going[before] = map[engine.External]string{}
 			}
 			if id, ok := importID(r); ok {
-				going[before][engine.External{Type: r.Address.Type, ID: id}] = filepath.Clean(dir)
+				going[before][engine.ResourceKey(r.Address.Type, id)] = filepath.Clean(dir)
 			}
 		}
 	}

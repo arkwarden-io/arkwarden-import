@@ -143,8 +143,8 @@ func TestAWSMCP(t *testing.T) {
 		t.Errorf("the import tool's import blocks import other than the orders queue alone:\n%s", importsFile)
 	}
 
-	// report returns the import's report as it is.
-	if text := callTool(ctx, t, session, "report", map[string]any{"out": "generated"}, nil); text != readFile(t, imported.Report) {
+	// report returns the import's report as it is, after the data notice.
+	if text := withoutDataNotice(t, "report", callTool(ctx, t, session, "report", map[string]any{"out": "generated"}, nil)); text != readFile(t, imported.Report) {
 		t.Errorf("report returned:\n%s\nwant %s:\n%s", text, imported.Report, readFile(t, imported.Report))
 	}
 
@@ -203,7 +203,7 @@ environments:
 	if r.ExitCode != report.ExitOK || r.DriftFound || r.Totals.Roots != 1 || r.Totals.Failed != 0 || len(r.Changes) != 0 {
 		t.Errorf("drift as prod: %+v", r)
 	}
-	if text := callTool(ctx, t, session, "report", map[string]any{"out": "environments", "kind": "drift"}, nil); text != readFile(t, r.Report) {
+	if text := withoutDataNotice(t, "report", callTool(ctx, t, session, "report", map[string]any{"out": "environments", "kind": "drift"}, nil)); text != readFile(t, r.Report) {
 		t.Errorf("report with kind drift returned:\n%s\nwant %s:\n%s", text, r.Report, readFile(t, r.Report))
 	}
 	// The import asked, and each drift, which runs Terraform on the roots.

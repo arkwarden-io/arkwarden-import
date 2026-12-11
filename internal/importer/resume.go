@@ -434,7 +434,7 @@ func (c *claim) refuseReaddressed(dir string, result *engine.Result, imports []r
 		var kept, left, out bool
 		root := ""
 		for _, typ := range append([]string{p.Type}, tftypes.Aliases(p.Type)...) {
-			key := engine.External{Type: typ, ID: p.ID}
+			key := engine.ResourceKey(typ, p.ID)
 			kept = kept || now[key]
 			left = left || asked[key]
 			out = out || excluded[engine.ResourceKey(typ, p.ID)]

@@ -135,15 +135,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 				d.mode = rootIncremental
 				return d, nil
 			}
-			if !options.Resume {
+			// A checkpoint it can't read leaves the root as it was too, with
+			// --resume as without: one root's file doesn't stop the others.
+			if !options.Resume || err != nil {
 				d.restore = false
 				if err == nil {
 					err = fmt.Errorf("the import that generated %s didn't finish: generate the root again with --resume, then add to it with --incremental", dir)
 				}
 				return d.refused(err), nil
-			}
-			if err != nil {
-				return rootDecision{}, err
 			}
 		}
 	}
@@ -465,15 +464,17 @@ func checkpointResult(out, dir string) (*engine.Result, error) {
 func clearGenerated(out, dir string) error {
 	names := append(engine.GeneratedFiles(), BackendFileName)
 	if s, err := rootCheckpoints.stored(out, dir); err == nil && s != nil && s.err == nil {
-		names = append(names, s.c.PendingFiles...)
+		listed := s.c.PendingFiles
 		if s.c.Result != nil {
-			names = append(names, s.c.Result.Files...)
+			listed = append(slices.Clip(listed), s.c.Result.Files...)
+		}
+		for _, name := range listed {
+			if generatedName(name) {
+				names = append(names, name)
+			}
 		}
 	}
 	for _, name := range names {
-		if filepath.Base(name) != name {
-			continue // a checkpoint names files of the root only
-		}
 		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -534,4 +535,13 @@ func fileExists(path string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// generatedName reports whether name, read from a root's checkpoint, can be
+// a configuration file the engine split the root into: a .tf file of the
+// root itself, not hidden. A checkpoint can come from a repository, so
+// anything else it names (another directory, a dot file, a variables or
+// lock file) is never removed.
+func generatedName(name string) bool {
+	return filepath.Base(name) == name && strings.HasSuffix(name, ".tf") && !strings.HasPrefix(name, ".")
 }

@@ -88,7 +88,11 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	if in.Selection == "" {
 		return nil, nil, errors.New("selection is required")
 	}
-	if in.Selection, err = t.within("selection", in.Selection); err != nil {
+	if in.Selection, err = t.withinForWrite("selection", in.Selection); err != nil {
+		return nil, nil, err
+	}
+	// Discover merges into the file if it is there.
+	if err := t.checkExisting("selection", in.Selection); err != nil {
 		return nil, nil, err
 	}
 	config, err := t.loadConfig(&in.Config, configUse{tool: "discover", provider: in.Provider, providers: t.providers})
@@ -106,7 +110,7 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	args = append(args, config.flag()...)
 	// discover saves what it lists under the output directory: the default
 	// one, but under the root rather than where the server runs.
-	out, err := t.within("out", report.DefaultOut)
+	out, err := t.withinForWrite("out", report.DefaultOut)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -153,15 +157,15 @@ func (t *tools) discover(ctx context.Context, req *mcp.CallToolRequest, in Disco
 	if stopped(code) {
 		// It may have stopped before it wrote the selection file: one that
 		// is there may be an earlier run's.
-		return errorResult(fmt.Sprintf("discover was stopped (exit code %d), so the selection file is not read:\n%s", code, tail(stderr))), nil, nil
+		return outputErrorResult(fmt.Sprintf("discover was stopped (exit code %d), so the selection file is not read:\n%s", code, tail(stderr))), nil, nil
 	}
 	if code == report.ExitCouldNotRun {
 		// Nothing was written: a selection file that is there is an old one.
-		return errorResult(fmt.Sprintf("discover couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
+		return outputErrorResult(fmt.Sprintf("discover couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
 	}
 	summary, err := summarize(in.Selection)
 	if err != nil {
-		return nil, nil, fmt.Errorf("discover exited with %d: %w\n%s", code, err, tail(stderr))
+		return nil, nil, fmt.Errorf("discover exited with %d: %w\n%s\n%s", code, err, dataNotice, tail(stderr))
 	}
 	text := fmt.Sprintf("%s lists %d resources: %d included, %d excluded.", in.Selection, summary.Included+summary.Excluded, summary.Included, summary.Excluded)
 	if summary.MoreExclusions > 0 {

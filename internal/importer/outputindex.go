@@ -353,7 +353,7 @@ func (x *outputIndex) heldElsewhere(byDir map[string][]rootfile.Import) (map[eng
 		}
 		for _, ids := range c.Imports {
 			for address, id := range ids {
-				holdFirst(held, engine.External{Type: engine.AddressType(address), ID: id}, c.Merge.Path)
+				holdFirst(held, engine.ResourceKey(engine.AddressType(address), id), c.Merge.Path)
 			}
 		}
 	}

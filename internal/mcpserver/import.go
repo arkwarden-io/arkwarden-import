@@ -184,9 +184,9 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	var r report.Report
 	if err := json.Unmarshal(stdout, &r); err != nil {
 		if stopped(code) {
-			return errorResult(fmt.Sprintf("The import was stopped (exit code %d):\n%s", code, tail(stderr))), nil, nil
+			return outputErrorResult(fmt.Sprintf("The import was stopped (exit code %d):\n%s", code, tail(stderr))), nil, nil
 		}
-		return errorResult(fmt.Sprintf("The import couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
+		return outputErrorResult(fmt.Sprintf("The import couldn't run (exit code %d):\n%s", code, tail(stderr))), nil, nil
 	}
 	t.recordRun(req, export.CommandImport, in.Out)
 	result := importResult(in.Out, &r, code)
@@ -217,7 +217,7 @@ func (t *tools) importPaths(in *ImportInput) error {
 	if in.Selection, err = t.within("selection", in.Selection); err != nil {
 		return err
 	}
-	if in.Out, err = t.within("out", in.Out); err != nil {
+	if in.Out, err = t.withinForWrite("out", in.Out); err != nil {
 		return err
 	}
 	return t.linksStayUnder("out", in.Out)

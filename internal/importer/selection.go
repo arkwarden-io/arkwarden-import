@@ -747,7 +747,7 @@ func excludeManaged(ctx context.Context, run *Run, options Options, listed map[s
 			if _, ok := mergedOwn[stateLocation(found.Where)]; ok {
 				continue
 			}
-			if dir, ok := held[engine.External{Type: res.Address.Type, ID: id}]; ok {
+			if dir, ok := held[engine.ResourceKey(res.Address.Type, id)]; ok {
 				logging.Warnf("%s %s is in the state %s, and in %s, which an earlier import generated: it stays in that root, which would destroy it if generated again without it", res.Address.Type, id, found.Where, relativePath(options.Out, dir))
 				continue
 			}

@@ -515,6 +515,13 @@ func liftLiterals(ws *run.Workspace, taken Names, t Traits) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// The locals locals.tf has that aren't literals, such as one that reads a
+	// data source, keep their names: writeLocals would put a literal of the
+	// same name over them.
+	others, err := localNames(ws)
+	if err != nil {
+		return false, err
+	}
 	lifted := false
 	for _, value := range order {
 		if len(uses[value]) < minRepeats {
@@ -529,7 +536,7 @@ func liftLiterals(ws *run.Workspace, taken Names, t Traits) (bool, error) {
 			}
 		}
 		name := hclfile.Label(best)
-		for n := 2; hasLocal(locals, name) || taken["local."+name]; n++ {
+		for n := 2; hasLocal(locals, name) || others[name] || taken["local."+name]; n++ {
 			name = fmt.Sprintf("%s_%d", hclfile.Label(best), n)
 		}
 		locals[name] = cty.StringVal(value)
@@ -543,6 +550,25 @@ func liftLiterals(ws *run.Workspace, taken Names, t Traits) (bool, error) {
 	}
 	ws.Save(generated)
 	return true, writeLocals(ws, locals)
+}
+
+// localNames returns the names of every local of locals.tf, whatever its
+// value, if the root has one.
+func localNames(ws *run.Workspace) (map[string]bool, error) {
+	names := map[string]bool{}
+	f, err := ws.LoadOptional(rootfile.LocalsFileName)
+	if err != nil || f == nil {
+		return names, err
+	}
+	for _, b := range f.Syntax.Blocks {
+		if b.Type != "locals" {
+			continue
+		}
+		for name := range b.Body.Attributes {
+			names[name] = true
+		}
+	}
+	return names, nil
 }
 
 func hasLocal(locals map[string]cty.Value, name string) bool {
