@@ -103,7 +103,10 @@ func (az *RoleAssignmentLister) list() error {
 		if !strings.EqualFold(row.typ, roleDefinitionGraphType) {
 			continue
 		}
-		guid := strings.ToLower(lastSegment(row.id))
+		guid := roleGUID(row.id)
+		if _, seen := roles[guid]; seen {
+			continue
+		}
 		roles[guid] = row
 		if !strings.EqualFold(row.roleType, "CustomRole") || len(row.assignableScopes) == 0 {
 			continue
@@ -145,12 +148,12 @@ func (az *RoleAssignmentLister) list() error {
 		if inherited && (resourceGroup != "" || within(scope, subscription)) {
 			continue
 		}
-		role := roles[strings.ToLower(lastSegment(row.roleDefinitionID))]
+		role := roles[roleGUID(row.roleDefinitionID)]
 		attributes := map[string]string{"name": name, "scope": scope}
 		if row.principalType != "" {
 			attributes["principal_type"] = row.principalType
 		}
-		if listed[strings.ToLower(lastSegment(row.roleDefinitionID))] {
+		if listed[roleGUID(row.roleDefinitionID)] {
 			attributes["role_definition_listed"] = "true"
 		}
 		if inherited {
@@ -273,4 +276,16 @@ func assignmentName(scope, subscription, roleName, name string) string {
 // listing didn't find isn't taken for one deleted.
 func (*Provider) PartialTypes() []string {
 	return []string{"azurerm_role_definition"}
+}
+
+// roleGUID is the GUID that ends a role definition's ID, in lower case
+// and with its dashes: Resource Graph can return one role definition
+// twice, once with them and once without, and azurerm accepts only the
+// dashed form.
+func roleGUID(id string) string {
+	guid := strings.ToLower(lastSegment(id))
+	if len(guid) != 32 || strings.Trim(guid, "0123456789abcdef") != "" {
+		return guid
+	}
+	return guid[:8] + "-" + guid[8:12] + "-" + guid[12:16] + "-" + guid[16:20] + "-" + guid[20:]
 }
