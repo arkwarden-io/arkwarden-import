@@ -99,35 +99,57 @@ func verifyEnv(options VerifyOptions) (map[string]string, func(), error) {
 	return env, func() { tfrun.RemoveHeld(private) }, nil
 }
 
-func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
-	out, engineName, terraformPath, format, catalogueDir := options.Out, options.Engine, options.TerraformPath, options.Format, options.Catalogue
-	if err := checkEngine(engineName); err != nil {
-		return err
+// verifyChecker holds what checking each root of a Verify run shares.
+type verifyChecker struct {
+	options  VerifyOptions
+	run      string
+	binary   tfrun.Binary
+	execPath string
+	cacheDir string
+	env      map[string]string
+	schemas  *tfrun.SchemaCache
+	scanners []gate.Scanner
+}
+
+// checkVerifyOptions refuses options Verify can't run with, and returns the
+// scanner policy directories options names. An unset Parallel becomes one.
+func checkVerifyOptions(options *VerifyOptions) ([]string, error) {
+	if err := checkEngine(options.Engine); err != nil {
+		return nil, err
 	}
-	if format != FormatText && format != FormatJSON {
-		return fmt.Errorf("--format must be %s or %s, not %q", FormatText, FormatJSON, format)
+	if options.Format != FormatText && options.Format != FormatJSON {
+		return nil, fmt.Errorf("--format must be %s or %s, not %q", FormatText, FormatJSON, options.Format)
 	}
 	if options.EngineTimeout < 0 {
-		return errors.New("--engine-timeout can't be negative")
+		return nil, errors.New("--engine-timeout can't be negative")
 	}
 	if options.EngineParallelism < 0 {
-		return errors.New("--engine-parallelism can't be negative")
+		return nil, errors.New("--engine-parallelism can't be negative")
 	}
 	// Left unset, as by a caller from before the flag, one at a time.
 	if options.Parallel == 0 {
 		options.Parallel = 1
 	}
 	if options.Parallel < 1 {
-		return errors.New("--parallel must be at least 1")
+		return nil, errors.New("--parallel must be at least 1")
 	}
 	policies, err := resolvePolicies(options.Policies)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range options.Roots {
 		if _, err := path.Match(p, ""); err != nil {
-			return fmt.Errorf("--root %q: %w", p, err)
+			return nil, fmt.Errorf("--root %q: %w", p, err)
 		}
+	}
+	return policies, nil
+}
+
+func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
+	out, format := options.Out, options.Format
+	policies, err := checkVerifyOptions(&options)
+	if err != nil {
+		return err
 	}
 	roots, err := selectVerifyRoots(out, out, options.Roots)
 	if err != nil {
@@ -163,12 +185,12 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 			return &ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("no generated roots in %s, where roots were confirmed: nothing was checked", out)}
 		}
 	}
-	binary := engineBinary(engineName)
+	binary := engineBinary(options.Engine)
 	cacheDir, err := arkwardenImportCacheDir()
 	if err != nil {
 		return err
 	}
-	execPath, err := binary.Find(ctx, terraformPath, filepath.Join(cacheDir, binary.Name))
+	execPath, err := binary.Find(ctx, options.TerraformPath, filepath.Join(cacheDir, binary.Name))
 	if err != nil {
 		return err
 	}
@@ -177,60 +199,62 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 		return err
 	}
 	defer release()
-	scanners := gate.DefaultScanners(policies)
 	// The roots' checks share the providers' schemas they read.
-	schemas := &tfrun.SchemaCache{}
-	check := func(ctx context.Context, t verifyTarget) verifiedRoot {
-		root := verifiedRoot{Path: t.path, Environment: t.env}
-		if t.err != nil {
-			root.Error = t.err.Error()
-			return root
-		}
-		var opts engine.Options
-		if provider := rootProvider(run, t.dir, options); provider != nil {
-			cat, err := providerCatalogue(provider, catalogueDir)
-			if err != nil {
-				root.Error = err.Error()
-				return root
-			}
-			opts = catalogueVerifyOptions(cat, lockedProviderVersion(t.dir, binary.Registry, provider))
-		}
-		opts.Scanners, opts.CommandTimeout = scanners, options.EngineTimeout
-		// Each check runs in a private copy of the root (see engine.Verify).
-		newTF := func(d string) (tfrun.Terraform, error) {
-			tf, err := tfrun.New(d, execPath, filepath.Join(cacheDir, "plugins"), env, schemas, tfrun.Parallelism(options.EngineParallelism))
-			if err != nil {
-				return nil, err
-			}
-			if options.UntrustedRoots {
-				// A root from someone else could name a variable after any
-				// TF_VAR_ secret of this process and send its value out:
-				// such roots get none, only the values of their own var
-				// files.
-				return tf, nil
-			}
-			// Plans read the TF_VAR_ values the help promises.
-			return tfrun.WithEnvVars(tf, d), nil
-		}
-		checks, managed, err := verifyRoot(ctx, newTF, t, opts)
-		if err != nil {
-			root.Error = err.Error()
-			return root
-		}
-		root.Findings = report.GateFindings(root.Path, root.Environment, managed, checks)
-		for _, c := range checks {
-			root.Checks = append(root.Checks, report.Check{Name: c.Name, Passed: c.Passed, Skipped: c.Skipped, Reason: c.Reason, Details: c.Details})
-			for _, ch := range c.Changes {
-				root.Changes = append(root.Changes, report.VerifyChange{Address: ch.Address, Actions: ch.Actions, Attributes: ch.Attributes})
-			}
-		}
-		return root
-	}
-	results := verifyTargets(ctx, options.Parallel, verifyTargetsOf(run, roots, options.Environments), check)
+	c := &verifyChecker{options: options, run: run, binary: binary, execPath: execPath, cacheDir: cacheDir, env: env, schemas: &tfrun.SchemaCache{}, scanners: gate.DefaultScanners(policies)}
+	results := verifyTargets(ctx, options.Parallel, verifyTargetsOf(run, roots, options.Environments), c.check)
 	if err := writeVerified(w, results, format); err != nil {
 		return err
 	}
 	return finishVerify(out, results)
+}
+
+// check runs the gate on the root t names, with the result for that root.
+func (c *verifyChecker) check(ctx context.Context, t verifyTarget) verifiedRoot {
+	options := c.options
+	root := verifiedRoot{Path: t.path, Environment: t.env}
+	if t.err != nil {
+		root.Error = t.err.Error()
+		return root
+	}
+	var opts engine.Options
+	if provider := rootProvider(c.run, t.dir, options); provider != nil {
+		cat, err := providerCatalogue(provider, options.Catalogue)
+		if err != nil {
+			root.Error = err.Error()
+			return root
+		}
+		opts = catalogueVerifyOptions(cat, lockedProviderVersion(t.dir, c.binary.Registry, provider))
+	}
+	opts.Scanners, opts.CommandTimeout = c.scanners, options.EngineTimeout
+	// Each check runs in a private copy of the root (see engine.Verify).
+	newTF := func(d string) (tfrun.Terraform, error) {
+		tf, err := tfrun.New(d, c.execPath, filepath.Join(c.cacheDir, "plugins"), c.env, c.schemas, tfrun.Parallelism(options.EngineParallelism))
+		if err != nil {
+			return nil, err
+		}
+		if options.UntrustedRoots {
+			// A root from someone else could name a variable after any
+			// TF_VAR_ secret of this process and send its value out:
+			// such roots get none, only the values of their own var
+			// files.
+			return tf, nil
+		}
+		// Plans read the TF_VAR_ values the help promises.
+		return tfrun.WithEnvVars(tf, d), nil
+	}
+	checks, managed, err := verifyRoot(ctx, newTF, t, opts)
+	if err != nil {
+		root.Error = err.Error()
+		return root
+	}
+	root.Findings = report.GateFindings(root.Path, root.Environment, managed, checks)
+	for _, ck := range checks {
+		root.Checks = append(root.Checks, report.Check{Name: ck.Name, Passed: ck.Passed, Skipped: ck.Skipped, Reason: ck.Reason, Details: ck.Details})
+		for _, ch := range ck.Changes {
+			root.Changes = append(root.Changes, report.VerifyChange{Address: ch.Address, Actions: ch.Actions, Attributes: ch.Attributes})
+		}
+	}
+	return root
 }
 
 // finishVerify writes verify.json and returns the error verify exits with.

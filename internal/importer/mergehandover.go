@@ -51,7 +51,6 @@ type mergedLeaving struct {
 // vacateMergedRoots), as a root of its own whose every resource goes is
 // (see engine.Vacate).
 func planMergedHandovers(x *outputIndex, h *handovers, callOf map[string]*listedCall, assigned map[engine.External]string, stays map[engine.External]string) error {
-	out := x.out
 	stacks, err := x.mergedStacks()
 	if err != nil {
 		return err
@@ -67,104 +66,133 @@ func planMergedHandovers(x *outputIndex, h *handovers, callOf map[string]*listed
 		break
 	}
 	for _, merged := range stacks {
-		stack := merged.dir
-		c, err := merged.mergeCheckpoint()
-		if err != nil {
-			logging.Warnf("%s: %v; what that merged root has isn't handed over to other roots (--regenerate)", relativePath(out, stack), err)
-			continue
-		}
-		if c == nil || !c.Merge.Merged {
-			continue
-		}
-		has, err := merged.configured()
-		if err != nil {
+		if err := planMergedStack(x, h, merged, callOf, assigned, stays, s, scope); err != nil {
 			return err
-		}
-		if !has {
-			continue
-		}
-		path := relativePath(out, stack)
-		// Each environment's roots of the stack.
-		roots := map[string][]string{}
-		for _, m := range c.Members {
-			roots[m.Env] = append(roots[m.Env], filepath.Clean(filepath.Join(out, filepath.FromSlash(m.Path))))
-		}
-		generated := func(env string) bool {
-			return slices.ContainsFunc(roots[env], func(dir string) bool { _, ok := callOf[dir]; return ok })
-		}
-		// An environment whose roots of the stack the run doesn't generate,
-		// all of whose resources go to roots of the run, vacates it, where
-		// no root of the run merges into it, the command imports every
-		// environment's account, subscription or project, and its moves.tf
-		// moves nothing that a plan may not have applied yet.
-		vacatable := !mergesInto(callOf, stack) && importsEnvironments(s, scope, c.Members)
-		moved, err := merged.movesTF()
-		if err != nil {
-			return err
-		}
-		var leaving []mergedLeaving
-		for _, env := range slices.Sorted(maps.Keys(c.Imports)) {
-			ids := c.Imports[env]
-			var apart []mergedLeaving
-			for _, address := range slices.Sorted(maps.Keys(ids)) {
-				had := engine.Managed{Type: engine.AddressType(address), ID: ids[address], Address: address}
-				now, to, ok := assignedAs(assigned, had)
-				if !ok || slices.Contains(roots[env], to) {
-					continue
-				}
-				l := mergedLeaving{env: env, departing: departing{had: had, to: to, now: now}}
-				if !generated(env) {
-					apart = append(apart, l)
-					continue
-				}
-				leaving = append(leaving, l)
-			}
-			goes := vacatable && len(apart) > 0 && len(apart) == len(ids) && !slices.ContainsFunc(apart, func(l mergedLeaving) bool { return l.to == filepath.Clean(stack) })
-			if goes && len(moved) > 0 {
-				logging.Infof("%s: every resource of %s goes to other roots, but %s still moves resources: plan and apply every environment, and delete %s, before generating it again (--regenerate)", path, env, rootfile.MovesFileName, rootfile.MovesFileName)
-				goes = false
-			}
-			if goes {
-				h.vacating[filepath.Clean(stack)] = append(h.vacating[filepath.Clean(stack)], apart...)
-				for _, l := range apart {
-					logging.Infof("%s: %s of %s goes to %s, as does every resource of %s there, and a removed block of the merged root hands it over (--regenerate)", path, l.had.Address, env, relativePath(out, l.to), env)
-					h.arrivals[l.to] = append(h.arrivals[l.to], l.arrival(path))
-				}
-				continue
-			}
-			for _, l := range apart {
-				logging.Warnf("%s: %s of %s goes to %s, but the run doesn't generate %s's root of the stack again, so it stays (--regenerate)", path, l.had.Address, env, relativePath(out, l.to), env)
-				stays[l.now] = path
-			}
-		}
-		if len(leaving) == 0 {
-			continue
-		}
-		removals, problems := mergedRemovals(out, moved, c.Imports, leaving)
-		if len(problems) > 0 {
-			var envs []string
-			for _, l := range leaving {
-				stays[l.now] = path
-				if !slices.Contains(envs, l.env) {
-					envs = append(envs, l.env)
-				}
-			}
-			for _, env := range envs {
-				for _, dir := range roots[env] {
-					if _, ok := callOf[dir]; ok {
-						h.refused[dir] = fmt.Errorf("generating %s again would hand resources of %s over to other roots where no removed block of the merged root %s can take them, as its environments share its code, so it is left as it was, and they stay in the merged root: %s", dir, env, path, strings.Join(problems, "; "))
-					}
-				}
-			}
-			continue
-		}
-		h.merged[filepath.Clean(stack)] = removals
-		for _, l := range leaving {
-			logging.Infof("%s: %s of %s goes to %s, and a removed block of the merged root hands it over (--regenerate)", path, l.had.Address, l.env, relativePath(out, l.to))
-			h.arrivals[l.to] = append(h.arrivals[l.to], l.arrival(path))
 		}
 	}
 	return nil
+}
+
+// planMergedStack is planMergedHandovers for one merged root.
+func planMergedStack(x *outputIndex, h *handovers, merged *indexedRoot, callOf map[string]*listedCall, assigned map[engine.External]string, stays map[engine.External]string, s *shared, scope string) error {
+	out := x.out
+	stack := merged.dir
+	c, err := merged.mergeCheckpoint()
+	if err != nil {
+		logging.Warnf("%s: %v; what that merged root has isn't handed over to other roots (--regenerate)", relativePath(out, stack), err)
+		return nil
+	}
+	if c == nil || !c.Merge.Merged {
+		return nil
+	}
+	has, err := merged.configured()
+	if err != nil {
+		return err
+	}
+	if !has {
+		return nil
+	}
+	path := relativePath(out, stack)
+	// Each environment's roots of the stack.
+	roots := map[string][]string{}
+	for _, m := range c.Members {
+		roots[m.Env] = append(roots[m.Env], filepath.Clean(filepath.Join(out, filepath.FromSlash(m.Path))))
+	}
+	// An environment whose roots of the stack the run doesn't generate,
+	// all of whose resources go to roots of the run, vacates it, where
+	// no root of the run merges into it, the command imports every
+	// environment's account, subscription or project, and its moves.tf
+	// moves nothing that a plan may not have applied yet.
+	vacatable := !mergesInto(callOf, stack) && importsEnvironments(s, scope, c.Members)
+	moved, err := merged.movesTF()
+	if err != nil {
+		return err
+	}
+	leaving := h.sortLeavings(out, stack, c, roots, callOf, vacatable, moved, assigned, stays)
+	if len(leaving) == 0 {
+		return nil
+	}
+	removals, problems := mergedRemovals(out, moved, c.Imports, leaving)
+	if len(problems) > 0 {
+		refuseMergedHandover(h, callOf, stays, path, roots, leaving, problems)
+		return nil
+	}
+	h.merged[filepath.Clean(stack)] = removals
+	for _, l := range leaving {
+		logging.Infof("%s: %s of %s goes to %s, and a removed block of the merged root hands it over (--regenerate)", path, l.had.Address, l.env, relativePath(out, l.to))
+		h.arrivals[l.to] = append(h.arrivals[l.to], l.arrival(path))
+	}
+	return nil
+}
+
+// sortLeavings works out, for each environment of the merged root in stack,
+// which of its resources go to other roots of the run now. It returns those
+// of environments whose roots of the stack the run generates, which a
+// removed block of the merged root hands over. The others it records in
+// h.vacating, where every resource of the environment goes, or leaves in
+// the merged root, in stays.
+func (h *handovers) sortLeavings(out, stack string, c *mergeCheckpoint, roots map[string][]string, callOf map[string]*listedCall, vacatable bool, moved []rootfile.Move, assigned map[engine.External]string, stays map[engine.External]string) []mergedLeaving {
+	path := relativePath(out, stack)
+	generated := func(env string) bool {
+		return slices.ContainsFunc(roots[env], func(dir string) bool { _, ok := callOf[dir]; return ok })
+	}
+	var leaving []mergedLeaving
+	for _, env := range slices.Sorted(maps.Keys(c.Imports)) {
+		ids := c.Imports[env]
+		var apart []mergedLeaving
+		for _, address := range slices.Sorted(maps.Keys(ids)) {
+			had := engine.Managed{Type: engine.AddressType(address), ID: ids[address], Address: address}
+			now, to, ok := assignedAs(assigned, had)
+			if !ok || slices.Contains(roots[env], to) {
+				continue
+			}
+			l := mergedLeaving{env: env, departing: departing{had: had, to: to, now: now}}
+			if !generated(env) {
+				apart = append(apart, l)
+				continue
+			}
+			leaving = append(leaving, l)
+		}
+		goes := vacatable && len(apart) > 0 && len(apart) == len(ids) && !slices.ContainsFunc(apart, func(l mergedLeaving) bool { return l.to == filepath.Clean(stack) })
+		if goes && len(moved) > 0 {
+			logging.Infof("%s: every resource of %s goes to other roots, but %s still moves resources: plan and apply every environment, and delete %s, before generating it again (--regenerate)", path, env, rootfile.MovesFileName, rootfile.MovesFileName)
+			goes = false
+		}
+		if goes {
+			h.vacating[filepath.Clean(stack)] = append(h.vacating[filepath.Clean(stack)], apart...)
+			for _, l := range apart {
+				logging.Infof("%s: %s of %s goes to %s, as does every resource of %s there, and a removed block of the merged root hands it over (--regenerate)", path, l.had.Address, env, relativePath(out, l.to), env)
+				h.arrivals[l.to] = append(h.arrivals[l.to], l.arrival(path))
+			}
+			continue
+		}
+		for _, l := range apart {
+			logging.Warnf("%s: %s of %s goes to %s, but the run doesn't generate %s's root of the stack again, so it stays (--regenerate)", path, l.had.Address, env, relativePath(out, l.to), env)
+			stays[l.now] = path
+		}
+	}
+	return leaving
+}
+
+// refuseMergedHandover leaves as they were the roots of the environments
+// that leaving takes resources from, as no removed block of the merged root
+// at path can hand them over, and keeps what they would hand over in the
+// merged root.
+func refuseMergedHandover(h *handovers, callOf map[string]*listedCall, stays map[engine.External]string, path string, roots map[string][]string, leaving []mergedLeaving, problems []string) {
+	var envs []string
+	for _, l := range leaving {
+		stays[l.now] = path
+		if !slices.Contains(envs, l.env) {
+			envs = append(envs, l.env)
+		}
+	}
+	for _, env := range envs {
+		for _, dir := range roots[env] {
+			if _, ok := callOf[dir]; ok {
+				h.refused[dir] = fmt.Errorf("generating %s again would hand resources of %s over to other roots where no removed block of the merged root %s can take them, as its environments share its code, so it is left as it was, and they stay in the merged root: %s", dir, env, path, strings.Join(problems, "; "))
+			}
+		}
+	}
 }
 
 // arrival is how the root l goes to imports it, from the merged root at

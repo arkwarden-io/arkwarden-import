@@ -92,79 +92,15 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if err := config.CheckMergeEnvironments(r.environments, options.MergeEnvironments, options.MergeEnvironmentsChosen); err != nil {
 		return err
 	}
-	// Import and verify check the roots against --policy in the gate (see
-	// resolvePolicies); discover judges the selection file's entries with it
-	// once it is written, and checks now that the policies can run, so that
-	// a policy that doesn't compile costs no listing (see verifyPolicies).
-	if options.discovers() {
-		policies, err := resolveSelectionPolicies(options.Policies)
-		if err != nil {
-			return err
-		}
-		if len(policies) > 0 {
-			if err := verifyPolicies(ctx, policies); err != nil {
-				return err
-			}
-		}
-		options.Policies = policies
-	} else {
-		policies, err := resolvePolicies(options.Policies)
-		if err != nil {
-			return err
-		}
-		options.Policies = policies
+	if err := resolveImportPolicies(ctx, &options); err != nil {
+		return err
 	}
 	if err := checkOptions(cmd.Provider, options); err != nil {
 		return err
 	}
-	// With a selection file the same --policy directories also judge its
-	// entries before anything is read (see judgeBeforeImport): checked now,
-	// so that policies that don't compile cost no listing, and --check
-	// finds them.
-	judgeEntries := false
-	if options.judgesSelection() {
-		var err error
-		if judgeEntries, err = verifyImportPolicies(ctx, options); err != nil {
-			return err
-		}
-	}
-	// A --selection file that doesn't load is rejected before anything is
-	// listed (discover writes it instead). The run keeps what it loaded,
-	// so the file is read once.
-	if options.Selection != "" && !options.discovers() {
-		f, err := r.selectionFile(options)
-		if err != nil {
-			return fmt.Errorf("--selection: %w", err)
-		}
-		if err := checkGateable(f, options); err != nil {
-			return err
-		}
-	}
-	// A repository to --match that can't be read is rejected before anything
-	// is listed. The run keeps what it read, so the repository is read once.
-	if options.Match != "" && !options.discovers() {
-		m, err := match.Read(options.Match)
-		if err != nil {
-			return fmt.Errorf("--match: %w", err)
-		}
-		r.shared.match = m
-	}
-	// Discover merges into the file it finds, which fails after the
-	// listing if it doesn't load: say so now.
-	if options.discovers() {
-		path := options.Selection
-		if path == "" {
-			path = DefaultSelectionFile
-		}
-		if _, err := selection.Load(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("the selection file discover updates: %w", err)
-		}
-	}
-	// So is a --managed-state=backend the configuration has no backend for.
-	if slices.Contains(options.ManagedState, backendState) {
-		if _, err := backendStateSource(r.backend, os.Getenv); err != nil {
-			return err
-		}
+	judgeEntries, err := r.checkInputs(ctx, options)
+	if err != nil {
+		return err
 	}
 	if cmd.Check != nil {
 		if err := cmd.Check(options); err != nil {
@@ -207,6 +143,88 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// Once every scope is imported: the environments of a stack may be in
 	// different accounts, subscriptions or projects.
 	return r.mergePhase().run(ctx)
+}
+
+// resolveImportPolicies replaces options.Policies with the policy
+// directories the command runs with.
+func resolveImportPolicies(ctx context.Context, options *Options) error {
+	// Import and verify check the roots against --policy in the gate (see
+	// resolvePolicies); discover judges the selection file's entries with it
+	// once it is written, and checks now that the policies can run, so that
+	// a policy that doesn't compile costs no listing (see verifyPolicies).
+	if options.discovers() {
+		policies, err := resolveSelectionPolicies(options.Policies)
+		if err != nil {
+			return err
+		}
+		if len(policies) > 0 {
+			if err := verifyPolicies(ctx, policies); err != nil {
+				return err
+			}
+		}
+		options.Policies = policies
+		return nil
+	}
+	policies, err := resolvePolicies(options.Policies)
+	if err != nil {
+		return err
+	}
+	options.Policies = policies
+	return nil
+}
+
+// checkInputs rejects the files and sources the command reads that can't be
+// used, before anything is listed. It reports whether the selection file's
+// entries are judged before anything is read (see judgeBeforeImport).
+func (r *Run) checkInputs(ctx context.Context, options Options) (judgeEntries bool, err error) {
+	// With a selection file the same --policy directories also judge its
+	// entries before anything is read (see judgeBeforeImport): checked now,
+	// so that policies that don't compile cost no listing, and --check
+	// finds them.
+	if options.judgesSelection() {
+		if judgeEntries, err = verifyImportPolicies(ctx, options); err != nil {
+			return false, err
+		}
+	}
+	// A --selection file that doesn't load is rejected before anything is
+	// listed (discover writes it instead). The run keeps what it loaded,
+	// so the file is read once.
+	if options.Selection != "" && !options.discovers() {
+		f, err := r.selectionFile(options)
+		if err != nil {
+			return false, fmt.Errorf("--selection: %w", err)
+		}
+		if err := checkGateable(f, options); err != nil {
+			return false, err
+		}
+	}
+	// A repository to --match that can't be read is rejected before anything
+	// is listed. The run keeps what it read, so the repository is read once.
+	if options.Match != "" && !options.discovers() {
+		m, err := match.Read(options.Match)
+		if err != nil {
+			return false, fmt.Errorf("--match: %w", err)
+		}
+		r.shared.match = m
+	}
+	// Discover merges into the file it finds, which fails after the
+	// listing if it doesn't load: say so now.
+	if options.discovers() {
+		path := options.Selection
+		if path == "" {
+			path = DefaultSelectionFile
+		}
+		if _, err := selection.Load(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return false, fmt.Errorf("the selection file discover updates: %w", err)
+		}
+	}
+	// So is a --managed-state=backend the configuration has no backend for.
+	if slices.Contains(options.ManagedState, backendState) {
+		if _, err := backendStateSource(r.backend, os.Getenv); err != nil {
+			return false, err
+		}
+	}
+	return judgeEntries, nil
 }
 
 // logWhere logs what the call covers, if Where says.
