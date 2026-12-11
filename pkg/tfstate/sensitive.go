@@ -98,18 +98,14 @@ func stepKey(step pathStep) (string, bool) {
 }
 
 // keysFor returns the sorted keys of tags that the sensitive paths mark: the
-// keys they name, and every key of tags where a whole tag attribute is
-// marked; nil where none is.
+// keys they name, and every key where a whole tag attribute is marked; nil
+// where none is. A named key tags lacks is left out, so a caller counting
+// what it drops counts only tags it had.
 func (s sensitiveTags) keysFor(tags map[string]string) []string {
 	var keys []string
-	for k := range s.keys {
-		keys = append(keys, k)
-	}
-	if s.whole {
-		for k := range tags {
-			if _, named := s.keys[k]; !named {
-				keys = append(keys, k)
-			}
+	for k := range tags {
+		if _, named := s.keys[k]; named || s.whole {
+			keys = append(keys, k)
 		}
 	}
 	slices.Sort(keys)
