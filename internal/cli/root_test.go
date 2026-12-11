@@ -298,3 +298,43 @@ func TestHoldPolicyIsPerCommand(t *testing.T) {
 		t.Errorf("under the server's policy: %+v", got)
 	}
 }
+
+// --stop-on-stdin-close, or its environment variable where the flag isn't
+// given, makes a command stop when its standard input closes; the flag wins.
+func TestStopOnStdinClose(t *testing.T) {
+	t.Parallel()
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	for name, tc := range map[string]struct {
+		args    []string
+		env     map[string]string
+		want    bool
+		wantErr string
+	}{
+		"nothing given": {nil, nil, false, ""},
+		"flag":          {[]string{"--stop-on-stdin-close"}, nil, true, ""},
+		"env":           {nil, map[string]string{stopOnStdinCloseEnv: "true"}, true, ""},
+		"env 1":         {nil, map[string]string{stopOnStdinCloseEnv: "1"}, true, ""},
+		"env false":     {nil, map[string]string{stopOnStdinCloseEnv: "false"}, false, ""},
+		"flag off wins": {[]string{"--stop-on-stdin-close=false"}, map[string]string{stopOnStdinCloseEnv: "true"}, false, ""},
+		"flag on wins":  {[]string{"--stop-on-stdin-close"}, map[string]string{stopOnStdinCloseEnv: "false"}, true, ""},
+		"bad env":       {nil, map[string]string{stopOnStdinCloseEnv: "maybe"}, false, "not true or false"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cmd := NewCmdRoot()
+			if err := cmd.ParseFlags(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			got, err := stopOnStdinClose(cmd, env(tc.env))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("got %v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}

@@ -67,6 +67,7 @@ arkwarden-import aws
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
@@ -129,6 +130,7 @@ arkwarden-import azure
 | `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
@@ -151,6 +153,7 @@ arkwarden-import bootstrap [flags]
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | directory to write the bootstrap root under |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import cfn
@@ -165,6 +168,7 @@ arkwarden-import cfn
 |---|---|---|
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import cfn convert
@@ -183,6 +187,7 @@ arkwarden-import cfn convert <template> [flags]
 | `-o`, `--out` | `cfn-terraform` | directory to write the Terraform files into; files of the same names must not exist |
 | `--prevent-destroy` |  | add lifecycle prevent_destroy to resources whose DeletionPolicy is Retain |
 | `--stack-name` |  | default of the stack_name variable that stands in for AWS::StackName |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import discover
@@ -199,6 +204,7 @@ arkwarden-import discover
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--pick` | `true` | open the picker on the selection file once it is written, when run in a terminal (see arkwarden-import pick) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import discover aws
@@ -267,6 +273,7 @@ arkwarden-import discover aws
 | `-s`, `--services` |  | services to import, such as vpc,s3, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as vpc,s3 |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
@@ -332,6 +339,7 @@ arkwarden-import discover azure
 | `-s`, `--services` |  | services to import, such as resource_graph,management_lock, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as resource_graph,management_lock |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--subscriptions` |  | subscription IDs to import, each into roots of its own (default ARM_SUBSCRIPTION_ID) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
@@ -400,6 +408,7 @@ arkwarden-import discover google
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
@@ -436,6 +445,7 @@ arkwarden-import drift [output-directory] [flags]
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
 | `--rules` |  | accept and keep rules from this file, one a line: accept or keep, then a rule as --accept takes it, such as keep type=aws_security_group; a rule alone is accepted, and blank lines and lines starting with # are skipped (repeatable; the rules join those of --accept and --keep in the order given) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | Terraform ignores the roots' .terraform directories and any filesystem mirror, such as a terraform.d directory, and installs providers from their registries alone, as the MCP server runs drift; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -459,6 +469,7 @@ arkwarden-import estate [output-directory] [flags]
 | `--scope` |  | scope to rank, such as aws/123456789012/eu-west-2, with * for any text; repeat or comma-separate for several (default: all) |
 | `--select-top` | `0` | with --out-selection, how many of the ranking the selection file takes, 1 to 500 (default 50) |
 | `--selection` |  | selection file discover wrote (default: selection.yaml in the output directory, or in the current directory if no output directory is given) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--top` | `20` | how many of the ranking to keep, 0 for all |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
@@ -494,6 +505,7 @@ arkwarden-import export [output-directory] [flags]
 | `--schema` | `inventory` | document to write: inventory, run, gate, graph, drift-summary, ocsf-inventory, ocsf-findings |
 | `--selection` |  | selection file discover wrote, for the OCSF inventory of --command discover: its reasons say what manages each resource the default rules left out (default: selection.yaml in the output directory, if there is one) |
 | `--started-at` |  | when the import started, RFC 3339 (such as 2026-11-03T09:30:00Z): the run document's started_at |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import fold
@@ -511,6 +523,7 @@ arkwarden-import fold <directory> [flags]
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--only` |  | fold only the groups at these addresses, as a dry run prints them, such as aws_sqs_queue.sqs_queues (default: every group) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import google
@@ -570,6 +583,7 @@ arkwarden-import google
 | `-s`, `--services` |  | services to import, such as cloud_asset,iam, or "*" for all (arkwarden-import services <provider> lists them) |
 | `--skip` |  | services to leave out of --services, such as cloud_asset,iam |
 | `--split-threshold` | `1500` | with the default --layout, how many resources a root may have: one with more goes by service instead, in a root for each under the same directory, so that each plan of it stays cheap (0: never split; a --layout of your own is never split; see https://arkwarden-io.github.io/arkwarden-import/output/#layout) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--tag` |  | keep only the resources with this tag, as <key>[=<value>[,<value>...]] such as env=prod, where the service's lister supports it (see https://arkwarden-io.github.io/arkwarden-import/usage/#filtering) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | run Terraform on the roots in --out as on roots that may come from someone else, as the MCP server runs an incremental import: Terraform keeps its working files for each root in a directory of its own, ignoring the root's .terraform and any filesystem mirror, and installs only the providers compiled in, from their registries alone; the roots' providers and modules still run, so check what they use first |
@@ -590,6 +604,7 @@ arkwarden-import mcp [flags]
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--root` |  | directory the tools may read and write files in: selection files, output directories, reports and drift decisions files (default: the current directory, unless that is the root of a filesystem or the home directory) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import pick
@@ -606,6 +621,7 @@ arkwarden-import pick [flags]
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--owner-keys` |  | tag or label keys, tried in order, whose value says who owns a resource, to show it and search by it (default: owner, Owner, team, Team; labels on Google Cloud are lowercase) |
 | `--selection` | `selection.yaml` | selection file to edit, from arkwarden-import discover |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import policy
@@ -623,6 +639,7 @@ arkwarden-import policy [flags]
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--policy` |  | directory of your own OPA policies (Rego, package inventory) to judge the entries with; repeat or comma-separate for several (required) |
 | `--selection` | `selection.yaml` | selection file to judge and update, from arkwarden-import discover |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import report
@@ -639,6 +656,7 @@ arkwarden-import report [output-directory] [flags]
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `-o`, `--out` | `infrastructure` | output directory of the import, as import's --out; the same as the argument |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import services
@@ -653,6 +671,7 @@ arkwarden-import services <provider>
 |---|---|---|
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
 
 ## arkwarden-import verify
@@ -679,6 +698,7 @@ arkwarden-import verify [output-directory] [flags]
 | `--parallel` | `1` | how many roots to check at once; each runs its own Terraform, so memory use grows with it |
 | `--policy` |  | directory of your own OPA policies (Rego) that conftest checks the generated roots against in the verification gate (G5): findings are listed, never fail the check, as the roots mirror the cloud; rules in package inventory judge only the selection file of discover and are not run here; repeat or comma-separate for several. Needs conftest on PATH (see https://arkwarden-io.github.io/arkwarden-import/output/#your-own-policies) |
 | `--root` |  | check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--terraform-path` |  | Terraform or OpenTofu binary (default: on PATH; Terraform >= 1.5 or OpenTofu >= 1.6, or else the newest release of the minor version this build is tested with, downloaded and verified) |
 | `--untrusted-roots` |  | Terraform installs providers from their registries alone, never from a filesystem mirror, such as a terraform.d directory, and only those the roots are generated with, and a plan reads no TF_VAR_ environment variable, as the MCP server runs verify; the roots' providers and modules still run, so check what they use first |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |
@@ -696,4 +716,5 @@ arkwarden-import version [flags]
 | `--format` | `text` | text prints the version; json prints it with the clouds, engines, commit and contract version as JSON |
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
 | `--min-release-age` | `168h0m0s` | how old a provider release must be, by the registry's publication date, to be chosen for a new root, 0 for no minimum (also ARKWARDEN_IMPORT_MIN_RELEASE_AGE; see https://arkwarden-io.github.io/arkwarden-import/versions/) |
+| `--stop-on-stdin-close` |  | stop as on the first Ctrl+C when standard input closes, for a program that runs arkwarden-import and can't send one, such as a client library on Windows: Terraform is interrupted, the report is written and the exit code is 130; what is written to standard input is discarded and nothing prompts there (also ARKWARDEN_IMPORT_STOP_ON_STDIN_CLOSE=true; not for mcp, which serves on standard input) |
 | `--verbose` |  | log more, such as the requests to the cloud's APIs |

@@ -24,6 +24,7 @@ import (
 	ihlogging "github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
+	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 )
 
 // serviceSettings are the settings each service gets (see
@@ -377,13 +378,27 @@ func newCredentials(ctx context.Context, shared credentialsKey, cfg aws.Config) 
 	return sharedCredentials{base: baseProvider, credentials: cfg.Credentials}, nil
 }
 
+// errMFAWithoutStdin is why a role that needs an MFA code fails while
+// standard input is reserved: the code can't be asked for there.
+var errMFAWithoutStdin = errors.New("the role needs an MFA code, which can't be asked for while --stop-on-stdin-close reserves standard input: use credentials that need none, such as a session from aws sts get-session-token or aws sso login")
+
+// mfaTokenProvider returns how the MFA code of a role is asked for: on the
+// terminal, or, with noStdin, not at all.
+func mfaTokenProvider(noStdin bool) func() (string, error) {
+	if noStdin {
+		return func() (string, error) { return "", errMFAWithoutStdin }
+	}
+	return stscreds.StdinTokenProvider
+}
+
 // configOptions are the options the configuration of key loads with.
 func (s *Service) configOptions(key configKey) []func(*config.LoadOptions) error {
 	options := []func(*config.LoadOptions) error{
 		// A profile's role that needs MFA asks for the code on the
-		// terminal.
+		// terminal, unless standard input is reserved for the stop request
+		// (see stdinstop): then it fails instead.
 		config.WithAssumeRoleCredentialOptions(func(o *stscreds.AssumeRoleOptions) {
-			o.TokenProvider = stscreds.StdinTokenProvider
+			o.TokenProvider = mfaTokenProvider(stdinstop.Reserved(s.Context()))
 		}),
 		// Credentials that expire are refreshed credentialsExpiryWindow
 		// before they do, so that those Terraform gets have that long left.

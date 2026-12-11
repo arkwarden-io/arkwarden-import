@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"os"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/picker"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 )
 
 // errNoTerminal is returned when the picker can't run.
@@ -34,8 +36,8 @@ func newPickCmd() *cobra.Command {
 			"(see Policy before import in the usage guide). s saves the file; q leaves it as it was.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
-		RunE: func(*cobra.Command, []string) error {
-			return pick(path, ownerKeys)
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return pick(cmd.Context(), path, ownerKeys)
 		},
 	}
 	cmd.Flags().StringVar(&path, "selection", importer.DefaultSelectionFile, "selection file to edit, from arkwarden-import discover")
@@ -44,8 +46,8 @@ func newPickCmd() *cobra.Command {
 }
 
 // pick opens the picker on the selection file at path.
-func pick(path string, ownerKeys []string) error {
-	if !interactive() {
+func pick(ctx context.Context, path string, ownerKeys []string) error {
+	if !interactive(ctx) {
 		return errNoTerminal
 	}
 	f, err := selection.Load(path)
@@ -66,7 +68,11 @@ func pick(path string, ownerKeys []string) error {
 }
 
 // interactive reports whether arkwarden-import runs in a terminal someone can
-// use: standard input and output both are one.
-func interactive() bool {
+// use: standard input and output both are one, and standard input isn't
+// reserved for the stop request (see stdinstop).
+func interactive(ctx context.Context) bool {
+	if stdinstop.Reserved(ctx) {
+		return false
+	}
 	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 }

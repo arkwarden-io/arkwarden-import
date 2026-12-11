@@ -187,3 +187,18 @@ func TestWriteNewFilesRemovesWhatItWroteIfOneFails(t *testing.T) {
 		t.Errorf("main.tf = %q, want it untouched", got)
 	}
 }
+
+// While standard input is reserved for the stop request, a template isn't
+// read from it: the command says so and exits 2.
+func TestCfnConvertRefusesStdinWhileReserved(t *testing.T) {
+	cmd := NewCmdRoot()
+	cmd.SetArgs([]string{"cfn", "convert", "-", "-o", t.TempDir(), "--stop-on-stdin-close"})
+	cmd.SetIn(strings.NewReader("Resources: {}\n"))
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetOut(&bytes.Buffer{})
+	err := cmd.Execute()
+	var exit *importer.ExitError
+	if !errors.As(err, &exit) || exit.Code != report.ExitCouldNotRun || !strings.Contains(err.Error(), "standard input") {
+		t.Errorf("got %v, want exit code %d naming standard input", err, report.ExitCouldNotRun)
+	}
+}
