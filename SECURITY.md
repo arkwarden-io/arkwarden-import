@@ -10,12 +10,27 @@ Please report vulnerabilities privately, and don't open a public issue. Use GitH
 
 Include the affected version or commit, how to reproduce the issue, and its impact.
 
-## What happens next
+## What to expect
 
 - **Acknowledgement** within 3 working days.
-- **Assessment** within 10 working days of that: whether it is a vulnerability, how severe, and what a fix involves. You hear the outcome either way.
-- **A fix** in a new release, aimed at within 90 days of the report, sooner for a severe one. You're kept up to date until it ships.
-- **Disclosure**: a GitHub security advisory, with a CVE where one applies, once the fix is released. You can agree a different date with us. Reporters are credited in the advisory unless they ask not to be.
+- **Triage and initial assessment** within 10 working days of the report.
+- **Coordinated disclosure**: a fix in a new release and a GitHub security advisory, with a CVE where one
+  applies, on a timeline agreed with you. Reporters are credited unless they ask not to be.
+
+Once triaged, we aim to ship a fix within:
+
+| Severity | Target |
+| --- | --- |
+| Critical: actively exploited, or exploitable without authentication | 7 days |
+| High | 30 days |
+| Medium | 90 days |
+| Low | the next scheduled release |
+
+These are targets from triage, not guarantees; if we are going to miss one, we tell you rather than let the
+date pass quietly.
+
+How a security fix is released without waiting for the normal cadence is in
+[EMERGENCY-RELEASE.md](EMERGENCY-RELEASE.md).
 
 ## Scope
 
