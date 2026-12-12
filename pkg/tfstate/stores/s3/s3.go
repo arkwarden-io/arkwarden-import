@@ -73,7 +73,7 @@ func (s *Store) Get(ctx context.Context, bucket, key string) ([]byte, error) {
 }
 
 // Open returns an object's content to read as it goes (see
-// tfstate.StreamStore).
+// tfstate.StreamStore), with its last-modified time.
 func (s *Store) Open(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	out, err := s.client.GetObject(ctx, &awss3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
@@ -81,7 +81,7 @@ func (s *Store) Open(ctx context.Context, bucket, key string) (io.ReadCloser, er
 		cancel()
 		return nil, err
 	}
-	return tfstate.CancelOnClose(out.Body, cancel), nil
+	return tfstate.WithModTime(tfstate.CancelOnClose(out.Body, cancel), aws.ToTime(out.LastModified)), nil
 }
 
 // Stores read state as it is decoded.

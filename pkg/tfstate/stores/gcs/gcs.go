@@ -9,6 +9,7 @@ package gcs
 import (
 	"context"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -94,7 +95,8 @@ func (s *Store) Get(ctx context.Context, bucket, name string) ([]byte, error) {
 }
 
 // Open returns an object's content to read as it goes (see
-// tfstate.StreamStore).
+// tfstate.StreamStore), with the last-modified time the download
+// gives, if any.
 func (s *Store) Open(ctx context.Context, bucket, name string) (io.ReadCloser, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	resp, err := s.service.Objects.Get(bucket, name).Context(ctx).Download() //nolint:bodyclose // the caller closes it, which also ends the time limit
@@ -102,7 +104,8 @@ func (s *Store) Open(ctx context.Context, bucket, name string) (io.ReadCloser, e
 		cancel()
 		return nil, err
 	}
-	return tfstate.CancelOnClose(resp.Body, cancel), nil
+	modified, _ := http.ParseTime(resp.Header.Get("Last-Modified"))
+	return tfstate.WithModTime(tfstate.CancelOnClose(resp.Body, cancel), modified), nil
 }
 
 // Stores read state as it is decoded.

@@ -72,6 +72,7 @@ func fakeS3(t *testing.T, bucket string, objects map[string]string) *httptest.Se
 <Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>`)
 			return
 		}
+		w.Header().Set("Last-Modified", lastModified)
 		fmt.Fprint(w, content)
 	}))
 	t.Cleanup(server.Close)
@@ -194,5 +195,33 @@ func TestReadsOfAStalledServerTimeOut(t *testing.T) {
 	}
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("took %v", took)
+	}
+}
+
+// lastModified is the Last-Modified time the fake serves its objects with,
+// and modified the same time.
+const lastModified = "Wed, 02 Apr 2025 10:30:00 GMT"
+
+var modified = time.Date(2025, 4, 2, 10, 30, 0, 0, time.UTC)
+
+// Open gives the object's last-modified time with its content.
+func TestOpenGivesTheLastModifiedTime(t *testing.T) {
+	server := fakeS3(t, "acme-state", map[string]string{"prod/terraform.tfstate": state})
+	store := &Store{client: awss3.New(awss3.Options{
+		Region:       "eu-west-2",
+		BaseEndpoint: aws.String(server.URL),
+		UsePathStyle: true,
+		Credentials:  aws.AnonymousCredentials{},
+	})}
+	in, err := store.Open(t.Context(), "acme-state", "prod/terraform.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if got := tfstate.ModTime(in); !got.Equal(modified) {
+		t.Errorf("ModTime: got %v, want %v", got, modified)
+	}
+	if content, err := io.ReadAll(in); err != nil || string(content) != state {
+		t.Errorf("content: %q, %v", content, err)
 	}
 }

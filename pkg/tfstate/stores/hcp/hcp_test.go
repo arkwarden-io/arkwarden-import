@@ -317,7 +317,8 @@ func TestParseRetryAfter(t *testing.T) {
 
 // Open hands over the state as it downloads, rather than once it is all
 // there: the first of it reads while the host still holds back the rest,
-// and the whole of it decodes to the resources it manages.
+// and the whole of it decodes to the resources it manages. It comes with
+// the time its state version was created.
 func TestOpenStreamsTheState(t *testing.T) {
 	t.Parallel()
 	const head = `{"version": 4, "resources": [{"mode": "managed", "type": "aws_s3_bucket", "name": "logs", "instances": [{"attributes": {"id": "logs"}}]}`
@@ -339,7 +340,7 @@ func TestOpenStreamsTheState(t *testing.T) {
 		case "/api/v2/organizations/acme/workspaces/prod":
 			body = map[string]any{"data": map[string]any{"id": "ws-prod"}}
 		case "/api/v2/workspaces/ws-prod/current-state-version":
-			body = map[string]any{"data": map[string]any{"attributes": map[string]any{"hosted-state-download-url": archivist.URL + "/signed"}}}
+			body = map[string]any{"data": map[string]any{"attributes": map[string]any{"hosted-state-download-url": archivist.URL + "/signed", "created-at": "2025-04-02T10:30:00.123Z"}}}
 		case "/api/v2/organizations/acme/workspaces/empty":
 			body = map[string]any{"data": map[string]any{"id": "ws-empty"}}
 		default:
@@ -359,6 +360,10 @@ func TestOpenStreamsTheState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer in.Close()
+	// The time the current state version was created comes with it.
+	if got, want := tfstate.ModTime(in), time.Date(2025, 4, 2, 10, 30, 0, 123e6, time.UTC); !got.Equal(want) {
+		t.Errorf("ModTime: got %v, want %v", got, want)
+	}
 	first := make([]byte, 16)
 	if _, err := io.ReadFull(in, first); err != nil || string(first) != head[:16] {
 		t.Fatalf("the start of the state, before the rest is sent: %q, %v", first, err)
