@@ -217,7 +217,7 @@ func (h *Store) List(ctx context.Context, organization, prefix string) ([]string
 // Get returns the current state of the organization's workspace, nil if it
 // has none yet.
 func (h *Store) Get(ctx context.Context, organization, workspace string) ([]byte, error) {
-	u, what, err := h.stateURL(ctx, organization, workspace)
+	u, what, _, err := h.stateURL(ctx, organization, workspace)
 	if err != nil || u == "" {
 		return nil, err
 	}
@@ -225,9 +225,10 @@ func (h *Store) Get(ctx context.Context, organization, workspace string) ([]byte
 }
 
 // Open returns the current state of the organization's workspace to read
-// as it goes (see tfstate.StreamStore), nil if it has none yet.
+// as it goes (see tfstate.StreamStore), with the time its state version was
+// created, nil if it has none yet.
 func (h *Store) Open(ctx context.Context, organization, workspace string) (io.ReadCloser, error) {
-	u, what, err := h.stateURL(ctx, organization, workspace)
+	u, what, created, err := h.stateURL(ctx, organization, workspace)
 	if err != nil || u == "" {
 		return nil, err
 	}
@@ -235,41 +236,45 @@ func (h *Store) Open(ctx context.Context, organization, workspace string) (io.Re
 	if err != nil {
 		return nil, err
 	}
-	return rc, nil
+	return tfstate.WithModTime(rc, created), nil
 }
 
 // Stores read state as it is decoded.
 var _ tfstate.StreamStore = (*Store)(nil)
 
 // stateURL returns the signed URL the workspace's current state downloads
-// from, and what errors call that download, or "" if it has no state.
-func (h *Store) stateURL(ctx context.Context, organization, workspace string) (u, what string, err error) {
+// from, what errors call that download, and when the state version was
+// created (zero if the API gives no time it can read), or "" if it has no
+// state.
+func (h *Store) stateURL(ctx context.Context, organization, workspace string) (u, what string, created time.Time, err error) {
 	id, err := h.workspaceID(ctx, organization, workspace)
 	if err != nil {
-		return "", "", err
+		return "", "", time.Time{}, err
 	}
 	var version struct {
 		Data struct {
 			Attributes struct {
 				DownloadURL string `json:"hosted-state-download-url"`
+				CreatedAt   string `json:"created-at"`
 			} `json:"attributes"`
 		} `json:"data"`
 	}
 	err = h.get(ctx, h.base+"/workspaces/"+url.PathEscape(id)+"/current-state-version", &version)
 	if errors.Is(err, errNotFound) {
-		return "", "", nil
+		return "", "", time.Time{}, nil
 	}
 	if err != nil {
-		return "", "", err
+		return "", "", time.Time{}, err
 	}
 	what = "downloading the state of workspace " + organization + "/" + workspace
 	// The API answers 404 for a workspace with no state; a state version
 	// without a download URL, such as one still being uploaded, is not
 	// none, and reading it as none would pass for a root with no resources.
 	if version.Data.Attributes.DownloadURL == "" {
-		return "", "", fmt.Errorf("%s: its current state version has no download URL yet", what)
+		return "", "", time.Time{}, fmt.Errorf("%s: its current state version has no download URL yet", what)
 	}
-	return version.Data.Attributes.DownloadURL, what, nil
+	created, _ = time.Parse(time.RFC3339, version.Data.Attributes.CreatedAt)
+	return version.Data.Attributes.DownloadURL, what, created, nil
 }
 
 // workspaceID returns the ID of the organization's workspace: the one List

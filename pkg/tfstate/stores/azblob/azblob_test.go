@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate"
 )
 
 func TestNewClient(t *testing.T) {
@@ -99,6 +101,7 @@ func fakeBlob(t *testing.T, container string, blobs map[string]string) *httptest
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Length", strconv.Itoa(len(content)))
+		w.Header().Set("Last-Modified", lastModified)
 		fmt.Fprint(w, content)
 	}))
 	t.Cleanup(server.Close)
@@ -190,5 +193,37 @@ func TestReadsOfAStalledServerTimeOut(t *testing.T) {
 	}
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("took %v", took)
+	}
+}
+
+// lastModified is the Last-Modified time the fake serves its blobs with,
+// and modified the same time.
+const lastModified = "Wed, 02 Apr 2025 10:30:00 GMT"
+
+var modified = time.Date(2025, 4, 2, 10, 30, 0, 0, time.UTC)
+
+// Open gives the blob's last-modified time with its content.
+func TestOpenGivesTheLastModifiedTime(t *testing.T) {
+	server := fakeBlob(t, "tfstate", map[string]string{"prod/terraform.tfstate": state})
+	client, err := newClient(server.URL+"/", func(k string) string {
+		if k == "ARM_SAS_TOKEN" {
+			return "sv=2022-11-02&sig=x"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &Store{client: client}
+	in, err := store.Open(t.Context(), "tfstate", "prod/terraform.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if got := tfstate.ModTime(in); !got.Equal(modified) {
+		t.Errorf("ModTime: got %v, want %v", got, modified)
+	}
+	if content, err := io.ReadAll(in); err != nil || string(content) != state {
+		t.Errorf("content: %q, %v", content, err)
 	}
 }

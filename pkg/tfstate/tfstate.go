@@ -38,6 +38,11 @@
 // marks every key of Instance.Tags. A caller that stores tags drops those
 // keys, whatever their values look like. No other path is kept.
 //
+// A state records no time of its own. Read sets Document.ModifiedAt to when
+// the state was last written, where its store says: the object's
+// last-modified time, the creation time of an HCP Terraform workspace's
+// current state version, or a file's modification time.
+//
 // A state is decoded as it is read, one resource at a time, so that a
 // large one doesn't take its size in memory.
 //
@@ -135,6 +140,33 @@ type cancelOnClose struct {
 func (c *cancelOnClose) Close() error {
 	defer c.cancel()
 	return c.ReadCloser.Close()
+}
+
+// WithModTime returns rc, which also says when the object it reads was last
+// written: a StreamStore's Open returns an object through it, with the time
+// its store gives, so that Read sets the Document's ModifiedAt. A zero t, or
+// a nil rc, returns rc as it is.
+func WithModTime(rc io.ReadCloser, t time.Time) io.ReadCloser {
+	if rc == nil || t.IsZero() {
+		return rc
+	}
+	return &modTimed{ReadCloser: rc, at: t.UTC()}
+}
+
+type modTimed struct {
+	io.ReadCloser
+	at time.Time
+}
+
+func (m *modTimed) ModTime() time.Time { return m.at }
+
+// ModTime returns when the object r reads was last written, in UTC, as
+// WithModTime gave it, or the zero time.
+func ModTime(r io.Reader) time.Time {
+	if m, ok := r.(interface{ ModTime() time.Time }); ok {
+		return m.ModTime()
+	}
+	return time.Time{}
 }
 
 // stateSizeLimit is the most bytes one state may take: a store may read

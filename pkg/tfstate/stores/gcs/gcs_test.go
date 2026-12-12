@@ -64,6 +64,7 @@ func fakeGCS(t *testing.T, bucket string, objects map[string]string) *httptest.S
 			http.NotFound(w, r)
 			return
 		}
+		w.Header().Set("Last-Modified", lastModified)
 		_, _ = w.Write([]byte(content))
 	}))
 	t.Cleanup(server.Close)
@@ -166,5 +167,33 @@ func TestReadsOfAStalledServerTimeOut(t *testing.T) {
 	}
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("took %v", took)
+	}
+}
+
+// lastModified is the Last-Modified time the fake serves its objects with,
+// and modified the same time.
+const lastModified = "Wed, 02 Apr 2025 10:30:00 GMT"
+
+var modified = time.Date(2025, 4, 2, 10, 30, 0, 0, time.UTC)
+
+// Open gives the last-modified time of the object's download with its
+// content.
+func TestOpenGivesTheLastModifiedTime(t *testing.T) {
+	server := fakeGCS(t, "acme-state", map[string]string{"prod/default.tfstate": state})
+	t.Setenv("STORAGE_EMULATOR_HOST", server.URL)
+	store, err := New(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := store.(*Store).Open(t.Context(), "acme-state", "prod/default.tfstate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if got := tfstate.ModTime(in); !got.Equal(modified) {
+		t.Errorf("ModTime: got %v, want %v", got, modified)
+	}
+	if content, err := io.ReadAll(in); err != nil || string(content) != state {
+		t.Errorf("content: %q, %v", content, err)
 	}
 }

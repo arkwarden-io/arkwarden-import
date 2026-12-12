@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
@@ -41,6 +42,13 @@ type Document struct {
 	// RemoteStates are the places the state's terraform_remote_state data
 	// sources read other states from.
 	RemoteStates []RemoteState
+	// ModifiedAt is when the state was last written, in UTC, as its store
+	// says (see Read): the object's last-modified time in S3, Cloud Storage
+	// or Blob Storage, the time HCP Terraform created the workspace's
+	// current state version, or the file's modification time. It is zero
+	// where the store says nothing, and for a state given to Parse or
+	// ParseFrom.
+	ModifiedAt time.Time `json:",omitzero"`
 }
 
 // Instance is one instance of a resource of a state: one resource when it

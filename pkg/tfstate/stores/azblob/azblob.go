@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
@@ -109,8 +110,9 @@ func (s *Store) Get(ctx context.Context, container, name string) ([]byte, error)
 }
 
 // Open returns a blob's content to read as it goes (see
-// tfstate.StreamStore). Errors in reading it may quote the blob's URL:
-// the reader passes them through tfstate.WithoutURL.
+// tfstate.StreamStore), with its last-modified time. Errors in reading
+// it may quote the blob's URL: the reader passes them through
+// tfstate.WithoutURL.
 func (s *Store) Open(ctx context.Context, container, name string) (io.ReadCloser, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	resp, err := s.client.DownloadStream(ctx, container, name, nil)
@@ -118,7 +120,11 @@ func (s *Store) Open(ctx context.Context, container, name string) (io.ReadCloser
 		cancel()
 		return nil, tfstate.WithoutURL(err)
 	}
-	return tfstate.CancelOnClose(resp.Body, cancel), nil
+	var modified time.Time
+	if resp.LastModified != nil {
+		modified = *resp.LastModified
+	}
+	return tfstate.WithModTime(tfstate.CancelOnClose(resp.Body, cancel), modified), nil
 }
 
 // Stores read state as it is decoded.

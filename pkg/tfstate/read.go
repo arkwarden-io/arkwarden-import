@@ -362,6 +362,7 @@ func parseAll(ctx context.Context, keys []string, open func(ctx context.Context,
 				fail(WithoutURL(err))
 				return
 			}
+			doc.ModifiedAt = ModTime(in)
 			parsed[i] = &doc
 		})
 	}
@@ -420,12 +421,19 @@ func readLocal(path string) ([]Document, error) {
 }
 
 // parseStateFile reads the state file at path, as it is decoded (see
-// ParseFrom).
+// ParseFrom), with its modification time.
 func parseStateFile(path string) (Document, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Document{}, err
 	}
 	defer f.Close()
-	return ParseFrom(f, path)
+	doc, err := ParseFrom(f, path)
+	if err != nil {
+		return Document{}, err
+	}
+	if info, err := f.Stat(); err == nil {
+		doc.ModifiedAt = info.ModTime().UTC()
+	}
+	return doc, nil
 }
