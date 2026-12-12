@@ -31,6 +31,13 @@
 // for instance with the credential detectors and the tag filter of
 // pkg/secretscan.
 //
+// What the state marks sensitive is read for the tags only: of an instance's
+// sensitive_attributes, the paths into tags, tags_all and labels become
+// Instance.SensitiveTagKeys, and Instance.TagSensitive asks whether a key is
+// in it. A path naming a key marks that key; a path naming a whole attribute
+// marks every key of Instance.Tags. A caller that stores tags drops those
+// keys, whatever their values look like. No other path is kept.
+//
 // A state is decoded as it is read, one resource at a time, so that a
 // large one doesn't take its size in memory.
 //

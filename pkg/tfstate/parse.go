@@ -83,6 +83,13 @@ type Instance struct {
 	// instance has none. The values are as the state has them, secret-looking
 	// ones included.
 	Tags map[string]string `json:",omitempty"`
+	// SensitiveTagKeys are the keys of Tags that Terraform marks sensitive in
+	// the state, sorted, from the instance's sensitive_attributes: a key named
+	// in tags, tags_all or labels, as in tags["Secret"], and every key of Tags
+	// where a whole one of the three is marked sensitive. It is nil where none
+	// is. A caller that stores or shows tags drops these (see TagSensitive);
+	// the values are still in Tags, as the state has them.
+	SensitiveTagKeys []string `json:",omitempty"`
 	// Dependencies are the addresses of the resources the instance
 	// depends on, without their instance keys, as the state records them.
 	Dependencies []string
@@ -256,7 +263,10 @@ type stateInstance struct {
 	IndexKey     any            `json:"index_key"`
 	Identity     map[string]any `json:"identity"`
 	Dependencies lenientStrings `json:"dependencies"`
-	Attributes   struct {
+	// SensitiveAttributes are the paths Terraform marks sensitive, of which
+	// only those into the tag attributes are kept (see sensitiveTags).
+	SensitiveAttributes sensitiveTags `json:"sensitive_attributes"`
+	Attributes          struct {
 		ID  string `json:"id"`
 		ARN string `json:"arn"`
 		// Backend, Config and Workspace are a terraform_remote_state's
@@ -465,6 +475,7 @@ func addResource(doc *Document, res stateResource) {
 			inst.ID = inst.ARN
 		}
 		inst.Tags = mergeTags(i.Attributes.Labels, i.Attributes.Tags, i.Attributes.TagsAll)
+		inst.SensitiveTagKeys = i.SensitiveAttributes.keysFor(inst.Tags)
 		if res.Mode == "managed" && res.Type == "aws_iam_role" {
 			inst.Trust, inst.TrustUnreadable = roleTrust(i.Attributes.AssumeRolePolicy)
 		}
