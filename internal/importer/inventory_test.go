@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -178,12 +179,47 @@ func TestInventoryKeepsTags(t *testing.T) {
 // Tags the listers record in their attributes count too.
 func TestReadTagsFromAttributes(t *testing.T) {
 	r := harvest.Record("id-1", "one", "fake_thing", "fake", map[string]string{"tags.%": "1", "tags.team": "data"})
-	tags, err := readTags(t.Context(), &taggingProvider{}, map[string][]harvest.Resource{"good": {r}})
+	tags, err := readTags(t.Context(), &taggingProvider{}, map[string][]harvest.Resource{"good": {r}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := tags[tagKey(r)]; got["team"] != "data" || got["env"] != "dev" {
 		t.Errorf("tags: %v, want team from the attributes and env from the provider", got)
+	}
+}
+
+// hangingTagsProvider reads tags as a stalled connection would: never,
+// until its context ends.
+type hangingTagsProvider struct {
+	fakeProvider
+}
+
+func (p *hangingTagsProvider) Tags(ctx context.Context, _ []harvest.Resource) (map[string]map[string]string, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// A tags call that hangs fails at --list-timeout, keeping the tags the
+// listers recorded.
+func TestReadTagsStopsAHungCallAtTheListTimeout(t *testing.T) {
+	r := harvest.Record("id-1", "one", "fake_thing", "fake", map[string]string{"tags.%": "1", "tags.team": "data"})
+	done := make(chan struct{})
+	var tags map[string]map[string]string
+	var err error
+	go func() {
+		defer close(done)
+		tags, err = readTags(t.Context(), &hangingTagsProvider{}, map[string][]harvest.Resource{"good": {r}}, 50*time.Millisecond)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("readTags didn't stop a hanging call at the timeout")
+	}
+	if err == nil || !strings.Contains(err.Error(), "--list-timeout 50ms") || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err %v, want the timeout's", err)
+	}
+	if tags[tagKey(r)]["team"] != "data" {
+		t.Errorf("tags: %v, want the listers' kept", tags)
 	}
 }
 

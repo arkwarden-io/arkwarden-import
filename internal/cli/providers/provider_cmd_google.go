@@ -124,7 +124,9 @@ func checkProjectsApart(pattern string, projects []string) error {
 func (s *googleScopes) plan(ctx context.Context, options importer.Options) (plan, error) {
 	projects := s.projects
 	if s.organization != "" || len(s.folders) > 0 {
-		found, err := google.Projects(ctx, s.organization, s.folders)
+		found, err := importer.WithinListTimeout(ctx, options.ListTimeout, func(ctx context.Context) ([]string, error) {
+			return google.Projects(ctx, s.organization, s.folders)
+		})
 		if err != nil {
 			return plan{}, err
 		}

@@ -117,7 +117,9 @@ func (s *azureScopes) plan(ctx context.Context, options importer.Options) (plan,
 	}
 	subscriptions := s.subscriptions
 	if s.managementGroup != "" {
-		found, err := azure.Subscriptions(ctx, s.managementGroup)
+		found, err := importer.WithinListTimeout(ctx, options.ListTimeout, func(ctx context.Context) ([]string, error) {
+			return azure.Subscriptions(ctx, s.managementGroup)
+		})
 		if err != nil {
 			return plan{}, err
 		}
