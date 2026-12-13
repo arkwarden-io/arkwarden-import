@@ -24,7 +24,7 @@ import (
 // lists them in the global root, apart from the service's own.
 var googleCloudRun = Adapter{
 	Source:  "GoogleCloudPlatform/cloud-run/google//modules/v2",
-	Version: "0.35.0",
+	Version: "0.36.0",
 	Anchor:  "google_cloud_run_v2_service",
 	Inputs: []string{
 		"binary_authorization", "client", "cloud_run_deletion_protection", "containers", "custom_audiences",
