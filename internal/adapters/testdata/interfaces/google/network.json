@@ -1,6 +1,6 @@
 {
   "source": "terraform-google-modules/network/google",
-  "version": "18.3.1",
+  "version": "18.4.0",
   "variables": {
     "auto_create_subnetworks": {
       "required": false,

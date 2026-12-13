@@ -1,6 +1,6 @@
 {
   "source": "GoogleCloudPlatform/cloud-run/google//modules/v2",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "variables": {
     "binary_authorization": {
       "required": false,

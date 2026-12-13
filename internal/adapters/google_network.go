@@ -23,7 +23,7 @@ import (
 // referring to the module's outputs.
 var googleNetwork = Adapter{
 	Source:   "terraform-google-modules/network/google",
-	Version:  "18.3.1",
+	Version:  "18.4.0",
 	Anchor:   "google_compute_network",
 	Members:  []string{"google_compute_firewall", "google_compute_subnetwork"},
 	Repeated: []string{"google_compute_firewall", "google_compute_subnetwork"},
