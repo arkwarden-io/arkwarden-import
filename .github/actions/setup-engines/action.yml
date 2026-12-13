@@ -54,7 +54,7 @@ runs:
       uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
       if: inputs.scanners == 'true'
       with:
-        version: v0.76.2
+        version: v0.77.0
     # An install can end in success with nothing on PATH (setup-opentofu
     # once did): stop here, where it reads as a broken install, rather
     # than in a test, where it reads as a failure of arkwarden-import.
