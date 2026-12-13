@@ -97,10 +97,10 @@ AWS CloudShell, Azure Cloud Shell and Google Cloud Shell don't include cosign, s
 ```sh
 mkdir -p ~/.local/bin
 case "$(uname -m)" in
-  x86_64) arch=amd64 sum=912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6 ;;
-  aarch64) arch=arm64 sum=516893301e9ec0f2594edfcf8f943ec3b3ba96f3aad2b507eff2b71e644e5fca ;;
+  x86_64) arch=amd64 sum=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+  aarch64) arch=arm64 sum=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
 esac
-curl -fsSLo ~/.local/bin/cosign "https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-$arch"
+curl -fsSLo ~/.local/bin/cosign "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$arch"
 echo "$sum  $HOME/.local/bin/cosign" | sha256sum --check
 chmod +x ~/.local/bin/cosign
 export PATH="$HOME/.local/bin:$PATH"
