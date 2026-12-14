@@ -136,7 +136,7 @@ func DefaultScanners(policies []string) []Scanner {
 				return nil, err
 			}
 			defer os.Remove(empty)
-			out, err := runTool(ctx, dir, path, "config", "--config="+empty, "--ignorefile="+empty, "--format=json", "--quiet", "--exit-code=0", "--skip-dirs=**/.terraform", dir)
+			out, err := runTool(ctx, dir, path, trivyArgs(empty, dir)...)
 			if err != nil {
 				return nil, err
 			}
@@ -165,6 +165,16 @@ func DefaultScanners(policies []string) []Scanner {
 		scanners = append(scanners, conftestScanner(path, policies))
 	}
 	return scanners
+}
+
+// trivyArgs is trivy's command line for one directory, with an empty
+// configuration and ignore file. --skip-check-update keeps it from
+// downloading its checks bundle from a registry at run time, as checkov's
+// --skip-download keeps it off the network: it runs the checks embedded in
+// its binary (or the bundle already in its cache), so what it finds depends
+// on the trivy installed, not on when it ran.
+func trivyArgs(empty, dir string) []string {
+	return []string{"config", "--config=" + empty, "--ignorefile=" + empty, "--format=json", "--quiet", "--exit-code=0", "--skip-check-update", "--skip-dirs=**/.terraform", dir}
 }
 
 // ConftestBinary is the scanner that checks configuration against OPA
