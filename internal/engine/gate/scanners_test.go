@@ -135,6 +135,19 @@ func TestParseScannerOutput(t *testing.T) {
 // what it scans with a platform key, a cloud credential is no business of
 // any scanner, and neither is a CI token, with which one could mint a
 // cloud token over OIDC.
+func TestTrivyDoesNotDownloadItsChecks(t *testing.T) {
+	t.Parallel()
+	args := trivyArgs("/tmp/empty.yaml", "/work/root")
+	if args[0] != "config" || args[len(args)-1] != "/work/root" {
+		t.Fatalf("trivyArgs = %q: want the config command on the directory", args)
+	}
+	for _, want := range []string{"--skip-check-update", "--config=/tmp/empty.yaml", "--ignorefile=/tmp/empty.yaml", "--exit-code=0"} {
+		if !slices.Contains(args, want) {
+			t.Errorf("trivyArgs = %q: want %s", args, want)
+		}
+	}
+}
+
 func TestScannerEnv(t *testing.T) {
 	t.Parallel()
 	got := scannerEnv([]string{
