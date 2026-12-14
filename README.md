@@ -13,7 +13,7 @@ The output is a set of *roots*. A root is one directory of Terraform files with 
     - Clusters of resources become calls of curated modules (AWS and Google Cloud; no Azure module is called yet).
 - **Checked, not hoped:**
     - A tidying step is kept only if a new plan still shows no changes.
-    - Each root then goes through eight checks, the "verification gate": format, validate, a plan with no changes, the output standard, scanners, secrets, determinism and moved blocks.
+    - Each root then goes through eight checks, the "verification gate": format, validate, a plan with no changes, the output standard, scanners (tflint, trivy and checkov, whichever are installed: none installed, and that check is skipped), secrets, determinism and moved blocks.
     - A report says what was imported, what was left out, and why.
 - **Read-only:** it never changes your cloud or your state. To test its own work, it applies an import-only plan to a private state file in a temporary directory, then deletes that file. [Permission templates](docs/permissions.md) give each cloud a least-privilege read-only role.
 - **AWS, Azure and Google Cloud**, with Terraform or OpenTofu, from the command line, a [GitHub Action](action/README.md), [GitLab CI or Azure Pipelines](docs/ci.md), or an [AI agent over MCP](docs/mcp.md).
