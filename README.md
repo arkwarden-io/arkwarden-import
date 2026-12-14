@@ -25,7 +25,7 @@ Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at 
 ## Documentation
 
 - [Quickstart](docs/quickstart.md): check credentials, list, choose, import and plan, on AWS, Azure or Google Cloud. [Glossary](docs/glossary.md), [FAQ](docs/faq.md) and [Windows and PowerShell](docs/windows.md).
-- [Install](docs/install.md): releases, the container image, the install script, Go.
+- [Install](docs/install.md): releases, the container image, the install script, pip and npm, Go.
 - [Usage](docs/usage.md): commands, choosing what to import, services and filters, day-to-day runs, and which options go together.
 - [Audit](docs/audit.md): what in an account no Terraform state or other tool manages, without importing anything.
 - [Drift](docs/drift.md) and [Estate](docs/estate.md): what changed in the cloud since you applied, and a ranked view of what nothing manages.
@@ -57,6 +57,7 @@ There is one build for each cloud, `aws`, `azure` or `google`; the command is `a
 
 - a [release](https://github.com/arkwarden-io/arkwarden-import/releases) archive of your cloud for Linux, macOS or Windows, on amd64 or arm64: on Windows, use the zip;
 - the container image `ghcr.io/arkwarden-io/arkwarden-import:latest-aws` (or `-azure`, `-google`), with Terraform and OpenTofu included;
+- `pip install "arkwarden-import[aws]"` or `npm install @arkwarden/import-aws` (`azure` or `google` likewise), from version 0.1.2;
 - `go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@latest` (`azure` or `google` likewise), with Go 1.27 or later;
 - the [GitHub Action](action/README.md), in a workflow.
 

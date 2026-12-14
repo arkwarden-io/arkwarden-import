@@ -115,6 +115,17 @@ curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/
 
 > **Warning:** without the signature, nothing shows that the release workflow built the archive: the checksum file comes from the same place as the archive, so whoever could replace one could replace the other. Use it only where you accept that, and prefer installing cosign.
 
+## With pip or npm
+
+The same release binaries are published as Python and Node packages, one for each cloud, from version 0.1.2. The binary in a package is the one in the release archive, byte for byte; the packages' release workflow checks the checksum file's cosign signature and each archive's build provenance before it builds them. Use them where pip or npm is how you install tools, or to drive the binary from code with a typed client:
+
+```sh
+pipx run "arkwarden-import[aws]" version        # or pip install "arkwarden-import[aws]"
+npx @arkwarden/import-aws version               # or npm install @arkwarden/import @arkwarden/import-aws
+```
+
+`azure` and `google` replace `aws` in the same way. The Python client is `arkwarden-import`, with the binary as an extra (`[aws]`, `[azure]` or `[google]`); the npm client is `@arkwarden/import`, and `@arkwarden/import-<cloud>` is the binary. The packages are built in [arkwarden-import-python](https://github.com/arkwarden-io/arkwarden-import-python) and [arkwarden-import-typescript](https://github.com/arkwarden-io/arkwarden-import-typescript).
+
 ## With Go
 
 `go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@latest`, or `@v0.1.0` for a given release; `aws` is the cloud (`azure` or `google`), as in a release's build. Without the tags it builds every cloud, which takes several GB of memory.
