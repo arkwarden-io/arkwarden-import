@@ -65,7 +65,10 @@ type CloudSQLLister struct {
 // instance's databases, such as a permission denied, fails the listing in
 // part (see harvest.Partial): the other instances' databases are kept,
 // and the run says that some are missing rather than reading them as
-// deleted.
+// deleted. So does an instance list the API warns is incomplete, as when
+// a region can't be reached: the instances it did list are kept, the
+// error names what it couldn't reach, and google_sql_database becomes a
+// type listed in part.
 func (g *CloudSQLLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -91,7 +94,15 @@ func (g *CloudSQLLister) list() error {
 	if err != nil {
 		return err
 	}
-	instances, err := sqlPrimaries(ctx, svc, project, region.Name)
+	instances, incomplete, err := sqlPrimaries(ctx, svc, project, region.Name)
+	var parts harvest.Parts
+	if len(incomplete) > 0 {
+		// The instances the API couldn't list are missing from the run: it
+		// imports those it listed, and their databases aren't taken for
+		// deleted.
+		caches.setSQLDatabasesUnlisted(project, region.Name, true)
+		parts.Add(nil, "", fmt.Errorf("listing the Cloud SQL instances of project %s: the list may be incomplete: %s", project, strings.Join(incomplete, ", ")))
+	}
 	if err != nil {
 		if googleCodes.Classify(err) == harvest.OutcomeNothingToList {
 			logging.Warnf("%s: cloudsql: no Cloud SQL instances listed in project %s: %v", g.Provider(), project, err)
@@ -112,7 +123,6 @@ func (g *CloudSQLLister) list() error {
 	group.Wait()
 	// In the instances' order, whichever answered first.
 	var resources []harvest.Resource
-	var parts harvest.Parts
 	for i, instance := range instances {
 		list, err := lists[i].list, lists[i].err
 		if err != nil {
@@ -191,18 +201,24 @@ func (c *runCaches) sqlDatabasesUnlisted(project, region string) bool {
 // sqlPrimaries returns the project's Cloud SQL instances in region whose
 // databases are their own, from the project's instance list (see
 // sqlInstancesOnce).
-func sqlPrimaries(ctx context.Context, svc *sqladmin.Service, project, region string) ([]*sqladmin.DatabaseInstance, error) {
+func sqlPrimaries(ctx context.Context, svc *sqladmin.Service, project, region string) (instances []*sqladmin.DatabaseInstance, incomplete []string, err error) {
 	all, err := sqlInstancesOnce(ctx, svc, project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var instances []*sqladmin.DatabaseInstance
-	for _, instance := range all {
+	for _, instance := range all.instances {
 		if instance.Region == region && ownsDatabases(instance) {
 			instances = append(instances, instance)
 		}
 	}
-	return instances, nil
+	return instances, all.incomplete, nil
+}
+
+// sqlInstanceList is a project's Cloud SQL instances, and what the API
+// warned its list leaves out, as it names it (see sqlWarning).
+type sqlInstanceList struct {
+	instances  []*sqladmin.DatabaseInstance
+	incomplete []string
 }
 
 // sqlInstancesOnce returns the project's Cloud SQL instances, from every
@@ -213,10 +229,11 @@ func sqlPrimaries(ctx context.Context, svc *sqladmin.Service, project, region st
 // searches, and they only read it. A list that fails is kept too, so that
 // the other imports don't make it again; only one whose context ended
 // isn't, so the next import lists again. A list the API warns may be
-// incomplete, as when a region can't be reached, fails too, naming the
-// regions: the instances missing from it would read as deleted.
-func sqlInstancesOnce(ctx context.Context, svc *sqladmin.Service, project string) ([]*sqladmin.DatabaseInstance, error) {
-	return cachesOf(ctx).sqlInstances.once(project, func() ([]*sqladmin.DatabaseInstance, error) {
+// incomplete, as when a region can't be reached, is kept with the
+// instances it has, and names what it left out: the imports keep those
+// instances, and read the others as not listed rather than deleted.
+func sqlInstancesOnce(ctx context.Context, svc *sqladmin.Service, project string) (sqlInstanceList, error) {
+	return cachesOf(ctx).sqlInstances.once(project, func() (sqlInstanceList, error) {
 		var instances []*sqladmin.DatabaseInstance
 		var incomplete []string
 		err := svc.Instances.List(project).Pages(ctx, func(page *sqladmin.InstancesListResponse) error {
@@ -229,13 +246,10 @@ func sqlInstancesOnce(ctx context.Context, svc *sqladmin.Service, project string
 			return nil
 		})
 		if err != nil {
-			return nil, fmt.Errorf("listing the Cloud SQL instances of project %s: %w", project, err)
+			return sqlInstanceList{}, fmt.Errorf("listing the Cloud SQL instances of project %s: %w", project, err)
 		}
-		if len(incomplete) > 0 {
-			slices.Sort(incomplete)
-			return nil, fmt.Errorf("listing the Cloud SQL instances of project %s: the list may be incomplete: %s", project, strings.Join(slices.Compact(incomplete), ", "))
-		}
-		return instances, nil
+		slices.Sort(incomplete)
+		return sqlInstanceList{instances: instances, incomplete: slices.Compact(incomplete)}, nil
 	})
 }
 

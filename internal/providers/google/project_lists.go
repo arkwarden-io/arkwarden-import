@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"google.golang.org/api/cloudasset/v1"
-	"google.golang.org/api/sqladmin/v1"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
@@ -29,7 +28,7 @@ type runCaches struct {
 	autopilotClusters projectLists[map[string]bool]
 	// sqlInstances are the Cloud SQL instance lists the run has made (see
 	// sqlInstancesOnce).
-	sqlInstances projectLists[[]*sqladmin.DatabaseInstance]
+	sqlInstances projectLists[sqlInstanceList]
 
 	// mu guards rejectedTypes, unlistedSQLDatabases and impersonations, which services
 	// listing at once read and write.

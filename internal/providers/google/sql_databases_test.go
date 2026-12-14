@@ -445,9 +445,12 @@ func TestCloudSQLAPIDisabled(t *testing.T) {
 }
 
 // An instance list the API warns may be incomplete, as when a region can't
-// be reached, fails the listing and names the regions, rather than
-// reading as a list in full: the instances it leaves out would be taken
-// for deleted. The failure is kept for the run, as any failed list is.
+// be reached, keeps the instances it has, and the listing is partial
+// (see harvest.Partial): the error names what couldn't be reached, and
+// google_sql_database is a type listed in part, so that the databases of
+// the instances it left out aren't taken for deleted. Before, the whole
+// list failed, and the instances it had were dropped. The list is made
+// once for the run, as any other.
 func TestCloudSQLInstanceListWarns(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
@@ -471,16 +474,28 @@ func TestCloudSQLInstanceListWarns(t *testing.T) {
 			for _, region := range []string{"us-central1", "europe-west1"} {
 				g := cloudSQLLister(region)
 				resources, err := g.List(ctx, harvest.Settings{Provider: "google"})
-				if err == nil {
-					t.Fatalf("%s: want an error", region)
+				if !harvest.IsPartial(err) {
+					t.Fatalf("%s: error %v, want a partial one", region, err)
 				}
 				for _, want := range append(tt.want, "acme") {
 					if !strings.Contains(err.Error(), want) {
 						t.Errorf("%s: error %q doesn't say %q", region, err, want)
 					}
 				}
-				if len(resources) != 0 {
-					t.Errorf("%s: %d resources, want none", region, len(resources))
+				var ids []string
+				for _, r := range resources {
+					ids = append(ids, r.Observed.ID)
+				}
+				want := []string(nil)
+				if region == "us-central1" {
+					want = []string{"projects/acme/instances/orders/databases/app"}
+				}
+				if !slices.Equal(ids, want) {
+					t.Errorf("%s: resources %v, want %v", region, ids, want)
+				}
+				p := &Provider{projectName: "acme", region: compute.Region{Name: region}, caches: cachesOf(ctx)}
+				if !slices.Contains(p.PartialTypes(), sqlDatabaseType) {
+					t.Errorf("%s: partial types %v, want %s among them", region, p.PartialTypes(), sqlDatabaseType)
 				}
 			}
 			if lists != 1 {
