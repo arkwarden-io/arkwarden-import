@@ -42,10 +42,21 @@ func (f *Filter) AppliesTo(serviceName string) bool {
 // resources whose recorded ID is one of the values, and an attribute filter
 // those whose recorded attribute at Path exists (nil values) or has
 // one of the values.
+//
+// A resource with no Address, or one the filter applies to with no Observed,
+// panics. The panics are explicit rather than nil dereferences: on
+// windows/amd64 a recovered hardware fault can corrupt the goroutine's stack
+// (golang/go#81238), and the tests recover these.
 func (f *Filter) Keeps(resource Resource) bool {
+	if resource.Address == nil {
+		panic("harvest: Keeps on a resource with no Address")
+	}
 	service := strings.TrimPrefix(resource.Address.Type, resource.Provider+"_")
 	if !f.AppliesTo(service) {
 		return true
+	}
+	if resource.Observed == nil {
+		panic("harvest: Keeps on a resource with no Observed")
 	}
 	if f.Path == idPath {
 		return slices.Contains(f.Values, resource.Observed.ID)
