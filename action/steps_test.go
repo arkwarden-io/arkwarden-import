@@ -53,7 +53,7 @@ func runStep(t *testing.T, name string, binary string, reports map[string]string
 	if err := os.WriteFile(bin, []byte(binary), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	actionPath, err := filepath.Abs(".")
+	actionPath, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,8 +158,8 @@ func TestStepsLeaveALinkedReportDirectoryAlone(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(dir, "out", "_reports")); err != nil {
 		t.Fatal(err)
 	}
-	script := `source "$GITHUB_ACTION_PATH/output.sh"; discard "$OUT/_reports/report.json"`
-	actionPath, err := filepath.Abs(".")
+	script := `source "$GITHUB_ACTION_PATH/action/output.sh"; discard "$OUT/_reports/report.json"`
+	actionPath, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}

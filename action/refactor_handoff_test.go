@@ -18,7 +18,7 @@ import (
 func checkInputsWith(t *testing.T, env map[string]string) (string, error) {
 	t.Helper()
 	script, stepEnv := stepOf(t, "Check inputs")
-	actionPath, err := filepath.Abs(".")
+	actionPath, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func dispatchRefactor(t *testing.T, env map[string]string, code int) (args []str
 	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	actionPath, err := filepath.Abs(".")
+	actionPath, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestRefactorHandoffRefusesWhatIsNotValid(t *testing.T) {
 // The step runs only for a pull request this run opened or updated, with the
 // hand-off asked for, and the action's output says whether it did.
 func TestRefactorHandoffStepCondition(t *testing.T) {
-	data, err := os.ReadFile("action.yml")
+	data, err := os.ReadFile("../action.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

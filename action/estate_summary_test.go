@@ -68,7 +68,7 @@ func TestEstateSummaryStepFailureIsAWarning(t *testing.T) {
 // It runs only after discover wrote a selection file, when asked, and not
 // when the run was cancelled.
 func TestEstateSummaryStepCondition(t *testing.T) {
-	data, err := os.ReadFile("action.yml")
+	data, err := os.ReadFile("../action.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

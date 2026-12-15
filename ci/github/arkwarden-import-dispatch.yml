@@ -145,7 +145,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -200,7 +200,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         id: discover
         with:
           version: v0.1.0
@@ -280,7 +280,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws

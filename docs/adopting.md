@@ -72,7 +72,7 @@ permissions:
   pull-requests: write
   actions: write  # dispatch the Refactor workflow
 steps:
-  - uses: arkwarden-io/arkwarden-import/action@<sha>
+  - uses: arkwarden-io/arkwarden-import@<sha>
     with:
       # ...
       pull-request: "true"

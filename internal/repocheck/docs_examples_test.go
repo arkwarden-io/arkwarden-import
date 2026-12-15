@@ -47,7 +47,7 @@ func actionInputs(n *yaml.Node) []map[string]string {
 				with = n.Content[i+1]
 			}
 		}
-		if strings.HasPrefix(uses, "arkwarden-io/arkwarden-import/action@") && with != nil {
+		if strings.HasPrefix(uses, "arkwarden-io/arkwarden-import@") && with != nil {
 			inputs := map[string]string{}
 			for i := 0; i+1 < len(with.Content); i += 2 {
 				inputs[with.Content[i].Value] = with.Content[i+1].Value
@@ -69,7 +69,7 @@ func actionInputs(n *yaml.Node) []map[string]string {
 func TestActionREADMEDriftExamplesRun(t *testing.T) {
 	var checked int
 	for _, block := range codeBlocks(readRepoFile(t, "action/README.md"), "yaml") {
-		if !strings.Contains(block, "arkwarden-import/action@") || !strings.Contains(block, "drift:") {
+		if !strings.Contains(block, "arkwarden-import@") || !strings.Contains(block, "drift:") {
 			continue
 		}
 		var doc yaml.Node
@@ -98,7 +98,7 @@ func TestActionREADMEDriftExamplesRun(t *testing.T) {
 // it with verify, so that a job with the credentials of some environments
 // checks only those.
 func TestActionVerifyTakesEnvironment(t *testing.T) {
-	action := readRepoFile(t, "action/action.yml")
+	action := readRepoFile(t, "action.yml")
 	_, step, _ := strings.Cut(action, "- name: Verify\n")
 	step, _, _ = strings.Cut(step, "- name: Sign the evidence")
 	for _, want := range []string{"ENVIRONMENT: ${{ inputs.environment }}", `args+=("--environment=$ENVIRONMENT")`} {

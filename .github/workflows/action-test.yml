@@ -108,7 +108,7 @@ jobs:
           aws sqs create-queue --queue-name arkwarden-import-action
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
@@ -160,7 +160,7 @@ jobs:
           aws sqs create-queue --queue-name arkwarden-import-action-new
       - name: Run the action again
         id: again
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
@@ -209,7 +209,7 @@ jobs:
           sed -i 's/decision: undecided/decision: accept/' "$RUNNER_TEMP/decisions/drift.yaml"
       - name: Accept the drift
         id: accept
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
@@ -254,7 +254,7 @@ jobs:
           aws sqs create-queue --queue-name arkwarden-import-action-managed
       - name: Run the action on the applied roots
         id: managed
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           engine: ${{ matrix.engine }}
@@ -343,7 +343,7 @@ jobs:
           EOF
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -378,7 +378,7 @@ jobs:
       - name: Run the action with a bare --
         id: bare
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -401,7 +401,7 @@ jobs:
       - name: Run the action with allow-partial yes
         id: boolean
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -423,7 +423,7 @@ jobs:
       - name: Run the action with a diagram and verify
         id: diagram-verify
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -442,7 +442,7 @@ jobs:
       - name: Run the action with diagram yes
         id: diagram-boolean
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -523,7 +523,7 @@ jobs:
           EOF
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -556,7 +556,7 @@ jobs:
       - name: Check drift without environment
         id: refused
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
@@ -577,7 +577,7 @@ jobs:
       - name: Check drift with environment .dev
         id: badname
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           import: "false"
@@ -594,7 +594,7 @@ jobs:
           test ! -e "$RUNNER_TEMP/out/_reports/drift.json"
       - name: Check drift as dev
         id: dev
-        uses: ./action
+        uses: ./
         env:
           AWS_ACCESS_KEY_ID: ${{ env.DEV }}
         with:
@@ -617,7 +617,7 @@ jobs:
           grep -q "decision: undecided" "$RUNNER_TEMP/decisions/drift-dev.yaml"
       - name: Check drift as prod
         id: prod
-        uses: ./action
+        uses: ./
         env:
           AWS_ACCESS_KEY_ID: ${{ env.PROD }}
         with:
@@ -695,7 +695,7 @@ jobs:
           printf 'version: 1\nproviders:\n  azure:\n    resource-group: arkwarden-import-e2e\n' > "$RUNNER_TEMP/arkwarden-import.yaml"
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: azure
@@ -842,7 +842,7 @@ jobs:
           echo "the stand-in didn't start"; exit 1
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: google
@@ -954,7 +954,7 @@ jobs:
           printf '/action-test-out/*\n!/action-test-out/_reports/\n' >> .git/info/exclude
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -1044,7 +1044,7 @@ jobs:
       - name: Run the action with commit and pull-request
         id: both
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -1054,7 +1054,7 @@ jobs:
           pull-request: "true"
       - name: Run the action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws
@@ -1083,7 +1083,7 @@ jobs:
       - name: Run the action from a detached checkout
         id: detached
         continue-on-error: true
-        uses: ./action
+        uses: ./
         with:
           binary: ${{ runner.temp }}/arkwarden-import
           provider: aws

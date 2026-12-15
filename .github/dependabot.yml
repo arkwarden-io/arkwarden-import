@@ -28,7 +28,7 @@ updates:
     cooldown:
       default-days: 1
 
-  # The workflows, the actions action/action.yml pins and the repository's
+  # The workflows, the actions action.yml pins and the repository's
   # own composite actions (.github/actions).
   - package-ecosystem: github-actions
     directories: ["/", "/action", "/.github/actions/*"]

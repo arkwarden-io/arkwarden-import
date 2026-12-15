@@ -29,7 +29,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -72,7 +72,7 @@ GitHub starts no workflows for a pull request opened with the default `github.to
         with:
           app-id: ${{ vars.IMPORT_APP_ID }}
           private-key: ${{ secrets.IMPORT_APP_PRIVATE_KEY }}
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           # the inputs above, and:
           pull-request: "true"
@@ -107,7 +107,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         id: arkwarden-import
         with:
           version: v0.1.0
@@ -136,7 +136,7 @@ Two more modes each do only one thing. Both need `import: "false"`, and neither 
 With `pull-request: "true"` (or `commit: "true"`) the selection file is what the run opens as a pull request (or pushes), so that the repository can review the discovery before it imports: the branch is `arkwarden-import/discover` (`pull-request-branch` sets another), the title "Review the resources ArkWarden Import discovered". It has the selection file and nothing else, not `out`, whose saved inventory is for the control plane. The body says what to do with the file, with a table of how many entries each scope includes, excludes and marks `new` when `yq` (mikefarah's, which GitHub-hosted runners have) and `jq` are installed. Merge it, then import with `selection` set to the file. Run it again, and the pull request is updated with what changed since.
 
 ```yaml
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -150,7 +150,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
 `verify: "true"` runs `arkwarden-import verify <out>`, which runs the [verification gate](../docs/output.md#verification-gate) again on the roots already in `out`, with the `config` and `engine` inputs, and only the roots the `verify-root` patterns match when it is set. The roots must be in the repository the job checked out: it fails if `out` isn't there, and exits 0, saying there is nothing to check, if `out` holds no roots. With `environment`, a root environments share is planned as those environments only, as drift's is, for a job that has the credentials of some of them. The plans read the cloud, so the job has its credentials as an import does, and the secret variables the roots need as `TF_VAR_` variables. It writes `_reports/verify.json` into `out`, and sets `exit-code` as verify exits: 0 when every check passed, 1 when one failed, 2 when a root couldn't be checked. Any other code than 0 fails the step.
 
 ```yaml
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -180,7 +180,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-readonly
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         id: arkwarden-import
         env:
           ARKWARDEN_IMPORT_EXPORT_KEY: ${{ secrets.ARKWARDEN_IMPORT_EXPORT_KEY }}
@@ -221,7 +221,7 @@ A control plane whose GitHub App can dispatch workflows on the repository can st
 - `request-id`: the control plane's ID of the request, checked as `control-plane-request-id` is and passed to it, so the run document sent back says which request it answers.
 
 ```yaml
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -292,7 +292,7 @@ Sending the same evidence again with the same key returns the bundle the first s
 Off by default. With `diagram: "true"`, after a successful import, the action draws what the import took over as a [Mermaid](https://mermaid.js.org/) diagram: scopes and module calls as boxes, and the references between resources as arrows. It adds the diagram to the job summary and to the body of the pull request, after the reports, where GitHub draws it. With `commit` there is no pull request body, so it is in the job summary only. It needs `import: "true"`, so the action refuses it with `discover`, `verify` and a drift check alone, before it installs anything.
 
 ```yaml
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
@@ -382,7 +382,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/arkwarden-import-drift
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         id: arkwarden-import
         with:
           version: v0.1.0
@@ -424,7 +424,7 @@ jobs:
         with:
           role-to-assume: ${{ matrix.role }}
           aws-region: eu-west-2
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws
