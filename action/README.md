@@ -31,7 +31,7 @@ jobs:
           aws-region: eu-west-2
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           services: vpc,subnet,sg,s3,iam
           regions: eu-west-2
@@ -110,7 +110,7 @@ jobs:
       - uses: arkwarden-io/arkwarden-import@<sha>
         id: arkwarden-import
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           services: vpc,subnet,sg,s3,iam
           regions: eu-west-2
@@ -138,7 +138,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
 ```yaml
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           services: vpc,subnet,sg,s3
           regions: eu-west-2
@@ -152,7 +152,7 @@ With `pull-request: "true"` (or `commit: "true"`) the selection file is what the
 ```yaml
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           import: "false"
           verify: "true"
@@ -185,7 +185,7 @@ jobs:
         env:
           ARKWARDEN_IMPORT_EXPORT_KEY: ${{ secrets.ARKWARDEN_IMPORT_EXPORT_KEY }}
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           services: vpc,subnet,sg,s3,iam
           regions: eu-west-2
@@ -223,7 +223,7 @@ A control plane whose GitHub App can dispatch workflows on the repository can st
 ```yaml
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           import: ${{ inputs.command == 'import' || inputs.command == 'incremental' }}
           control-plane-command: ${{ inputs.command == 'incremental' && 'incremental' || '' }}
@@ -294,7 +294,7 @@ Off by default. With `diagram: "true"`, after a successful import, the action dr
 ```yaml
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           services: vpc,subnet,sg,s3,iam
           regions: eu-west-2
@@ -385,7 +385,7 @@ jobs:
       - uses: arkwarden-io/arkwarden-import@<sha>
         id: arkwarden-import
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           import: "false"
           drift: accept
@@ -426,7 +426,7 @@ jobs:
           aws-region: eu-west-2
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.0
+          version: v0.1.3
           provider: aws
           import: "false"
           drift: report
@@ -519,7 +519,7 @@ It has `storage.objects.get`, to read `<prefix>/<root path>/default.tfstate`, an
 
 | Input | Default | Description |
 |---|---|---|
-| `version` | | The release to install, such as `v0.1.0`. Either `version` or `binary` is required |
+| `version` | | The release to install, such as `v0.1.3`. Either `version` or `binary` is required |
 | `binary` | | An ArkWarden Import binary to run instead of installing a release |
 | `token` | `github.token` | Token to download the release with |
 | `import` | `true` | Import resources; `false` only checks [drift](#drift), or runs `discover` or `verify` |
