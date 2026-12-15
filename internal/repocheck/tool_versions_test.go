@@ -17,7 +17,7 @@ const toolVersionsScript = ".github/scripts/tool-versions.sh"
 var toolVersionFiles = []string{
 	".github/workflows/release.yml",
 	".github/workflows/release-check.yml",
-	"action/action.yml",
+	"action.yml",
 	".github/workflows/test.yml",
 	".github/actions/setup-engines/action.yml",
 	".mega-linter.yml",

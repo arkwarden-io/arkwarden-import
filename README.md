@@ -162,7 +162,7 @@ The exit code is 0 when everything was imported, 1 when something wasn't (3 with
 Reviewed pull requests, a selection file, drift checks and signed evidence, from a GitHub workflow and your repository's own review rules (see [Adopting](docs/adopting.md#governed-adoption-without-hcp-terraform)):
 
 ```yaml
-      - uses: arkwarden-io/arkwarden-import/action@<sha>
+      - uses: arkwarden-io/arkwarden-import@<sha>
         with:
           version: v0.1.0
           provider: aws

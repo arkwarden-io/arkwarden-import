@@ -410,7 +410,7 @@ func TestPullRequestBodyCarriesTheDiagram(t *testing.T) {
 // stepOf returns the step of action.yml called name.
 func stepOf(t *testing.T, name string) (script string, env map[string]string) {
 	t.Helper()
-	data, err := os.ReadFile("action.yml")
+	data, err := os.ReadFile("../action.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +486,7 @@ func TestCheckInputsStep(t *testing.T) {
 		{"verify on a schedule", map[string]string{"EVENT_NAME": "schedule", "IMPORT": "false", "VERIFY": "true"}, ""},
 		{"redaction without diagram is the control plane's to check", map[string]string{"HASH_IDS": "yes"}, ""},
 	}
-	actionPath, err := filepath.Abs(".")
+	actionPath, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}

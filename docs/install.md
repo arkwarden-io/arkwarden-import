@@ -153,7 +153,7 @@ The other providers' commands are then missing, and so is the way to read their 
 
 ## In GitHub Actions
 
-The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) installs a release, checks its signature and checksum, and runs an import: `uses: arkwarden-io/arkwarden-import/action@<commit SHA>` with `version: v0.1.0`.
+The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) installs a release, checks its signature and checksum, and runs an import: `uses: arkwarden-io/arkwarden-import@<commit SHA>` with `version: v0.1.0`.
 
 ## Check the install
 

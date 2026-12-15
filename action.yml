@@ -1,9 +1,9 @@
 # Copyright 2026 Gabriel Ignat
 # SPDX-License-Identifier: AGPL-3.0-only
 
-name: arkwarden-import
-description: Generate Terraform configuration that plans with no changes for existing cloud resources, find what changed in the cloud since it was applied, and summarise both.
-author: Gabriel Ignat
+name: ArkWarden Import
+description: Generate Terraform that plans with no changes for existing cloud resources, and report what changed in the cloud since.
+author: ArkWarden
 branding:
   icon: download-cloud
   color: orange
@@ -239,7 +239,7 @@ runs:
       # provider and the import's flags (see Check the import), such as
       # --services, itself.
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         fail() {
           annotation error "$1"
           exit 1
@@ -382,9 +382,9 @@ runs:
         fi
         # The hand-off to Refactor: a plain workflow file name, a known
         # stage, and a pull request to hand off.
-        bash "$GITHUB_ACTION_PATH/refactor-handoff.sh" check || exit 1
+        bash "$GITHUB_ACTION_PATH/action/refactor-handoff.sh" check || exit 1
         # The control plane's URL and the rest of what it takes.
-        bash "$GITHUB_ACTION_PATH/control-plane.sh" check
+        bash "$GITHUB_ACTION_PATH/action/control-plane.sh" check
     - name: Install Cosign
       uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       if: inputs.binary == '' || inputs.sign-evidence == 'true'
@@ -471,7 +471,7 @@ runs:
         ARGS: ${{ inputs.args }}
         MANAGED_STATE: ${{ inputs.managed-state }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         bin="${BINARY:-arkwarden-import}"
         # What arkwarden-import says goes in an annotation, escaped: it can
         # quote the configuration or selection file.
@@ -528,7 +528,7 @@ runs:
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
         ARGS: ${{ inputs.args }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         bin="${BINARY:-arkwarden-import}"
         if ! err=$("$bin" services -- "$PROVIDER" 2>&1 > /dev/null); then
           annotation error "provider: $err"
@@ -569,7 +569,7 @@ runs:
         OUT: ${{ inputs.out }}
         HASH_IDS: ${{ inputs.control-plane-hash-ids }}
         DROP_ADDRESSES: ${{ inputs.control-plane-drop-addresses }}
-      run: bash "$GITHUB_ACTION_PATH/diagram.sh" keep
+      run: bash "$GITHUB_ACTION_PATH/action/diagram.sh" keep
     # Drift first, on the code the repository has, so that what the import
     # adds next isn't taken for drift: one pull request then carries both.
     - name: Drift
@@ -586,7 +586,7 @@ runs:
         DRIFT_ACCEPT: ${{ inputs.drift-accept }}
         ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         if [[ ! -d "$OUT" ]]; then
           annotation notice "$OUT doesn't exist yet: there are no roots to check for drift"
           output drift-found false
@@ -677,7 +677,7 @@ runs:
         OUT: ${{ inputs.out }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         bin="${BINARY:-arkwarden-import}"
         # The arguments Check the import checked.
         args=()
@@ -722,7 +722,7 @@ runs:
         SELECTION: ${{ inputs.selection }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         bin="${BINARY:-arkwarden-import}"
         # The arguments Check the discover checked.
         args=()
@@ -759,7 +759,7 @@ runs:
         SELECTION_FILE: ${{ steps.discover.outputs.selection-file }}
         OUT: ${{ inputs.out }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         bin="${BINARY:-arkwarden-import}"
         # The inventories are in out, which no symbolic link the repository
         # commits may lead elsewhere (see linked in output.sh).
@@ -785,7 +785,7 @@ runs:
         CONFIG: ${{ inputs.config }}
         ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        source "$GITHUB_ACTION_PATH/output.sh"
+        source "$GITHUB_ACTION_PATH/action/output.sh"
         if [[ ! -d "$OUT" ]]; then
           annotation error "verify: $OUT doesn't exist: there are no roots to check"
           exit 1
@@ -834,7 +834,7 @@ runs:
         OUT: ${{ inputs.out }}
         STARTED_AT: ${{ steps.import.outputs.started-at }}
         FINISHED_AT: ${{ steps.import.outputs.finished-at }}
-      run: bash "$GITHUB_ACTION_PATH/evidence.sh"
+      run: bash "$GITHUB_ACTION_PATH/action/evidence.sh"
     # After the import, before the pull request, whose body carries the
     # diagram. The diagram is an extra: the installs may fail without failing
     # the job, and the draw step warns that it has no CLI. The CLI needs
@@ -866,7 +866,7 @@ runs:
         HASH_IDS: ${{ inputs.control-plane-hash-ids }}
         HASH_KEY: ${{ inputs.control-plane-hash-key }}
         DROP_ADDRESSES: ${{ inputs.control-plane-drop-addresses }}
-      run: bash "$GITHUB_ACTION_PATH/diagram.sh" draw
+      run: bash "$GITHUB_ACTION_PATH/action/diagram.sh" draw
     # With commit too: the commit takes the pull request's message and
     # paths.
     - name: Pull request details
@@ -887,7 +887,7 @@ runs:
         DIAGRAM_FILE: ${{ steps.diagram.outputs.diagram-path }}
       # A script of its own, which action-test checks without opening a pull
       # request.
-      run: bash "$GITHUB_ACTION_PATH/pull-request-details.sh"
+      run: bash "$GITHUB_ACTION_PATH/action/pull-request-details.sh"
     - name: Open the pull request
       uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
       id: pull-request
@@ -908,7 +908,7 @@ runs:
         BRANCH: ${{ inputs.commit-branch }}
         ADD_PATHS: ${{ steps.pull-request-details.outputs.add-paths }}
         COMMIT_MESSAGE: ${{ steps.pull-request-details.outputs.commit-message }}
-      run: bash "$GITHUB_ACTION_PATH/commit.sh"
+      run: bash "$GITHUB_ACTION_PATH/action/commit.sh"
     # Only for a pull request this run opened or updated (not one left as it
     # was), and it never fails the run: the import and its pull request are
     # made. The token is the pull request's, which needs actions: write to
@@ -924,7 +924,7 @@ runs:
         PR_BRANCH: ${{ steps.pull-request-details.outputs.branch }}
         PR_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      run: bash "$GITHUB_ACTION_PATH/refactor-handoff.sh" dispatch
+      run: bash "$GITHUB_ACTION_PATH/action/refactor-handoff.sh" dispatch
     # Last, so that a control plane that is down doesn't keep the pull request
     # or the commit from being made, and after a failed import, drift check,
     # discover or verify too: the report says what failed. Only after one of
@@ -963,4 +963,4 @@ runs:
         DRIFT_FINISHED_AT: ${{ steps.drift.outputs.finished-at }}
         STARTED_AT: ${{ steps.import.outputs.started-at || steps.discover.outputs.started-at || steps.verify.outputs.started-at }}
         FINISHED_AT: ${{ steps.import.outputs.finished-at || steps.discover.outputs.finished-at || steps.verify.outputs.finished-at }}
-      run: bash "$GITHUB_ACTION_PATH/control-plane.sh" upload
+      run: bash "$GITHUB_ACTION_PATH/action/control-plane.sh" upload

@@ -76,7 +76,7 @@ jobs:
           aws sqs create-queue --queue-name arkwarden-import-released
       - name: Run the released action
         id: arkwarden-import
-        uses: ./action
+        uses: ./
         with:
           version: ${{ steps.release.outputs.tag }}
           engine: terraform
