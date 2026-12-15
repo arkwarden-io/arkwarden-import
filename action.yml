@@ -445,7 +445,15 @@ runs:
           exit 1
         fi
         if command -v sha256sum > /dev/null; then sha256sum --check - <<< "$line"; else shasum -a 256 --check - <<< "$line"; fi
-        if [[ "$ext" == zip ]]; then unzip -q -o "$archive"; else tar -xzf "$archive"; fi
+        # Windows runners' Git Bash has no unzip: PowerShell's Expand-Archive
+        # is on every Windows machine.
+        if [[ "$ext" != zip ]]; then
+          tar -xzf "$archive"
+        elif command -v unzip > /dev/null; then
+          unzip -q -o "$archive"
+        else
+          powershell -NoProfile -NonInteractive -Command "Expand-Archive -Force -LiteralPath '$archive' -DestinationPath ."
+        fi
         echo "$dir" >> "$GITHUB_PATH"
     # Before drift, which can take long: the import's arguments are built
     # here, and arkwarden-import checks them as the import would (--check),
