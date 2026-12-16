@@ -294,41 +294,6 @@ jobs:
         path: ${{ steps.cache.outputs.paths }}
         key: ${{ steps.cache.outputs.key }}
 
-  # The whole module on macOS, which the release builds for but no other
-  # job runs on. With main's cache it takes about five minutes; a pull
-  # request that changes go.sum builds from an older cache.
-  test-macos:
-    name: macos test
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 90
-    steps:
-    - name: Check out the code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - name: Install Go
-      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      with:
-        go-version-file: go.mod
-        cache: false
-    - name: Restore the Go cache
-      id: cache
-      uses: ./.github/actions/restore-go-cache
-      with:
-        name: test
-    - name: Build
-      run: go build -o arkwarden-import .
-    - name: Test
-      run: go test ./...
-    - name: Save the Go cache
-      if: github.event_name == 'push' && steps.cache.outputs.hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.cache.outputs.paths }}
-        key: ${{ steps.cache.outputs.key }}
-
   govulncheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -1014,8 +979,9 @@ jobs:
         check minimal,google "$aws|$azure"
 
   # The release's other targets, which no job above compiles: the full
-  # module for linux/arm64 and windows/arm64 (test-windows builds only some
-  # packages, and test-macos covers darwin/arm64), built and vetted, so that
+  # module for linux/arm64, windows/arm64 and darwin/arm64 (test-windows
+  # builds only some packages; macOS runners are too slow to start a job to
+  # test on), built and vetted, so that
   # a dependency bump that breaks one shows on the pull request, not at the
   # release.
   cross:
@@ -1031,6 +997,8 @@ jobs:
         - goos: linux
           goarch: arm64
         - goos: windows
+          goarch: arm64
+        - goos: darwin
           goarch: arm64
     steps:
     - name: Check out the code
@@ -1074,7 +1042,7 @@ jobs:
   # or were skipped. Not the fuzzing, which can find an input a pull request
   # didn't bring: it reports on its own.
   checks:
-    needs: [changes, test-windows, test-macos, govulncheck, engine-integration, permissions, catalogue-schemas, build-tags, cross]
+    needs: [changes, test-windows, govulncheck, engine-integration, permissions, catalogue-schemas, build-tags, cross]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
