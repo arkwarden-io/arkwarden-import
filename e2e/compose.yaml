@@ -23,7 +23,7 @@ services:
   # --profile google up -d floci-gcp. Control planes only, without Docker.
   # 0.10.0 is the first release with Compute Engine.
   floci-gcp:
-    image: floci/floci-gcp:0.14.0@sha256:30ebee6fd89537e7be300a2d0111549c6c8a8bae5a3284ec95397db700d1f760
+    image: floci/floci-gcp:0.16.0@sha256:0c739d6decbd18119713e3945c313a1b5bb409ff8aa872a5c11162912e63a921
     profiles: [google]
     ports:
       - "127.0.0.1:4588:4588"
