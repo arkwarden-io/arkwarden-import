@@ -181,6 +181,7 @@ type runDoc struct {
 	Tool         component    `json:"tool"`
 	Engine       component    `json:"engine"`
 	Coverage     counts       `json:"coverage"`
+	Providers    []provider   `json:"providers,omitempty"`
 	FailureCodes []string     `json:"failure_codes,omitempty"`
 	Attribution  *attribution `json:"attribution,omitempty"`
 }
