@@ -242,6 +242,7 @@ func buildFromReport(opts Options) (any, error) {
 	case DocRun:
 		doc := buildRun(r, cmp.Or(opts.Command, CommandImport), runID, opts.StartedAt, opts.FinishedAt)
 		doc.RequestID = opts.RequestID
+		doc.Providers = lockedProviders(opts.Out)
 		return doc, nil
 	}
 	return buildGate(r, runID), nil
