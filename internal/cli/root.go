@@ -18,6 +18,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/cli/providers"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdlist"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 	"github.com/arkwarden-io/arkwarden-import/internal/stdinstop"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
@@ -226,10 +227,10 @@ func Execute() error {
 	}
 	// Names and values read from a cloud reach the terminal in what the
 	// commands print: escape sequences in them are shown, not sent (see
-	// logging.Sanitize).
+	// logging.Sanitize), and so are the credentials in them.
 	root := NewCmdRoot()
-	root.SetOut(logging.Sanitize(os.Stdout))
-	root.SetErr(logging.Sanitize(os.Stderr))
+	root.SetOut(logging.SanitizeWith(os.Stdout, secretdetect.RedactDocument))
+	root.SetErr(logging.SanitizeWith(os.Stderr, secretdetect.RedactDocument))
 	err = root.Execute()
 	if stopErr := stop(); stopErr != nil {
 		if err == nil {

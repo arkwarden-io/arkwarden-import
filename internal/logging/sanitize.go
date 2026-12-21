@@ -4,14 +4,17 @@
 package logging
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
+
+// Redactor returns text with what must not be printed replaced, and whether
+// it replaced anything. It is what a command passes in to keep credentials
+// out of what is printed (secretdetect.RedactDocument is one): the package
+// stays a leaf, which imports nothing of arkwarden-import's.
+type Redactor func(text string) (string, bool)
 
 // Sanitize returns a writer that writes to w what it is given with each
 // control character shown as an escape, such as \x1b, except the line
@@ -20,25 +23,31 @@ import (
 // escape sequence could otherwise move the cursor, hide what was printed
 // or set the terminal's title. The escape is shown rather than dropped, so
 // that the name that holds it is seen to.
-//
-// It also replaces every credential of a known format (see
-// secretdetect.Redact) with "(sensitive value)": a cloud's error, a
-// resource name or a quoted value that is one never reaches the terminal,
-// a log, or the report a command prints. Printable alone leaves text as it
-// is.
 func Sanitize(w io.Writer) io.Writer {
-	return sanitizer{w: w}
+	return SanitizeWith(w, nil)
+}
+
+// SanitizeWith is Sanitize that has redact replace what it is given first,
+// before its control characters are escaped, so that a credential a cloud's
+// error, a resource name or a quoted value holds never reaches the terminal,
+// a log, or the report a command prints. A nil redact replaces nothing.
+func SanitizeWith(w io.Writer, redact Redactor) io.Writer {
+	return sanitizer{w: w, redact: redact}
 }
 
 // sanitizer is the writer Sanitize returns.
 type sanitizer struct {
-	w io.Writer
+	w      io.Writer
+	redact Redactor
 }
 
 // Write writes p with its control characters escaped, reporting the length
 // of p as written.
 func (s sanitizer) Write(p []byte) (int, error) {
-	text, redacted := redactCredentials(p)
+	text, redacted := string(p), false
+	if s.redact != nil {
+		text, redacted = s.redact(text)
+	}
 	if !redacted && !hasControl(p) {
 		return s.w.Write(p)
 	}
@@ -46,17 +55,6 @@ func (s sanitizer) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return len(p), nil
-}
-
-// redactCredentials returns p with its credentials replaced: string by
-// string where p is a JSON document, as the documents a command prints are,
-// so that a replacement never reaches a quote and the JSON stays valid; as
-// text otherwise.
-func redactCredentials(p []byte) (string, bool) {
-	if json.Valid(p) {
-		return secretdetect.RedactJSON(string(p))
-	}
-	return secretdetect.Redact(string(p))
 }
 
 // hasControl reports whether p holds what Printable escapes: a control

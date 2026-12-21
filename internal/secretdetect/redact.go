@@ -209,6 +209,17 @@ func JSONHasAWSAccessKeyID(text string) bool {
 	return found
 }
 
+// RedactDocument is Redact for what a command prints or logs: RedactJSON where
+// text is a JSON document, as the reports it prints are, so that a
+// replacement never reaches a quote and the JSON stays valid, Redact
+// otherwise.
+func RedactDocument(text string) (string, bool) {
+	if json.Valid([]byte(text)) {
+		return RedactJSON(text)
+	}
+	return Redact(text)
+}
+
 // RedactJSON is Redact for a JSON document: it reads each string as the
 // value it means and writes back only the strings it changes. A document
 // that holds an AWS access key ID anywhere has every string of the shape of

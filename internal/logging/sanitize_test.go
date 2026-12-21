@@ -87,59 +87,33 @@ func TestSanitizeKeepsJSONValid(t *testing.T) {
 	}
 }
 
-// A credential a cloud's error or a name holds never reaches a log line or
-// the text a command prints; the text around it does.
-func TestSanitizeReplacesCredentials(t *testing.T) {
+// What redact replaces never reaches w, and is replaced before the control
+// characters are escaped, so that a redactor sees the text as it was.
+func TestSanitizeWithRedacts(t *testing.T) {
 	t.Parallel()
-	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	redact := func(text string) (string, bool) {
+		return strings.ReplaceAll(text, "hunter2", "(sensitive value)"), strings.Contains(text, "hunter2")
+	}
 	var b bytes.Buffer
-	w := Sanitize(&b)
-	n, err := io.WriteString(w, "2026/12/21 lambda: invalid token "+token+", retrying\n")
-	if err != nil || n == 0 {
+	w := SanitizeWith(&b, redact)
+	in := "login hunter2\x1b[2J\n"
+	n, err := io.WriteString(w, in)
+	if err != nil || n != len(in) {
 		t.Fatalf("%d, %v", n, err)
 	}
-	if got, want := b.String(), "2026/12/21 lambda: invalid token (sensitive value), retrying\n"; got != want {
+	if got, want := b.String(), `login (sensitive value)\x1b[2J`+"\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
-// JSON a command prints (--format json) has its credentials replaced even
-// where an escape stands before them.
-func TestSanitizeReplacesCredentialsInJSONAfterAnEscape(t *testing.T) {
+// A nil redactor is Sanitize.
+func TestSanitizeWithNilRedactsNothing(t *testing.T) {
 	t.Parallel()
-	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
-	doc, err := json.Marshal(map[string]string{"failure": "rejected\n" + token})
-	if err != nil {
-		t.Fatal(err)
-	}
 	var b bytes.Buffer
-	if _, err := Sanitize(&b).Write(doc); err != nil {
+	if _, err := io.WriteString(SanitizeWith(&b, nil), "hunter2\n"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(b.String(), token) {
-		t.Errorf("token printed: %s", b.String())
-	}
-	var back map[string]string
-	if err := json.Unmarshal(b.Bytes(), &back); err != nil {
-		t.Errorf("not JSON any more: %v\n%s", err, b.String())
-	}
-}
-
-// A password with a backslash is replaced whole, in JSON and in text.
-func TestSanitizeReplacesAWholePasswordWithABackslash(t *testing.T) {
-	t.Parallel()
-	url := `postgres://app:pa\ss` + `word-1234567@db.example.com/x`
-	doc, err := json.Marshal(map[string]string{"dsn": url})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, in := range map[string]string{"json": string(doc), "text": "connect " + url + "\n"} {
-		var b bytes.Buffer
-		if _, err := Sanitize(&b).Write([]byte(in)); err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(b.String(), "word-1234567") || strings.Contains(b.String(), "ss") && strings.Contains(b.String(), "pa") && strings.Contains(b.String(), "app:pa") {
-			t.Errorf("%s: part of the password printed: %s", name, b.String())
-		}
+	if got, want := b.String(), "hunter2\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

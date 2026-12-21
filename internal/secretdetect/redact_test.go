@@ -295,3 +295,22 @@ func TestRedactReadsBackslashesInPlainTextAsTheyAre(t *testing.T) {
 		}
 	}
 }
+
+// A JSON document is redacted string by string and stays valid; other text
+// is redacted as text.
+func TestRedactDocument(t *testing.T) {
+	t.Parallel()
+	ghp := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	doc, err := json.Marshal(map[string]string{"failure": "rejected\n" + ghp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, changed := RedactDocument(string(doc))
+	if !changed || strings.Contains(got, ghp) || !json.Valid([]byte(got)) {
+		t.Errorf("document: changed=%v, got %s", changed, got)
+	}
+	got, changed = RedactDocument("token " + ghp + " rejected")
+	if want := "token " + Redacted + " rejected"; !changed || got != want {
+		t.Errorf("text: changed=%v, got %q, want %q", changed, got, want)
+	}
+}
