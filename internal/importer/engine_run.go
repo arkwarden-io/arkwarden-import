@@ -356,6 +356,9 @@ func (r *Run) finish(err error) error {
 		if writeErr := r.writeSelection(err != nil || len(r.failures) > 0); writeErr != nil {
 			return couldNotRun(err, writeErr)
 		}
+		if sweepErr := sweepOutput(r.options.Out, r.selectionPath()); sweepErr != nil {
+			return couldNotRun(err, sweepErr)
+		}
 		if err != nil {
 			return err
 		}
@@ -405,6 +408,9 @@ func (r *Run) finish(err error) error {
 	}
 	if writeErr := r.report.WriteFiles(r.options.Out); writeErr != nil {
 		return couldNotRun(err, writeErr)
+	}
+	if sweepErr := sweepOutput(r.options.Out, r.sweepRoots()...); sweepErr != nil {
+		return couldNotRun(err, sweepErr)
 	}
 	logging.Infof("imported %d of %d resources; report in %s", r.report.Totals.Imported, r.report.Totals.Discovered, filepath.Join(r.options.Out, report.Dir, "report.md"))
 	r.report.CloudFormationStacks.Log()

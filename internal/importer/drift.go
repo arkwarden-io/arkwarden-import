@@ -214,6 +214,9 @@ func Drift(ctx context.Context, options DriftOptions, w io.Writer) error {
 	if err := d.WriteFiles(options.Out); err != nil {
 		return err
 	}
+	if err := sweepOutput(options.Out); err != nil {
+		return err
+	}
 	var written string
 	if merge != nil {
 		if written, err = writeDriftDecisions(driftDecisionsPath(options), merge, d); err != nil {

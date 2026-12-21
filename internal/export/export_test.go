@@ -703,3 +703,30 @@ func TestBuildRefusesAShortHashKey(t *testing.T) {
 		t.Errorf("a short key: %v", err)
 	}
 }
+
+// Whatever the field checks miss, a document with a credential of a known
+// format in any string is not written, whichever document it is.
+func TestADocumentWithACredentialInAnyStringIsNotWritten(t *testing.T) {
+	t.Parallel()
+	out := writeOut(t)
+	content, err := os.ReadFile(filepath.Join(out, "_reports", "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tainted := strings.Replace(string(content), `"v0.1.0"`, `"`+credentialTag+`"`, 1)
+	if tainted == string(content) {
+		t.Fatal("the tool version isn't in the report")
+	}
+	if err := os.WriteFile(filepath.Join(out, "_reports", "report.json"), []byte(tainted), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, document := range []string{DocInventory, DocRun, DocGraph, DocOCSFInventory} {
+		got, err := Build(Options{Out: out, Document: document, Now: fixedNow})
+		if err == nil || strings.Contains(err.Error(), credentialTag) || !strings.Contains(err.Error(), "holds a credential") {
+			t.Errorf("%s: got %q, %v; want an error that doesn't show the credential", document, got, err)
+		}
+		if len(got) != 0 {
+			t.Errorf("%s: wrote %d bytes", document, len(got))
+		}
+	}
+}

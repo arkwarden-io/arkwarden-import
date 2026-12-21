@@ -8,6 +8,8 @@ import (
 	"io"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // Sanitize returns a writer that writes to w what it is given with each
@@ -17,6 +19,12 @@ import (
 // escape sequence could otherwise move the cursor, hide what was printed
 // or set the terminal's title. The escape is shown rather than dropped, so
 // that the name that holds it is seen to.
+//
+// It also replaces every credential of a known format (see
+// secretdetect.Redact) with "(sensitive value)": a cloud's error, a
+// resource name or a quoted value that is one never reaches the terminal,
+// a log, or the report a command prints. Printable alone leaves text as it
+// is.
 func Sanitize(w io.Writer) io.Writer {
 	return sanitizer{w: w}
 }
@@ -29,10 +37,11 @@ type sanitizer struct {
 // Write writes p with its control characters escaped, reporting the length
 // of p as written.
 func (s sanitizer) Write(p []byte) (int, error) {
-	if !hasControl(p) {
+	text, redacted := secretdetect.Redact(string(p))
+	if !redacted && !hasControl(p) {
 		return s.w.Write(p)
 	}
-	if _, err := io.WriteString(s.w, Printable(string(p))); err != nil {
+	if _, err := io.WriteString(s.w, Printable(text)); err != nil {
 		return 0, err
 	}
 	return len(p), nil

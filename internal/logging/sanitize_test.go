@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +83,22 @@ func TestSanitizeKeepsJSONValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A credential a cloud's error or a name holds never reaches a log line or
+// the text a command prints; the text around it does.
+func TestSanitizeReplacesCredentials(t *testing.T) {
+	t.Parallel()
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	var b bytes.Buffer
+	w := Sanitize(&b)
+	n, err := io.WriteString(w, "2026/12/21 lambda: invalid token "+token+", retrying\n")
+	if err != nil || n == 0 {
+		t.Fatalf("%d, %v", n, err)
+	}
+	if got, want := b.String(), "2026/12/21 lambda: invalid token (sensitive value), retrying\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
