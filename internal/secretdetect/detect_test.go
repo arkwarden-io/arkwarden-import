@@ -81,6 +81,10 @@ var credentialShapeCases = []struct {
 	{"long hyphenated user name", "https://svc-account-prod-2024-ci@example.com/repo.git", ""},
 	{"long user name of words", "https://administrator@example.com/repo.git", ""},
 	{"no user", "https://dev.azure.com/org/proj/_git/repo", ""},
+	{"AWS access key with its secret", "AKIA" + "ABCDEFGHIJKLMNOP" + " wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "AWS access key pair"},
+	{"AWS temporary key with its secret", "ASIA" + "ABCDEFGHIJKLMNOP" + ":wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "AWS access key pair"},
+	{"AWS access key ID on its own", "AKIA" + "ABCDEFGHIJKLMNOP", ""},
+	{"AWS access key ID with a commit SHA", "AKIA" + "ABCDEFGHIJKLMNOP" + " 0123456789abcdef0123456789abcdef01234567", ""},
 }
 
 func TestCredentialFormatShapes(t *testing.T) {
