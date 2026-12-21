@@ -57,3 +57,29 @@ func (r *Run) sweepRoots() []string {
 	}
 	return roots
 }
+
+// writeSelectionSwept writes the selection file (see writeSelection) and
+// sweeps it for credentials.
+func (r *Run) writeSelectionSwept(partial bool) error {
+	if err := r.writeSelection(partial); err != nil {
+		return err
+	}
+	return sweepOutput(r.options.Out, r.selectionPath())
+}
+
+// writeReportSwept writes r's report and sweeps it and the roots it lists
+// for credentials.
+func (r *Run) writeReportSwept() error {
+	if err := r.report.WriteFiles(r.options.Out); err != nil {
+		return err
+	}
+	return sweepOutput(r.options.Out, r.sweepRoots()...)
+}
+
+// writeDriftSwept writes d's files to out and sweeps them for credentials.
+func writeDriftSwept(d *report.Drift, out string) error {
+	if err := d.WriteFiles(out); err != nil {
+		return err
+	}
+	return sweepOutput(out)
+}
