@@ -124,3 +124,22 @@ func TestSanitizeReplacesCredentialsInJSONAfterAnEscape(t *testing.T) {
 		t.Errorf("not JSON any more: %v\n%s", err, b.String())
 	}
 }
+
+// A password with a backslash is replaced whole, in JSON and in text.
+func TestSanitizeReplacesAWholePasswordWithABackslash(t *testing.T) {
+	t.Parallel()
+	url := `postgres://app:pa\ss` + `word-1234567@db.example.com/x`
+	doc, err := json.Marshal(map[string]string{"dsn": url})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, in := range map[string]string{"json": string(doc), "text": "connect " + url + "\n"} {
+		var b bytes.Buffer
+		if _, err := Sanitize(&b).Write([]byte(in)); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(b.String(), "word-1234567") || strings.Contains(b.String(), "ss") && strings.Contains(b.String(), "pa") && strings.Contains(b.String(), "app:pa") {
+			t.Errorf("%s: part of the password printed: %s", name, b.String())
+		}
+	}
+}

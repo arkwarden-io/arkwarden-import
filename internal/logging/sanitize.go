@@ -4,6 +4,7 @@
 package logging
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -37,7 +38,7 @@ type sanitizer struct {
 // Write writes p with its control characters escaped, reporting the length
 // of p as written.
 func (s sanitizer) Write(p []byte) (int, error) {
-	text, redacted := secretdetect.Redact(string(p))
+	text, redacted := redactCredentials(p)
 	if !redacted && !hasControl(p) {
 		return s.w.Write(p)
 	}
@@ -45,6 +46,17 @@ func (s sanitizer) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return len(p), nil
+}
+
+// redactCredentials returns p with its credentials replaced: string by
+// string where p is a JSON document, as the documents a command prints are,
+// so that a replacement never reaches a quote and the JSON stays valid; as
+// text otherwise.
+func redactCredentials(p []byte) (string, bool) {
+	if json.Valid(p) {
+		return secretdetect.RedactJSON(string(p))
+	}
+	return secretdetect.Redact(string(p))
 }
 
 // hasControl reports whether p holds what Printable escapes: a control

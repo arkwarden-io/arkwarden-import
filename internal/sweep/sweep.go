@@ -159,7 +159,7 @@ func sweepFile(base, path string, values []string) (*Finding, error) {
 		leftover []string
 	)
 	if strings.EqualFold(filepath.Ext(path), ".json") {
-		docID := secretdetect.HasAWSAccessKeyID(text)
+		docID := secretdetect.JSONHasAWSAccessKeyID(text)
 		out, found = scrubJSON(text, values, docID)
 		// What is in the result is looked for again, string by string as the
 		// JSON means them, as the file is what stays.

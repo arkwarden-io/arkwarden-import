@@ -309,3 +309,38 @@ func TestSweepFindsAnAWSKeyPairInTwoStringsOfADocument(t *testing.T) {
 		t.Errorf("still there: %s", got)
 	}
 }
+
+// A key's ID after an escape of a JSON string, and its secret in another
+// string, are one credential too.
+func TestSweepFindsAnIDAfterAnEscapeInAJSONDocument(t *testing.T) {
+	out := t.TempDir()
+	id := "AKIA" + "ABCDEFGHIJKLMNOP"
+	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	path := write(t, out, "_reports/report.json", `{"warnings": ["key\n`+id+`"], "failures": ["`+secretKey+`"]}`+"\n", 0o644)
+
+	findings, err := Paths(out, []string{out}, nil)
+
+	if err != nil || len(findings) != 1 || !findings[0].Scrubbed {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	if got := read(t, path); strings.Contains(got, secretKey) {
+		t.Errorf("still there: %s", got)
+	}
+}
+
+// A credential after a backslash in a Markdown file is found, and replaced
+// whole.
+func TestSweepReadsBackslashesOfPlainTextAsTheyAre(t *testing.T) {
+	out := t.TempDir()
+	token := "npm_" + strings.Repeat("a1B2", 9)
+	path := write(t, out, "_reports/report.md", "failed: C:\\tools\\"+token+"\n", 0o644)
+
+	findings, err := Paths(out, []string{out}, nil)
+
+	if err != nil || len(findings) != 1 || !findings[0].Scrubbed {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	if got := read(t, path); strings.Contains(got, token) || strings.Contains(got, "a1B2") {
+		t.Errorf("still there: %s", got)
+	}
+}

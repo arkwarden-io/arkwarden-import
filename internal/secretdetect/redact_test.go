@@ -211,3 +211,87 @@ func TestRedactCoversEveryFileCredentialFormat(t *testing.T) {
 		}
 	}
 }
+
+// The ID of a key after a JSON escape (\n) has no boundary in the raw text,
+// and is an ID in the string: the document has one, and a secret in another
+// string goes.
+func TestRedactJSONFindsAnIDAfterAnEscape(t *testing.T) {
+	t.Parallel()
+	id := "AKIA" + "ABCDEFGHIJKLMNOP"
+	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	doc, err := json.Marshal(map[string]string{"warning": "key\n" + id, "failure": secretKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if HasAWSAccessKeyID(string(doc)) {
+		t.Fatal("the raw text has a boundary after the escape: the test shows nothing")
+	}
+	if !JSONHasAWSAccessKeyID(string(doc)) {
+		t.Error("the ID after \\n is missed")
+	}
+	got, changed := RedactJSON(string(doc))
+	if !changed || strings.Contains(got, secretKey) {
+		t.Errorf("got %s", got)
+	}
+}
+
+// A match goes whole, whatever characters it holds: a password with a
+// backslash or a webhook path with one leaves nothing of itself behind,
+// in a string and in JSON text.
+func TestRedactReplacesTheWholeOfAMatch(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"a password with a backslash":  "postgres://app:" + `Xk9\mPq2Lz` + "R8vNw4@db.example.com/app",
+		"a password with an escape":    "postgres://app:" + `Xk9\nPq2Lz` + "R8vNw4@db.example.com/app",
+		"a Teams webhook with a slash": "https://acme.webhook.office.com/webhookb2/" + `abcdefghij\klmnopqrstuvwxyz0123`,
+		"a Teams webhook with a quote": "https://acme.webhook.office.com/webhookb2/" + `abcdefghij"klmnopqrstuvwxyz0123`,
+	}
+	for name, value := range cases {
+		for _, tail := range []string{"klmnopq", "mPq2Lz", "R8vNw4", "uvwxyz0123", "Pq2LzR8vNw4"} {
+			if !strings.Contains(value, tail) {
+				continue
+			}
+			got, changed := Redact("before " + value + " after")
+			if !changed || strings.Contains(got, tail) || got != "before "+Redacted+" after" && !strings.HasSuffix(got, " after") {
+				t.Errorf("%s: %q left %q", name, got, tail)
+			}
+			if names := Found(got); len(names) > 0 {
+				t.Errorf("%s: %q still holds %v", name, got, names)
+			}
+			// As a string of a JSON document.
+			doc, _ := json.Marshal(map[string]string{"k": value})
+			out, changed := RedactJSON(string(doc))
+			if !changed || strings.Contains(out, tail) {
+				t.Errorf("%s: %s left %q", name, out, tail)
+			}
+			var back map[string]string
+			if err := json.Unmarshal([]byte(out), &back); err != nil {
+				t.Errorf("%s: JSON broken: %v", name, err)
+			}
+		}
+	}
+}
+
+// Text that isn't JSON has backslashes of its own, a path or a password:
+// they are not escapes. A credential after one is found as it is, as well
+// as after one that is.
+func TestRedactReadsBackslashesInPlainTextAsTheyAre(t *testing.T) {
+	t.Parallel()
+	for name, text := range map[string]string{
+		"npm token after a backslash":  `C:\tools\` + "npm_" + strings.Repeat("a1B2", 9),
+		"stripe key after a backslash": `dir\` + "rk_" + "live_" + strings.Repeat("a1B2", 6),
+		"password with a backslash-n":  "postgres://app:" + `pa\nss9Xk2LmQ` + "@db.example.com/app",
+		"github token after \\n text":  `echo\` + "gh" + "p_" + strings.Repeat("a1B2", 9),
+	} {
+		got, changed := Redact(text)
+		if !changed {
+			t.Errorf("%s: %q not found", name, text)
+		}
+		if names := Found(got); len(names) > 0 {
+			t.Errorf("%s: %q still holds %v", name, got, names)
+		}
+		if names := Found(text); len(names) == 0 {
+			t.Errorf("%s: Found names nothing", name)
+		}
+	}
+}

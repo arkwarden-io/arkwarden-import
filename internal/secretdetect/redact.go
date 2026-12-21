@@ -114,39 +114,51 @@ func replaceSpans(text string, spans [][2]int) (string, bool) {
 	return b.String(), true
 }
 
+// matchSpans returns the spans of s that hold a credential of a known
+// format: the whole of each match, and the secret access key of an AWS pair.
+func matchSpans(s string) [][2]int {
+	var spans [][2]int
+	for _, re := range redactions {
+		for _, m := range re.FindAllStringIndex(s, -1) {
+			spans = append(spans, [2]int{m[0], m[1]})
+		}
+	}
+	if AWSKeyPair(s) {
+		spans = append(spans, awsSecretKeys(s)...)
+	}
+	return spans
+}
+
+// allSpans returns the spans of text that hold a credential, read two ways:
+// as it is, and with the escapes of a JSON string read as the characters
+// they stand for (see escapeView). Text isn't known to be JSON, so each
+// reading is tried: a literal backslash before "npm_" or in a URL's password
+// is found as it is, and a credential after "\n" in JSON text as the string
+// has it. A span of the second reading is moved out of any escape it cuts.
+func allSpans(text string) [][2]int {
+	spans := matchSpans(text)
+	view, escapes := escapeView(text)
+	if view != text {
+		for _, sp := range matchSpans(view) {
+			spans = append(spans, snap(sp, escapes))
+		}
+	}
+	return spans
+}
+
 // Redact returns text with every credential of a known format (see
 // FileCredentials and CredentialFormat) replaced by Redacted, and the secret
-// access key of an AWS access key pair, and whether it replaced any. What
-// stays is as it was, so that a line, a JSON string or a Markdown table
-// around a credential keeps its shape; a replacement never takes a quote or
-// a backslash with it. Where text is JSON, a credential after an escape
-// (\n, \", \u0026) is found as it is in the string.
+// access key of an AWS access key pair, and whether it replaced any. The
+// whole of what matches goes, so that none of a credential stays. What
+// doesn't match is as it was. Text is read as it is and with the escapes of
+// JSON strings read (a credential after "\n" or "\u0026" has the boundary
+// it has in the string); for a JSON document, RedactJSON reads each string,
+// and keeps the document valid where a match would reach a quote.
 func Redact(text string) (string, bool) {
 	if text == "" {
 		return text, false
 	}
-	view, escapes := escapeView(text)
-	var spans [][2]int
-	for _, re := range redactions {
-		for _, m := range re.FindAllStringIndex(view, -1) {
-			end := m[1]
-			if re != privateKeyBlock {
-				if i := strings.IndexAny(view[m[0]:end], "\"\\"); i >= 0 {
-					end = m[0] + i
-				}
-			}
-			if end > m[0] {
-				spans = append(spans, [2]int{m[0], end})
-			}
-		}
-	}
-	if AWSKeyPair(view) {
-		spans = append(spans, awsSecretKeys(view)...)
-	}
-	for i := range spans {
-		spans[i] = snap(spans[i], escapes)
-	}
-	return replaceSpans(text, spans)
+	return replaceSpans(text, allSpans(text))
 }
 
 // jsonString matches a JSON string literal.
@@ -183,12 +195,26 @@ func MapJSONStrings(text string, fn func(string) (string, bool)) string {
 	})
 }
 
+// JSONHasAWSAccessKeyID reports whether a JSON document holds the ID of an AWS
+// access key in any of its strings, as the strings read (an ID after "\n" has
+// no boundary in the raw text), or in its text as it is.
+func JSONHasAWSAccessKeyID(text string) bool {
+	found := HasAWSAccessKeyID(text)
+	MapJSONStrings(text, func(s string) (string, bool) {
+		if HasAWSAccessKeyID(s) {
+			found = true
+		}
+		return s, false
+	})
+	return found
+}
+
 // RedactJSON is Redact for a JSON document: it reads each string as the
 // value it means and writes back only the strings it changes. A document
 // that holds an AWS access key ID anywhere has every string of the shape of
 // a secret access key replaced, as the pair may be in two strings.
 func RedactJSON(text string) (string, bool) {
-	hasID := HasAWSAccessKeyID(text)
+	hasID := JSONHasAWSAccessKeyID(text)
 	out := MapJSONStrings(text, func(s string) (string, bool) {
 		r, ok := Redact(s)
 		if hasID {
@@ -201,13 +227,25 @@ func RedactJSON(text string) (string, bool) {
 	return out, out != text
 }
 
-// Found returns the names of the credential formats text holds, sorted, as
-// Redact reads text (see escapeView): what Found names, Redact replaces.
+// Found returns the names of the credential formats text holds, sorted,
+// read as Redact reads text: what Found names, Redact replaces.
 func Found(text string) []string {
-	view, _ := escapeView(text)
-	names := FileCredentials(view)
-	if AWSKeyPair(view) {
-		names = append(names, "AWS access key pair")
+	set := map[string]bool{}
+	read := func(s string) {
+		for _, n := range FileCredentials(s) {
+			set[n] = true
+		}
+		if AWSKeyPair(s) {
+			set["AWS access key pair"] = true
+		}
+	}
+	read(text)
+	if view, _ := escapeView(text); view != text {
+		read(view)
+	}
+	names := make([]string, 0, len(set))
+	for n := range set {
+		names = append(names, n)
 	}
 	sort.Strings(names)
 	return names
