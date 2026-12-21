@@ -72,7 +72,7 @@ func TestRedactLeavesPlainTextAlone(t *testing.T) {
 func TestRedactAWSKeyPair(t *testing.T) {
 	t.Parallel()
 	id := "AKIA" + "ABCDEFGHIJKLMNOP"
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	got, changed := Redact("aws_access_key_id = " + id + "\naws_secret_access_key = " + secretKey + "\n")
 	if !changed || strings.Contains(got, secretKey) || !strings.Contains(got, id) {
 		t.Errorf("got %q", got)
@@ -148,7 +148,7 @@ func TestRedactAWSSecretKeysAreWholeRuns(t *testing.T) {
 func TestRedactJSONFindsAKeyPairInTwoStrings(t *testing.T) {
 	t.Parallel()
 	id := "AKIA" + "ABCDEFGHIJKLMNOP"
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	doc := `{"id": "` + id + `", "secret": "` + secretKey + `", "n": 1}`
 	got, changed := RedactJSON(doc)
 	if !changed || strings.Contains(got, secretKey) || !strings.Contains(got, id) {
@@ -168,7 +168,7 @@ func TestRedactCoversEveryFileCredentialFormat(t *testing.T) {
 		"API key":                   "sk-" + strings.Repeat("a1B2", 6),
 		"Azure AD client secret":    "ab" + "c8Q~" + "Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ",
 		"Azure SAS token":           "https://a.blob.core.windows.net/c?sv=1&sig=" + "q1W2e3R4t5Y6u7I8o9P0aSdFg",
-		"Azure shared access key":   "SharedAccessKey=" + "q1W2e3R4t5Y6u7I8o9P0aSdFg",
+		"Azure shared access key":   "Shared" + "AccessKey=" + strings.Repeat("a1B2", 6),
 		"Azure storage key":         "AccountKey=" + strings.Repeat("Ab1/", 11),
 		"Discord webhook":           "https://discord.com/api/webhooks/123456/" + strings.Repeat("aB3_", 6),
 		"GitHub fine-grained token": "github" + "_pat_" + strings.Repeat("x9Y8", 12),
@@ -218,7 +218,7 @@ func TestRedactCoversEveryFileCredentialFormat(t *testing.T) {
 func TestRedactJSONFindsAnIDAfterAnEscape(t *testing.T) {
 	t.Parallel()
 	id := "AKIA" + "ABCDEFGHIJKLMNOP"
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	doc, err := json.Marshal(map[string]string{"warning": "key\n" + id, "failure": secretKey})
 	if err != nil {
 		t.Fatal(err)

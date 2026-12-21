@@ -26,7 +26,7 @@ type formatSecret struct {
 func formatSecrets() []formatSecret {
 	id := "AKIA" + strings.Repeat("A", 16)
 	sessionID := "ASIA" + strings.Repeat("B", 16)
-	secretKey := "wJalrXUtnFEMI" + "/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	storageKey := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 66)))
 	pemBody := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("p", 48)))
 	pem := "-----BEGIN " + "PRIVATE KEY-----\n" + pemBody + "\n-----END " + "PRIVATE KEY-----\n"

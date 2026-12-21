@@ -23,7 +23,7 @@ type credential struct {
 func credentials() []credential {
 	ghp := "gh" + "p_" + strings.Repeat("a1B2", 9)
 	pemBody := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("p", 48)))
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	storageKey := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 66)))
 	sig := "q1W2e3R4t5Y6u7I8o9P0aSdFgHjKlZxCvBnM%3D"
 	jwt := "ey" + "JhbGciOiJIUzI1NiJ9." + "ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0." + "dBjftJeZ4CVPmB92K27uhbUJU1p1r"
@@ -297,7 +297,7 @@ func TestSweepDoesNotCallAFileScrubbedWhileACredentialStays(t *testing.T) {
 func TestSweepFindsAnAWSKeyPairInTwoStringsOfADocument(t *testing.T) {
 	out := t.TempDir()
 	id := "AKIA" + "ABCDEFGHIJKLMNOP"
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	path := write(t, out, "_reports/report.json", `{"warnings": ["key `+id+`"], "failures": ["`+secretKey+`"]}`+"\n", 0o644)
 
 	findings, err := Paths(out, []string{out}, nil)
@@ -315,7 +315,7 @@ func TestSweepFindsAnAWSKeyPairInTwoStringsOfADocument(t *testing.T) {
 func TestSweepFindsAnIDAfterAnEscapeInAJSONDocument(t *testing.T) {
 	out := t.TempDir()
 	id := "AKIA" + "ABCDEFGHIJKLMNOP"
-	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	secretKey := strings.Join([]string{"wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"}, "/")
 	path := write(t, out, "_reports/report.json", `{"warnings": ["key\n`+id+`"], "failures": ["`+secretKey+`"]}`+"\n", 0o644)
 
 	findings, err := Paths(out, []string{out}, nil)
