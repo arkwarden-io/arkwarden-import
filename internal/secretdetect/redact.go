@@ -7,67 +7,146 @@ import (
 	"bytes"
 	"encoding/json"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 )
 
 // Redacted is what stands in for a credential Redact removes.
 const Redacted = "(sensitive value)"
 
-// redactions are the credential formats Redact replaces in text: the
-// formats of credentialPatterns that are a bounded token, which stop at a
-// quote or a backslash so that the JSON a credential sits in stays JSON,
-// and a private key whole, whatever its body.
-var redactions = []*regexp.Regexp{
-	// A private key from its header to its footer, or, where the text is
-	// cut short, to the end of the string it is in.
-	regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[^"]*?-----END [A-Z ]*PRIVATE KEY-----|[^"]*)`),
-	regexp.MustCompile(`\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b`),
-	regexp.MustCompile(`[A-Za-z0-9_.-]{3}8Q~[A-Za-z0-9_.~-]{30,}`),
-	regexp.MustCompile(`(?:[?&]|\\u0026)sig=[A-Za-z0-9%+/=]{20,}`),
-	regexp.MustCompile(`SharedAccessKey=[A-Za-z0-9+/=]{20,}`),
-	regexp.MustCompile(`AccountKey=[A-Za-z0-9+/=]{40,}`),
-	regexp.MustCompile(`https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}`),
-	regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{40,}\b`),
-	regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{36,}\b`),
-	regexp.MustCompile(`\bglpat-[A-Za-z0-9_-]{20,}\b`),
-	regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`),
-	regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`),
-	regexp.MustCompile(`https://(?:[A-Za-z0-9-]+\.webhook|outlook)\.office(?:365)?\.com/webhook(?:b2)?/[^\s"\\]{20,}`),
-	regexp.MustCompile(`\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b`),
-	regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}\b`),
-	regexp.MustCompile(`https://hooks\.slack\.com/services/[A-Za-z0-9/]{20,}`),
-	regexp.MustCompile(`\brk_live_[0-9A-Za-z]{20,}\b`),
-	regexp.MustCompile(`\bsk_live_[0-9A-Za-z]{20,}\b`),
-	regexp.MustCompile(`https://hooks\.zapier\.com/hooks/catch/[0-9]+/[A-Za-z0-9]+`),
-	regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`),
-	regexp.MustCompile(`[a-z][a-z0-9+.-]*://[^/\s:@"\\]*:[^/\s@"\\]+@`),
+// privateKeyBlock is a private key from its header to its footer, or, where
+// the text is cut short, to the end of the string it is in.
+var privateKeyBlock = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[^"]*?-----END [A-Z ]*PRIVATE KEY-----|[^"]*)`)
+
+// redactions are the formats of credentialPatterns that a file holds
+// anywhere (the same list FileCredentials looks for, so that what is
+// found is what is replaced), with a private key whole.
+var redactions = func() []*regexp.Regexp {
+	var res []*regexp.Regexp
+	for _, p := range credentialPatterns {
+		switch {
+		case p.inFile == nil:
+		case p.name == "private key":
+			res = append(res, privateKeyBlock)
+		default:
+			res = append(res, p.inFile)
+		}
+	}
+	return res
+}()
+
+// escapeView returns text with each JSON escape that stands for a character
+// replaced by blanks of the same length (a \u escape of an ASCII character
+// by blanks and then that character), so that a credential after "\n" or "\"" in
+// a JSON string has the boundary it has in the string, and a regular
+// expression's spans are those of text.
+func escapeView(text string) (string, [][2]int) {
+	if !strings.Contains(text, `\`) {
+		return text, nil
+	}
+	var escapes [][2]int
+	b := []byte(text)
+	for i := 0; i+1 < len(b); {
+		if b[i] != '\\' {
+			i++
+			continue
+		}
+		switch c := b[i+1]; {
+		case strings.IndexByte(`nrtbf"/\`, c) >= 0:
+			b[i], b[i+1] = ' ', ' '
+			escapes = append(escapes, [2]int{i, i + 2})
+			i += 2
+		case c == 'u' && i+6 <= len(b):
+			if r, err := strconv.ParseUint(string(b[i+2:i+6]), 16, 32); err == nil {
+				for j := i; j < i+6; j++ {
+					b[j] = ' '
+				}
+				if r < 0x80 {
+					b[i+5] = byte(r)
+				}
+				escapes = append(escapes, [2]int{i, i + 6})
+				i += 6
+			} else {
+				i += 2
+			}
+		default:
+			i += 2
+		}
+	}
+	return string(b), escapes
+}
+
+// snap moves the ends of span out of the escape sequence of escapes it falls
+// in, so that a replacement never cuts an escape in two.
+func snap(span [2]int, escapes [][2]int) [2]int {
+	for _, e := range escapes {
+		if e[0] < span[0] && span[0] < e[1] {
+			span[0] = e[0]
+		}
+		if e[0] < span[1] && span[1] < e[1] {
+			span[1] = e[1]
+		}
+	}
+	return span
+}
+
+// replaceSpans returns text with each of spans replaced by Redacted, where
+// spans may overlap, and whether it replaced any.
+func replaceSpans(text string, spans [][2]int) (string, bool) {
+	if len(spans) == 0 {
+		return text, false
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i][0] < spans[j][0] })
+	var b strings.Builder
+	at := 0
+	for _, s := range spans {
+		if s[1] <= at {
+			continue
+		}
+		if s[0] > at {
+			b.WriteString(text[at:s[0]])
+		}
+		b.WriteString(Redacted)
+		at = s[1]
+	}
+	b.WriteString(text[at:])
+	return b.String(), true
 }
 
 // Redact returns text with every credential of a known format (see
-// CredentialFormat) replaced by Redacted, and the secret access key of an
-// AWS access key pair, and whether it replaced any. What stays is as it
-// was, so that a line, a JSON string or a Markdown table around a
-// credential keeps its shape; a replacement never takes a quote or a
-// backslash with it.
+// FileCredentials and CredentialFormat) replaced by Redacted, and the secret
+// access key of an AWS access key pair, and whether it replaced any. What
+// stays is as it was, so that a line, a JSON string or a Markdown table
+// around a credential keeps its shape; a replacement never takes a quote or
+// a backslash with it. Where text is JSON, a credential after an escape
+// (\n, \", \u0026) is found as it is in the string.
 func Redact(text string) (string, bool) {
 	if text == "" {
 		return text, false
 	}
-	out := text
+	view, escapes := escapeView(text)
+	var spans [][2]int
 	for _, re := range redactions {
-		out = re.ReplaceAllString(out, Redacted)
-	}
-	if AWSKeyPair(out) {
-		out = awsSecretCandidate.ReplaceAllStringFunc(out, func(m string) string {
-			sub := awsSecretCandidate.FindStringSubmatch(m)
-			s := sub[2]
-			if strings.ContainsAny(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") && strings.ContainsAny(s, "abcdefghijklmnopqrstuvwxyz") && strings.ContainsAny(s, "0123456789") {
-				return sub[1] + Redacted + sub[3]
+		for _, m := range re.FindAllStringIndex(view, -1) {
+			end := m[1]
+			if re != privateKeyBlock {
+				if i := strings.IndexAny(view[m[0]:end], "\"\\"); i >= 0 {
+					end = m[0] + i
+				}
 			}
-			return m
-		})
+			if end > m[0] {
+				spans = append(spans, [2]int{m[0], end})
+			}
+		}
 	}
-	return out, out != text
+	if AWSKeyPair(view) {
+		spans = append(spans, awsSecretKeys(view)...)
+	}
+	for i := range spans {
+		spans[i] = snap(spans[i], escapes)
+	}
+	return replaceSpans(text, spans)
 }
 
 // jsonString matches a JSON string literal.
@@ -82,6 +161,12 @@ func MapJSONStrings(text string, fn func(string) (string, bool)) string {
 	return jsonString.ReplaceAllStringFunc(text, func(lit string) string {
 		var s string
 		if err := json.Unmarshal([]byte(lit), &s); err != nil {
+			// A literal JSON can't read, in a file that isn't valid JSON: its
+			// text as it is, so that nothing in it is skipped.
+			inner := lit[1 : len(lit)-1]
+			if changed, ok := fn(inner); ok && changed != inner {
+				return `"` + changed + `"`
+			}
 			return lit
 		}
 		changed, ok := fn(s)
@@ -99,8 +184,31 @@ func MapJSONStrings(text string, fn func(string) (string, bool)) string {
 }
 
 // RedactJSON is Redact for a JSON document: it reads each string as the
-// value it means and writes back only the strings it changes.
+// value it means and writes back only the strings it changes. A document
+// that holds an AWS access key ID anywhere has every string of the shape of
+// a secret access key replaced, as the pair may be in two strings.
 func RedactJSON(text string) (string, bool) {
-	out := MapJSONStrings(text, Redact)
+	hasID := HasAWSAccessKeyID(text)
+	out := MapJSONStrings(text, func(s string) (string, bool) {
+		r, ok := Redact(s)
+		if hasID {
+			if r2, ok2 := RedactAWSSecretKeys(r); ok2 {
+				return r2, true
+			}
+		}
+		return r, ok
+	})
 	return out, out != text
+}
+
+// Found returns the names of the credential formats text holds, sorted, as
+// Redact reads text (see escapeView): what Found names, Redact replaces.
+func Found(text string) []string {
+	view, _ := escapeView(text)
+	names := FileCredentials(view)
+	if AWSKeyPair(view) {
+		names = append(names, "AWS access key pair")
+	}
+	sort.Strings(names)
+	return names
 }

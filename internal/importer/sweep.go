@@ -43,7 +43,7 @@ func sweepOutput(out string, extra ...string) error {
 		}
 	}
 	if len(left) > 0 {
-		return fmt.Errorf("the configuration holds a credential in %s: remove it and run again", strings.Join(left, ", "))
+		return fmt.Errorf("a credential is left in %s: remove it and run again", strings.Join(left, ", "))
 	}
 	return nil
 }

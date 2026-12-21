@@ -5,6 +5,7 @@ package secretdetect
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,138 @@ func TestRedactAWSKeyPair(t *testing.T) {
 	got, changed := Redact("aws_access_key_id = " + id + "\naws_secret_access_key = " + secretKey + "\n")
 	if !changed || strings.Contains(got, secretKey) || !strings.Contains(got, id) {
 		t.Errorf("got %q", got)
+	}
+}
+
+// A credential after an escape of a JSON string (\n, \", \u0026) has the
+// boundary it has in the string, though the raw text has none: Redact reads
+// it as the string reads, and the JSON stays valid.
+func TestRedactFindsACredentialAfterAJSONEscape(t *testing.T) {
+	t.Parallel()
+	ghp := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	slack := "xo" + "xb-1234567890-" + "abcdefghij"
+	jwt := "ey" + "JhbGciOiJIUzI1NiJ9." + "ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0." + "dBjftJeZ4CVPmB92K27uhbUJU1p1r"
+	doc, err := json.Marshal(map[string]string{
+		"newline": "error:\n" + ghp,
+		"quoted":  `said "` + slack + `"`,
+		"tab":     "a\t" + jwt,
+		"amp":     "x&sig=" + "q1W2e3R4t5Y6u7I8o9P0aSdFg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{string(doc), strings.ReplaceAll(string(doc), `\u0026`, "&")} {
+		got, changed := Redact(text)
+		if !changed {
+			t.Fatalf("nothing redacted in %s", text)
+		}
+		for _, leak := range []string{ghp, slack, jwt, "q1W2e3R4"} {
+			if strings.Contains(got, leak) {
+				t.Errorf("%q is still in %s", leak, got)
+			}
+		}
+		var back map[string]string
+		if err := json.Unmarshal([]byte(got), &back); err != nil {
+			t.Errorf("Redact broke the JSON: %v\n%s", err, got)
+		}
+		if names := Found(text); len(names) < 4 {
+			t.Errorf("Found(%s) = %v, want all four", text, names)
+		}
+	}
+}
+
+// A secret access key is a whole run of 40 characters, found in the middle
+// of any text, side by side with another, and never as a part of a longer
+// run, where it is no key.
+func TestRedactAWSSecretKeysAreWholeRuns(t *testing.T) {
+	t.Parallel()
+	id := "AKIA" + "ABCDEFGHIJKLMNOP"
+	a := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	b := "Zm9vYmFyQmF6UXV4MTIzNDU2Nzg5MGFi" + "Q2RlRmdH"
+	if len(a) != 40 || len(b) != 40 {
+		t.Fatalf("the keys are %d and %d long", len(a), len(b))
+	}
+	got, _ := Redact(id + " " + a + ", " + b + " end")
+	if strings.Contains(got, a) || strings.Contains(got, b) || !strings.Contains(got, id) {
+		t.Errorf("both keys must go, and the ID stay: %q", got)
+	}
+	for _, text := range []string{id + " " + a + "x", id + " x" + a} {
+		if AWSKeyPair(text) {
+			t.Errorf("a longer run is no key: %q", text)
+		}
+	}
+	for _, text := range []string{id + " key=" + a, id + "\n" + `"` + a + `"`} {
+		if !AWSKeyPair(text) {
+			t.Errorf("not found: %q", text)
+		}
+	}
+}
+
+// The ID and the secret of a key can be in two strings of a document: where
+// the document has an ID, every string of the shape of a secret goes.
+func TestRedactJSONFindsAKeyPairInTwoStrings(t *testing.T) {
+	t.Parallel()
+	id := "AKIA" + "ABCDEFGHIJKLMNOP"
+	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	doc := `{"id": "` + id + `", "secret": "` + secretKey + `", "n": 1}`
+	got, changed := RedactJSON(doc)
+	if !changed || strings.Contains(got, secretKey) || !strings.Contains(got, id) {
+		t.Errorf("got %s", got)
+	}
+	without := `{"secret": "` + secretKey + `"}`
+	if got, changed := RedactJSON(without); changed {
+		t.Errorf("a string of that shape with no ID anywhere is not a secret: %s", got)
+	}
+}
+
+// Redact replaces what Found names, for every format FileCredentials looks
+// for: a format added to one and not to the other fails here.
+func TestRedactCoversEveryFileCredentialFormat(t *testing.T) {
+	t.Parallel()
+	samples := map[string]string{
+		"API key":                   "sk-" + strings.Repeat("a1B2", 6),
+		"Azure AD client secret":    "ab" + "c8Q~" + "Xy0Z1.aBcDeFgHiJkLmNoPqRsTuVwXyZ",
+		"Azure SAS token":           "https://a.blob.core.windows.net/c?sv=1&sig=" + "q1W2e3R4t5Y6u7I8o9P0aSdFg",
+		"Azure shared access key":   "SharedAccessKey=" + "q1W2e3R4t5Y6u7I8o9P0aSdFg",
+		"Azure storage key":         "AccountKey=" + strings.Repeat("Ab1/", 11),
+		"Discord webhook":           "https://discord.com/api/webhooks/123456/" + strings.Repeat("aB3_", 6),
+		"GitHub fine-grained token": "github" + "_pat_" + strings.Repeat("x9Y8", 12),
+		"GitHub token":              "gh" + "p_" + strings.Repeat("a1B2", 9),
+		"GitLab token":              "gl" + "pat-" + strings.Repeat("a1B2", 6),
+		"Google API key":            "AI" + "za" + strings.Repeat("a1B2c3D", 5),
+		"JSON Web Token":            "ey" + "JhbGciOiJIUzI1NiJ9." + "ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0." + "dBjftJeZ4CVPmB92K27uhbUJU1p1r",
+		"Microsoft Teams webhook":   "https://acme.webhook.office.com/webhookb2/" + strings.Repeat("aB3-", 8),
+		"SendGrid key":              "SG." + strings.Repeat("a", 22) + "." + strings.Repeat("b", 43),
+		"Slack token":               "xo" + "xb-1234567890-" + "abcdefghij",
+		"Slack webhook":             "https://hooks.slack.com/services/" + "T0123456/B0123456/" + "abcdefghijkl",
+		"Stripe restricted key":     "rk_" + "live_" + strings.Repeat("a1B2", 6),
+		"Stripe secret key":         "sk_" + "live_" + strings.Repeat("a1B2", 6),
+		"Zapier webhook":            "https://hooks.zapier.com/hooks/catch/123456/" + "abcdef",
+		"npm token":                 "npm_" + strings.Repeat("a1B2", 9),
+		"password in a URL":         "postgres://app:" + "Xk9mPq2LzR8vNw4" + "@db.example.com/app",
+		"private key":               "-----BEGIN " + "PRIVATE KEY-----\nMIIabc\n-----END " + "PRIVATE KEY-----",
+	}
+	for _, p := range credentialPatterns {
+		if p.inFile == nil {
+			continue
+		}
+		sample, ok := samples[p.name]
+		if !ok {
+			t.Errorf("no sample of %q: add one, and check Redact replaces it", p.name)
+			continue
+		}
+		for _, text := range []string{sample, "before " + sample + " after", `{"k": "` + strings.ReplaceAll(sample, "\n", `\n`) + `"}`} {
+			names := Found(text)
+			if !slices.Contains(names, p.name) {
+				t.Errorf("%s: Found(%q) = %v", p.name, text, names)
+			}
+			got, changed := Redact(text)
+			if !changed {
+				t.Errorf("%s: Redact(%q) changed nothing", p.name, text)
+			}
+			if left := Found(got); len(left) > 0 {
+				t.Errorf("%s: %q still holds %v", p.name, got, left)
+			}
+		}
 	}
 }

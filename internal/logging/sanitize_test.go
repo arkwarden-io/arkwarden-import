@@ -102,3 +102,25 @@ func TestSanitizeReplacesCredentials(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// JSON a command prints (--format json) has its credentials replaced even
+// where an escape stands before them.
+func TestSanitizeReplacesCredentialsInJSONAfterAnEscape(t *testing.T) {
+	t.Parallel()
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	doc, err := json.Marshal(map[string]string{"failure": "rejected\n" + token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if _, err := Sanitize(&b).Write(doc); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), token) {
+		t.Errorf("token printed: %s", b.String())
+	}
+	var back map[string]string
+	if err := json.Unmarshal(b.Bytes(), &back); err != nil {
+		t.Errorf("not JSON any more: %v\n%s", err, b.String())
+	}
+}

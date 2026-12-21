@@ -248,3 +248,64 @@ func TestSweepSkipsTerraformFilesAndCleanTrees(t *testing.T) {
 		t.Errorf("got %+v, %v", findings, err)
 	}
 }
+
+// A file that is called JSON and isn't, or a string with an escape JSON
+// doesn't know, is read as text rather than skipped.
+func TestSweepReadsAMalformedJSONFileAsText(t *testing.T) {
+	out := t.TempDir()
+	c := credentials()[0]
+	path := write(t, out, "_reports/report.json", "{\"failures\": [\"bad escape \\x "+c.piece+"\"", 0o644)
+
+	findings, err := Paths(out, []string{out}, nil)
+
+	if err != nil || len(findings) != 1 || !findings[0].Scrubbed {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	if got := read(t, path); strings.Contains(got, c.piece) {
+		t.Errorf("still there: %s", got)
+	}
+}
+
+// The sweep says a file is scrubbed only when it looked again at what it
+// wrote and found nothing: a scrubber that leaves a credential behind is a
+// finding that isn't scrubbed, which fails the run.
+func TestSweepDoesNotCallAFileScrubbedWhileACredentialStays(t *testing.T) {
+	was := redactText
+	t.Cleanup(func() { redactText = was })
+	redactText = func(text string) (string, bool) { return strings.Replace(text, "a", "b", 1), true }
+	out := t.TempDir()
+	c := credentials()[0]
+	for rel, content := range map[string]string{
+		"_reports/report.md":   c.text + "\n",
+		"_reports/report.json": jsonOf(t, c),
+	} {
+		write(t, out, rel, content, 0o644)
+	}
+
+	findings, err := Paths(out, []string{out}, nil)
+	if err != nil || len(findings) != 2 {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	for _, f := range findings {
+		if f.Scrubbed {
+			t.Errorf("%s is called scrubbed, and holds the token: %s", f.File, read(t, filepath.Join(out, f.File)))
+		}
+	}
+}
+
+// A key's ID in one string and its secret in another are one credential.
+func TestSweepFindsAnAWSKeyPairInTwoStringsOfADocument(t *testing.T) {
+	out := t.TempDir()
+	id := "AKIA" + "ABCDEFGHIJKLMNOP"
+	secretKey := "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
+	path := write(t, out, "_reports/report.json", `{"warnings": ["key `+id+`"], "failures": ["`+secretKey+`"]}`+"\n", 0o644)
+
+	findings, err := Paths(out, []string{out}, nil)
+
+	if err != nil || len(findings) != 1 || !findings[0].Scrubbed {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	if got := read(t, path); strings.Contains(got, secretKey) {
+		t.Errorf("still there: %s", got)
+	}
+}

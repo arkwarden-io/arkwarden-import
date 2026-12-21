@@ -40,15 +40,17 @@ type Finding struct {
 	// Formats name what it held, such as "GitHub token", sorted. Never a
 	// value.
 	Formats []string
-	// Scrubbed says the sweep took the credentials out of the file. A
-	// configuration file (.tf, .hcl) isn't edited: the gate's secrets check
-	// owns those, and a finding there is for the caller to act on.
+	// Scrubbed says the sweep took the credentials out of the file, and
+	// found none when it looked at the file again. A configuration file
+	// (.tf, .hcl) isn't edited: the gate's secrets check owns those, and a
+	// finding there is for the caller to act on, as is one that isn't
+	// Scrubbed.
 	Scrubbed bool
 }
 
 // String is the finding as a log line, without any value.
 func (f Finding) String() string {
-	action := "left as it was"
+	action := "credential not replaced"
 	if f.Scrubbed {
 		action = "credential replaced"
 	}
@@ -141,7 +143,7 @@ func sweepFile(base, path string, values []string) (*Finding, error) {
 	if configuration(path) {
 		// Not edited: what Generate moved out is the gate's, and a value the
 		// sweep finds here came from outside it.
-		found := formatsOf(text, values)
+		found := formatsOf(text, values, false)
 		if len(found) == 0 && len(secret.InFile(secret.NewMatcher(values), rel, text)) == 0 {
 			return nil, nil
 		}
@@ -152,14 +154,23 @@ func sweepFile(base, path string, values []string) (*Finding, error) {
 	}
 
 	var (
-		out   string
-		found []string
+		out      string
+		found    []string
+		leftover []string
 	)
 	if strings.EqualFold(filepath.Ext(path), ".json") {
-		out, found = scrubJSON(text, values)
+		docID := secretdetect.HasAWSAccessKeyID(text)
+		out, found = scrubJSON(text, values, docID)
+		// What is in the result is looked for again, string by string as the
+		// JSON means them, as the file is what stays.
+		secretdetect.MapJSONStrings(out, func(s string) (string, bool) {
+			leftover = append(leftover, formatsOf(s, values, docID)...)
+			return s, false
+		})
 	} else {
-		found = formatsOf(text, values)
-		out = scrubText(text, values)
+		found = formatsOf(text, values, false)
+		out = scrubText(text, values, false)
+		leftover = formatsOf(out, values, false)
 	}
 	if len(found) == 0 {
 		return nil, nil
@@ -169,7 +180,8 @@ func sweepFile(base, path string, values []string) (*Finding, error) {
 			return nil, err
 		}
 	}
-	return &Finding{File: rel, Formats: found, Scrubbed: out != text}, nil
+	// Scrubbed only where nothing is found in what was written.
+	return &Finding{File: rel, Formats: found, Scrubbed: out != text && len(leftover) == 0}, nil
 }
 
 // configuration reports whether path is a file of Terraform configuration
@@ -191,12 +203,12 @@ const valueFormat = "a value the provider marks sensitive"
 
 // formatsOf names what text holds: credential formats, an AWS access key
 // pair, and a known value; sorted, and each once.
-func formatsOf(text string, values []string) []string {
+func formatsOf(text string, values []string, docID bool) []string {
 	set := map[string]bool{}
-	for _, n := range secretdetect.FileCredentials(text) {
+	for _, n := range secretdetect.Found(text) {
 		set[n] = true
 	}
-	if secretdetect.AWSKeyPair(text) {
+	if docID && secretdetect.HasAWSSecretKey(text) {
 		set["AWS access key pair"] = true
 	}
 	for _, v := range values {
@@ -212,28 +224,35 @@ func formatsOf(text string, values []string) []string {
 	return out
 }
 
+// redactText is what replaces credentials in a text; a variable so that a
+// test can stand in an incomplete one.
+var redactText = secretdetect.Redact
+
 // scrubText replaces the credentials and the known values in text.
-func scrubText(text string, values []string) string {
+func scrubText(text string, values []string, docID bool) string {
 	for _, v := range values {
 		if len(v) >= secretdetect.MinSecretLength {
 			text = strings.ReplaceAll(text, v, secretdetect.Redacted)
 		}
 	}
-	out, _ := secretdetect.Redact(text)
+	out, _ := redactText(text)
+	if docID {
+		out, _ = secretdetect.RedactAWSSecretKeys(out)
+	}
 	return out
 }
 
 // scrubJSON is scrubText for a JSON document: it works on the value of each
 // string, as the JSON means it (an escaped `\u0026` is `&`), and writes
 // back only the strings it changes, so that the layout stays.
-func scrubJSON(text string, values []string) (string, []string) {
+func scrubJSON(text string, values []string, docID bool) (string, []string) {
 	set := map[string]bool{}
 	out := secretdetect.MapJSONStrings(text, func(s string) (string, bool) {
-		names := formatsOf(s, values)
+		names := formatsOf(s, values, docID)
 		for _, n := range names {
 			set[n] = true
 		}
-		return scrubText(s, values), len(names) > 0
+		return scrubText(s, values, docID), len(names) > 0
 	})
 	found := make([]string, 0, len(set))
 	for n := range set {
