@@ -31,6 +31,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 	"github.com/arkwarden-io/arkwarden-import/pkg/secretscan"
 )
 
@@ -132,6 +133,12 @@ func Build(opts Options) ([]byte, error) {
 	encoded, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, err
+	}
+	// The documents name fields one by one and check those a cloud fills for a
+	// credential, but nothing else may carry one out: a document with any
+	// string of a known credential format is not written.
+	if _, ok := secretdetect.RedactJSON(string(encoded)); ok {
+		return nil, fmt.Errorf("the %s document holds a credential: nothing is written", opts.Document)
 	}
 	if err := validateDocument(opts.Document, doc); err != nil {
 		return nil, fmt.Errorf("the %s document doesn't match its schema, so nothing is written: %w", opts.Document, err)

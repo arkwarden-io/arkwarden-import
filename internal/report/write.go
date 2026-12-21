@@ -13,6 +13,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/report/cfn"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // WriteFiles writes report.json, the whole report as WriteJSON writes it,
@@ -30,7 +31,7 @@ func (r *Report) WriteFiles(outputDir string) error {
 	}
 	for name, content := range map[string][]byte{
 		"report.json": jsonContent,
-		"report.md":   []byte(r.Markdown()),
+		"report.md":   []byte(redactedMarkdown(r.Markdown())),
 	} {
 		if err := fsutil.WriteFile(filepath.Join(dir, name), content, 0o644); err != nil {
 			return err
@@ -39,9 +40,16 @@ func (r *Report) WriteFiles(outputDir string) error {
 	return r.CloudFormationStacks.WriteTemplates(outputDir)
 }
 
+// redactedMarkdown is text with every credential of a known format replaced.
+func redactedMarkdown(text string) string {
+	out, _ := secretdetect.Redact(text)
+	return out
+}
+
 // WriteJSON writes the whole report as one JSON document.
 func (r *Report) WriteJSON(w io.Writer) error {
-	content, err := r.marshal()
+	r.nonNilLists()
+	content, err := redactedJSON(r)
 	if err != nil {
 		return err
 	}
@@ -130,6 +138,20 @@ func marshal(v any) ([]byte, error) {
 		return nil, err
 	}
 	return append(content, '\n'), nil
+}
+
+// redactedJSON is the JSON of v for stdout: what a cloud's error quoted
+// into a failure or a warning, or a name that is a credential of a known
+// format, is replaced. The files the import writes are looked through when
+// they are all written (see the sweep package), and the export refuses
+// what has one in a field it checks.
+func redactedJSON(v any) ([]byte, error) {
+	content, err := marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	out, _ := secretdetect.RedactJSON(string(content))
+	return []byte(out), nil
 }
 
 // Markdown renders the report for people.

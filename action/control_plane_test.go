@@ -1710,7 +1710,7 @@ func TestUploadRefusesADocumentOverTheLimitsBeforeSendingAny(t *testing.T) {
 		name string
 		env  map[string]string
 	}{
-		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "17000000"}},
+		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "129000000"}},
 		{"compressed", map[string]string{"FAKE_PAD_RANDOM": "1900000"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1737,7 +1737,7 @@ func TestUploadRefusesADocumentOverTheLimitsBeforeSendingAny(t *testing.T) {
 // Over the limit still only warns when the control plane is optional.
 func TestUploadOfADocumentOverTheLimitsIsOptionalToo(t *testing.T) {
 	cp := newControlPlane(t)
-	res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "17000000", "OPTIONAL": "true"})
+	res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000", "OPTIONAL": "true"})
 	if res.err != nil || strings.Contains(res.output, "::error::") || cp.count("/api/v1/ingest/run") != 0 {
 		t.Errorf("%v\n%s", res.err, res.output)
 	}
@@ -1749,7 +1749,7 @@ func TestUploadWarnsOfADocumentNearTheLimits(t *testing.T) {
 		name string
 		env  map[string]string
 	}{
-		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "15000000"}},
+		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "120000000"}},
 		{"compressed", map[string]string{"FAKE_PAD_RANDOM": "1650000"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1813,8 +1813,8 @@ func TestUploadTakesTheLimitsOfTheSessionAnswer(t *testing.T) {
 	})
 	t.Run("the defaults when it says nothing", func(t *testing.T) {
 		cp := newControlPlane(t)
-		res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "17000000"})
-		if res.err == nil || !strings.Contains(res.output, "against at most 16000000 and 2000000") || strings.Contains(res.output, "session answer") {
+		res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000"})
+		if res.err == nil || !strings.Contains(res.output, "against at most 128000000 and 2000000") || strings.Contains(res.output, "session answer") {
 			t.Errorf("%v\n%s", res.err, res.output)
 		}
 	})
@@ -1826,7 +1826,7 @@ func TestUploadIgnoresMalformedLimitsOfTheSessionAnswer(t *testing.T) {
 	for _, tt := range []struct{ name, limits string }{
 		{"null", `null`},
 		{"a string", `"2000000"`},
-		{"an array", `[2000000,16000000]`},
+		{"an array", `[2000000,128000000]`},
 		{"empty", `{}`},
 		{"one missing", `{"max_body_bytes":9000000}`},
 		{"the other missing", `{"max_decompressed_bytes":90000000}`},
@@ -1843,11 +1843,11 @@ func TestUploadIgnoresMalformedLimitsOfTheSessionAnswer(t *testing.T) {
 			// A document over the defaults is still refused: the limits were not taken.
 			cp := newControlPlane(t)
 			cp.sessionLimits = tt.limits
-			res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "17000000"})
-			if res.err == nil || !strings.Contains(res.output, "against at most 16000000 and 2000000") {
+			res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000"})
+			if res.err == nil || !strings.Contains(res.output, "against at most 128000000 and 2000000") {
 				t.Errorf("limits were taken: %v\n%s", res.err, res.output)
 			}
-			if !strings.Contains(res.output, "::warning::control plane: the session answer's limits aren't two whole numbers of bytes from 1000 to 100000000") {
+			if !strings.Contains(res.output, "::warning::control plane: the session answer's limits aren't two whole numbers of bytes from 1000 to 1000000000") {
 				t.Errorf("no warning:\n%s", res.output)
 			}
 			// And an ordinary document goes through, whatever they said.

@@ -211,7 +211,7 @@ func Drift(ctx context.Context, options DriftOptions, w io.Writer) error {
 	}
 
 	d, failed := driftReport(results, changes)
-	if err := d.WriteFiles(options.Out); err != nil {
+	if err := writeDriftSwept(d, options.Out); err != nil {
 		return err
 	}
 	var written string

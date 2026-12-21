@@ -30,7 +30,7 @@ func PlainValue(value string) bool {
 // configuration, sorted by name, so that findings come in the same order
 // every run. FileCredentials looks for them in every file the gate reads,
 // a README as much as a .tf file, and CredentialFormat in every single
-// value. An AWS access key ID on its own isn't a credential.
+// value. An AWS access key ID on its own isn't a credential; with its secret access key in one value it is (see AWSKeyPair).
 var credentialPatterns = []credentialPattern{
 	credential("API key", `\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}\b`),
 	credential("Azure AD client secret", `[A-Za-z0-9_.-]{3}8Q~[A-Za-z0-9_.~-]{30,}`),
@@ -175,6 +175,9 @@ func CredentialFormat(value string) string {
 	}
 	if queryCredential(value) {
 		return "secret in a URL query"
+	}
+	if AWSKeyPair(value) {
+		return "AWS access key pair"
 	}
 	if v := strings.TrimSpace(value); urlPattern.MatchString(v) {
 		if u, err := url.Parse(v); err == nil && tokenUserinfo(u) {

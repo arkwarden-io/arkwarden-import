@@ -12,6 +12,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/cli"
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 func main() {
@@ -25,7 +26,7 @@ func main() {
 	}
 	// Logs go to stderr: stdout carries only results, such as the list of
 	// services or the JSON report, and the MCP server reads it as data.
-	logging.Setup(os.Stderr)
+	logging.Setup(os.Stderr, secretdetect.RedactDocument)
 	if err := cli.Execute(); err != nil {
 		logging.Errorf("%v", err)
 		os.Exit(importer.ExitCode(err))

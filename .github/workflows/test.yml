@@ -48,7 +48,10 @@ concurrency:
 # engine would double the jobs every push queues for runners. So the
 # nightly run on main runs the e2e jobs alone, every shard, with OpenTofu
 # alone: what Terraform proves on each pull request, OpenTofu proves by
-# the next morning, and no pull request waits for it.
+# the next morning. A pull request runs one OpenTofu leg, the Google round
+# trip (the cheapest emulator), so that a change that breaks OpenTofu is
+# seen before it merges. The oldest releases the docs promise, Terraform
+# 1.5 and OpenTofu 1.6, run the same round trip nightly (e2e-oldest-engines).
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -632,6 +635,12 @@ jobs:
         - shard: others
           run: ^TestGoogle
           skip: ^TestGoogle(RoundTrip|Incremental|Drift|Environments)$
+        # The OpenTofu leg a pull request runs (the nightly and the manual
+        # runs have this combination already, and this adds nothing to them).
+        - engine: tofu
+          shard: round-trip
+          run: ^TestGoogleRoundTrip$
+          skip: ""
     steps:
     - name: Check out the code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -702,6 +711,70 @@ jobs:
       with:
         path: ${{ runner.temp }}/terraform-plugins
         key: ${{ steps.plugins.outputs.cache-primary-key }}
+
+  # The oldest releases docs/terraform-or-opentofu.md promises work, Terraform
+  # 1.5 and OpenTofu 1.6, run the Google round trip: the generated roots must
+  # initialise, validate and plan with no changes there, not only with the
+  # releases of the other jobs. Nightly and by hand: a release does not move
+  # between pull requests. Raise the minimum in the docs if a feature of the
+  # generated configuration needs newer.
+  e2e-oldest-engines:
+    name: e2e-oldest-engines (${{ matrix.engine }} ${{ matrix.version }})
+    needs: changes
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - engine: terraform
+          version: 1.5.7
+        - engine: tofu
+          version: 1.6.3
+    steps:
+    - name: Check out the code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: Restore the Go cache
+      uses: ./.github/actions/restore-go-cache
+      with:
+        name: e2e-google
+    - name: Install the engine
+      uses: ./.github/actions/setup-engines
+      with:
+        engine: ${{ matrix.engine }}
+        version: ${{ matrix.version }}
+    # The engine on PATH is the one the tests use if it is new enough: say
+    # which it is, so that a run on a newer one doesn't pass for this.
+    - name: Check the engine's release
+      env:
+        ENGINE: ${{ matrix.engine }}
+        VERSION: ${{ matrix.version }}
+      run: |
+        "$ENGINE" version | head -1
+        "$ENGINE" version | head -1 | grep -F "v$VERSION"
+    - name: Start floci-gcp
+      run: |
+        docker compose -f e2e/compose.yaml --profile google up -d floci-gcp
+        for _ in $(seq 60); do curl -s -o /dev/null http://localhost:4588/ && exit 0; sleep 2; done
+        echo "floci-gcp didn't start"; exit 1
+    - name: Test
+      env:
+        ARKWARDEN_IMPORT_E2E_REQUIRED: "1"
+        ARKWARDEN_IMPORT_E2E_PLUGIN_CACHE: ${{ runner.temp }}/terraform-plugins
+        ARKWARDEN_IMPORT_GOOGLE_ENDPOINT: http://localhost:4588
+        E2E_ENGINE: ${{ matrix.engine }}
+      run: go test -tags e2e,minimal,google -timeout 35m -v -run '^TestGoogleRoundTrip$' ./e2e/
+    - name: floci-gcp logs
+      if: failure()
+      run: docker compose -f e2e/compose.yaml --profile google logs floci-gcp
 
   # TestAzureIncremental adds to the estate the other tests import, and
   # TestAzureDrift changes it, so each runs on a runner of its own, with
@@ -817,7 +890,7 @@ jobs:
   # A required check, whatever the shards: passes when every e2e job passed,
   # or was skipped.
   e2e:
-    needs: [changes, e2e-aws, e2e-google, e2e-azure]
+    needs: [changes, e2e-aws, e2e-google, e2e-azure, e2e-oldest-engines]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

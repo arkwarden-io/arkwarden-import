@@ -18,7 +18,7 @@ const stamp = len("2006/01/02 15:04:05 ")
 
 // newTestLogger returns a logger writing to out through the handler.
 func newTestLogger(out *bytes.Buffer, leveler slog.Leveler) *slog.Logger {
-	return slog.New(NewHandler(out, leveler))
+	return slog.New(NewHandler(out, leveler, nil))
 }
 
 // lines returns the lines out holds, without their times.
@@ -156,7 +156,7 @@ func TestSetupCarriesTheStandardLogger(t *testing.T) {
 		SetVerbose(false)
 	})
 	var out bytes.Buffer
-	Setup(&out)
+	Setup(&out, nil)
 	log.Print("[DEBUG] GET /v1/things HTTP/1.1")
 	log.Printf("%s: listed %d", "aws", 3)
 	Infof("%s: listed %d", "azurerm", 4)

@@ -344,7 +344,7 @@ func (d *Drift) writeRejectedDiffs(dir string) error {
 // WriteJSON writes the drift report as one JSON document, as drift.json
 // has it.
 func (d *Drift) WriteJSON(w io.Writer) error {
-	content, err := marshal(d)
+	content, err := redactedJSON(d)
 	if err != nil {
 		return err
 	}

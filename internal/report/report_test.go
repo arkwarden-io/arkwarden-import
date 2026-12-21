@@ -6,6 +6,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -498,5 +499,41 @@ func TestKeptRoots(t *testing.T) {
 	}
 	if strings.Contains((&Report{}).Markdown(), "Kept where they were") {
 		t.Error("a report with no kept roots has the section")
+	}
+}
+
+// A failure that quotes a credential after a line break, as an error with
+// several lines does, reaches neither the report's JSON nor its Markdown,
+// as printed (--format json) and as written (report.md), and the JSON stays valid. The file report.json is looked through when all files are written (see the sweep package).
+func TestReportKeepsACredentialAfterAnEscapeOutOfJSONAndMarkdown(t *testing.T) {
+	t.Parallel()
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	r := &Report{}
+	r.AddFailure(errors.New("service lambda: rejected\n" + token + "\n\"" + token + "\""))
+	r.Finish(nil, nil, false)
+
+	var b bytes.Buffer
+	if err := r.WriteJSON(&b); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	if err := r.WriteFiles(out); err != nil {
+		t.Fatal(err)
+	}
+	md, err := os.ReadFile(filepath.Join(out, Dir, "report.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"WriteJSON": b.String(), "report.md": string(md)} {
+		if strings.Contains(content, token) {
+			t.Errorf("%s holds the token:\n%s", name, content)
+		}
+		if !strings.Contains(content, "(sensitive value)") {
+			t.Errorf("%s lost the failure:\n%s", name, content)
+		}
+	}
+	var v any
+	if err := json.Unmarshal(b.Bytes(), &v); err != nil {
+		t.Errorf("WriteJSON isn't JSON: %v", err)
 	}
 }

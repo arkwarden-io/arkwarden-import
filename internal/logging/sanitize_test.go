@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +83,37 @@ func TestSanitizeKeepsJSONValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// What redact replaces never reaches w, and is replaced before the control
+// characters are escaped, so that a redactor sees the text as it was.
+func TestSanitizeWithRedacts(t *testing.T) {
+	t.Parallel()
+	redact := func(text string) (string, bool) {
+		return strings.ReplaceAll(text, "hunter2", "(sensitive value)"), strings.Contains(text, "hunter2")
+	}
+	var b bytes.Buffer
+	w := SanitizeWith(&b, redact)
+	in := "login hunter2\x1b[2J\n"
+	n, err := io.WriteString(w, in)
+	if err != nil || n != len(in) {
+		t.Fatalf("%d, %v", n, err)
+	}
+	if got, want := b.String(), `login (sensitive value)\x1b[2J`+"\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A nil redactor is Sanitize.
+func TestSanitizeWithNilRedactsNothing(t *testing.T) {
+	t.Parallel()
+	var b bytes.Buffer
+	if _, err := io.WriteString(SanitizeWith(&b, nil), "hunter2\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := b.String(), "hunter2\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

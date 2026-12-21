@@ -10,6 +10,12 @@ import (
 	"unicode/utf8"
 )
 
+// Redactor returns text with what must not be printed replaced, and whether
+// it replaced anything. It is what a command passes in to keep credentials
+// out of what is printed (secretdetect.RedactDocument is one): the package
+// stays a leaf, which imports nothing of arkwarden-import's.
+type Redactor func(text string) (string, bool)
+
 // Sanitize returns a writer that writes to w what it is given with each
 // control character shown as an escape, such as \x1b, except the line
 // feed and the tab. Names and values read from a cloud reach the terminal
@@ -18,21 +24,34 @@ import (
 // or set the terminal's title. The escape is shown rather than dropped, so
 // that the name that holds it is seen to.
 func Sanitize(w io.Writer) io.Writer {
-	return sanitizer{w: w}
+	return SanitizeWith(w, nil)
+}
+
+// SanitizeWith is Sanitize that has redact replace what it is given first,
+// before its control characters are escaped, so that a credential a cloud's
+// error, a resource name or a quoted value holds never reaches the terminal,
+// a log, or the report a command prints. A nil redact replaces nothing.
+func SanitizeWith(w io.Writer, redact Redactor) io.Writer {
+	return sanitizer{w: w, redact: redact}
 }
 
 // sanitizer is the writer Sanitize returns.
 type sanitizer struct {
-	w io.Writer
+	w      io.Writer
+	redact Redactor
 }
 
 // Write writes p with its control characters escaped, reporting the length
 // of p as written.
 func (s sanitizer) Write(p []byte) (int, error) {
-	if !hasControl(p) {
+	text, redacted := string(p), false
+	if s.redact != nil {
+		text, redacted = s.redact(text)
+	}
+	if !redacted && !hasControl(p) {
 		return s.w.Write(p)
 	}
-	if _, err := io.WriteString(s.w, Printable(string(p))); err != nil {
+	if _, err := io.WriteString(s.w, Printable(text)); err != nil {
 		return 0, err
 	}
 	return len(p), nil

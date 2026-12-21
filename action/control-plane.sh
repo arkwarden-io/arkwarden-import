@@ -58,9 +58,9 @@
 # control plane gives in its JSON body, {"error": "..."}. A request may take
 # 60 seconds, and an upload 30 more for each whole megabyte of its body, 300 at
 # most. A document over what the control plane takes fails the step before any
-# is sent: 2 MB gzipped and 16 MB plain, unless the session answer's limits,
+# is sent: 2 MB gzipped and 128 MB plain, unless the session answer's limits,
 # {"max_body_bytes": n, "max_decompressed_bytes": n} (positive integers, 1000 to
-# 100000000), say otherwise; limits that aren't valid are ignored. A failure
+# 1000000000), say otherwise; limits that aren't valid are ignored. A failure
 # fails the step, unless OPTIONAL is true.
 #
 # Inputs, as variables: URL, AUDIENCE, TOKEN (a token the control plane issued,
@@ -95,7 +95,7 @@ max_time=$base_max_time
 # What the control plane takes, as sent (gzipped) and once decompressed, when its
 # session answer says nothing (see read_limits).
 max_gzip_bytes=2000000
-max_plain_bytes=16000000
+max_plain_bytes=128000000
 
 url="${URL-}"
 audience="${AUDIENCE-}"
@@ -342,7 +342,7 @@ request_token() {
 # read_limits <session-response>: sets max_gzip_bytes and max_plain_bytes to the
 # limits the session answer reports, {"limits": {"max_body_bytes": n,
 # "max_decompressed_bytes": n}}, when both are there, each a whole number from
-# 1000 to 100000000. An answer without limits, such as from a control plane that
+# 1000 to 1000000000. An answer without limits, such as from a control plane that
 # doesn't report them, keeps the defaults; one whose limits aren't valid keeps
 # them too, and says so.
 read_limits() {
@@ -350,11 +350,11 @@ read_limits() {
   found=$(jq -r 'if type == "object" and has("limits") then "yes" else empty end' "$1" 2> /dev/null) || found=
   [[ -n "$found" ]] || return 0
   limits=$(jq -r '
-    def whole: type == "number" and . == floor and . >= 1000 and . <= 100000000;
+    def whole: type == "number" and . == floor and . >= 1000 and . <= 1000000000;
     if (.limits | type) == "object" and (.limits.max_body_bytes | whole) and (.limits.max_decompressed_bytes | whole)
     then "\(.limits.max_body_bytes) \(.limits.max_decompressed_bytes)" else empty end' "$1" 2> /dev/null) || limits=
   if [[ ! "$limits" =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
-    annotation warning "control plane: the session answer's limits aren't two whole numbers of bytes from 1000 to 100000000: using the defaults, $max_gzip_bytes gzipped and $max_plain_bytes plain"
+    annotation warning "control plane: the session answer's limits aren't two whole numbers of bytes from 1000 to 1000000000: using the defaults, $max_gzip_bytes gzipped and $max_plain_bytes plain"
     return 0
   fi
   gzip=${BASH_REMATCH[1]}
@@ -444,7 +444,7 @@ upload_max_time() {
 }
 
 # check_size <document>: the control plane takes a body of max_gzip_bytes at most
-# as sent (gzipped) and max_plain_bytes once decompressed: 2 MB and 16 MB, as
+# as sent (gzipped) and max_plain_bytes once decompressed: 2 MB and 128 MB, as
 # the ingest routes of the control plane the Action is made for read it
 # (MAX_BODY_BYTES in src/features/api/body.ts and MAX_DECOMPRESSED_BYTES in
 # src/features/api/ingest-body.ts), unless its session answer says otherwise

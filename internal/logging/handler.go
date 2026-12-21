@@ -55,12 +55,13 @@ func logger() *slog.Logger {
 
 // Setup makes the process log to w, through slog and through the standard
 // logger, in the format NewHandler writes. Names and values read from a
-// cloud reach w with their control characters escaped (see Sanitize).
+// cloud reach w with their control characters escaped (see Sanitize) and
+// what redact replaces removed (nil replaces nothing).
 // What client libraries write to the standard logger is logged at Info,
 // except their debug and trace messages, which some of them fill with
 // whole HTTP requests, and which are dropped.
-func Setup(w io.Writer) {
-	l := slog.New(NewHandler(w, &level))
+func Setup(w io.Writer, redact Redactor) {
+	l := slog.New(NewHandler(w, &level, redact))
 	current.Store(l)
 	slog.SetDefault(l)
 }
@@ -116,9 +117,10 @@ func record(logger *slog.Logger, l slog.Level, msg string, attrs []any) {
 // as it was when the standard logger wrote it. Records below min are
 // dropped, as are the debug and trace messages of client libraries (those
 // that start with [DEBUG] or [TRACE]), which some of them fill with whole
-// HTTP requests. Control characters in a line are escaped (see Sanitize).
-func NewHandler(w io.Writer, leveler slog.Leveler) slog.Handler {
-	return &handler{out: &output{w: Sanitize(w)}, min: leveler}
+// HTTP requests. Control characters in a line are escaped, and what redact
+// replaces removed (see SanitizeWith).
+func NewHandler(w io.Writer, leveler slog.Leveler, redact Redactor) slog.Handler {
+	return &handler{out: &output{w: SanitizeWith(w, redact)}, min: leveler}
 }
 
 // output is where the handlers made from one another write: the writer,
