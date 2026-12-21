@@ -504,7 +504,7 @@ func TestKeptRoots(t *testing.T) {
 
 // A failure that quotes a credential after a line break, as an error with
 // several lines does, reaches neither the report's JSON nor its Markdown,
-// whether they go to a file or to stdout, and the JSON stays valid.
+// as printed (--format json) and as written (report.md), and the JSON stays valid. The file report.json is looked through when all files are written (see the sweep package).
 func TestReportKeepsACredentialAfterAnEscapeOutOfJSONAndMarkdown(t *testing.T) {
 	t.Parallel()
 	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
@@ -524,11 +524,7 @@ func TestReportKeepsACredentialAfterAnEscapeOutOfJSONAndMarkdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	js, err := os.ReadFile(filepath.Join(out, Dir, "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, content := range map[string]string{"WriteJSON": b.String(), "report.json": string(js), "report.md": string(md)} {
+	for name, content := range map[string]string{"WriteJSON": b.String(), "report.md": string(md)} {
 		if strings.Contains(content, token) {
 			t.Errorf("%s holds the token:\n%s", name, content)
 		}

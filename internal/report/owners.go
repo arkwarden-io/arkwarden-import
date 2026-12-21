@@ -273,7 +273,7 @@ func (d *Discovery) WriteJSON(w io.Writer) error {
 	if !d.finished {
 		d.Finish()
 	}
-	content, err := marshal(d)
+	content, err := redactedJSON(d)
 	if err != nil {
 		return err
 	}
@@ -374,7 +374,7 @@ func (d DiscoveryPolicy) Line() string {
 // WriteJSON writes d as JSON, as the summary of discover has it under
 // policy.
 func (d DiscoveryPolicy) WriteJSON(w io.Writer) error {
-	content, err := marshal(d)
+	content, err := redactedJSON(d)
 	if err != nil {
 		return err
 	}

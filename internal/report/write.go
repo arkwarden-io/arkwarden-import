@@ -48,7 +48,8 @@ func redactedMarkdown(text string) string {
 
 // WriteJSON writes the whole report as one JSON document.
 func (r *Report) WriteJSON(w io.Writer) error {
-	content, err := r.marshal()
+	r.nonNilLists()
+	content, err := redactedJSON(r)
 	if err != nil {
 		return err
 	}
@@ -136,11 +137,21 @@ func marshal(v any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Whatever a cloud's error quoted into a failure or a warning, or a name
-	// that is one, is a credential of a known format at most: it never goes
-	// out in a report, whether it is written to a file or to stdout.
-	redacted, _ := secretdetect.RedactJSON(string(content))
-	return append([]byte(redacted), '\n'), nil
+	return append(content, '\n'), nil
+}
+
+// redactedJSON is the JSON of v for stdout: what a cloud's error quoted
+// into a failure or a warning, or a name that is a credential of a known
+// format, is replaced. The files the import writes are looked through when
+// they are all written (see the sweep package), and the export refuses
+// what has one in a field it checks.
+func redactedJSON(v any) ([]byte, error) {
+	content, err := marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	out, _ := secretdetect.RedactJSON(string(content))
+	return []byte(out), nil
 }
 
 // Markdown renders the report for people.
