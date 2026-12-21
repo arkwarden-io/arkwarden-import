@@ -82,6 +82,20 @@ The time for each discovered resource is 0.35 s at 1,000, 0.32 s at 2,500 and 0.
 - **The IAM, S3, SQS and security group roots grow linearly or better,** so what is left is the roots of subnets and SNS topics.
 - **Beyond 5,000 resources, and for a service of more than 1,000 resources in one root, nothing was measured,** so nothing is said of how they scale.
 
+## Size of the documents sent to the Cloud
+
+`action/control-plane.sh` refuses to send a document of more than 2 MB gzipped or 16 MB plain (`max_gzip_bytes` and `max_plain_bytes`, until the Cloud's session answer sets others). `TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps` and `TestOCSFInventorySizeWithManyTags` in `internal/export` build the documents of a synthetic 5,000-resource estate (ARNs for IDs, a name and five tags each; no cloud and no cost) and measure them (`go test ./internal/export -run 'FiveThousand|ManyTags' -v`):
+
+| Document | Plain | Gzipped |
+|---|---|---|
+| `ocsf-inventory`, 5 tags to a resource | 10.1 MB | 138 KB |
+| `ocsf-inventory`, 20 tags to a resource | 19.5 MB | 224 KB |
+| `inventory` | 2.5 MB | 51 KB |
+| `graph` | 0.7 MB | 17 KB |
+| `run` | under 1 KB | under 1 KB |
+
+The gzipped cap is no limit: the largest document is 11% of it. The plain cap is: the OCSF inventory takes about 2 KB for a resource with five tags and about 3.9 KB with twenty, so it holds 8,000 resources at five tags and 4,100 at twenty, and an estate of 5,000 whose resources carry many tags is refused before it is sent.
+
 ## Tuning
 
 The first row was measured on the 2,500-resource estate, as above. The others were measured on the 1,000-resource estate, one run each, on commit `cbe5079`, which is before module moves were batched and before the split, so they were not repeated and may differ now. The default run of that time took 591 and 597 seconds.
