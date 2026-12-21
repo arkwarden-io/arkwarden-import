@@ -121,7 +121,7 @@ func gzipped(t *testing.T, content []byte) int {
 }
 
 // The documents of a 5,000-resource estate (the size docs/performance.md
-// measures) fit what the action uploads: 2 MB gzipped and 16 MB plain, as
+// measures) fit what the action uploads: 2 MB gzipped and 128 MB plain, as
 // control-plane.sh checks them. -v prints the sizes.
 func TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps(t *testing.T) {
 	out := writeEstate(t, 5000, 0)
@@ -137,7 +137,7 @@ func TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps(t *testing.T) {
 }
 
 // More tags to a resource cost the plain cap first, not the gzipped one:
-// the OCSF inventory is the largest document and compresses about 70 to 1.
+// the OCSF inventory is the largest document and compresses about 90 to 1.
 // This measures 15 more tags to each resource and only reports it (-v).
 func TestOCSFInventorySizeWithManyTags(t *testing.T) {
 	if !testing.Verbose() {
