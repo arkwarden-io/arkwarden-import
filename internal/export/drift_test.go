@@ -5,6 +5,7 @@ package export
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -126,18 +127,17 @@ func TestOutcomeOfDrift(t *testing.T) {
 	change := func(outcome string) report.DriftChange {
 		return report.DriftChange{Root: "a", Address: "aws_vpc.main", Type: "aws_vpc", Kind: "changed", Decision: report.DriftAccept, Outcome: outcome}
 	}
-	checked := []report.DriftRoot{{Path: "a"}, {Path: "b"}}
+	checked := []report.DriftRoot{{Path: "aws/111111111111/eu-west-1"}, {Path: "aws/222222222222/eu-west-1"}}
 	for name, tc := range map[string]struct {
 		roots   []report.DriftRoot
 		changes []report.DriftChange
 		outcome string
 		codes   []string
 	}{
-		"none":         {nil, nil, outcomeOK, nil},
 		"all checked":  {checked, nil, outcomeOK, nil},
-		"one failed":   {[]report.DriftRoot{{Path: "a"}, {Path: "b", Error: "x"}}, nil, outcomePartial, []string{failRootsNotChecked}},
-		"all failed":   {[]report.DriftRoot{{Path: "a", Error: "x"}, {Path: "b", Error: "y"}}, nil, outcomeFailed, []string{failRootsNotChecked}},
-		"the only one": {[]report.DriftRoot{{Path: "a", Error: "x"}}, nil, outcomeFailed, []string{failRootsNotChecked}},
+		"one failed":   {[]report.DriftRoot{{Path: "aws/111111111111/eu-west-1"}, {Path: "aws/222222222222/eu-west-1", Error: "x"}}, nil, outcomePartial, []string{failRootsNotChecked}},
+		"all failed":   {[]report.DriftRoot{{Path: "aws/111111111111/eu-west-1", Error: "x"}, {Path: "aws/222222222222/eu-west-1", Error: "y"}}, nil, outcomeFailed, []string{failRootsNotChecked}},
+		"the only one": {[]report.DriftRoot{{Path: "aws/111111111111/eu-west-1", Error: "x"}}, nil, outcomeFailed, []string{failRootsNotChecked}},
 		// Drift found, or accepted and written, is not a failure.
 		"written and kept": {checked, []report.DriftChange{change(report.DriftWritten), change(report.DriftKept), change(report.DriftManual)}, outcomeOK, nil},
 		// The step exits 5 for an accepted change that was rejected, so the
@@ -145,10 +145,10 @@ func TestOutcomeOfDrift(t *testing.T) {
 		"rejected by a check": {checked, []report.DriftChange{change(report.DriftWritten), change(report.DriftRejectedByCheck)}, outcomePartial, []string{failCheck}},
 		"rejected by a plan":  {checked, []report.DriftChange{change(report.DriftRejectedByPlan)}, outcomePartial, []string{failCheck}},
 		"rejected and a root not checked": {
-			[]report.DriftRoot{{Path: "a"}, {Path: "b", Error: "x"}}, []report.DriftChange{change(report.DriftRejectedByCheck)}, outcomePartial, []string{failRootsNotChecked, failCheck},
+			[]report.DriftRoot{{Path: "aws/111111111111/eu-west-1"}, {Path: "aws/222222222222/eu-west-1", Error: "x"}}, []report.DriftChange{change(report.DriftRejectedByCheck)}, outcomePartial, []string{failRootsNotChecked, failCheck},
 		},
 		"rejected and no root checked": {
-			[]report.DriftRoot{{Path: "a", Error: "x"}}, []report.DriftChange{change(report.DriftRejectedByPlan)}, outcomeFailed, []string{failRootsNotChecked, failCheck},
+			[]report.DriftRoot{{Path: "aws/111111111111/eu-west-1", Error: "x"}}, []report.DriftChange{change(report.DriftRejectedByPlan)}, outcomeFailed, []string{failRootsNotChecked, failCheck},
 		},
 	} {
 		out := t.TempDir()
@@ -485,9 +485,9 @@ func TestDriftSummaryNeedsDriftJSON(t *testing.T) {
 	// An older drift.json has no schema field; another one is refused.
 	out := t.TempDir()
 	for schema, ok := range map[string]bool{"": true, report.DriftSchema: true, "arkwarden-import/drift/v2": false} {
-		content := `{"schema_version": 1, "drift_found": false, "roots": [], "changes": []}`
+		content := `{"schema_version": 1, "drift_found": false, "roots": [{"path": "aws/123456789012/eu-west-2"}], "changes": []}`
 		if schema != "" {
-			content = `{"schema": "` + schema + `", "schema_version": 1, "drift_found": false, "roots": [], "changes": []}`
+			content = `{"schema": "` + schema + `", "schema_version": 1, "drift_found": false, "roots": [{"path": "aws/123456789012/eu-west-2"}], "changes": []}`
 		}
 		if err := os.MkdirAll(filepath.Join(out, report.Dir), 0o755); err != nil {
 			t.Fatal(err)
@@ -500,14 +500,16 @@ func TestDriftSummaryNeedsDriftJSON(t *testing.T) {
 			t.Errorf("schema %q: %v", schema, err)
 		}
 	}
-	// Nothing to count is a summary with no roots.
+	// Nothing was checked, so the document names no cloud account, which the
+	// schema wants one of: nothing is written for it.
 	empty := `{"schema_version": 1, "drift_found": false, "roots": [], "changes": []}`
 	if err := os.WriteFile(filepath.Join(out, report.Dir, report.DriftJSONFile), []byte(empty), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc := decodeSummary(t, build(t, Options{Out: out, Document: DocDriftSummary}))
-	if doc.DriftFound || doc.Roots == nil || len(doc.Roots) != 0 || doc.Totals.Changes != 0 {
-		t.Errorf("empty drift: %+v", doc)
+	for _, document := range []string{DocDriftSummary, DocRun} {
+		if _, err := Build(Options{Out: out, Document: document, Now: fixedNow}); !errors.Is(err, errNoAccount) {
+			t.Errorf("%s of a drift run that checked no root: %v", document, err)
+		}
 	}
 	// An outcome it doesn't know isn't counted as another.
 	bad := `{"schema_version": 1, "drift_found": true, "roots": [], "changes": [{"root": "r", "address": "a", "type": "t", "outcome": "fixed"}]}`

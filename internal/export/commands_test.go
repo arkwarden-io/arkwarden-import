@@ -245,12 +245,12 @@ func TestRunOfVerify(t *testing.T) {
 		codes   []string
 		passed  bool
 	}{
-		"every check passed":   {[]map[string]any{verifiedRoot("a", passedChecks()...), verifiedRoot("b", passedChecks()...)}, "ok", nil, true},
-		"a check failed":       {[]map[string]any{verifiedRoot("a", passedChecks()...), verifiedRoot("b", failedChecks()...)}, "failed", []string{"check_failed"}, false},
-		"a root not checked":   {[]map[string]any{verifiedRoot("a", passedChecks()...), uncheckable}, "partial", []string{"roots_not_checked"}, false},
+		"every check passed":   {[]map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...), verifiedRoot("aws/222222222222/eu-west-1", passedChecks()...)}, "ok", nil, true},
+		"a check failed":       {[]map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...), verifiedRoot("aws/222222222222/eu-west-1", failedChecks()...)}, "failed", []string{"check_failed"}, false},
+		"a root not checked":   {[]map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...), uncheckable}, "partial", []string{"roots_not_checked"}, false},
 		"no root checked":      {[]map[string]any{uncheckable}, "failed", []string{"roots_not_checked"}, false},
-		"both of them":         {[]map[string]any{verifiedRoot("a", failedChecks()...), uncheckable}, "failed", []string{"check_failed", "roots_not_checked"}, false},
-		"a skipped check only": {[]map[string]any{verifiedRoot("a", report.Check{Name: "G5 scanners", Passed: true, Skipped: true})}, "ok", nil, true},
+		"both of them":         {[]map[string]any{verifiedRoot("aws/111111111111/eu-west-1", failedChecks()...), uncheckable}, "failed", []string{"check_failed", "roots_not_checked"}, false},
+		"a skipped check only": {[]map[string]any{verifiedRoot("aws/111111111111/eu-west-1", report.Check{Name: "G5 scanners", Passed: true, Skipped: true})}, "ok", nil, true},
 	} {
 		out := writeVerifyFile(t, tc.roots)
 		started, finished := time.Date(2026, 11, 3, 9, 30, 0, 0, time.UTC), time.Date(2026, 11, 3, 9, 40, 0, 0, time.UTC)
@@ -285,7 +285,7 @@ func TestRunOfVerify(t *testing.T) {
 
 func TestGateOfVerify(t *testing.T) {
 	t.Parallel()
-	out := writeVerifyFile(t, []map[string]any{verifiedRoot("a", passedChecks()...), verifiedRoot("b", failedChecks()...)})
+	out := writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...), verifiedRoot("aws/222222222222/eu-west-1", failedChecks()...)})
 	var gate gateDoc
 	if err := json.Unmarshal(build(t, Options{Out: out, Document: DocGate, Command: CommandVerify}), &gate); err != nil {
 		t.Fatal(err)
@@ -330,7 +330,7 @@ func TestVerifyNeedsItsFile(t *testing.T) {
 func TestCommandsAndTheirDocuments(t *testing.T) {
 	t.Parallel()
 	discovered := writeDiscovered(t)
-	verified := writeVerifyFile(t, []map[string]any{verifiedRoot("a", passedChecks()...)})
+	verified := writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...)})
 	for name, tc := range map[string]struct {
 		out, doc, command string
 		ok                bool
@@ -379,7 +379,7 @@ func TestRunSchemaOfDiscoverAndVerify(t *testing.T) {
 	t.Parallel()
 	for command, out := range map[string]string{
 		CommandDiscover: writeDiscovered(t),
-		CommandVerify:   writeVerifyFile(t, []map[string]any{verifiedRoot("a", passedChecks()...)}),
+		CommandVerify:   writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...)}),
 	} {
 		doc := decodeRun(t, build(t, Options{Out: out, Document: DocRun, Command: command}))
 		if err := validate(DocRun, mustJSON(t, doc)); err != nil {
@@ -433,7 +433,7 @@ func TestIncrementalRunNeedsTheImportReport(t *testing.T) {
 	}{
 		"report":         {writeOut(t), DocRun, true},
 		"drift report":   {writeDrift(t), DocRun, false},
-		"verify only":    {writeVerifyFile(t, []map[string]any{verifiedRoot("a", passedChecks()...)}), DocRun, false},
+		"verify only":    {writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", passedChecks()...)}), DocRun, false},
 		"gate document":  {writeOut(t), DocGate, false},
 		"ocsf document":  {writeOut(t), DocOCSFInventory, false},
 		"graph document": {writeOut(t), DocGraph, false},

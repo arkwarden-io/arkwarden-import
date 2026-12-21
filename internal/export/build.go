@@ -243,9 +243,16 @@ func buildFromReport(opts Options) (any, error) {
 		doc := buildRun(r, cmp.Or(opts.Command, CommandImport), runID, opts.StartedAt, opts.FinishedAt)
 		doc.RequestID = opts.RequestID
 		doc.Providers = lockedProviders(opts.Out)
+		if doc.CloudAccounts, err = reportAccounts(r); err != nil {
+			return nil, fmt.Errorf("the run document: %w", err)
+		}
 		return doc, nil
 	}
-	return buildGate(r, runID), nil
+	doc := buildGate(r, runID)
+	if doc.CloudAccounts, err = reportAccounts(r); err != nil {
+		return nil, fmt.Errorf("the gate document: %w", err)
+	}
+	return doc, nil
 }
 
 // buildFromDrift builds the document of opts from the drift report.
@@ -255,11 +262,25 @@ func buildFromDrift(opts Options) (any, error) {
 		return nil, err
 	}
 	runID := runID(content)
+	paths := make([]string, 0, len(d.Roots))
+	for _, r := range d.Roots {
+		paths = append(paths, r.Path)
+	}
+	accounts, err := rootAccounts(opts.Out, paths)
+	if err != nil {
+		return nil, fmt.Errorf("the %s document: %w", opts.Document, err)
+	}
 	if opts.Document == DocDriftSummary {
-		return buildDriftSummary(d, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, report.DriftJSONFile)))
+		summary, err := buildDriftSummary(d, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, report.DriftJSONFile)))
+		if err != nil {
+			return nil, err
+		}
+		summary.CloudAccounts = accounts
+		return summary, nil
 	}
 	doc := buildDriftRun(d, runID, opts.StartedAt, opts.FinishedAt)
 	doc.RequestID = opts.RequestID
+	doc.CloudAccounts = accounts
 	return doc, nil
 }
 

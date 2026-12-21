@@ -184,6 +184,8 @@ type runDoc struct {
 	Providers    []provider   `json:"providers,omitempty"`
 	FailureCodes []string     `json:"failure_codes,omitempty"`
 	Attribution  *attribution `json:"attribution,omitempty"`
+	// CloudAccounts are the accounts of the roots the run covers.
+	CloudAccounts []cloudAccount `json:"cloud_accounts"`
 }
 
 // driftRunDoc is the run document of a run that records neither an exit
@@ -200,6 +202,8 @@ type driftRunDoc struct {
 	FinishedAt   string       `json:"finished_at,omitempty"`
 	FailureCodes []string     `json:"failure_codes,omitempty"`
 	Attribution  *attribution `json:"attribution,omitempty"`
+	// CloudAccounts are the accounts of the roots the run covers.
+	CloudAccounts []cloudAccount `json:"cloud_accounts"`
 }
 
 type gateCheck struct {
@@ -214,4 +218,6 @@ type gateDoc struct {
 	RunID  string      `json:"run_id"`
 	Passed bool        `json:"passed"`
 	Checks []gateCheck `json:"checks"`
+	// CloudAccounts are the accounts of the roots the checks ran on.
+	CloudAccounts []cloudAccount `json:"cloud_accounts"`
 }
