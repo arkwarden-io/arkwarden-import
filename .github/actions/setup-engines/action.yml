@@ -14,6 +14,12 @@ inputs:
   engine:
     description: The engine to install, terraform or tofu
     required: true
+  version:
+    description: >-
+      The release to install, such as 1.5.7, in place of the one the
+      Dockerfile's image has: for the job that tests the oldest releases the
+      docs promise
+    default: ""
   scanners:
     description: true to install tflint and trivy as well, for the gate's scanner check (G5)
     default: "false"
@@ -38,13 +44,13 @@ runs:
       if: inputs.engine == 'terraform'
       with:
         terraform_wrapper: false
-        terraform_version: ${{ steps.versions.outputs.terraform }}
+        terraform_version: ${{ inputs.version != '' && inputs.version || steps.versions.outputs.terraform }}
     - name: Install OpenTofu
       uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
       if: inputs.engine == 'tofu'
       with:
         tofu_wrapper: false
-        tofu_version: ${{ steps.versions.outputs.tofu }}
+        tofu_version: ${{ inputs.version != '' && inputs.version || steps.versions.outputs.tofu }}
     - name: Install TFLint
       uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
       if: inputs.scanners == 'true'
