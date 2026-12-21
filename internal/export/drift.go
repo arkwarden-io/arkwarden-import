@@ -198,6 +198,8 @@ type driftSummaryDoc struct {
 	Totals      driftSummaryTotals    `json:"totals"`
 	Roots       []driftRootSummary    `json:"roots"`
 	Redaction   driftSummaryRedaction `json:"redaction"`
+	// CloudAccounts are the accounts of the roots drift checked.
+	CloudAccounts []cloudAccount `json:"cloud_accounts"`
 }
 
 // rootKey is a root as drift.json names it: its path and, for a root

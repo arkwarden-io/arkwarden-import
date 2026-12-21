@@ -87,6 +87,9 @@ type discovery struct {
 	files int
 	// provider is the provider of the first inventory.
 	provider string
+	// scopes are the scopes of the inventories, which name an account even
+	// where a listing found nothing in it.
+	scopes []string
 	// failed is whether any listing failed in part.
 	failed bool
 	// content is the inventories' bytes, in the order of their file names.
@@ -154,6 +157,7 @@ func readDiscovery(out string) (*discovery, error) {
 			d.provider = l.Provider
 		}
 		d.failed = d.failed || len(l.Failures) > 0
+		d.scopes = append(d.scopes, l.Scope)
 		d.content = append(d.content, content...)
 		for _, rec := range l.Records {
 			d.resources = append(d.resources, listedResource{Scope: l.Scope, Provider: l.Provider, Service: rec.Service, Type: rec.Type, ID: listedID(rec.ID, rec.ImportID), Name: rec.Name, Tags: rec.Tags})

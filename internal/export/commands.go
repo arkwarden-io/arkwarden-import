@@ -52,7 +52,11 @@ func buildFromDiscover(opts Options) (any, error) {
 	}
 	runID := runID(d.content)
 	if opts.Document == DocRun {
-		return buildDiscoverRun(d, opts, runID), nil
+		doc := buildDiscoverRun(d, opts, runID)
+		if doc.CloudAccounts, err = discoveredAccounts(d); err != nil {
+			return nil, fmt.Errorf("the run document: %w", err)
+		}
+		return doc, nil
 	}
 	if opts.SelectionFile != "" {
 		owners, err := readSelectionOwners(opts.SelectionFile)
@@ -126,13 +130,25 @@ func buildFromVerify(opts Options) (any, error) {
 		return nil, err
 	}
 	runID := runID(content)
-	switch opts.Document {
-	case DocRun:
-		return buildVerifyRun(v, opts, runID), nil
-	case DocOCSFFindings:
+	if opts.Document == DocOCSFFindings {
 		return buildFindingsOfVerify(v, opts, runID, generatedAt(opts, filepath.Join(opts.Out, report.Dir, report.VerifyJSONFile)))
 	}
-	return buildVerifyGate(v, runID), nil
+	paths := make([]string, 0, len(v))
+	for _, root := range v {
+		paths = append(paths, root.Path)
+	}
+	accounts, err := rootAccounts(opts.Out, paths)
+	if err != nil {
+		return nil, fmt.Errorf("the %s document: %w", opts.Document, err)
+	}
+	if opts.Document == DocRun {
+		doc := buildVerifyRun(v, opts, runID)
+		doc.CloudAccounts = accounts
+		return doc, nil
+	}
+	doc := buildVerifyGate(v, runID)
+	doc.CloudAccounts = accounts
+	return doc, nil
 }
 
 // notChecked counts the roots verify couldn't check.

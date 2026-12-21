@@ -199,9 +199,9 @@ func TestFindingsOfMergedRoots(t *testing.T) {
 func TestFindingsOfVerify(t *testing.T) {
 	t.Parallel()
 	out := writeVerifyFile(t, []map[string]any{
-		verifiedRoot("clean", passedChecks()[:2]...),
-		verifiedRoot("bad", failedChecks()...),
-		verifiedRoot("scanners", passedChecks()...),
+		verifiedRoot("aws/111111111111/clean", passedChecks()[:2]...),
+		verifiedRoot("aws/111111111111/bad", failedChecks()...),
+		verifiedRoot("aws/111111111111/scanners", passedChecks()...),
 	})
 	content := build(t, Options{Out: out, Document: DocOCSFFindings, Command: CommandVerify})
 	if err := validate(DocOCSFFindings, content); err != nil {
@@ -223,7 +223,7 @@ func TestFindingsOfVerify(t *testing.T) {
 			t.Errorf("%s: %+v", e.FindingInfo.Title, e)
 		}
 	}
-	if bad.Resources[0].UID != "bad" || warned.Resources[0].UID != "scanners" {
+	if bad.Resources[0].UID != "aws/111111111111/bad" || warned.Resources[0].UID != "aws/111111111111/scanners" {
 		t.Errorf("paths: %q, %q", bad.Resources[0].UID, warned.Resources[0].UID)
 	}
 	// It is the verify run's run_id, as the gate's.
@@ -232,7 +232,7 @@ func TestFindingsOfVerify(t *testing.T) {
 		t.Errorf("run_id %s, the gate's %s", doc.RunID, gateDoc.RunID)
 	}
 	// A root that couldn't be checked has no checks, and so no finding.
-	out = writeVerifyFile(t, []map[string]any{{"path": "a", "error": "init failed: " + secretAttribute}})
+	out = writeVerifyFile(t, []map[string]any{{"path": "aws/111111111111/a", "error": "init failed: " + secretAttribute}})
 	content = build(t, Options{Out: out, Document: DocOCSFFindings, Command: CommandVerify})
 	if doc := decodeFindings(t, content); len(doc.Events) != 0 || strings.Contains(string(content), secretAttribute) {
 		t.Errorf("events: %s", content)
@@ -251,7 +251,7 @@ func decodeGate(t *testing.T, content []byte) gateDoc {
 // A gate with nothing to report has no events, and is still a document.
 func TestFindingsOfACleanGate(t *testing.T) {
 	t.Parallel()
-	out := writeVerifyFile(t, []map[string]any{verifiedRoot("a", report.Check{Name: "G1 format", Passed: true})})
+	out := writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", report.Check{Name: "G1 format", Passed: true})})
 	content := build(t, Options{Out: out, Document: DocOCSFFindings, Command: CommandVerify})
 	if err := validate(DocOCSFFindings, content); err != nil {
 		t.Fatal(err)
@@ -307,7 +307,7 @@ func TestFindingsRedaction(t *testing.T) {
 	}
 
 	// A verify run's roots have nothing but the path.
-	verified := writeVerifyFile(t, []map[string]any{verifiedRoot("a", failedChecks()...)})
+	verified := writeVerifyFile(t, []map[string]any{verifiedRoot("aws/111111111111/eu-west-1", failedChecks()...)})
 	v := decodeFindings(t, build(t, Options{Out: verified, Document: DocOCSFFindings, Command: CommandVerify, DropAddresses: true}))
 	if len(v.Events) != 1 || v.Events[0].Resources != nil {
 		t.Errorf("verify, dropped: %+v", v.Events)

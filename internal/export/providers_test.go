@@ -157,7 +157,7 @@ func TestRunProvidersFromLockFiles(t *testing.T) {
 func TestRunSchemaBoundsProviders(t *testing.T) {
 	t.Parallel()
 	valid := func(providers string) error {
-		doc := `{"schema":"arkwarden-import/run/v1","run_id":"5d3a0cd2-cf7b-570f-ada9-deea7c981db0","command":"drift","outcome":"ok","providers":` + providers + `}`
+		doc := `{"schema":"arkwarden-import/run/v1","run_id":"5d3a0cd2-cf7b-570f-ada9-deea7c981db0","command":"drift","outcome":"ok","cloud_accounts":[{"provider":"AWS","account_uid":"123456789012"}],"providers":` + providers + `}`
 		var v any
 		if err := json.Unmarshal([]byte(doc), &v); err != nil {
 			t.Fatal(err)
