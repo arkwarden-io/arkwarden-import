@@ -11,6 +11,8 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // NewRunner returns a Terraform runner for a directory, such as the
@@ -20,6 +22,11 @@ type NewRunner func(dir string) (tfrun.Terraform, error)
 // verifyCopyInfix is in the name of the copy VerifyCopy makes, after the
 // root's, such as .us-east-1-arkwarden-import-verify-123456.
 const verifyCopyInfix = "-arkwarden-import-verify-"
+
+// verifyMarker is the file of a copy that says it is one of ours: its
+// holder, the run that made it, locks it for as long as it runs, and the
+// system lets go of the lock when that run ends, however it ends.
+const verifyMarker = ".arkwarden-import-verify"
 
 // IsVerifyCopy reports whether name, a directory's, is that of a copy of
 // a root engine.Verify or envmerge.VerifyMerged checks, removed once
@@ -39,17 +46,33 @@ func IsVerifyCopy(name string) bool {
 // with its backend would plan against its state. checkov's configuration
 // files are left out too: checkov reads the one of the directory it scans
 // whatever it is told, and a root can come from anyone. It returns the
-// copy and a function that removes it.
+// copy and a function that removes it. A run that is killed leaves its
+// copy, with what it was given, so the next copy of the root first removes
+// the copies of the root that no run holds (see removeLeftCopies).
 func VerifyCopy(dir string) (string, func(), error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", nil, err
 	}
+	removeLeftCopies(filepath.Dir(abs), filepath.Base(abs))
 	copied, err := os.MkdirTemp(filepath.Dir(abs), "."+filepath.Base(abs)+verifyCopyInfix)
 	if err != nil {
 		return "", nil, err
 	}
-	remove := func() { _ = os.RemoveAll(copied) }
+	held, err := filelock.TryLock(filepath.Join(copied, verifyMarker))
+	if err != nil {
+		_ = os.RemoveAll(copied)
+		return "", nil, err
+	}
+	if err := held.Record(); err != nil {
+		logging.Warnf("%s: couldn't record this run as the copy's holder: %v", copied, err)
+	}
+	// The lock goes before the files, which a platform that can't remove
+	// an open file needs.
+	remove := func() {
+		_ = held.Unlock()
+		_ = os.RemoveAll(copied)
+	}
 	err = filepath.WalkDir(abs, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -82,6 +105,51 @@ func VerifyCopy(dir string) (string, func(), error) {
 		return "", nil, err
 	}
 	return copied, remove, nil
+}
+
+// removeLeftCopies removes, from parent, the copies of the root called
+// base that a run which was killed left (see VerifyCopy). A copy is one
+// only if it is a real directory, not a link, called as VerifyCopy names
+// them for this root, and holds the marker, a regular file that records a
+// holder on this host and whose lock is free: the copy of a run that is
+// still going is locked, and one of another host, whose locks can't be
+// told from here, is left. Nothing else is touched.
+func removeLeftCopies(parent, base string) {
+	prefix := "." + base + verifyCopyInfix
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return
+	}
+	host, err := os.Hostname()
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		suffix, ok := strings.CutPrefix(name, prefix)
+		if !ok || suffix == "" || strings.Trim(suffix, "0123456789") != "" || !e.Type().IsDir() {
+			continue
+		}
+		path := filepath.Join(parent, name)
+		marker := filepath.Join(path, verifyMarker)
+		if info, err := os.Lstat(marker); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if holder, ok := filelock.ReadHolder(marker); !ok || holder.Host != host {
+			continue
+		}
+		lock, err := filelock.TryLock(marker)
+		if err != nil {
+			continue // a run that is going, or a lock that can't be told
+		}
+		// Unlocked and removed with the directory: the run that made it is gone.
+		_ = lock.Unlock()
+		if err := os.RemoveAll(path); err != nil {
+			logging.Warnf("couldn't remove %s, which an earlier run left: %v", path, err)
+			continue
+		}
+		logging.Infof("removed %s, which an earlier run that was stopped left", path)
+	}
 }
 
 // checkovConfig reports whether name is that of a checkov configuration
