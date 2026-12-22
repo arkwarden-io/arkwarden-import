@@ -18,12 +18,12 @@ import (
 // does, and says what to check. None holds a credential.
 func TestGoogleFailedImports(t *testing.T) {
 	e := seedGoogle(t)
-	env := googleEnv(t, e)
+	pointAtAssetSearch(t, e)
 
 	t.Run("no engine binary", func(t *testing.T) {
 		out := t.TempDir()
 		missing := filepath.Join(t.TempDir(), "no-such-terraform")
-		res := runImporter(t, env, googleArgs(e, missing, out, "--all")...)
+		res := runImporter(t, nil, googleArgs(e, missing, out, "--all")...)
 		t.Logf("exit %d\n%s", res.exit, tail(res.stderr, 600))
 		// docs/output.md: exit 2 is "the import couldn't run, for example
 		// without a Terraform binary", with or without --allow-partial.
@@ -36,7 +36,7 @@ func TestGoogleFailedImports(t *testing.T) {
 		if rep := reportExit(t, out); rep != 2 {
 			t.Errorf("report.json says exit_code %d, want 2", rep)
 		}
-		partial := runImporter(t, env, googleArgs(e, missing, t.TempDir(), "--all", "--allow-partial")...)
+		partial := runImporter(t, nil, googleArgs(e, missing, t.TempDir(), "--all", "--allow-partial")...)
 		if partial.exit != 2 {
 			t.Errorf("exit %d for a missing engine with --allow-partial, want 2", partial.exit)
 		}
@@ -50,7 +50,7 @@ func TestGoogleFailedImports(t *testing.T) {
 		if err := os.WriteFile(sel, []byte("version: 1\nresources: [unclosed\n  - : :\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		res := runImporter(t, env, googleArgs(e, e.execPath, out, "--selection="+sel)...)
+		res := runImporter(t, nil, googleArgs(e, e.execPath, out, "--selection="+sel)...)
 		t.Logf("exit %d\n%s", res.exit, tail(res.stderr, 600))
 		if res.exit != 2 {
 			t.Errorf("exit %d, want 2", res.exit)
@@ -66,7 +66,7 @@ func TestGoogleFailedImports(t *testing.T) {
 	t.Run("engine cannot reach the registry", func(t *testing.T) {
 		out := t.TempDir()
 		wrapper, _ := wrapEngine(t, e.execPath, "offline")
-		res := runImporter(t, env, googleArgs(e, wrapper, out, "--all")...)
+		res := runImporter(t, nil, googleArgs(e, wrapper, out, "--all")...)
 		t.Logf("exit %d\n%s", res.exit, tail(res.stderr, 900))
 		// A root that fails is a resource left out: exit 1, or 3 with
 		// --allow-partial (docs/output.md); only a missing engine is exit 2.

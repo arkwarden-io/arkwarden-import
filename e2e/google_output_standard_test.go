@@ -27,13 +27,12 @@ func googleArgs(e googleEstate, execPath, out string, more ...string) []string {
 	}, googleScope()...), more...)
 }
 
-// googleEnvFor points the program at the stand-in for Cloud Asset
+// pointAtAssetSearch points the program at the stand-in for Cloud Asset
 // Inventory (see assetSearch) that the test's environment names.
-func googleEnv(t *testing.T, e googleEstate) []string {
+func pointAtAssetSearch(t *testing.T, e googleEstate) {
 	t.Helper()
 	search := assetSearch(t, e.endpoint, e.state)
 	t.Setenv(google.EndpointEnv, search.URL)
-	return nil
 }
 
 // TestGoogleOutputStandard checks what a fresh import of Google writes into
@@ -41,9 +40,9 @@ func googleEnv(t *testing.T, e googleEstate) []string {
 // they are run as written, and whether the code reads as hand-written.
 func TestGoogleOutputStandard(t *testing.T) {
 	e := seedGoogle(t)
-	env := googleEnv(t, e)
+	pointAtAssetSearch(t, e)
 	out := t.TempDir()
-	res := runImporter(t, env, googleArgs(e, e.execPath, out, "--all", "--allow-partial")...)
+	res := runImporter(t, nil, googleArgs(e, e.execPath, out, "--all", "--allow-partial")...)
 	if res.exit != 0 && res.exit != 3 {
 		t.Fatalf("exit %d:\n%s", res.exit, res.combined())
 	}
@@ -91,7 +90,7 @@ func TestGoogleOutputStandard(t *testing.T) {
 		switch {
 		case strings.HasPrefix(c, "terraform "):
 			args := strings.Fields(c)[1:]
-			cmd := exec.Command(e.execPath, append(args, "-input=false", "-no-color")...)
+			cmd := exec.CommandContext(t.Context(), e.execPath, append(args, "-input=false", "-no-color")...)
 			if args[0] == "init" || args[0] == "plan" || args[0] == "apply" {
 				if args[0] == "apply" {
 					cmd.Args = append(cmd.Args, "-auto-approve")
@@ -109,7 +108,7 @@ func TestGoogleOutputStandard(t *testing.T) {
 		}
 	}
 	// After apply and deleting imports.tf, the plan has no changes.
-	plan := exec.Command(e.execPath, "plan", "-detailed-exitcode", "-input=false", "-no-color")
+	plan := exec.CommandContext(t.Context(), e.execPath, "plan", "-detailed-exitcode", "-input=false", "-no-color")
 	plan.Dir = dir
 	plan.Env = append(os.Environ(), "TF_PLUGIN_CACHE_DIR="+e.plugins)
 	if b, err := plan.CombinedOutput(); err != nil {

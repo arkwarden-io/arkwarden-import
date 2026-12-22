@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -92,12 +93,12 @@ func TestInstallScriptVerifiesTheReleaseBeforeInstalling(t *testing.T) {
 	}
 	run := func(t *testing.T, dir, bin string, env ...string) (string, int, string) {
 		install := t.TempDir()
-		cmd := exec.Command(filepath.Join(bin, "sh"), script)
+		cmd := exec.CommandContext(t.Context(), filepath.Join(bin, "sh"), script)
 		cmd.Env = append([]string{"PATH=" + bin, "HOME=" + install, "ARKWARDEN_IMPORT_CLOUD=aws", "ARKWARDEN_IMPORT_VERSION=v0.0.1",
 			"ARKWARDEN_IMPORT_INSTALL_DIR=" + install, "ARKWARDEN_IMPORT_BASE_URL=file://" + dir}, env...)
 		out, err := cmd.CombinedOutput()
 		code := 0
-		if ee, ok := err.(*exec.ExitError); ok {
+		if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
 			code = ee.ExitCode()
 		}
 		return string(out), code, install

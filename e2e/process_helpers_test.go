@@ -44,7 +44,7 @@ func importerBinary(t *testing.T) string {
 			return
 		}
 		binaryPath = filepath.Join(dir, "arkwarden-import")
-		cmd := exec.Command("go", "build", "-o", binaryPath, ".")
+		cmd := exec.CommandContext(t.Context(), "go", "build", "-o", binaryPath, ".")
 		cmd.Dir = ".."
 		if out, err := cmd.CombinedOutput(); err != nil {
 			binaryErr = errors.New("go build: " + err.Error() + "\n" + string(out))
@@ -85,7 +85,7 @@ func exitCodeOf(err error) int {
 // plus env, and returns the command and the buffers it writes to.
 func startImporter(t *testing.T, env []string, args ...string) (*exec.Cmd, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
-	cmd := exec.Command(importerBinary(t), args...)
+	cmd := exec.CommandContext(t.Context(), importerBinary(t), args...)
 	cmd.Env = append(os.Environ(), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -135,7 +135,7 @@ func waitForFile(t *testing.T, path string, limit time.Duration) {
 //
 // It returns the path to give --terraform-path and the directory the
 // records are in.
-func wrapEngine(t *testing.T, real, mode string) (path, records string) {
+func wrapEngine(t *testing.T, engine, mode string) (path, records string) {
 	t.Helper()
 	records = t.TempDir()
 	path = filepath.Join(records, "engine")
@@ -158,7 +158,7 @@ if [ "$1" = "init" ]; then
          exit 1 ;;
   esac
 fi
-exec "` + real + `" "$@"
+exec "` + engine + `" "$@"
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func treeHits(t *testing.T, root string, needles ...string) []string {
 	var hits []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // a directory the run removed meanwhile
+			return nil //nolint:nilerr // a directory the run removed meanwhile
 		}
 		if d.IsDir() {
 			if d.Name() == "providers" && filepath.Base(filepath.Dir(path)) == ".terraform" {
@@ -183,7 +183,7 @@ func treeHits(t *testing.T, root string, needles ...string) []string {
 		}
 		content, err := os.ReadFile(path)
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // removed meanwhile, as above
 		}
 		for _, n := range needles {
 			if n != "" && bytes.Contains(content, []byte(n)) {
@@ -264,7 +264,7 @@ func handWrittenProblems(t *testing.T, dir string) []string {
 // if the files aren't formatted.
 func engineFmtCheck(t *testing.T, execPath, dir string) string {
 	t.Helper()
-	out, err := exec.Command(execPath, "fmt", "-check", "-diff", dir).CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), execPath, "fmt", "-check", "-diff", dir).CombinedOutput()
 	if err != nil {
 		return string(out)
 	}

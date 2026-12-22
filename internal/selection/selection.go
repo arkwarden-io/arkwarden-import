@@ -446,7 +446,7 @@ func Load(path string) (*File, error) {
 func checkBooleans(content []byte) error {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(content, &doc); err != nil || len(doc.Content) == 0 {
-		return nil // Load has decoded it already
+		return nil //nolint:nilerr // Load has decoded it already
 	}
 	check := func(entry *yaml.Node, keys ...string) error {
 		for i := 0; i+1 < len(entry.Content); i += 2 {

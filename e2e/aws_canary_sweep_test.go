@@ -7,6 +7,7 @@ package e2e
 
 import (
 	"archive/zip"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -113,9 +114,9 @@ func TestAWSCanarySweep(t *testing.T) {
 		}, more...)
 	}
 	out := t.TempDir()
-	if keep := os.Getenv("RUN22_KEEP"); keep != "" {
+	if keep := os.Getenv("ARKWARDEN_E2E_KEEP"); keep != "" {
 		// For looking at the output afterwards: copy it when the test ends.
-		t.Cleanup(func() { _ = exec.Command("cp", "-a", out, keep).Run() })
+		t.Cleanup(func() { _ = exec.CommandContext(context.Background(), "cp", "-a", out, keep).Run() })
 	}
 	res := runImporter(t, nil, args(out)...)
 	if res.exit != 0 && res.exit != 3 {
@@ -258,7 +259,7 @@ func TestAWSCanarySweep(t *testing.T) {
 	if dir == "" {
 		t.Fatal("no root with secret variables")
 	}
-	noValues := exec.Command(execPath, "plan", "-input=false", "-no-color")
+	noValues := exec.CommandContext(t.Context(), execPath, "plan", "-input=false", "-no-color")
 	noValues.Dir = dir
 	noValues.Env = append(os.Environ(), "TF_PLUGIN_CACHE_DIR="+plugins)
 	if b, err := noValues.CombinedOutput(); err == nil || !strings.Contains(string(b), "variable") {
@@ -276,7 +277,7 @@ func TestAWSCanarySweep(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "secrets.auto.tfvars"), []byte(tfvars.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := exec.Command(execPath, "fmt", dir).CombinedOutput(); err != nil {
+	if b, err := exec.CommandContext(t.Context(), execPath, "fmt", dir).CombinedOutput(); err != nil {
 		t.Fatalf("fmt: %v\n%s", err, b)
 	}
 	checkNoChanges(ctx, t, dir, execPath, plugins, nil)
@@ -285,7 +286,7 @@ func TestAWSCanarySweep(t *testing.T) {
 	// in a git repository whose .gitignore, the import's own, ignores the
 	// file, which isn't committed, the secrets check leaves it alone, and no
 	// scanner reads it.
-	if b, err := exec.Command("git", "init", "-q", out).CombinedOutput(); err != nil {
+	if b, err := exec.CommandContext(t.Context(), "git", "init", "-q", out).CombinedOutput(); err != nil {
 		t.Skipf("git init: %v\n%s", err, b)
 	}
 	vTfvars := filepath.Join(dir, "secrets.auto.tfvars")
@@ -327,7 +328,7 @@ func TestAWSCanarySweep(t *testing.T) {
 	}
 	applyRoot(ctx, t, dir, execPath, plugins, nil)
 	delRemove(t, filepath.Join(dir, "imports.tf"))
-	plan := exec.Command(execPath, "plan", "-detailed-exitcode", "-input=false", "-no-color")
+	plan := exec.CommandContext(t.Context(), execPath, "plan", "-detailed-exitcode", "-input=false", "-no-color")
 	plan.Dir = dir
 	plan.Env = append(os.Environ(), "TF_PLUGIN_CACHE_DIR="+plugins)
 	if b, err := plan.CombinedOutput(); err != nil {

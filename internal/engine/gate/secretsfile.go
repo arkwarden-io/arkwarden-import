@@ -27,7 +27,7 @@ const SecretsFile = "secrets.auto.tfvars"
 // VerifyCopy and by nothing else (a root's own is never copied), that
 // says whether the copy's SecretsFile is left alone by the secrets check,
 // and if not, why.
-const secretsFileDecision = ".arkwarden-import-secrets-file"
+const secretsFileDecision = ".arkwarden-import-secrets-file" //nolint:gosec // G101: a file's name, not a credential
 
 // SecretsFileVerdict is what DecideSecretsFile found.
 type SecretsFileVerdict struct {

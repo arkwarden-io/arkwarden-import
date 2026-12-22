@@ -24,12 +24,12 @@ import (
 // where the override is needed, and checks it exists during init.
 func TestGoogleHoldOverrideHygiene(t *testing.T) {
 	e := seedGoogle(t)
-	env := googleEnv(t, e)
+	pointAtAssetSearch(t, e)
 	if e.engineName != "terraform" {
 		t.Skip("the hold applies to Terraform only (docs/versions.md)")
 	}
 	out := t.TempDir()
-	res := runImporter(t, env, googleArgs(e, e.execPath, out, "--all", "--allow-partial", "--parallel=2")...)
+	res := runImporter(t, nil, googleArgs(e, e.execPath, out, "--all", "--allow-partial", "--parallel=2")...)
 	if res.exit != 0 && res.exit != 3 {
 		t.Fatalf("import: exit %d\n%s", res.exit, tail(res.combined(), 2000))
 	}
@@ -67,7 +67,7 @@ func TestGoogleHoldOverrideHygiene(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			loosen()
 			wrapper, records := wrapEngine(t, e.execPath, "hang")
-			cmd, wait := verify(wrapper, env)
+			cmd, wait := verify(wrapper, nil)
 			waitForFile(t, filepath.Join(records, "init-started"), 5*time.Minute)
 			started := readFile(t, filepath.Join(records, "init-started"))
 			if !strings.Contains(started, "required_providers") {
@@ -104,7 +104,7 @@ func TestGoogleHoldOverrideHygiene(t *testing.T) {
 				if len(left) == 0 {
 					t.Errorf("kill -9 left no private copy, so the test proves nothing")
 				}
-				_, next := verify(e.execPath, env)
+				_, next := verify(e.execPath, nil)
 				r := next()
 				t.Logf("the verify after kill -9: exit %d, copies left before: %v", r.exit, left)
 				if after := treeFiles(t, out, override); len(after) > 0 {
@@ -121,7 +121,7 @@ func TestGoogleHoldOverrideHygiene(t *testing.T) {
 	t.Run("init fails with a 503", func(t *testing.T) {
 		loosen()
 		wrapper, _ := wrapEngine(t, e.execPath, "503")
-		_, wait := verify(wrapper, env)
+		_, wait := verify(wrapper, nil)
 		r := wait()
 		t.Logf("verify exit %d\n%s", r.exit, tail(r.combined(), 1500))
 		if left := realRootFiles(t, out, override); len(left) > 0 {
@@ -144,7 +144,7 @@ func TestGoogleHoldOverrideHygiene(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer os.Remove(filepath.Join(root, "override.tf"))
-		_, wait := verify(e.execPath, env)
+		_, wait := verify(e.execPath, nil)
 		r := wait()
 		t.Logf("verify exit %d\n%s", r.exit, tail(r.combined(), 1200))
 		if r.exit == 0 {
@@ -190,12 +190,12 @@ func treeFiles(t *testing.T, root, name string) []string {
 // hold keeps the bound it has.
 func TestGoogleLiftHashicorpHold(t *testing.T) {
 	e := seedGoogle(t)
-	env := googleEnv(t, e)
+	pointAtAssetSearch(t, e)
 	if e.engineName != "terraform" {
 		t.Skip("the hold applies to Terraform only")
 	}
 	held := t.TempDir()
-	res := runImporter(t, env, googleArgs(e, e.execPath, held, "--all", "--allow-partial")...)
+	res := runImporter(t, nil, googleArgs(e, e.execPath, held, "--all", "--allow-partial")...)
 	if res.exit != 0 && res.exit != 3 {
 		t.Fatalf("held import: exit %d\n%s", res.exit, tail(res.combined(), 1500))
 	}
@@ -206,7 +206,7 @@ func TestGoogleLiftHashicorpHold(t *testing.T) {
 	}
 
 	lifted := t.TempDir()
-	res = runImporter(t, env, googleArgs(e, e.execPath, lifted, "--all", "--allow-partial", "--lift-hashicorp-hold", "--min-release-age=0")...)
+	res = runImporter(t, nil, googleArgs(e, e.execPath, lifted, "--all", "--allow-partial", "--lift-hashicorp-hold", "--min-release-age=0")...)
 	if res.exit != 0 && res.exit != 3 {
 		t.Fatalf("lifted import: exit %d\n%s", res.exit, tail(res.combined(), 1500))
 	}
@@ -218,7 +218,7 @@ func TestGoogleLiftHashicorpHold(t *testing.T) {
 	}
 
 	// --incremental, still lifted, over the held root: the bound it has stays.
-	res = runImporter(t, env, googleArgs(e, e.execPath, held, "--all", "--allow-partial", "--incremental", "--lift-hashicorp-hold")...)
+	res = runImporter(t, nil, googleArgs(e, e.execPath, held, "--all", "--allow-partial", "--incremental", "--lift-hashicorp-hold")...)
 	t.Logf("incremental over a held root, lifted: exit %d", res.exit)
 	if !boundRE.MatchString(readFile(t, filepath.Join(root, "versions.tf"))) {
 		t.Errorf("--incremental with the hold lifted dropped the bound of an old root:\n%s", readFile(t, filepath.Join(root, "versions.tf")))

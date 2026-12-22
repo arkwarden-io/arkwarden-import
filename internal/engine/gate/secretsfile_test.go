@@ -33,7 +33,7 @@ func writeTree(t *testing.T, base string, files map[string]string) {
 // configuration.
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-C", dir}, args...)...)
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -106,7 +106,7 @@ func TestSecretsCheckLeavesAGitIgnoredUntrackedSecretsFileAlone(t *testing.T) {
 		{name: "ignored, then negated", gitignore: "*.tfvars\n!secrets.auto.tfvars\n", repository: true, advice: "add it to .gitignore"},
 		{name: "not ignored", gitignore: ".terraform/\n", repository: true, advice: "add it to .gitignore"},
 		{name: "ignored but tracked", gitignore: "*.tfvars\n", repository: true, advice: "remove it from git",
-			setup: func(t *testing.T, repo, root string) { git(t, repo, "add", "-f", "aws/root/"+SecretsFile) }},
+			setup: func(t *testing.T, repo, _ string) { git(t, repo, "add", "-f", "aws/root/"+SecretsFile) }},
 		{name: "not a repository", gitignore: "*.tfvars\n", repository: false, advice: "TF_VAR_"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
