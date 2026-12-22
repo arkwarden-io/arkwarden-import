@@ -419,6 +419,9 @@ func Load(path string) (*File, error) {
 	if err := decoder.Decode(f); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if err := checkBooleans(content); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	if f.Version != Version {
 		return nil, fmt.Errorf("%s: version %d isn't supported; this arkwarden-import reads version %d", path, f.Version, Version)
 	}
@@ -433,6 +436,47 @@ func Load(path string) (*File, error) {
 		}
 	}
 	return f, nil
+}
+
+// checkBooleans refuses a decision, in defaults or an entry, that isn't a
+// YAML boolean. The decoder reads the YAML 1.1 words yes, no and on, quoted
+// or not, as booleans, but "true" quoted is refused, and the published
+// schema says boolean: a file that sets include to "yes" is one the schema
+// rejects, and one a reader of YAML 1.2 reads as text.
+func checkBooleans(content []byte) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(content, &doc); err != nil || len(doc.Content) == 0 {
+		return nil //nolint:nilerr // Load has decoded it already
+	}
+	check := func(entry *yaml.Node, keys ...string) error {
+		for i := 0; i+1 < len(entry.Content); i += 2 {
+			key, value := entry.Content[i], entry.Content[i+1]
+			if value.Kind == yaml.ScalarNode && value.Tag != "!!bool" && slices.Contains(keys, key.Value) {
+				return fmt.Errorf("line %d: %s: %q isn't a boolean: write true or false", value.Line, key.Value, value.Value)
+			}
+		}
+		return nil
+	}
+	root := doc.Content[0]
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		key, value := root.Content[i], root.Content[i+1]
+		switch {
+		case key.Value == "defaults" && value.Kind == yaml.MappingNode:
+			if err := check(value, "include"); err != nil {
+				return err
+			}
+		case key.Value == "resources" && value.Kind == yaml.SequenceNode:
+			for _, entry := range value.Content {
+				if entry.Kind != yaml.MappingNode {
+					continue
+				}
+				if err := check(entry, "include", "new"); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // header explains a selection file to the people who edit it.

@@ -9,6 +9,7 @@ package gate
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -302,6 +303,16 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	if !secrets.Passed {
 		return scanners
 	}
+	// The secrets check left the file of secret values alone, and the
+	// scanners, other people's code, would read it: they run on the copy
+	// without it, the plan having read it already. The rest of the root is
+	// checked as ever.
+	if holdsSecretsFile(dir) {
+		if err := os.Remove(filepath.Join(dir, SecretsFile)); err != nil {
+			scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values and couldn't be set aside: " + err.Error()}
+			return scanners
+		}
+	}
 	clean := len(held) == 0
 	scanners.Details = append(scanners.Details, held...)
 	if p.Withheld != nil {
@@ -443,8 +454,17 @@ func filesNamed(details, names []string) []string {
 func scanSecrets(dir string, sensitive []string) (Check, error) {
 	check := Check{Name: CheckSecrets}
 	values := secret.NewMatcher(sensitive)
+	exempt := holdsSecretsFile(dir)
 	err := walkOutputAndModules(dir, func(rel string, content string) {
-		check.Details = append(check.Details, secret.InFile(values, rel, content)...)
+		if exempt && rel == SecretsFile {
+			return
+		}
+		found := secret.InFile(values, rel, content)
+		check.Details = append(check.Details, found...)
+		// Why the file isn't spared, and what to do: never its values.
+		if verdict, ok := readSecretsFileDecision(dir); ok && rel == SecretsFile && len(found) > 0 && verdict.Why != "" {
+			check.Details = append(check.Details, verdict.Why)
+		}
 	})
 	check.Passed = len(check.Details) == 0
 	return check, err

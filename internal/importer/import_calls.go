@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/match"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -98,6 +100,13 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if err := checkOptions(cmd.Provider, options); err != nil {
 		return err
 	}
+	// From here an import that can't run says so in its report, even if it
+	// stops before anything is listed, so that an earlier run's report in
+	// the output isn't taken for this one's (see Run.finish). --check and
+	// discover write none.
+	if !cmd.CheckOnly && !options.discovers() && !r.used {
+		r.options = options
+	}
 	judgeEntries, err := r.checkInputs(ctx, options)
 	if err != nil {
 		return err
@@ -128,6 +137,11 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	steps := cmd.steps
 	if steps.list == nil {
 		steps = engineSteps
+		if !options.discovers() {
+			if err := r.requireEngine(ctx, options); err != nil {
+				return err
+			}
+		}
 	}
 	importScope := func(scopeRun *Run, scope string) error {
 		return scopeRun.importScope(ctx, options, scope, plan.Calls(scope), steps)
@@ -143,6 +157,24 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// Once every scope is imported: the environments of a stack may be in
 	// different accounts, subscriptions or projects.
 	return r.mergePhase().run(ctx)
+}
+
+// requireEngine finds, or installs, the engine the import generates its
+// roots with, once, before anything is listed: an import without one
+// couldn't run (report.ExitCouldNotRun), where one that finds the engine
+// failing in each root left everything out and exits 1, or 3 with
+// --allow-partial, which a script reads as "the output has the rest". The
+// calls find it again from the cache it leaves.
+func (r *Run) requireEngine(ctx context.Context, options Options) error {
+	binary := engineBinaryOf(options)
+	cacheDir, err := arkwardenImportCacheDir()
+	if err != nil {
+		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
+	}
+	if _, err := r.tools.find(ctx, binary, options.TerraformPath, filepath.Join(cacheDir, binary.Name)); err != nil {
+		return &ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("%w (--terraform-path names another %s binary)", err, binary.Name)}
+	}
+	return nil
 }
 
 // resolveImportPolicies replaces options.Policies with the policy

@@ -21,7 +21,8 @@ import (
 // backend (see gate.VerifyCopy), which newTF returns a runner for,
 // initialised without a backend, so verifying needs no access to the state
 // and changes nothing in the directory. Secret variables need values, from
-// TF_VAR_ environment variables or a .auto.tfvars file; opts.Omit and
+// TF_VAR_ environment variables or an untracked, git-ignored secrets.auto.tfvars file
+// (see gate.SecretsFile); opts.Omit and
 // opts.StateOnly are the provider's.
 func Verify(ctx context.Context, newTF gate.NewRunner, dir string, opts Options) (gate.Gate, error) {
 	copied, remove, err := gate.VerifyCopy(dir)

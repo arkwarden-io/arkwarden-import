@@ -29,7 +29,10 @@ func newVerifyCmd() *cobra.Command {
 			"directory: " + report.DefaultOut + "), for example after editing them. Roots are\n" +
 			"initialised without their backend, so no access to the state is needed; the\n" +
 			"plan reads the cloud. Set secret variables first, with TF_VAR_ environment\n" +
-			"variables or a .auto.tfvars file. A root environments share is planned once\n" +
+			"variables or a secrets.auto.tfvars file in the root: if git ignores it, as the\n" +
+			"generated .gitignore does, and doesn't track it, the secrets check leaves it\n" +
+			"alone and the scanners run without it; any other file that holds a value, or\n" +
+			"that git can't vouch for, fails the check. A root environments share is planned once\n" +
 			"per environment, with its var files (--environment names which). A root that\n" +
 			"can't be checked is reported as such, and the others are still checked.\n" +
 			"--root checks only the roots whose path matches a pattern. A plan that\n" +
