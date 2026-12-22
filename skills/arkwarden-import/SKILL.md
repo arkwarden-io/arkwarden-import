@@ -59,7 +59,7 @@ Each root goes through the verification gate (eight checks: format, validate, a 
 - `clean: true`: every check passed and the plan imports the resources and changes nothing else. The edit is accepted.
 - `clean: false`: revert the edit now. Each failing root lists its failed checks and, for a plan, its `changes`: the first resources the plan would update, replace or delete besides the imports, with the arguments an update changes, which tells what the edit did. Fix the edit and verify again, or leave the code as it was; never apply it. A root that couldn't be checked (exit code 2) proves nothing either way: report why.
 - `verify` runs Terraform on a private copy of each root with the server's credentials, so it refuses roots that use providers or modules ArkWarden Import doesn't generate; tell the user to run `arkwarden-import verify` on such roots themselves.
-- Secret variables need values from a `.auto.tfvars` file in the root, as the tool doesn't read `TF_VAR_` variables; never write a secret value into one yourself.
+- Secret variables need values from a git-ignored `secrets.auto.tfvars` file in the root, as the tool doesn't read `TF_VAR_` variables; never write a secret value into one yourself.
 
 ### 5. Apply: the user's step
 

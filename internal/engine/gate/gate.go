@@ -302,6 +302,12 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	if !secrets.Passed {
 		return scanners
 	}
+	// The secrets check left the file of secret values alone: the scanners
+	// would read it.
+	if holdsSecretsFile(dir) {
+		scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values"}
+		return scanners
+	}
 	clean := len(held) == 0
 	scanners.Details = append(scanners.Details, held...)
 	if p.Withheld != nil {
@@ -443,7 +449,11 @@ func filesNamed(details, names []string) []string {
 func scanSecrets(dir string, sensitive []string) (Check, error) {
 	check := Check{Name: CheckSecrets}
 	values := secret.NewMatcher(sensitive)
+	exempt := holdsSecretsFile(dir)
 	err := walkOutputAndModules(dir, func(rel string, content string) {
+		if exempt && rel == SecretsFile {
+			return
+		}
 		check.Details = append(check.Details, secret.InFile(values, rel, content)...)
 	})
 	check.Passed = len(check.Details) == 0

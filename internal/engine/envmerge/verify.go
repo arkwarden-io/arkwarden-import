@@ -28,7 +28,7 @@ import (
 // as engine.Verify does. The gate checks what opts.Gate does, as
 // MergeRoots's, with the plan's state-only arguments of opts.StateOnly.
 // Secret variables need values, from TF_VAR_ environment variables or a
-// .auto.tfvars file.
+// git-ignored secrets.auto.tfvars file (see gate.SecretsFile).
 func VerifyMerged(ctx context.Context, newTF gate.NewRunner, root, env string, opts MergeOptions) (gate.Gate, error) {
 	dir, remove, err := gate.VerifyCopy(root)
 	if err != nil {
