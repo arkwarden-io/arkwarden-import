@@ -121,7 +121,7 @@ rm imports.tf     # the resources are in the state
 ```
 
 - **State:** a `backend` (`s3`, `azurerm` or `gcs`) in the [configuration file](docs/configuration.md) gives each root a `backend.tf` with a state key of its own, and `arkwarden-import bootstrap --config <file>` writes a root that creates the storage. Without one, each root keeps local state in `terraform.tfstate`.
-- **Secrets:** ArkWarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them.
+- **Secrets:** ArkWarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them. The one limit is tags and labels: a secret pasted as the value of a tag whose name doesn't say it is one (`note`, `token_type`) and that isn't in a credential format stays in the code, so look at your tags before you commit (see [Secrets](docs/output.md#secrets)).
 - **Resources another state manages:** import with `--managed-state` pointing at that state, and they are left out, so no resource ends up in two states.
 - **`rejected.hcl`:** what Terraform couldn't import, with its errors. Terraform doesn't load it: fix a resource and move its blocks back, or leave it out (see [Provider errors](docs/provider-errors.md)).
 
