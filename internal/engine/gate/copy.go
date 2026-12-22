@@ -4,6 +4,7 @@
 package gate
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -59,6 +60,13 @@ func VerifyCopy(dir string) (string, func(), error) {
 	if err != nil {
 		return "", nil, err
 	}
+	// What the secrets check does with the root's secrets.auto.tfvars is
+	// asked of git about the root, which the copy isn't: it has neither the
+	// repository nor the index.
+	if err := writeSecretsFileDecision(context.Background(), abs, copied); err != nil {
+		_ = os.RemoveAll(copied)
+		return "", nil, err
+	}
 	held, err := filelock.TryLock(filepath.Join(copied, verifyMarker))
 	if err != nil {
 		_ = os.RemoveAll(copied)
@@ -87,6 +95,9 @@ func VerifyCopy(dir string) (string, func(), error) {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(copied, rel), 0o700)
+		}
+		if name == secretsFileDecision && filepath.Dir(rel) == "." {
+			return nil
 		}
 		if !d.Type().IsRegular() || strings.HasPrefix(name, tfrun.LocalStateFileName) || name == ".terraform.tfstate.lock.info" || checkovConfig(name) {
 			return nil

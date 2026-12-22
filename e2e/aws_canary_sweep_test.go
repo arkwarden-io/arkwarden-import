@@ -282,8 +282,12 @@ func TestAWSCanarySweep(t *testing.T) {
 	checkNoChanges(ctx, t, dir, execPath, plugins, nil)
 	_ = vars
 	// verify with the secrets in secrets.auto.tfvars, as docs/output.md says:
-	// the import's .gitignore ignores the file, so the secrets check leaves
-	// it alone, and no scanner reads it.
+	// in a git repository whose .gitignore, the import's own, ignores the
+	// file, which isn't committed, the secrets check leaves it alone, and no
+	// scanner reads it.
+	if b, err := exec.Command("git", "init", "-q", out).CombinedOutput(); err != nil {
+		t.Skipf("git init: %v\n%s", err, b)
+	}
 	vTfvars := filepath.Join(dir, "secrets.auto.tfvars")
 	withFile := runImporter(t, nil, "verify", out, "--engine="+engineName, "--terraform-path="+execPath, "--root="+mustRel(t, out, dir))
 	if withFile.exit != 0 {

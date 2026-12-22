@@ -4,9 +4,12 @@
 package gate
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -26,79 +29,194 @@ func writeTree(t *testing.T, base string, files map[string]string) {
 	}
 }
 
-// The file the docs tell people to put secret values in, git-ignored as the
-// import's own .gitignore ignores every .tfvars file, doesn't fail the
-// secrets check, and the scanners don't read it; no other file is spared,
-// and the same values in the configuration still fail.
-func TestSecretsCheckLeavesTheGitIgnoredSecretsFileAlone(t *testing.T) {
-	t.Parallel()
-	values := `db_password = "` + canaryValue + `"` + "\n"
+// git runs git in dir, as a test of its own, apart from the user's
+// configuration.
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func needGit(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git isn't installed")
+	}
+	// The user's own excludes mustn't decide what these tests say.
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+}
+
+const secretValues = `db_password = "` + canaryValue + `"` + "\n"
+
+// secretsRoot makes the root repo/aws/root with a SecretsFile, and, if
+// repo is a repository, the .gitignore at its top.
+func secretsRoot(t *testing.T, gitignore string, repository bool) (repo, root string) {
+	t.Helper()
+	repo = t.TempDir()
+	root = filepath.Join(repo, "aws", "root")
+	writeTree(t, root, map[string]string{"main.tf": "# main\n", SecretsFile: secretValues})
+	if gitignore != "" {
+		writeTree(t, repo, map[string]string{".gitignore": gitignore})
+	}
+	if repository {
+		git(t, repo, "init", "-q")
+	}
+	return repo, root
+}
+
+// checked makes the private copy of root and runs the secrets check on it,
+// as verify does.
+func checked(t *testing.T, root string) (copied string, check Check) {
+	t.Helper()
+	copied, remove, err := VerifyCopy(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remove)
+	check, err = scanSecrets(copied, []string{canaryValue})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return copied, check
+}
+
+// The file the docs tell people to put secret values in doesn't fail the
+// secrets check where git ignores it and doesn't track it, asked of the
+// user's root; in every other case it fails, with why and what to do, and
+// never the values. No other file is spared.
+func TestSecretsCheckLeavesAGitIgnoredUntrackedSecretsFileAlone(t *testing.T) {
+	needGit(t)
 	for _, tc := range []struct {
-		name    string
-		files   map[string]string // under out/aws/root; .gitignore at out/
-		ignore  string            // the content of out/.gitignore
-		wantNot string            // a file the check must not name, "" for none
-		fails   []string          // files the check must name
+		name string
+		// set up the repository around root; returns nothing
+		setup func(t *testing.T, repo, root string)
+		// gitignore is the .gitignore at the repository's top
+		gitignore  string
+		repository bool
+		spared     bool
+		advice     string
 	}{
-		{name: "ignored by *.tfvars, as an import writes it", ignore: "*.tfvars\n.terraform/\n", files: map[string]string{SecretsFile: values}},
-		{name: "ignored by its name", ignore: "secrets.auto.tfvars\n", files: map[string]string{SecretsFile: values}},
-		{name: "ignored by its name, in a file with CRLF line ends", ignore: "# keys\r\nsecrets.auto.tfvars\r\n", files: map[string]string{SecretsFile: values}},
-		{name: "an anchored pattern of a directory above", ignore: "/secrets.auto.tfvars\n", files: map[string]string{SecretsFile: values}, fails: []string{SecretsFile}},
-		{name: "not ignored", ignore: ".terraform/\n", files: map[string]string{SecretsFile: values}, fails: []string{SecretsFile}},
-		{name: "no .gitignore", files: map[string]string{SecretsFile: values}, fails: []string{SecretsFile}},
-		{name: "ignored, then not", ignore: "*.tfvars\n!secrets.auto.tfvars\n", files: map[string]string{SecretsFile: values}, fails: []string{SecretsFile}},
-		{name: "an ignore that is for another file", ignore: "*.tfstate\nnotes.tfvars\n", files: map[string]string{SecretsFile: values}, fails: []string{SecretsFile}},
-		{name: "another auto.tfvars file", ignore: "*.tfvars\n", files: map[string]string{"prod.auto.tfvars": values}, fails: []string{"prod.auto.tfvars"}},
-		{name: "terraform.tfvars", ignore: "*.tfvars\n", files: map[string]string{"terraform.tfvars": values}, fails: []string{"terraform.tfvars"}},
-		{name: "the file in a subdirectory", ignore: "*.tfvars\n", files: map[string]string{"vars/" + SecretsFile: values}, fails: []string{"vars/" + SecretsFile}},
-		{name: "the value in the configuration too", ignore: "*.tfvars\n", files: map[string]string{SecretsFile: values, "main.tf": `locals { p = "` + canaryValue + `" }` + "\n"}, fails: []string{"main.tf"}, wantNot: SecretsFile},
-		{name: "a link in its place", ignore: "*.tfvars\n", files: map[string]string{"elsewhere.txt": values}, fails: []string{"elsewhere.txt"}},
+		{name: "ignored and untracked", gitignore: "*.tfvars\n", repository: true, spared: true},
+		{name: "ignored through a parent directory", gitignore: "aws/\n", repository: true, spared: true},
+		{name: "ignored by an inner pattern", gitignore: "aws/*/secrets.auto.tfvars\n", repository: true, spared: true},
+		{name: "ignored, then negated", gitignore: "*.tfvars\n!secrets.auto.tfvars\n", repository: true, advice: "add it to .gitignore"},
+		{name: "not ignored", gitignore: ".terraform/\n", repository: true, advice: "add it to .gitignore"},
+		{name: "ignored but tracked", gitignore: "*.tfvars\n", repository: true, advice: "remove it from git",
+			setup: func(t *testing.T, repo, root string) { git(t, repo, "add", "-f", "aws/root/"+SecretsFile) }},
+		{name: "not a repository", gitignore: "*.tfvars\n", repository: false, advice: "TF_VAR_"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			out := t.TempDir()
-			root := filepath.Join(out, "aws", "root")
-			writeTree(t, root, tc.files)
-			if tc.ignore != "" {
-				writeTree(t, out, map[string]string{".gitignore": tc.ignore})
+			repo, root := secretsRoot(t, tc.gitignore, tc.repository)
+			if tc.setup != nil {
+				tc.setup(t, repo, root)
 			}
-			if tc.name == "a link in its place" {
-				if err := os.Symlink("elsewhere.txt", filepath.Join(root, SecretsFile)); err != nil {
-					t.Skipf("no symbolic links here: %v", err)
+			_, check := checked(t, root)
+			details := strings.Join(check.Details, "\n")
+			if check.Passed != tc.spared {
+				t.Fatalf("passed %v, details %q, want %v", check.Passed, details, tc.spared)
+			}
+			if !tc.spared {
+				if !strings.Contains(details, SecretsFile) || !strings.Contains(details, tc.advice) {
+					t.Errorf("details %q don't name the file and say %q", details, tc.advice)
 				}
-			}
-			check, err := scanSecrets(root, []string{canaryValue})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if check.Passed != (len(tc.fails) == 0) {
-				t.Fatalf("passed %v, details %q, want it to fail for %v", check.Passed, check.Details, tc.fails)
-			}
-			for _, f := range tc.fails {
-				if !strings.Contains(strings.Join(check.Details, "\n"), f) {
-					t.Errorf("details %q don't name %s", check.Details, f)
+				if strings.Contains(details, canaryValue) {
+					t.Errorf("details hold the value: %q", details)
 				}
-			}
-			if tc.wantNot != "" && strings.Contains(strings.Join(check.Details, "\n"), tc.wantNot) {
-				t.Errorf("details %q name %s, which is spared", check.Details, tc.wantNot)
-			}
-			if strings.Contains(strings.Join(check.Details, "\n"), canaryValue) {
-				t.Errorf("details %q hold the value", check.Details)
 			}
 		})
 	}
 }
 
-// With the secrets file left alone, the scanners aren't run: they are other
-// people's code, and it holds the values.
-func TestScannersDontReadTheSecretsFile(t *testing.T) {
-	t.Parallel()
-	out := t.TempDir()
-	root := filepath.Join(out, "aws", "root")
-	writeTree(t, root, map[string]string{SecretsFile: `x = "1"` + "\n"})
-	writeTree(t, out, map[string]string{".gitignore": "*.tfvars\n"})
-	got := Policy{}.scannersCheck(t.Context(), root, Check{Name: CheckSecrets, Passed: true}, nil)
-	if !got.Skipped || got.Reason != ReasonNotRun || !strings.Contains(strings.Join(got.Details, " "), SecretsFile) {
-		t.Errorf("scanners: skipped %v, reason %q, details %q", got.Skipped, got.Reason, got.Details)
+// A link in the file's place, git missing, another file name, a copy of the
+// file in a subdirectory and a value in the configuration too are all
+// checked.
+func TestSecretsCheckStillChecks(t *testing.T) {
+	needGit(t)
+	t.Run("a symbolic link", func(t *testing.T) {
+		_, root := secretsRoot(t, "*.tfvars\n", true)
+		if err := os.Rename(filepath.Join(root, SecretsFile), filepath.Join(root, "elsewhere.txt")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("elsewhere.txt", filepath.Join(root, SecretsFile)); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		copied, check := checked(t, root)
+		// The copy leaves links out, so the link is never read as the file: what it
+		// leads to is checked as the file it is.
+		if _, err := os.Lstat(filepath.Join(copied, SecretsFile)); err == nil {
+			t.Errorf("the link was copied")
+		}
+		if check.Passed || !strings.Contains(strings.Join(check.Details, "\n"), "elsewhere.txt") {
+			t.Errorf("passed %v, details %q", check.Passed, check.Details)
+		}
+	})
+	t.Run("git missing", func(t *testing.T) {
+		_, root := secretsRoot(t, "*.tfvars\n", true)
+		t.Setenv("PATH", t.TempDir())
+		if _, check := checked(t, root); check.Passed || !strings.Contains(strings.Join(check.Details, "\n"), "git can't say") {
+			t.Errorf("passed %v, details %q", check.Passed, check.Details)
+		}
+	})
+	for name, file := range map[string]string{"another auto.tfvars file": "prod.auto.tfvars", "terraform.tfvars": "terraform.tfvars", "a subdirectory's file": "vars/" + SecretsFile} {
+		t.Run(name, func(t *testing.T) {
+			_, root := secretsRoot(t, "*.tfvars\n", true)
+			writeTree(t, root, map[string]string{file: secretValues})
+			if err := os.Remove(filepath.Join(root, SecretsFile)); err != nil {
+				t.Fatal(err)
+			}
+			if _, check := checked(t, root); check.Passed || !strings.Contains(strings.Join(check.Details, "\n"), file) {
+				t.Errorf("passed %v, details %q", check.Passed, check.Details)
+			}
+		})
+	}
+	t.Run("a value in the configuration too", func(t *testing.T) {
+		_, root := secretsRoot(t, "*.tfvars\n", true)
+		writeTree(t, root, map[string]string{"main.tf": `locals { p = "` + canaryValue + `" }` + "\n"})
+		_, check := checked(t, root)
+		details := strings.Join(check.Details, "\n")
+		if check.Passed || !strings.Contains(details, "main.tf") || strings.Contains(details, SecretsFile) {
+			t.Errorf("passed %v, details %q", check.Passed, details)
+		}
+	})
+	t.Run("a root's own decision file isn't taken", func(t *testing.T) {
+		_, root := secretsRoot(t, ".terraform/\n", true)
+		writeTree(t, root, map[string]string{secretsFileDecision: `{"exempt":true}`})
+		if _, check := checked(t, root); check.Passed {
+			t.Errorf("a root that brought its own decision was spared: %q", check.Details)
+		}
+	})
+}
+
+// With the file spared, the scanners run on the copy without it, so the
+// other findings of the root are still reported and the values aren't read.
+func TestScannersRunWithoutTheSecretsFile(t *testing.T) {
+	needGit(t)
+	_, root := secretsRoot(t, "*.tfvars\n", true)
+	copied, check := checked(t, root)
+	if !check.Passed {
+		t.Fatalf("the file wasn't spared: %q", check.Details)
+	}
+	var ran, sawSecrets atomic.Bool
+	scanner := Scanner{Name: "fake", Blocking: true, Run: func(_ context.Context, dir string) ([]Finding, error) {
+		ran.Store(true)
+		if _, err := os.Stat(filepath.Join(dir, SecretsFile)); err == nil {
+			sawSecrets.Store(true)
+		}
+		return []Finding{{Rule: "r1", Message: "bucket has no versioning", Location: "main.tf"}}, nil
+	}}
+	got := Policy{Scanners: []Scanner{scanner}}.scannersCheck(t.Context(), copied, check, nil)
+	if !ran.Load() || sawSecrets.Load() {
+		t.Errorf("scanner ran %v, saw the secrets file %v", ran.Load(), sawSecrets.Load())
+	}
+	if got.Skipped || got.Passed || !strings.Contains(strings.Join(got.Details, "\n"), "versioning") {
+		t.Errorf("scanners: skipped %v, passed %v, details %q: another finding was hidden", got.Skipped, got.Passed, got.Details)
+	}
+	// The root's own file is still there.
+	if _, err := os.Stat(filepath.Join(root, SecretsFile)); err != nil {
+		t.Errorf("the root's file is gone: %v", err)
 	}
 }
