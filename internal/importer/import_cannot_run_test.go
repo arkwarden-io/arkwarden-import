@@ -123,23 +123,19 @@ func TestCheckWithAnUnreadableSelectionWritesNoReport(t *testing.T) {
 	}
 }
 
-// An import in which `terraform init` failed in every root keeps the exit
-// code of an import that left everything out (1, or 3 with
-// --allow-partial: docs/output.md), and says what to check, as there is no
-// root to show whether the engine or the registry is at fault.
-func TestInitFailingInEveryRootSaysWhatToCheck(t *testing.T) {
+// An import in which `terraform init` failed in every root imported
+// nothing: it couldn't run (exit 2, with or without --allow-partial:
+// docs/output.md), and says what to check, as there is no root to show
+// whether the engine or the registry is at fault.
+func TestInitFailingInEveryRootCouldNotRun(t *testing.T) {
 	initFailed := []report.Directory{
 		{Path: "a", Error: "terraform init: exit status 1: no such host"},
 		{Path: "b", Error: "terraform init: exit status 1: no such host"},
 	}
 	for _, allowPartial := range []bool{false, true} {
-		err := withInitHint(checkFailures([]error{errors.New("a: terraform init: no such host")}, allowPartial), initFailed)
-		want := report.ExitIncomplete
-		if allowPartial {
-			want = report.ExitPartial
-		}
-		if got := ExitCode(err); got != want {
-			t.Errorf("allow partial %v: exit %d, want %d", allowPartial, got, want)
+		err := initFailedEverywhere(checkFailures([]error{errors.New("a: terraform init: no such host")}, allowPartial), initFailed)
+		if got := ExitCode(err); got != report.ExitCouldNotRun {
+			t.Errorf("allow partial %v: exit %d, want %d", allowPartial, got, report.ExitCouldNotRun)
 		}
 		if !strings.Contains(err.Error(), "--terraform-path") || !strings.Contains(err.Error(), "no such host") {
 			t.Errorf("allow partial %v: the error does not name --terraform-path and keep the cause: %v", allowPartial, err)
@@ -152,12 +148,15 @@ func TestInitFailingInEveryRootSaysWhatToCheck(t *testing.T) {
 		"one root was written":    {{Path: "a", Error: "terraform init: no such host"}, {Path: "b"}},
 		"no roots":                nil,
 	} {
-		err := withInitHint(checkFailures([]error{errors.New("a: failed")}, false), dirs)
+		err := initFailedEverywhere(checkFailures([]error{errors.New("a: failed")}, false), dirs)
 		if strings.Contains(err.Error(), "--terraform-path") {
 			t.Errorf("%s: the hint is given: %v", name, err)
 		}
+		if got := ExitCode(err); got != report.ExitIncomplete {
+			t.Errorf("%s: exit %d, want %d", name, got, report.ExitIncomplete)
+		}
 	}
-	if err := withInitHint(nil, []report.Directory{{Error: "terraform init: x"}}); err != nil {
+	if err := initFailedEverywhere(nil, []report.Directory{{Error: "terraform init: x"}}); err != nil {
 		t.Errorf("no failure, error %v", err)
 	}
 }

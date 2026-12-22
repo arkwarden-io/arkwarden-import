@@ -399,6 +399,9 @@ func (r *Run) finish(err error) error {
 	}
 	r.report.SetMatch(matchReport(r.shared.match))
 	r.report.Finish(r.discovered, r.failed, r.options.AllowPartial)
+	if err == nil {
+		err = initFailedEverywhere(checkFailures(r.failures, r.options.AllowPartial), r.report.Directories)
+	}
 	if err != nil {
 		// The report says what the process exits with.
 		r.report.SetExitCode(ExitCode(err))
@@ -413,10 +416,7 @@ func (r *Run) finish(err error) error {
 			return couldNotRun(err, writeErr)
 		}
 	}
-	if err != nil {
-		return err
-	}
-	return withInitHint(checkFailures(r.failures, r.options.AllowPartial), r.report.Directories)
+	return err
 }
 
 // stdout is where --format json prints: the command's output, os.Stdout if
