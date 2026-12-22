@@ -485,6 +485,23 @@ func checkFailures(failures []error, allowPartial bool) error {
 	return &ExitError{Code: report.ExitIncomplete, Err: fmt.Errorf("%w\n%s", err, incompleteHint(failures))}
 }
 
+// withInitHint adds to err, the error for an import with failures, what
+// to check when `terraform init` failed in every root the import tried: the
+// engine itself, or the registry it reaches, since no root was written
+// that shows which. The exit code stays the failures'.
+func withInitHint(err error, dirs []report.Directory) error {
+	var exit *ExitError
+	if len(dirs) == 0 || !errors.As(err, &exit) {
+		return err
+	}
+	for _, d := range dirs {
+		if !strings.Contains(d.Error, "terraform init:") {
+			return err
+		}
+	}
+	return &ExitError{Code: exit.Code, Err: fmt.Errorf("%w\nterraform init failed in every root: check that the engine runs (--terraform-path names another binary) and that it reaches the registry (see Terraform can't be found or downloaded in docs/troubleshooting.md)", exit.Err)}
+}
+
 // incompleteHint says how to go on from an import whose output is
 // incomplete. A root left as it was says itself what generates it (such
 // as --regenerate or --incremental), so --allow-partial, which only

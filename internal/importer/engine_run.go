@@ -416,7 +416,7 @@ func (r *Run) finish(err error) error {
 	if err != nil {
 		return err
 	}
-	return checkFailures(r.failures, r.options.AllowPartial)
+	return withInitHint(checkFailures(r.failures, r.options.AllowPartial), r.report.Directories)
 }
 
 // stdout is where --format json prints: the command's output, os.Stdout if
