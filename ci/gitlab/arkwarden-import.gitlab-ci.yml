@@ -56,6 +56,19 @@
         echo "arkwarden-import: ARKWARDEN_IMPORT_VERSION must look like v0.1.0, not $ARKWARDEN_IMPORT_VERSION" >&2
         exit 2
       fi
+    # One of the clouds, and a directory of the repository: both go into
+    # commands, and a pipeline started by hand may set them too.
+    - |
+      case "$ARKWARDEN_IMPORT_PROVIDER" in
+        aws | azure | google) ;;
+        *) echo "arkwarden-import: ARKWARDEN_IMPORT_PROVIDER must be aws, azure or google, not $ARKWARDEN_IMPORT_PROVIDER" >&2; exit 2 ;;
+      esac
+      case "/$ARKWARDEN_IMPORT_OUT/" in
+        // | //* | /-* | */../* | *[!0-9A-Za-z._/-]*)
+          echo "arkwarden-import: ARKWARDEN_IMPORT_OUT must be a directory of the repository, such as infrastructure, in letters, digits, dots, dashes, underscores and slashes, not $ARKWARDEN_IMPORT_OUT" >&2
+          exit 2
+          ;;
+      esac
     - curl -fsSL --path-as-is -o /tmp/arkwarden-import-install.sh "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/${ARKWARDEN_IMPORT_VERSION}/install.sh"
     # The release has one build per cloud: the provider's.
     - ARKWARDEN_IMPORT_CLOUD="$ARKWARDEN_IMPORT_PROVIDER" ARKWARDEN_IMPORT_INSTALL_DIR=/usr/local/bin ARKWARDEN_IMPORT_REQUIRE_SIGNATURE=1 sh /tmp/arkwarden-import-install.sh
@@ -110,6 +123,34 @@
         echo "arkwarden-import: ARKWARDEN_IMPORT_MR_BRANCH must be a branch name other than the default branch, not $ARKWARDEN_IMPORT_MR_BRANCH" >&2
         exit 2
       fi
+    # Flags and nothing else, and not the two that the job sets or that name
+    # a program it runs. A pipeline started by hand may set them, and may
+    # bring a file of its own (a variable of the type file), so the
+    # configuration file, which can set any flag, must be one the repository
+    # has committed.
+    - |
+      set -f
+      for arg in $ARKWARDEN_IMPORT_ARGS; do
+        case "${arg%%=*}" in
+          --out) echo "arkwarden-import: set ARKWARDEN_IMPORT_OUT, not --out in ARKWARDEN_IMPORT_ARGS" >&2; exit 2 ;;
+          --terraform-path) echo "arkwarden-import: --terraform-path can't be in ARKWARDEN_IMPORT_ARGS: put Terraform or OpenTofu on PATH in before_script" >&2; exit 2 ;;
+          --config)
+            if [ "$arg" = --config ] || [ ! -f "${arg#*=}" ] || ! git ls-files --error-unmatch -- ":(literal)${arg#*=}" > /dev/null 2>&1; then
+              echo "arkwarden-import: --config in ARKWARDEN_IMPORT_ARGS must be written --config=<file> and name a file the repository has committed, not $arg" >&2
+              exit 2
+            fi
+            flag_ok=true
+            ;;
+          --*[!a-z0-9-]*) flag_ok=false ;;
+          --[a-z]*) flag_ok=true ;;
+          *) flag_ok=false ;;
+        esac
+        if [ "$flag_ok" != true ]; then
+          echo "arkwarden-import: ARKWARDEN_IMPORT_ARGS takes flags written as --name or --name=value, not $arg" >&2
+          exit 2
+        fi
+      done
+      set +f
     - |
       mode="$ARKWARDEN_IMPORT_MODE"
       if [ "$mode" = auto ]; then

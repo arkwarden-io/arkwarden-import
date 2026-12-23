@@ -152,7 +152,7 @@ inputs:
     default: "false"
 
   allow-untrusted-event:
-    description: "Run on a pull_request_target or workflow_run event with an incremental import, drift or verify. They are refused otherwise: those events run in the context of the base repository, with its secrets and OIDC token, and are usually set up to check out a pull request's head, whose roots, providers and modules Terraform would then run with the job's cloud credentials. Set it to true only when the job checks out the default branch and nothing a pull request can change."
+    description: "Run an incremental import, drift or verify, or use a configuration file, on pull_request_target, workflow_run, issue_comment, pull_request_review or pull_request_review_comment. Refused otherwise: anyone who can open or comment on a pull request can start those events, and Terraform would run the pull request's code with the job's cloud credentials. Set to true only when the job checks out the default branch and nothing a pull request can change."
     default: "false"
   diagram:
     description: After the import, draw the imported estate as a Mermaid diagram (with the ArkWarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
@@ -234,6 +234,8 @@ runs:
         DIAGRAM: ${{ inputs.diagram }}
         ALLOW_UNTRUSTED_EVENT: ${{ inputs.allow-untrusted-event }}
         EVENT_NAME: ${{ github.event_name }}
+        CONFIG: ${{ inputs.config }}
+        ARGS: ${{ inputs.args }}
       # Only what must be checked before arkwarden-import is installed, or what
       # the action itself makes of its inputs: arkwarden-import checks the
       # provider and the import's flags (see Check the import), such as
@@ -264,12 +266,23 @@ runs:
         esac
         # An incremental import, drift and verify run Terraform on the roots
         # the repository has, which installs and runs the providers and
-        # modules they name with the job's credentials. These two events run
-        # the base repository's workflow, with its secrets, on a pull
-        # request, often with the pull request's head checked out.
-        if [[ "$EVENT_NAME" == pull_request_target || "$EVENT_NAME" == workflow_run ]] && [[ "$ALLOW_UNTRUSTED_EVENT" != true ]]; then
+        # modules they name with the job's credentials. A pull request, or a
+        # comment or review on one, starts these events, whose jobs can have
+        # the repository's secrets and often check out the pull request's head.
+        untrusted_event=false
+        case "$EVENT_NAME" in
+          pull_request_target | workflow_run | issue_comment | pull_request_review | pull_request_review_comment) untrusted_event=true ;;
+        esac
+        if [[ "$untrusted_event" == true && "$ALLOW_UNTRUSTED_EVENT" != true ]]; then
           if [[ ( "$IMPORT" == true && "$INCREMENTAL" == true ) || "$DRIFT" != off || "$VERIFY" == true ]]; then
             fail "an incremental import, drift or verify on a $EVENT_NAME event would run the roots, providers and modules of a pull request with the job's cloud credentials: run on the default branch, on a schedule, a dispatch or a push, or set allow-untrusted-event to true if the job checks out nothing a pull request can change"
+          fi
+          # A configuration file can set any flag, among them the program that
+          # runs as Terraform and the modules it installs, so a first import
+          # and discover don't take one from a pull request's checkout either.
+          # args may name one, or the flags themselves.
+          if [[ -n "$CONFIG" ]] || grep -Eq '^[[:space:]]*--(config|incremental|regenerate|resume|terraform-path)([=[:space:]]|$)' <<< "$ARGS"; then
+            fail "config, or --config, --incremental, --regenerate, --resume or --terraform-path in args, on a $EVENT_NAME event could run what a pull request names with the job's cloud credentials: run on the default branch, on a schedule, a dispatch or a push, or set allow-untrusted-event to true if the job checks out nothing a pull request can change"
           fi
         fi
         if [[ -n "$VERIFY_ROOT" && "$VERIFY" != true ]]; then

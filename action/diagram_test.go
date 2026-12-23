@@ -445,6 +445,7 @@ func TestCheckInputsStep(t *testing.T) {
 		"ALLOW_PARTIAL": "false", "DRIFT": "off", "PULL_REQUEST": "false", "COMMIT": "false", "OUT": "infrastructure",
 		"DROP_TAGS": "false", "HASH_IDS": "false", "DROP_ADDRESSES": "false", "OPTIONAL": "false",
 		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false", "ALLOW_UNTRUSTED_EVENT": "false",
+		"CONFIG": "", "ARGS": "",
 	}
 	tests := []struct {
 		name string
@@ -477,6 +478,19 @@ func TestCheckInputsStep(t *testing.T) {
 		{"verify-root without verify", map[string]string{"VERIFY_ROOT": "aws/*/eu-west-2"}, "verify-root chooses the roots verify checks: set verify to true"},
 		{"incremental import on a pull_request_target event", map[string]string{"EVENT_NAME": "pull_request_target"}, "pull_request_target event"},
 		{"incremental import on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run"}, "workflow_run event"},
+		{"incremental import on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment"}, "issue_comment event"},
+		{"drift on a pull_request_review event", map[string]string{"EVENT_NAME": "pull_request_review", "IMPORT": "false", "DRIFT": "report"}, "pull_request_review event"},
+		{"verify on a pull_request_review_comment event", map[string]string{"EVENT_NAME": "pull_request_review_comment", "IMPORT": "false", "VERIFY": "true"}, "pull_request_review_comment event"},
+		{"first import with a configuration file on a pull_request_target event", map[string]string{"EVENT_NAME": "pull_request_target", "INCREMENTAL": "false", "CONFIG": "arkwarden-import.yaml"}, "pull_request_target event could run"},
+		{"discover with a configuration file on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "IMPORT": "false", "DISCOVER": "true", "CONFIG": "arkwarden-import.yaml"}, "issue_comment event could run"},
+		{"first import with a configuration file in args on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run", "INCREMENTAL": "false", "ARGS": "--all\n--config=arkwarden-import.yaml"}, "workflow_run event could run"},
+		{"first import with --incremental in args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "  --incremental"}, "issue_comment event could run"},
+		{"first import with --resume in args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "--all\n--resume"}, "issue_comment event could run"},
+		{"first import with other args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "--all\n--layout={out}/--config"}, ""},
+		{"configuration file on an issue_comment event, allowed", map[string]string{"EVENT_NAME": "issue_comment", "CONFIG": "arkwarden-import.yaml", "ALLOW_UNTRUSTED_EVENT": "true"}, ""},
+		{"configuration file on a schedule", map[string]string{"EVENT_NAME": "schedule", "CONFIG": "arkwarden-import.yaml"}, ""},
+		{"issue_comment event, allowed", map[string]string{"EVENT_NAME": "issue_comment", "ALLOW_UNTRUSTED_EVENT": "true"}, ""},
+		{"discover on an issue_comment event runs no root", map[string]string{"EVENT_NAME": "issue_comment", "IMPORT": "false", "DISCOVER": "true"}, ""},
 		{"drift on a pull_request_target event", map[string]string{"EVENT_NAME": "pull_request_target", "IMPORT": "false", "DRIFT": "report"}, "pull_request_target event"},
 		{"verify on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run", "IMPORT": "false", "VERIFY": "true"}, "workflow_run event"},
 		{"pull_request_target event, allowed", map[string]string{"EVENT_NAME": "pull_request_target", "ALLOW_UNTRUSTED_EVENT": "true"}, ""},
