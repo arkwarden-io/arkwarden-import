@@ -124,13 +124,23 @@
         exit 2
       fi
     # Flags and nothing else, and not the two that the job sets or that name
-    # a program it runs. A pipeline started by hand may set them.
+    # a program it runs. A pipeline started by hand may set them, and may
+    # bring a file of its own (a variable of the type file), so the
+    # configuration file, which can set any flag, must be one the repository
+    # has committed.
     - |
       set -f
       for arg in $ARKWARDEN_IMPORT_ARGS; do
         case "${arg%%=*}" in
           --out) echo "arkwarden-import: set ARKWARDEN_IMPORT_OUT, not --out in ARKWARDEN_IMPORT_ARGS" >&2; exit 2 ;;
           --terraform-path) echo "arkwarden-import: --terraform-path can't be in ARKWARDEN_IMPORT_ARGS: put Terraform or OpenTofu on PATH in before_script" >&2; exit 2 ;;
+          --config)
+            if [ "$arg" = --config ] || [ ! -f "${arg#*=}" ] || ! git ls-files --error-unmatch -- ":(literal)${arg#*=}" > /dev/null 2>&1; then
+              echo "arkwarden-import: --config in ARKWARDEN_IMPORT_ARGS must be written --config=<file> and name a file the repository has committed, not $arg" >&2
+              exit 2
+            fi
+            flag_ok=true
+            ;;
           --*[!a-z0-9-]*) flag_ok=false ;;
           --[a-z]*) flag_ok=true ;;
           *) flag_ok=false ;;

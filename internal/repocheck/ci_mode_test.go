@@ -234,6 +234,39 @@ func TestCITemplatesRefuseUnsafeInputs(t *testing.T) {
 		})
 	}
 
+	repo, outside := t.TempDir(), filepath.Join(t.TempDir(), "config.yaml")
+	for _, file := range []string{filepath.Join(repo, "committed.yaml"), filepath.Join(repo, "new.yaml"), outside} {
+		if err := os.WriteFile(file, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "committed.yaml"}} {
+		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, tc := range []struct {
+		name, args string
+		ok         bool
+	}{
+		{"committed", "--all --config=committed.yaml", true},
+		{"not committed", "--config=new.yaml", false},
+		{"outside the repository", "--config=" + outside, false},
+		{"a pattern", "--config=*.yaml", false},
+		{"as two words", "--config committed.yaml", false},
+		{"empty", "--config=", false},
+	} {
+		t.Run("gitlab config, "+tc.name, func(t *testing.T) {
+			cmd := exec.CommandContext(t.Context(), "sh", "-c", argsCheck)
+			cmd.Dir = repo
+			cmd.Env = append(os.Environ(), "ARKWARDEN_IMPORT_ARGS="+tc.args)
+			out, err := cmd.CombinedOutput()
+			if tc.ok != (err == nil) {
+				t.Errorf("args %q: err = %v, want accepted = %v\n%s", tc.args, err, tc.ok, out)
+			}
+		})
+	}
+
 	for _, tc := range []struct {
 		name   string
 		branch string
