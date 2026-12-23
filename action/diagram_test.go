@@ -485,6 +485,7 @@ func TestCheckInputsStep(t *testing.T) {
 		{"discover with a configuration file on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "IMPORT": "false", "DISCOVER": "true", "CONFIG": "arkwarden-import.yaml"}, "issue_comment event could run"},
 		{"first import with a configuration file in args on a workflow_run event", map[string]string{"EVENT_NAME": "workflow_run", "INCREMENTAL": "false", "ARGS": "--all\n--config=arkwarden-import.yaml"}, "workflow_run event could run"},
 		{"first import with --incremental in args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "  --incremental"}, "issue_comment event could run"},
+		{"first import with --resume in args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "--all\n--resume"}, "issue_comment event could run"},
 		{"first import with other args on an issue_comment event", map[string]string{"EVENT_NAME": "issue_comment", "INCREMENTAL": "false", "ARGS": "--all\n--layout={out}/--config"}, ""},
 		{"configuration file on an issue_comment event, allowed", map[string]string{"EVENT_NAME": "issue_comment", "CONFIG": "arkwarden-import.yaml", "ALLOW_UNTRUSTED_EVENT": "true"}, ""},
 		{"configuration file on a schedule", map[string]string{"EVENT_NAME": "schedule", "CONFIG": "arkwarden-import.yaml"}, ""},

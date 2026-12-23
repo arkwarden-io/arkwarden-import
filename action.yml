@@ -281,8 +281,8 @@ runs:
           # runs as Terraform and the modules it installs, so a first import
           # and discover don't take one from a pull request's checkout either.
           # args may name one, or the flags themselves.
-          if [[ -n "$CONFIG" ]] || grep -Eq '^[[:space:]]*--(config|incremental|regenerate|terraform-path)([=[:space:]]|$)' <<< "$ARGS"; then
-            fail "config, or --config, --incremental, --regenerate or --terraform-path in args, on a $EVENT_NAME event could run what a pull request names with the job's cloud credentials: run on the default branch, on a schedule, a dispatch or a push, or set allow-untrusted-event to true if the job checks out nothing a pull request can change"
+          if [[ -n "$CONFIG" ]] || grep -Eq '^[[:space:]]*--(config|incremental|regenerate|resume|terraform-path)([=[:space:]]|$)' <<< "$ARGS"; then
+            fail "config, or --config, --incremental, --regenerate, --resume or --terraform-path in args, on a $EVENT_NAME event could run what a pull request names with the job's cloud credentials: run on the default branch, on a schedule, a dispatch or a push, or set allow-untrusted-event to true if the job checks out nothing a pull request can change"
           fi
         fi
         if [[ -n "$VERIFY_ROOT" && "$VERIFY" != true ]]; then
