@@ -147,7 +147,58 @@ func TestCITemplatesRefuseUnsafeInputs(t *testing.T) {
 	}
 	versionCheck := entry(t, ".arkwarden-import", "must look like")
 	branchCheck := entry(t, ".arkwarden-import-import", "check-ref-format")
+	placeCheck := entry(t, ".arkwarden-import", "must be aws, azure or google")
+	argsCheck := entry(t, ".arkwarden-import-import", "takes flags written as")
 	installer := filepath.Join("..", "..", "install.sh")
+
+	for _, tc := range []struct {
+		name, provider, out string
+		ok                  bool
+	}{
+		{"the template default", "aws", "infrastructure", true},
+		{"a nested directory", "google", "infra/live_1.x", true},
+		{"the repository", "azure", ".", true},
+		{"no provider", "", "infrastructure", false},
+		{"another provider", "aws --all", "infrastructure", false},
+		{"no directory", "aws", "", false},
+		{"an absolute path", "aws", "/etc", false},
+		{"a parent", "aws", "..", false},
+		{"a path through a parent", "aws", "infra/../../x", false},
+		{"an option", "aws", "--force", false},
+		{"a space", "aws", "a b", false},
+		{"a second line", "aws", "a\nb", false},
+	} {
+		t.Run("gitlab provider and out, "+tc.name, func(t *testing.T) {
+			out, err := run(t, placeCheck, "ARKWARDEN_IMPORT_PROVIDER="+tc.provider, "ARKWARDEN_IMPORT_OUT="+tc.out)
+			if tc.ok != (err == nil) {
+				t.Errorf("provider %q, out %q: err = %v, want accepted = %v\n%s", tc.provider, tc.out, err, tc.ok, out)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name, args string
+		ok         bool
+	}{
+		{"none", "", true},
+		{"the documented example", "--services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml", true},
+		{"a glob and a switch", "--services=* --all", true},
+		{"one flag a line", "--all\n--engine=tofu\n", true},
+		{"the directory", "--all --out=/tmp/x", false},
+		{"the directory as two words", "--out /tmp/x", false},
+		{"the directory's short flag", "-o=/tmp/x", false},
+		{"a program to run", "--terraform-path=./x", false},
+		{"a word that is no flag", "--all extra", false},
+		{"the end of the flags", "--all -- x", false},
+		{"a flag with other characters", "--all;id", false},
+	} {
+		t.Run("gitlab args, "+tc.name, func(t *testing.T) {
+			out, err := run(t, argsCheck, "ARKWARDEN_IMPORT_ARGS="+tc.args)
+			if tc.ok != (err == nil) {
+				t.Errorf("args %q: err = %v, want accepted = %v\n%s", tc.args, err, tc.ok, out)
+			}
+		})
+	}
 
 	for _, tc := range []struct {
 		name    string
