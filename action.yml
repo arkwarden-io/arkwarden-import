@@ -152,7 +152,7 @@ inputs:
     default: "false"
 
   allow-untrusted-event:
-    description: "Run on a pull_request_target, workflow_run, issue_comment, pull_request_review or pull_request_review_comment event with an incremental import, drift or verify, or with a configuration file. They are refused otherwise: a pull request, or a comment or review on one, starts those events, and their jobs can have the base repository's secrets and OIDC token and are usually set up to check out a pull request's head, whose roots, providers and modules Terraform would then run with the job's cloud credentials. Set it to true only when the job checks out the default branch and nothing a pull request can change."
+    description: "Run an incremental import, drift or verify, or use a configuration file, on pull_request_target, workflow_run, issue_comment, pull_request_review or pull_request_review_comment. Refused otherwise: anyone who can open or comment on a pull request can start those events, and Terraform would run the pull request's code with the job's cloud credentials. Set to true only when the job checks out the default branch and nothing a pull request can change."
     default: "false"
   diagram:
     description: After the import, draw the imported estate as a Mermaid diagram (with the ArkWarden Diagram CLI, from arkwarden-import export's graph document), in the job summary and the body of the pull request. Where the repository has the graph a run with sign-evidence signed, only what changed since then is drawn. The diagram leaves out what control-plane-hash-ids and control-plane-drop-addresses redact. Needs import true; not with discover or verify.
