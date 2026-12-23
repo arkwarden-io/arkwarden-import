@@ -171,7 +171,7 @@ func TestRemovingACopyKeepsItsMarkerUntilTheFilesAreGone(t *testing.T) {
 		t.Skip("needs a directory that refuses removal")
 	}
 	dir := filepath.Join(t.TempDir(), "root")
-	writeTree(t, dir, map[string]string{"vars/prod.tfvars": "x = 1\n"})
+	writeTree(t, dir, map[string]string{"vars/prod.tfvars": "x = 1\n", "zz.auto.tfvars": "y = 2\n"})
 	copied, remove, err := VerifyCopy(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -189,5 +189,8 @@ func TestRemovingACopyKeepsItsMarkerUntilTheFilesAreGone(t *testing.T) {
 
 	if _, ok := filelock.ReadHolder(filepath.Join(copied, verifyMarker)); !ok {
 		t.Errorf("the marker no longer says whose copy %s is", copied)
+	}
+	if exists(filepath.Join(copied, "zz.auto.tfvars")) {
+		t.Errorf("a file that could be removed was left, after one that couldn't")
 	}
 }

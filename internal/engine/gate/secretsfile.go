@@ -109,8 +109,8 @@ func secretsVerdict(ctx context.Context, dir string) SecretsFileVerdict {
 }
 
 // holdsSecretsFile reports whether dir has a SecretsFile the secrets check
-// leaves alone, by verdict, which the scanners, other people's code, are
-// kept from (see Policy.scannersCheck).
+// leaves alone, by verdict. The scanners, other people's code, are kept from
+// any (see Policy.scannersCheck).
 func holdsSecretsFile(dir string, verdict SecretsFileVerdict) bool {
 	if !verdict.Exempt {
 		return false

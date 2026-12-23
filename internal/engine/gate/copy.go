@@ -180,13 +180,17 @@ func removeCopy(path string, held *filelock.Lock) error {
 	if err != nil {
 		return err
 	}
+	// One file that can't be removed doesn't keep the others, which may hold
+	// secret values.
+	var failed []error
 	for _, e := range entries {
-		if e.Name() == verifyMarker {
-			continue
+		if e.Name() != verifyMarker {
+			failed = append(failed, os.RemoveAll(filepath.Join(path, e.Name())))
 		}
-		if err := os.RemoveAll(filepath.Join(path, e.Name())); err != nil {
-			return err
-		}
+	}
+	// Unlocking clears the holder's record, which what is left still needs.
+	if err := errors.Join(failed...); err != nil {
+		return err
 	}
 	_ = held.Unlock()
 	return os.RemoveAll(path)

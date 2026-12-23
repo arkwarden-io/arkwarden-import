@@ -271,3 +271,28 @@ func TestARootCheckedInPlaceKeepsItsSecretsFile(t *testing.T) {
 		t.Errorf("the scanners' copy is left: %s", scanned)
 	}
 }
+
+// The scanners never get the file, also where git, asked after the secrets
+// check spared it, would no longer say it is exempt.
+func TestScannersNeverGetTheSecretsFileWhateverGitSaysLater(t *testing.T) {
+	needGit(t)
+	repo, root := secretsRoot(t, "*.tfvars\n", true)
+	check, err := scanSecrets(root, []string{canaryValue})
+	if err != nil || !check.Passed {
+		t.Fatalf("%v, details %q", err, check.Details)
+	}
+	git(t, repo, "add", "-f", "aws/root/"+SecretsFile)
+
+	var ran, sawSecrets bool
+	scanner := Scanner{Name: "fake", Run: func(_ context.Context, dir string) ([]Finding, error) {
+		ran, sawSecrets = true, exists(filepath.Join(dir, SecretsFile))
+		return nil, nil
+	}}
+	Policy{Scanners: []Scanner{scanner}}.scannersCheck(t.Context(), root, check, nil)
+	if !ran || sawSecrets {
+		t.Errorf("scanner ran %v, saw the secrets file %v", ran, sawSecrets)
+	}
+	if !exists(filepath.Join(root, SecretsFile)) {
+		t.Errorf("the root's file was removed")
+	}
+}

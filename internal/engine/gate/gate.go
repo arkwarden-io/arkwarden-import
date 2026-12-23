@@ -8,7 +8,9 @@ package gate
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -312,11 +314,13 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	if !clean {
 		return scanners
 	}
-	// The secrets check left the file of secret values alone, and the
-	// scanners, other people's code, would read it: they run on a copy
-	// without it, the plan having read it already. The rest of the root is
-	// checked as ever.
-	if holdsSecretsFile(dir, secretsVerdict(ctx, dir)) {
+	// The secrets check may have left the file of secret values alone, and
+	// the scanners, other people's code, would read it: they run on a copy
+	// without it, the plan having read it already. That holds for any such
+	// file, exempt or not: git, asked a second time, could answer otherwise
+	// than it did for the secrets check. The rest of the root is checked as
+	// ever.
+	if _, err := os.Lstat(filepath.Join(dir, SecretsFile)); !errors.Is(err, fs.ErrNotExist) {
 		without, remove, err := withoutSecretsFile(dir)
 		if err != nil {
 			scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values and couldn't be set aside: " + err.Error()}
@@ -340,7 +344,8 @@ func withoutSecretsFile(dir string) (string, func(), error) {
 			return "", nil, err
 		}
 	}
-	if err := os.Remove(filepath.Join(copied, SecretsFile)); err != nil {
+	// A link isn't copied, so the copy may have none.
+	if err := os.Remove(filepath.Join(copied, SecretsFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		remove()
 		return "", nil, err
 	}
