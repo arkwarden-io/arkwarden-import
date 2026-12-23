@@ -8,7 +8,9 @@ package gate
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -225,7 +227,7 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 			return nil, nil, err
 		}
 		sensitive = append(sensitive, values...)
-		others, held, err = p.otherPlans(dir)
+		others, held, err = p.otherPlans(ctx, dir)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -249,7 +251,7 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 	// other people's code, and some send what they scan elsewhere, so they
 	// never see a directory that holds a secret value.
 	if p.runs(CheckSecrets) || p.runs(CheckScanners) {
-		secrets, err := p.secrets(dir, sensitive)
+		secrets, err := p.secrets(ctx, dir, sensitive)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -277,13 +279,13 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 // otherPlans runs each of p.Others and checks dir for the secrets of its
 // plan, returning their gates and the names of those whose secrets check
 // fails.
-func (p Policy) otherPlans(dir string) (others []Gate, held []string, err error) {
+func (p Policy) otherPlans(ctx context.Context, dir string) (others []Gate, held []string, err error) {
 	for _, other := range p.Others {
 		otherPlanned, otherValues, err := other.Run()
 		if err != nil {
 			return nil, nil, err
 		}
-		secrets, err := scanSecrets(dir, append(slices.Clone(p.Sensitive), otherValues...))
+		secrets, err := scanSecrets(ctx, dir, append(slices.Clone(p.Sensitive), otherValues...))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -303,26 +305,51 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	if !secrets.Passed {
 		return scanners
 	}
-	// The secrets check left the file of secret values alone, and the
-	// scanners, other people's code, would read it: they run on the copy
-	// without it, the plan having read it already. The rest of the root is
-	// checked as ever.
-	if holdsSecretsFile(dir) {
-		if err := os.Remove(filepath.Join(dir, SecretsFile)); err != nil {
-			scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values and couldn't be set aside: " + err.Error()}
-			return scanners
-		}
-	}
 	clean := len(held) == 0
 	scanners.Details = append(scanners.Details, held...)
 	if p.Withheld != nil {
 		clean = clean && p.Withheld.Passed
 		scanners.Details = append(scanners.Details, p.Withheld.Details...)
 	}
-	if clean {
-		return runScanners(ctx, dir, p.Scanners, p.Slots)
+	if !clean {
+		return scanners
 	}
-	return scanners
+	// The secrets check may have left the file of secret values alone, and
+	// the scanners, other people's code, would read it: they run on a copy
+	// without it, the plan having read it already. That holds for any such
+	// file, exempt or not: git, asked a second time, could answer otherwise
+	// than it did for the secrets check. The rest of the root is checked as
+	// ever.
+	if _, err := os.Lstat(filepath.Join(dir, SecretsFile)); !errors.Is(err, fs.ErrNotExist) {
+		without, remove, err := withoutSecretsFile(dir)
+		if err != nil {
+			scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values and couldn't be set aside: " + err.Error()}
+			return scanners
+		}
+		defer remove()
+		dir = without
+	}
+	return runScanners(ctx, dir, p.Scanners, p.Slots)
+}
+
+// withoutSecretsFile returns a copy of dir without its SecretsFile, and a
+// function that removes what it made. A file is only ever removed from a
+// copy this process made: dir itself where it is one, and a new one where
+// it is a root, whose own file stays.
+func withoutSecretsFile(dir string) (string, func(), error) {
+	copied, remove := filepath.Clean(dir), func() {}
+	if _, ok := verifyCopies.Load(copied); !ok {
+		var err error
+		if copied, remove, err = VerifyCopy(dir); err != nil {
+			return "", nil, err
+		}
+	}
+	// A link isn't copied, so the copy may have none.
+	if err := os.Remove(filepath.Join(copied, SecretsFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		remove()
+		return "", nil, err
+	}
+	return copied, remove, nil
 }
 
 // format runs the format check. Where the gate blames edited files, only
@@ -395,9 +422,9 @@ func (p Policy) judged(name, dir string) (Check, error) {
 // secrets runs the secrets check, of the values sensitive has: on the
 // files of dir, or, where the gate blames edited files, on what an edit
 // adds to each.
-func (p Policy) secrets(dir string, sensitive []string) (Check, error) {
+func (p Policy) secrets(ctx context.Context, dir string, sensitive []string) (Check, error) {
 	if !p.Diff {
-		return scanSecrets(dir, sensitive)
+		return scanSecrets(ctx, dir, sensitive)
 	}
 	values := secret.NewMatcher(sensitive)
 	for _, name := range p.Edited {
@@ -451,10 +478,11 @@ func filesNamed(details, names []string) []string {
 // formats, for provider blocks that set a credential argument to a
 // constant (see secret.IsCredential), and for any secret value written in
 // the configuration (see secret.Literals).
-func scanSecrets(dir string, sensitive []string) (Check, error) {
+func scanSecrets(ctx context.Context, dir string, sensitive []string) (Check, error) {
 	check := Check{Name: CheckSecrets}
 	values := secret.NewMatcher(sensitive)
-	exempt := holdsSecretsFile(dir)
+	verdict := secretsVerdict(ctx, dir)
+	exempt := holdsSecretsFile(dir, verdict)
 	err := walkOutputAndModules(dir, func(rel string, content string) {
 		if exempt && rel == SecretsFile {
 			return
@@ -462,7 +490,7 @@ func scanSecrets(dir string, sensitive []string) (Check, error) {
 		found := secret.InFile(values, rel, content)
 		check.Details = append(check.Details, found...)
 		// Why the file isn't spared, and what to do: never its values.
-		if verdict, ok := readSecretsFileDecision(dir); ok && rel == SecretsFile && len(found) > 0 && verdict.Why != "" {
+		if rel == SecretsFile && len(found) > 0 && verdict.Why != "" {
 			check.Details = append(check.Details, verdict.Why)
 		}
 	})

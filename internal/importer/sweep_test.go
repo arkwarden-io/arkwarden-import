@@ -6,11 +6,13 @@ package importer
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
@@ -111,5 +113,54 @@ func TestSweepFailsOnACredentialInConfiguration(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(root, "generated.tf")); string(got) != config {
 		t.Errorf("the file was edited:\n%s", got)
+	}
+}
+
+// A root's secrets.auto.tfvars that git ignores and doesn't track is where
+// the docs tell people to put secret values: the sweep leaves it, as the
+// gate does. A tracked or not ignored one, and one below the root's top
+// level, fail the command as before.
+func TestSweepLeavesAGitIgnoredSecretsFileAlone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git isn't installed")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	content := "token = \"" + fakeToken() + "\"\n"
+	for _, tc := range []struct {
+		name, file, gitignore string
+		tracked, spared       bool
+	}{
+		{name: "ignored and untracked", file: gate.SecretsFile, gitignore: "*.tfvars\n", spared: true},
+		{name: "tracked", file: gate.SecretsFile, gitignore: "*.tfvars\n", tracked: true},
+		{name: "not ignored", file: gate.SecretsFile, gitignore: ".terraform/\n"},
+		{name: "in a subdirectory", file: "vars/" + gate.SecretsFile, gitignore: "*.tfvars\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := t.TempDir()
+			root := filepath.Join(out, "aws")
+			path := filepath.Join(root, filepath.FromSlash(tc.file))
+			writeFile(t, path, content)
+			writeFile(t, filepath.Join(out, ".gitignore"), tc.gitignore)
+			git := func(args ...string) {
+				t.Helper()
+				if msg, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", out}, args...)...).CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, msg)
+				}
+			}
+			git("init", "-q")
+			if tc.tracked {
+				git("add", "-f", "aws/"+tc.file)
+			}
+
+			err := sweepOutput(out, root)
+
+			if tc.spared != (err == nil) {
+				t.Errorf("got %v, spared want %v", err, tc.spared)
+			}
+			if got, _ := os.ReadFile(path); string(got) != content {
+				t.Errorf("the file was edited:\n%s", got)
+			}
+		})
 	}
 }

@@ -108,7 +108,7 @@ provider "pagerduty" {
 }
 `)
 
-	check, err := scanSecrets(dir, []string{"s3cr3t-value"})
+	check, err := scanSecrets(t.Context(), dir, []string{"s3cr3t-value"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestScanSecretsSkipsLocalState(t *testing.T) {
 		}
 	}
 
-	check, err := scanSecrets(dir, []string{"s3cr3t-value"})
+	check, err := scanSecrets(t.Context(), dir, []string{"s3cr3t-value"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ resource "aws_ssm_parameter" "a" {
 }
 `)
 
-	secrets, err := scanSecrets(root, []string{"s3cr3t-value"})
+	secrets, err := scanSecrets(t.Context(), root, []string{"s3cr3t-value"})
 	if err != nil {
 		t.Fatal(err)
 	}

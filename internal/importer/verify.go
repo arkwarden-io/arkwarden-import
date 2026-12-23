@@ -35,6 +35,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // verifiedRoot is one root's gate results, as --format json prints them.
@@ -450,7 +451,8 @@ func writeVerifiedFile(out string, results []verifiedRoot) error {
 // marshalVerified is the JSON of verify.json and of --format json: the
 // roots' results, with each root's checks written as [] and never null, also
 // for a root that couldn't be checked, and a run with no root as [] (see
-// schemas/verify-v1.schema.json).
+// schemas/verify-v1.schema.json). Credentials are redacted as in the report:
+// Terraform's errors can quote a value.
 func marshalVerified(results []verifiedRoot) ([]byte, error) {
 	results = append([]verifiedRoot{}, results...)
 	for i := range results {
@@ -458,7 +460,12 @@ func marshalVerified(results []verifiedRoot) ([]byte, error) {
 			results[i].Checks = []report.Check{}
 		}
 	}
-	return json.MarshalIndent(results, "", "  ")
+	content, err := json.MarshalIndent(results, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	redacted, _ := secretdetect.RedactJSON(string(content))
+	return []byte(redacted), nil
 }
 
 func writeVerified(w io.Writer, results []verifiedRoot, format string) error {

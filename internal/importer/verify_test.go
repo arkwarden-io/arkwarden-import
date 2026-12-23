@@ -6,6 +6,7 @@ package importer
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 func TestGeneratedRoots(t *testing.T) {
@@ -383,5 +385,26 @@ func TestVerifyTargetsOfEnvironments(t *testing.T) {
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A Terraform error that quotes a credential doesn't keep it in
+// verify.json.
+func TestVerifyJSONHoldsNoCredential(t *testing.T) {
+	out := t.TempDir()
+	results := []verifiedRoot{{
+		Path:   "aws",
+		Error:  "terraform init: rejected " + fakeToken(),
+		Checks: []report.Check{{Name: gate.CheckValidate, Details: []string{"invalid value " + fakeToken()}}},
+	}}
+
+	if err := writeVerifiedFile(out, results); err != nil {
+		t.Fatal(err)
+	}
+
+	assertNoToken(t, out)
+	content, err := os.ReadFile(filepath.Join(out, report.Dir, report.VerifyJSONFile))
+	if err != nil || !json.Valid(content) || !strings.Contains(string(content), secretdetect.Redacted) {
+		t.Errorf("verify.json: %v\n%s", err, content)
 	}
 }

@@ -4,10 +4,12 @@
 package importer
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/sweep"
@@ -26,12 +28,19 @@ func sweepOutput(out string, extra ...string) error {
 		rootCheckpoints.base(out),
 		mergeCheckpoints.base(out),
 	}
+	// A root's file of secret values is left as the gate leaves it: only
+	// where git ignores it and doesn't track it.
+	var leave []string
 	for _, p := range extra {
-		if p != "" {
-			paths = append(paths, p)
+		if p == "" {
+			continue
+		}
+		paths = append(paths, p)
+		if verdict, ok := gate.DecideSecretsFile(context.Background(), p); ok && verdict.Exempt {
+			leave = append(leave, filepath.Join(p, gate.SecretsFile))
 		}
 	}
-	findings, err := sweep.Paths(out, paths, nil)
+	findings, err := sweep.Paths(out, paths, nil, leave...)
 	if err != nil {
 		return fmt.Errorf("looking through the output for secrets: %w", err)
 	}

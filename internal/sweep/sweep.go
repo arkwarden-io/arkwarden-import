@@ -63,10 +63,15 @@ func (f Finding) String() string {
 // file that isn't configuration, each credential is replaced by
 // secretdetect.Redacted, and each of values by the same, where the file is
 // written; a JSON file stays valid JSON, with its layout. Terraform's own
-// files, state included, are not read.
-func Paths(base string, paths []string, values []string) ([]Finding, error) {
+// files, state included, are not read, nor are the files of leave, such as
+// a root's git-ignored file of secret values, by the path they have under
+// paths.
+func Paths(base string, paths []string, values []string, leave ...string) ([]Finding, error) {
 	var findings []Finding
 	seen := map[string]bool{}
+	for _, path := range leave {
+		seen[filepath.Clean(path)] = true
+	}
 	visit := func(path string) error {
 		if seen[path] {
 			return nil
@@ -192,7 +197,7 @@ func configuration(path string) bool {
 		// What a root held that failed, written as comments and blocks that
 		// nothing loads: a document, swept as text.
 		return false
-	case strings.HasSuffix(path, ".tf"), strings.HasSuffix(path, ".hcl"), strings.HasSuffix(path, ".tfvars"), strings.HasSuffix(path, ".tf.json"):
+	case strings.HasSuffix(path, ".tf"), strings.HasSuffix(path, ".hcl"), strings.HasSuffix(path, ".tfvars"), strings.HasSuffix(path, ".tf.json"), strings.HasSuffix(path, ".tfvars.json"):
 		return true
 	}
 	return false

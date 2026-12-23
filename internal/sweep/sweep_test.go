@@ -344,3 +344,21 @@ func TestSweepReadsBackslashesOfPlainTextAsTheyAre(t *testing.T) {
 		t.Errorf("still there: %s", got)
 	}
 }
+
+// A *.tfvars.json file is variables, as a *.tfvars file is: it is reported,
+// and never rewritten.
+func TestSweepNeverEditsATFVarsJSONFile(t *testing.T) {
+	out := t.TempDir()
+	c := credentials()[0]
+	content := jsonOf(t, c)
+	path := write(t, out, "aws/app/prod.auto.tfvars.json", content, 0o600)
+
+	findings, err := Paths(out, []string{out}, nil)
+
+	if err != nil || len(findings) != 1 || findings[0].Scrubbed {
+		t.Fatalf("%+v, %v", findings, err)
+	}
+	if got := read(t, path); got != content {
+		t.Errorf("the file was edited:\n%s", got)
+	}
+}

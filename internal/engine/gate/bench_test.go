@@ -64,7 +64,7 @@ func BenchmarkScanSecrets(b *testing.B) {
 	sensitive := benchValues(benchMoved)
 	b.ReportAllocs()
 	for b.Loop() {
-		check, err := scanSecrets(dir, sensitive)
+		check, err := scanSecrets(b.Context(), dir, sensitive)
 		if err != nil || !check.Passed {
 			b.Fatal(err, check.Details)
 		}
