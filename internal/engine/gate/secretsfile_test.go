@@ -77,7 +77,7 @@ func checked(t *testing.T, root string) (copied string, check Check) {
 		t.Fatal(err)
 	}
 	t.Cleanup(remove)
-	check, err = scanSecrets(copied, []string{canaryValue})
+	check, err = scanSecrets(t.Context(), copied, []string{canaryValue})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestARootCannotExemptItsOwnSecretsFile(t *testing.T) {
 	git(t, repo, "add", "-f", "aws/root/"+SecretsFile)
 	writeTree(t, root, map[string]string{".arkwarden-import-secrets-file": `{"exempt":true}`})
 
-	check, err := scanSecrets(root, []string{canaryValue})
+	check, err := scanSecrets(t.Context(), root, []string{canaryValue})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestARootCheckedInPlaceKeepsItsSecretsFile(t *testing.T) {
 	needGit(t)
 	_, root := secretsRoot(t, "*.tfvars\n", true)
 
-	check, err := scanSecrets(root, []string{canaryValue})
+	check, err := scanSecrets(t.Context(), root, []string{canaryValue})
 	if err != nil || !check.Passed {
 		t.Fatalf("%v, details %q", err, check.Details)
 	}
@@ -277,7 +277,7 @@ func TestARootCheckedInPlaceKeepsItsSecretsFile(t *testing.T) {
 func TestScannersNeverGetTheSecretsFileWhateverGitSaysLater(t *testing.T) {
 	needGit(t)
 	repo, root := secretsRoot(t, "*.tfvars\n", true)
-	check, err := scanSecrets(root, []string{canaryValue})
+	check, err := scanSecrets(t.Context(), root, []string{canaryValue})
 	if err != nil || !check.Passed {
 		t.Fatalf("%v, details %q", err, check.Details)
 	}

@@ -227,7 +227,7 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 			return nil, nil, err
 		}
 		sensitive = append(sensitive, values...)
-		others, held, err = p.otherPlans(dir)
+		others, held, err = p.otherPlans(ctx, dir)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -251,7 +251,7 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 	// other people's code, and some send what they scan elsewhere, so they
 	// never see a directory that holds a secret value.
 	if p.runs(CheckSecrets) || p.runs(CheckScanners) {
-		secrets, err := p.secrets(dir, sensitive)
+		secrets, err := p.secrets(ctx, dir, sensitive)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -279,13 +279,13 @@ func (p Policy) runChecks(ctx context.Context, tf tfrun.Terraform, dir string) (
 // otherPlans runs each of p.Others and checks dir for the secrets of its
 // plan, returning their gates and the names of those whose secrets check
 // fails.
-func (p Policy) otherPlans(dir string) (others []Gate, held []string, err error) {
+func (p Policy) otherPlans(ctx context.Context, dir string) (others []Gate, held []string, err error) {
 	for _, other := range p.Others {
 		otherPlanned, otherValues, err := other.Run()
 		if err != nil {
 			return nil, nil, err
 		}
-		secrets, err := scanSecrets(dir, append(slices.Clone(p.Sensitive), otherValues...))
+		secrets, err := scanSecrets(ctx, dir, append(slices.Clone(p.Sensitive), otherValues...))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -422,9 +422,9 @@ func (p Policy) judged(name, dir string) (Check, error) {
 // secrets runs the secrets check, of the values sensitive has: on the
 // files of dir, or, where the gate blames edited files, on what an edit
 // adds to each.
-func (p Policy) secrets(dir string, sensitive []string) (Check, error) {
+func (p Policy) secrets(ctx context.Context, dir string, sensitive []string) (Check, error) {
 	if !p.Diff {
-		return scanSecrets(dir, sensitive)
+		return scanSecrets(ctx, dir, sensitive)
 	}
 	values := secret.NewMatcher(sensitive)
 	for _, name := range p.Edited {
@@ -478,10 +478,10 @@ func filesNamed(details, names []string) []string {
 // formats, for provider blocks that set a credential argument to a
 // constant (see secret.IsCredential), and for any secret value written in
 // the configuration (see secret.Literals).
-func scanSecrets(dir string, sensitive []string) (Check, error) {
+func scanSecrets(ctx context.Context, dir string, sensitive []string) (Check, error) {
 	check := Check{Name: CheckSecrets}
 	values := secret.NewMatcher(sensitive)
-	verdict := secretsVerdict(context.Background(), dir)
+	verdict := secretsVerdict(ctx, dir)
 	exempt := holdsSecretsFile(dir, verdict)
 	err := walkOutputAndModules(dir, func(rel string, content string) {
 		if exempt && rel == SecretsFile {
