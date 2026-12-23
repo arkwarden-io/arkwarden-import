@@ -222,7 +222,8 @@ func TestAWSOptionsFilters(t *testing.T) {
 // a root that plans as imports with no changes. An import ID that parses
 // but names no topic is no failure: the topics are left out as gone, with
 // exit code 0 and nothing in rejected.hcl. And that --engine-timeout fails
-// a root whose Terraform command takes longer: with 1ms, every root.
+// a root whose Terraform command takes longer: with 1ms, every root, which
+// is an import that couldn't run (exit code 2).
 func TestAWSOptionsExitCodes(t *testing.T) {
 	e := seedOptions(t)
 	badID := optionsCatalogue(t, "bad-id")
@@ -287,7 +288,9 @@ func TestAWSOptionsExitCodes(t *testing.T) {
 		t.Errorf("%s holds the topics whose import finds no object:\n%s", rootfile.RejectedFileName, rejected)
 	}
 
-	out, _, _ = e.importAWS(t, report.ExitIncomplete, "--services=sqs", "--engine-timeout=1ms")
+	// The timeout stops `terraform init` in every root, so nothing is imported:
+	// the import couldn't run.
+	out, _, _ = e.importAWS(t, report.ExitCouldNotRun, "--services=sqs", "--engine-timeout=1ms")
 	r = optionsReport(t, out)
 	if len(r.Directories) != 1 || !strings.Contains(r.Directories[0].Error, "timed out after 1ms") || r.Totals.Imported != 0 || r.Totals.Failed == 0 {
 		t.Errorf("--engine-timeout=1ms: totals %+v, directories %+v, want the root failed on the timeout", r.Totals, r.Directories)

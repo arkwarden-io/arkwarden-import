@@ -421,7 +421,7 @@ conftest gives the file of a finding, not the resource, so a rule says which res
 |---|---|
 | 0 | Everything found was imported (types Terraform can't import aside) |
 | 1 | Something couldn't be imported, and `--allow-partial` isn't set |
-| 2 | The import couldn't run, for example without credentials or a Terraform binary, or `--policy-fail-on` with a selection file that would import resources no entry names (an `include` rule, `defaults.include: true`, `--with-dependencies`: see [Policy before import](usage.md#policy-before-import)) |
+| 2 | The import couldn't run, for example without credentials or a Terraform binary, or because `terraform init` failed in every root, as without a way to the registry; `--allow-partial` doesn't change it. Or `--policy-fail-on` with a selection file that would import resources no entry names (an `include` rule, `defaults.include: true`, `--with-dependencies`: see [Policy before import](usage.md#policy-before-import)) |
 | 3 | Something couldn't be imported, `--allow-partial` is set, and the output has the rest |
 | 4 | `arkwarden-import drift --detailed-exitcode` only: drift left, a change the next apply would revert or that can't be assessed (see [Drift](drift.md#exit-codes)) |
 | 5 | `arkwarden-import drift --detailed-exitcode` only: a change it was told to accept failed verification, so its edit wasn't written (see [Drift](drift.md#exit-codes)) |

@@ -13,9 +13,8 @@ import (
 	"testing"
 )
 
-// An import that can't run exits 2 and writes a report that says why; one
-// whose engine fails in every root exits as one that left everything out
-// does, and says what to check. None holds a credential.
+// An import that can't run exits 2 and writes a report that says why, and
+// so does one whose engine can't reach the registry from any root. None holds a credential.
 func TestGoogleFailedImports(t *testing.T) {
 	e := seedGoogle(t)
 	pointAtAssetSearch(t, e)
@@ -68,10 +67,14 @@ func TestGoogleFailedImports(t *testing.T) {
 		wrapper, _ := wrapEngine(t, e.execPath, "offline")
 		res := runImporter(t, nil, googleArgs(e, wrapper, out, "--all")...)
 		t.Logf("exit %d\n%s", res.exit, tail(res.stderr, 900))
-		// A root that fails is a resource left out: exit 1, or 3 with
-		// --allow-partial (docs/output.md); only a missing engine is exit 2.
-		if res.exit != 1 {
-			t.Errorf("exit %d when init fails in every root, want 1", res.exit)
+		// docs/output.md: nothing was imported, so there is nothing partial to
+		// accept: exit 2, with or without --allow-partial.
+		if res.exit != 2 {
+			t.Errorf("exit %d when init fails in every root, want 2", res.exit)
+		}
+		partial := runImporter(t, nil, googleArgs(e, wrapper, t.TempDir(), "--all", "--allow-partial")...)
+		if partial.exit != 2 {
+			t.Errorf("exit %d when init fails in every root with --allow-partial, want 2", partial.exit)
 		}
 		if !strings.Contains(res.combined(), "no such host") && !strings.Contains(res.combined(), "could not connect") {
 			t.Errorf("the engine's cause is not in the output:\n%s", tail(res.combined(), 900))

@@ -485,13 +485,14 @@ func checkFailures(failures []error, allowPartial bool) error {
 	return &ExitError{Code: report.ExitIncomplete, Err: fmt.Errorf("%w\n%s", err, incompleteHint(failures))}
 }
 
-// withInitHint adds to err, the error for an import with failures, what
-// to check when `terraform init` failed in every root the import tried: the
-// engine itself, or the registry it reaches, since no root was written
-// that shows which. The exit code stays the failures'.
-func withInitHint(err error, dirs []report.Directory) error {
-	var exit *ExitError
-	if len(dirs) == 0 || !errors.As(err, &exit) {
+// initFailedEverywhere turns err, the error for an import with failures,
+// into one that couldn't run (report.ExitCouldNotRun, whatever
+// --allow-partial accepts) when `terraform init` failed in every root the
+// import tried: nothing was imported, so there is no partial output to
+// accept. It says what to check, the engine itself or the registry it
+// reaches, since no root was written that shows which.
+func initFailedEverywhere(err error, dirs []report.Directory) error {
+	if err == nil || len(dirs) == 0 {
 		return err
 	}
 	for _, d := range dirs {
@@ -499,7 +500,7 @@ func withInitHint(err error, dirs []report.Directory) error {
 			return err
 		}
 	}
-	return &ExitError{Code: exit.Code, Err: fmt.Errorf("%w\nterraform init failed in every root: check that the engine runs (--terraform-path names another binary) and that it reaches the registry (see Terraform can't be found or downloaded in docs/troubleshooting.md)", exit.Err)}
+	return &ExitError{Code: report.ExitCouldNotRun, Err: fmt.Errorf("%w\nterraform init failed in every root, so nothing was imported: check that the engine runs (--terraform-path names another binary) and that it reaches the registry (see Terraform can't be found or downloaded in docs/troubleshooting.md)", err)}
 }
 
 // incompleteHint says how to go on from an import whose output is
