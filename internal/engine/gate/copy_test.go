@@ -6,7 +6,10 @@ package gate
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/filelock"
 )
 
 // The copy verify checks leaves out checkov's configuration files, at any
@@ -157,5 +160,34 @@ func TestVerifyCopyRemovesNothingElse(t *testing.T) {
 	}
 	if !exists(filepath.Join(target, "main.tf")) {
 		t.Errorf("what the link leads to was emptied")
+	}
+}
+
+// A copy that can't be removed whole, as one whose removal is cut short,
+// keeps the marker that lets a later run remove it: the marker goes last.
+func TestRemovingACopyKeepsItsMarkerUntilTheFilesAreGone(t *testing.T) {
+	t.Parallel()
+	if os.Getuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("needs a directory that refuses removal")
+	}
+	dir := filepath.Join(t.TempDir(), "root")
+	writeTree(t, dir, map[string]string{"vars/prod.tfvars": "x = 1\n"})
+	copied, remove, err := VerifyCopy(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stuck := filepath.Join(copied, "vars")
+	if err := os.Chmod(stuck, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(stuck, 0o700)
+		_ = os.RemoveAll(copied)
+	})
+
+	remove()
+
+	if _, ok := filelock.ReadHolder(filepath.Join(copied, verifyMarker)); !ok {
+		t.Errorf("the marker no longer says whose copy %s is", copied)
 	}
 }

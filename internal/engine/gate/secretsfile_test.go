@@ -184,7 +184,7 @@ func TestSecretsCheckStillChecks(t *testing.T) {
 	})
 	t.Run("a root's own decision file isn't taken", func(t *testing.T) {
 		_, root := secretsRoot(t, ".terraform/\n", true)
-		writeTree(t, root, map[string]string{secretsFileDecision: `{"exempt":true}`})
+		writeTree(t, root, map[string]string{".arkwarden-import-secrets-file": `{"exempt":true}`})
 		if _, check := checked(t, root); check.Passed {
 			t.Errorf("a root that brought its own decision was spared: %q", check.Details)
 		}
@@ -218,5 +218,56 @@ func TestScannersRunWithoutTheSecretsFile(t *testing.T) {
 	// The root's own file is still there.
 	if _, err := os.Stat(filepath.Join(root, SecretsFile)); err != nil {
 		t.Errorf("the root's file is gone: %v", err)
+	}
+}
+
+// A root checked where it is, as import checks it, is asked about git
+// itself: a file it brings can't say the secrets file is exempt, and the
+// root's own file is never removed.
+func TestARootCannotExemptItsOwnSecretsFile(t *testing.T) {
+	needGit(t)
+	repo, root := secretsRoot(t, "*.tfvars\n", true)
+	git(t, repo, "add", "-f", "aws/root/"+SecretsFile)
+	writeTree(t, root, map[string]string{".arkwarden-import-secrets-file": `{"exempt":true}`})
+
+	check, err := scanSecrets(root, []string{canaryValue})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if check.Passed {
+		t.Errorf("a tracked secrets file was spared")
+	}
+	Policy{}.scannersCheck(t.Context(), root, Check{Passed: true}, nil)
+	if !exists(filepath.Join(root, SecretsFile)) {
+		t.Errorf("the root's file was removed")
+	}
+}
+
+// A root checked where it is spares its git-ignored secrets file, and the
+// scanners run on a copy without it.
+func TestARootCheckedInPlaceKeepsItsSecretsFile(t *testing.T) {
+	needGit(t)
+	_, root := secretsRoot(t, "*.tfvars\n", true)
+
+	check, err := scanSecrets(root, []string{canaryValue})
+	if err != nil || !check.Passed {
+		t.Fatalf("%v, details %q", err, check.Details)
+	}
+	var scanned string
+	var sawSecrets, sawMain bool
+	scanner := Scanner{Name: "fake", Run: func(_ context.Context, dir string) ([]Finding, error) {
+		scanned = dir
+		sawSecrets, sawMain = exists(filepath.Join(dir, SecretsFile)), exists(filepath.Join(dir, "main.tf"))
+		return nil, nil
+	}}
+	got := Policy{Scanners: []Scanner{scanner}}.scannersCheck(t.Context(), root, check, nil)
+	if got.Skipped || scanned == "" || sawSecrets || !sawMain {
+		t.Errorf("skipped %v, scanned %q, saw secrets %v, main %v", got.Skipped, scanned, sawSecrets, sawMain)
+	}
+	if !exists(filepath.Join(root, SecretsFile)) {
+		t.Errorf("the root's file was removed")
+	}
+	if scanned != root && exists(scanned) {
+		t.Errorf("the scanners' copy is left: %s", scanned)
 	}
 }

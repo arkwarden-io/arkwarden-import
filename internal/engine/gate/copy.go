@@ -5,6 +5,8 @@ package gate
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -60,26 +62,31 @@ func VerifyCopy(dir string) (string, func(), error) {
 	if err != nil {
 		return "", nil, err
 	}
-	// What the secrets check does with the root's secrets.auto.tfvars is
-	// asked of git about the root, which the copy isn't: it has neither the
-	// repository nor the index.
-	if err := writeSecretsFileDecision(context.Background(), abs, copied); err != nil {
-		_ = os.RemoveAll(copied)
-		return "", nil, err
-	}
 	held, err := filelock.TryLock(filepath.Join(copied, verifyMarker))
 	if err != nil {
 		_ = os.RemoveAll(copied)
 		return "", nil, err
 	}
+	// Recorded before anything is copied: a later run removes only a copy
+	// whose marker names its holder.
 	if err := held.Record(); err != nil {
-		logging.Warnf("%s: couldn't record this run as the copy's holder: %v", copied, err)
-	}
-	// The lock goes before the files, which a platform that can't remove
-	// an open file needs.
-	remove := func() {
 		_ = held.Unlock()
 		_ = os.RemoveAll(copied)
+		return "", nil, fmt.Errorf("%s: recording this run as the copy's holder: %w", copied, err)
+	}
+	// What the secrets check does with the root's secrets.auto.tfvars is
+	// asked of git about the root, which the copy isn't: it has neither the
+	// repository nor the index.
+	var decided *SecretsFileVerdict
+	if verdict, ok := DecideSecretsFile(context.Background(), abs); ok {
+		decided = &verdict
+	}
+	verifyCopies.Store(copied, decided)
+	remove := func() {
+		verifyCopies.Delete(copied)
+		if err := removeCopy(copied, held); err != nil {
+			logging.Warnf("couldn't remove %s: %v", copied, err)
+		}
 	}
 	err = filepath.WalkDir(abs, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -95,9 +102,6 @@ func VerifyCopy(dir string) (string, func(), error) {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(copied, rel), 0o700)
-		}
-		if name == secretsFileDecision && filepath.Dir(rel) == "." {
-			return nil
 		}
 		if !d.Type().IsRegular() || strings.HasPrefix(name, tfrun.LocalStateFileName) || name == ".terraform.tfstate.lock.info" || checkovConfig(name) {
 			return nil
@@ -153,14 +157,39 @@ func removeLeftCopies(parent, base string) {
 		if err != nil {
 			continue // a run that is going, or a lock that can't be told
 		}
-		// Unlocked and removed with the directory: the run that made it is gone.
-		_ = lock.Unlock()
-		if err := os.RemoveAll(path); err != nil {
+		// The run that made it is gone.
+		if err := removeCopy(path, lock); err != nil {
 			logging.Warnf("couldn't remove %s, which an earlier run left: %v", path, err)
 			continue
 		}
 		logging.Infof("removed %s, which an earlier run that was stopped left", path)
 	}
+}
+
+// removeCopy removes the copy at path, whose marker held locks. The marker
+// goes last: until the files are gone it names its holder, so that a later
+// run removes what a run killed here, or a failed removal, leaves. The lock
+// goes before the marker, which a platform that can't remove an open file
+// needs.
+func removeCopy(path string, held *filelock.Lock) error {
+	entries, err := os.ReadDir(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		_ = held.Unlock()
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == verifyMarker {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(path, e.Name())); err != nil {
+			return err
+		}
+	}
+	_ = held.Unlock()
+	return os.RemoveAll(path)
 }
 
 // checkovConfig reports whether name is that of a checkov configuration

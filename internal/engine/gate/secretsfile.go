@@ -5,11 +5,11 @@ package gate
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -23,19 +23,13 @@ import (
 // subdirectory or a module.
 const SecretsFile = "secrets.auto.tfvars"
 
-// secretsFileDecision is the file in a private copy, written by
-// VerifyCopy and by nothing else (a root's own is never copied), that
-// says whether the copy's SecretsFile is left alone by the secrets check,
-// and if not, why.
-const secretsFileDecision = ".arkwarden-import-secrets-file" //nolint:gosec // G101: a file's name, not a credential
-
 // SecretsFileVerdict is what DecideSecretsFile found.
 type SecretsFileVerdict struct {
 	// Exempt: the file is a regular one that git ignores and doesn't track.
-	Exempt bool `json:"exempt"`
+	Exempt bool
 	// Why says, for a file that isn't exempt, why and what to do. It
 	// never holds a value.
-	Why string `json:"why,omitempty"`
+	Why string
 }
 
 // DecideSecretsFile says whether the secrets check leaves alone the
@@ -94,41 +88,31 @@ func gitAnswer(ctx context.Context, dir, command, flag string) (yes, answered bo
 	return false, false
 }
 
-// writeSecretsFileDecision records, in the private copy copied of the root
-// in dir, whether the secrets check leaves the copy's SecretsFile alone.
-func writeSecretsFileDecision(ctx context.Context, dir, copied string) error {
-	verdict, ok := DecideSecretsFile(ctx, dir)
-	if !ok {
-		return nil
+// verifyCopies has each copy VerifyCopy made that this process hasn't
+// removed, by path, with the verdict on its root's SecretsFile, nil for a
+// root without one. It is kept in memory, never read from a directory: a
+// root can come from anyone, and mustn't say its own file is exempt.
+var verifyCopies sync.Map
+
+// secretsVerdict says whether the secrets check leaves alone the
+// SecretsFile in dir: what VerifyCopy decided about its root where dir is
+// a copy, and what git says about dir otherwise (see DecideSecretsFile).
+func secretsVerdict(ctx context.Context, dir string) SecretsFileVerdict {
+	if recorded, ok := verifyCopies.Load(filepath.Clean(dir)); ok {
+		if verdict, _ := recorded.(*SecretsFileVerdict); verdict != nil {
+			return *verdict
+		}
+		return SecretsFileVerdict{}
 	}
-	content, err := json.Marshal(verdict)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(copied, secretsFileDecision), content, 0o600)
+	verdict, _ := DecideSecretsFile(ctx, dir)
+	return verdict
 }
 
-// readSecretsFileDecision returns what VerifyCopy decided about the
-// SecretsFile of the copy in dir, and false where it decided nothing, as
-// for a directory that isn't a copy. Not exempt then.
-func readSecretsFileDecision(dir string) (SecretsFileVerdict, bool) {
-	content, err := os.ReadFile(filepath.Join(dir, secretsFileDecision))
-	if err != nil {
-		return SecretsFileVerdict{}, false
-	}
-	var verdict SecretsFileVerdict
-	if json.Unmarshal(content, &verdict) != nil {
-		return SecretsFileVerdict{}, false
-	}
-	return verdict, true
-}
-
-// holdsSecretsFile reports whether the copy in dir has a SecretsFile the
-// secrets check leaves alone (see scanSecrets), which the scanners, other
-// people's code, are kept from (see Policy.scannersCheck).
-func holdsSecretsFile(dir string) bool {
-	verdict, ok := readSecretsFileDecision(dir)
-	if !ok || !verdict.Exempt {
+// holdsSecretsFile reports whether dir has a SecretsFile the secrets check
+// leaves alone, by verdict, which the scanners, other people's code, are
+// kept from (see Policy.scannersCheck).
+func holdsSecretsFile(dir string, verdict SecretsFileVerdict) bool {
+	if !verdict.Exempt {
 		return false
 	}
 	info, err := os.Lstat(filepath.Join(dir, SecretsFile))
