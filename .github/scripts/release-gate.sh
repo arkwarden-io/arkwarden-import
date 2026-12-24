@@ -20,27 +20,35 @@
 #     Tests on main by hand (gh workflow run test.yml --ref main), which
 #     runs every job.
 #   - Release check, which builds a snapshot of the release as GoReleaser
-#     would, and the sandbox round trips are started by hand on main (a pull
-#     request runs Release check only when it changes what the release
-#     builds from), so each workflow in BY_HAND_CHECKS must have passed on
-#     the release commit itself. A tag is made before GoReleaser runs, so a
-#     build it can't finish burns the version.
+#     would, is started by hand on main (a pull request runs it only when it
+#     changes what the release builds from), so each workflow in
+#     BY_HAND_CHECKS must have passed on the release commit itself. A tag is
+#     made before GoReleaser runs, so a build it can't finish burns the
+#     version.
+#   - The sandbox round trips are started by hand too, so each workflow in
+#     SANDBOX_CHECKS (one per cloud) must have imported the main estate with
+#     both terraform and tofu on the release commit. The job's name says
+#     which estate, engine and options a run had; only "round-trip (main,
+#     <engine>)", the default options, counts, and for each engine the
+#     latest run with that job. A run still waiting to start has no jobs, so
+#     it says nothing yet.
 #
-# For each workflow the latest run on a commit counts: a failed run that a
-# later run passes is fine; a later failure is not. Runs still going count
-# as not passed.
+# Apart from the sandboxes, the latest run of each workflow on a commit
+# counts. Everywhere, a failed run that a later one passes is fine; a later
+# failure is not. Runs still going count as not passed.
 #
 # Usage: release-gate.sh (with GH_TOKEN, GH_REPO and SHA set; gh and jq on
-# PATH). PULL_REQUEST_CHECKS and BY_HAND_CHECKS are newline-separated workflow
-# names, and E2E_CLOUDS a newline-separated list of the clouds whose e2e
-# jobs (named "e2e-<cloud> (...)" in Tests) must have run, defaulting to the
-# ones below.
+# PATH). PULL_REQUEST_CHECKS, BY_HAND_CHECKS and SANDBOX_CHECKS are
+# newline-separated workflow names, and E2E_CLOUDS a newline-separated list
+# of the clouds whose e2e jobs (named "e2e-<cloud> (...)" in Tests) must have
+# run, defaulting to the ones below.
 set -euo pipefail
 
 repo=${GH_REPO:?}
 sha=${SHA:?}
 pull_request_checks=${PULL_REQUEST_CHECKS:-$'Tests\nMegaLinter'}
-by_hand_checks=${BY_HAND_CHECKS:-$'Release check\nSandbox (AWS)\nSandbox (Azure)\nSandbox (Google Cloud)'}
+by_hand_checks=${BY_HAND_CHECKS:-'Release check'}
+sandbox_checks=${SANDBOX_CHECKS:-$'Sandbox (AWS)\nSandbox (Azure)\nSandbox (Google Cloud)'}
 e2e_clouds=${E2E_CLOUDS:-$'aws\ngoogle\nazure'}
 
 status=0
@@ -49,13 +57,18 @@ fail() {
   status=1
 }
 
-# conclusions <sha>: "<workflow name><TAB><conclusion>" for the latest run
-# of each workflow on the commit; "pending" for one still going.
-conclusions() {
+# runs <sha>: "<workflow name><TAB><conclusion><TAB><created at><TAB><run id>"
+# for every run on the commit, oldest first; "pending" for one still going.
+runs() {
   gh api --paginate "repos/$repo/actions/runs?head_sha=$1&per_page=100" \
-    --jq '.workflow_runs[] | [.name, (.conclusion // "pending"), .created_at] | @tsv' |
-    sort -t $'\t' -k1,1 -k3,3 |
-    awk -F '\t' '{ last[$1] = $2 } END { for (n in last) print n "\t" last[n] }'
+    --jq '.workflow_runs[] | [.name, (.conclusion // "pending"), .created_at, .id] | @tsv' |
+    sort -t $'\t' -k3,3 -k4,4n
+}
+
+# conclusions <runs>: "<workflow name><TAB><conclusion>" for the latest run
+# of each workflow.
+conclusions() {
+  awk -F '\t' 'NF { last[$1] = $2 } END { for (n in last) print n "\t" last[n] }' <<<"$1"
 }
 
 # conclusion <table> <workflow>: the conclusion of the workflow in table, or
@@ -64,16 +77,24 @@ conclusion() {
   awk -F '\t' -v name="$2" '$1 == name { print $2; found = 1 } END { if (!found) print "none" }' <<<"$1"
 }
 
-# e2e_jobs <sha>: "<job name><TAB><conclusion>" for the e2e jobs of the
-# latest Tests run on the commit; nothing when it has no Tests run.
+# jobs <run id>: "<job name><TAB><conclusion>" for the jobs of the run.
+jobs() {
+  gh api --paginate "repos/$repo/actions/runs/$1/jobs?per_page=100" \
+    --jq '.jobs[] | [.name, (.conclusion // "pending")] | @tsv'
+}
+
+# run_ids <runs> <workflow>: the IDs of the workflow's runs, oldest first.
+run_ids() {
+  awk -F '\t' -v name="$2" '$1 == name { print $4 }' <<<"$1"
+}
+
+# e2e_jobs <runs>: the e2e jobs of the latest Tests run; nothing when there
+# is no Tests run.
 e2e_jobs() {
   local id
-  id=$(gh api --paginate "repos/$repo/actions/runs?head_sha=$1&per_page=100" \
-    --jq '.workflow_runs[] | select(.name == "Tests") | [.created_at, .id] | @tsv' |
-    sort | tail -n 1 | cut -f2)
+  id=$(run_ids "$1" Tests | tail -n 1)
   [ -n "$id" ] || return 0
-  gh api --paginate "repos/$repo/actions/runs/$id/jobs?per_page=100" \
-    --jq '.jobs[] | select(.name | startswith("e2e-")) | [.name, (.conclusion // "pending")] | @tsv'
+  jobs "$id" | awk '/^e2e-/'
 }
 
 # e2e_state <table> <cloud>: "success" when the table has e2e jobs of the
@@ -86,12 +107,15 @@ e2e_state() {
     END { if (n == 0) print "not run"; else if (bad != "") print bad; else print "success" }' <<<"$1"
 }
 
-at_release=$(conclusions "$sha")
+release_runs=$(runs "$sha")
+at_release=$(conclusions "$release_runs")
+head_runs=
 head=$(gh api "repos/$repo/commits/$sha/pulls" \
   --jq '[.[] | select(.merged_at != null)][0].head.sha // empty')
 at_head=
 if [ -n "$head" ]; then
-  at_head=$(conclusions "$head")
+  head_runs=$(runs "$head")
+  at_head=$(conclusions "$head_runs")
   echo "$sha is the merge of a pull request whose last commit is $head"
 fi
 
@@ -106,9 +130,9 @@ while IFS= read -r workflow; do
   fi
 done <<<"$pull_request_checks"
 
-jobs_at_release=$(e2e_jobs "$sha")
+jobs_at_release=$(e2e_jobs "$release_runs")
 jobs_at_head=
-[ -z "$head" ] || jobs_at_head=$(e2e_jobs "$head")
+[ -z "$head" ] || jobs_at_head=$(e2e_jobs "$head_runs")
 while IFS= read -r cloud; do
   [ -n "$cloud" ] || continue
   release=$(e2e_state "$jobs_at_release" "$cloud")
@@ -128,5 +152,27 @@ while IFS= read -r workflow; do
     fail "$workflow hasn't passed on $sha: run it on main (gh workflow run) before releasing"
   fi
 done <<<"$by_hand_checks"
+
+# The runs are read newest first, and only until both engines are found.
+declare -A trip
+while IFS= read -r workflow; do
+  [ -n "$workflow" ] || continue
+  trip=()
+  for id in $(run_ids "$release_runs" "$workflow" | tac); do
+    [ -z "${trip[terraform]:-}" ] || [ -z "${trip[tofu]:-}" ] || break
+    run_jobs=$(jobs "$id")
+    for engine in terraform tofu; do
+      [ -z "${trip[$engine]:-}" ] || continue
+      trip[$engine]=$(awk -F '\t' -v name="round-trip (main, $engine)" '$1 == name { print $2 }' <<<"$run_jobs")
+    done
+  done
+  for engine in terraform tofu; do
+    release=${trip[$engine]:-none}
+    echo "$workflow, $engine: $release on the release commit"
+    if [ "$release" != success ]; then
+      fail "$workflow has no successful $engine round trip of the main estate on $sha: run it on main (gh workflow run '$workflow' --ref main -f estate=main -f engine=$engine) before releasing"
+    fi
+  done
+done <<<"$sandbox_checks"
 
 exit "$status"

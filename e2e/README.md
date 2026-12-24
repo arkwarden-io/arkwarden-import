@@ -173,6 +173,17 @@ scripts/scale-aws.sh 1000 2500 5000
 
 For each size the script starts a fresh Floci, seeds the estate, and runs `discover` and `import`, writing the phase times, memory, request counts and Terraform plans of each run to `scale-results/results.jsonl`, and the log of each to `scale-results/log-<size>-<run>.txt`. A 5,000-resource import takes hours. [Performance](../docs/performance.md#reproducing-the-numbers) lists the variables that change what it runs.
 
+## Sandbox runs a release needs
+
+The release gate ([`release-gate.sh`](../.github/scripts/release-gate.sh)) needs, for each cloud, a successful round trip of the main estate with both Terraform and OpenTofu on the release commit, with the default options. From `main`, for each of `sandbox-aws.yml`, `sandbox-azure.yml` and `sandbox-google.yml`:
+
+```sh
+gh workflow run sandbox-aws.yml --ref main -f estate=main -f engine=terraform
+gh workflow run sandbox-aws.yml --ref main -f estate=main -f engine=tofu
+```
+
+Each is a run of its own, approved on its own. A cloud's runs go one at a time, and GitHub keeps only one waiting: a third run started for the same cloud cancels the waiting one.
+
 ## AWS sandbox (a real account)
 
 [`TestSandboxAWS`](sandbox_aws_test.go) runs against a real AWS account, for what the emulators can't show: VPCs with NAT gateways, an EC2 instance, a Lambda function, REST and HTTP APIs, WAF and CloudFront, resources in two regions, and the attributes AWS returns that Floci doesn't. The `sandbox-aws` workflow runs it, started by hand (`gh workflow run sandbox-aws.yml -f engine=terraform`, the main estate by default), from a branch of this repository, once the repository admin approves its job (the `sandbox` environment requires that, and allows no other branches):

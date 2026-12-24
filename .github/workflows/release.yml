@@ -10,12 +10,13 @@ name: Release
 # is a new one, above every existing tag (release-version.sh); the release job
 # checks it again right before the tag. The checks job then checks that the
 # commit passed the tests (the e2e jobs of every cloud having run, not
-# skipped), lint, Release check and sandbox runs a release depends on (release-gate.sh). The tests run in a
-# job of their own, with a read-only token: no test or
-# dependency code runs where the token can write the repository or packages
-# or mint the OIDC token cosign signs with. GoReleaser publishes a draft
-# release; the release job makes it public only once the provenance is
-# attested. The release job runs in the release environment, so that its
+# skipped), lint, Release check and sandbox runs (each cloud with both engines)
+# a release depends on (release-gate.sh). The tests run in a job of their own,
+# with a read-only token: no test or dependency code runs where the token can
+# write the repository or packages or mint the OIDC token cosign signs with.
+# GoReleaser publishes a draft release; the release job makes it public only
+# once the provenance is attested. The release job runs in the release
+# environment, so that its
 # reviewers, if the repository sets any, approve it before the tag is made.
 # When a step after the tag fails before GoReleaser runs, it
 # takes the tag back, so that the version can be released again; once
@@ -86,7 +87,8 @@ jobs:
 
   # The release commit, or the pull request it merged, must have passed
   # Tests (the race and e2e jobs among them) and MegaLinter, and the
-  # Release check and the sandbox round trips must have passed on the commit itself
+  # Release check and each cloud's sandbox round trip of the main estate, with
+  # both terraform and tofu, must have passed on the commit itself
   # (.github/scripts/release-gate.sh). The unchecked input skips this, for
   # a release that can't wait, such as a security fix while a sandbox
   # account is down.
