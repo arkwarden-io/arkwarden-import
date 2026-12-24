@@ -69,6 +69,24 @@ func onlyMentioned(text string, addresses map[string]bool) string {
 	return found
 }
 
+// onlyIdentified returns the address of the single import whose ID text has
+// in brackets, or "" if it has none's or several's. A provider's error on
+// reading a resource it imports, such as "reading SSM Parameter (/app/key):
+// ... AccessDeniedException", comes without the resource's address.
+func onlyIdentified(text string, imports *hclfile.File) string {
+	found := ""
+	for _, imp := range imports.Imports() {
+		if imp.ID == "" || !strings.Contains(text, "("+imp.ID+")") {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = imp.To
+	}
+	return found
+}
+
 const (
 	// noConfiguration is what a plan without -generate-config-out says of
 	// an import Terraform generated nothing for, whatever the reason was.
@@ -99,7 +117,12 @@ func (g *generation) noteGenerateErrors() {
 	if err != nil {
 		return
 	}
-	assigned, _ := byResource(g.diags, generated, imports)
+	assigned, unassigned := byResource(g.diags, generated, imports)
+	for _, d := range unassigned {
+		if addr := onlyIdentified(d.Summary+" "+d.Detail, imports); addr != "" {
+			assigned[addr] = append(assigned[addr], d)
+		}
+	}
 	for addr, ds := range assigned {
 		for _, d := range ds {
 			if d.Severity != tfjson.DiagnosticSeverityError || isMissingObject(d) || d.Summary == noConfiguration {

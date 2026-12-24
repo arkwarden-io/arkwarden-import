@@ -890,6 +890,32 @@ func TestGenerateLeavesOutSecretResourcesThatDontValidate(t *testing.T) {
 	}
 }
 
+// A provider's read error comes without the resource's address: only its ID
+// says which resource it is about, and an ID that is part of another's
+// doesn't count.
+func TestGenerateLeavesOutWithAnErrorThatNamesOnlyTheID(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	denied := tfjson.Diagnostic{Severity: tfjson.DiagnosticSeverityError, Summary: "reading SSM Parameter (/app/env/key): operation error SSM: GetParameter, AccessDeniedException: not allowed"}
+	tf := &fakeTerraform{
+		dir:       dir,
+		generated: ssmGenerated,
+		plans:     []fakePlan{{diags: []tfjson.Diagnostic{denied}}},
+		schemas:   ssmSchemas,
+	}
+	imports := []rootfile.Import{{Type: "aws_ssm_parameter", Name: "app_env", ID: "/app/env"}, {Type: "aws_ssm_parameter", Name: "key", ID: "/app/env/key"}}
+
+	result, err := Generate(context.Background(), tf, dir, imports, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []Rejection{{Address: "aws_ssm_parameter.key", ID: "/app/env/key", Errors: []string{denied.Summary}}}
+	if !reflect.DeepEqual(result.Rejected, want) {
+		t.Errorf("rejected: got %+v, want %+v", result.Rejected, want)
+	}
+}
+
 // When the provider fails to read a resource, Terraform writes no
 // configuration for it and says why only while it generates; the plan that
 // follows an edit of another resource says only that the configuration is
