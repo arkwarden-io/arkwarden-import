@@ -18,8 +18,8 @@ import (
 
 // byResource assigns each diagnostic to the resource it is about, using, in
 // order: the address Terraform reports, the block its range points into in
-// generated.tf or imports.tf, and the one resource address its message
-// names. It returns the diagnostics it can't assign to exactly one resource
+// generated.tf or imports.tf, the one resource address its message names,
+// and the one import ID it has in brackets (see onlyIdentified). It returns the diagnostics it can't assign to exactly one resource
 // separately: they concern the whole directory, such as the provider
 // configuration.
 func byResource(diags []tfjson.Diagnostic, generated, imports *hclfile.File) (map[string][]tfjson.Diagnostic, []tfjson.Diagnostic) {
@@ -41,6 +41,9 @@ func byResource(diags []tfjson.Diagnostic, generated, imports *hclfile.File) (ma
 			addr = importAt().At(d.Range.Start.Line)
 		default:
 			addr = onlyMentioned(d.Summary+" "+d.Detail, addresses)
+			if addr == "" {
+				addr = onlyIdentified(d.Summary+" "+d.Detail, imports)
+			}
 		}
 		if addr == "" || !addresses[addr] {
 			unassigned = append(unassigned, d)
@@ -65,6 +68,24 @@ func onlyMentioned(text string, addresses map[string]bool) string {
 			return ""
 		}
 		found = m
+	}
+	return found
+}
+
+// onlyIdentified returns the address of the single import whose ID text has
+// in brackets, or "" if it has none's or several's. A provider's error on
+// reading a resource it imports, such as "reading SSM Parameter (/app/key):
+// ... AccessDeniedException", comes without the resource's address.
+func onlyIdentified(text string, imports *hclfile.File) string {
+	found := ""
+	for _, imp := range imports.Imports() {
+		if imp.ID == "" || !strings.Contains(text, "("+imp.ID+")") {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = imp.To
 	}
 	return found
 }
