@@ -33,15 +33,15 @@
 #     latest run with that job. A run still waiting to start has no jobs, so
 #     it says nothing yet.
 #
-# For each workflow the latest run on a commit counts: a failed run that a
-# later run passes is fine; a later failure is not. Runs still going count
-# as not passed.
+# Apart from the sandboxes, the latest run of each workflow on a commit
+# counts. Everywhere, a failed run that a later one passes is fine; a later
+# failure is not. Runs still going count as not passed.
 #
 # Usage: release-gate.sh (with GH_TOKEN, GH_REPO and SHA set; gh and jq on
 # PATH). PULL_REQUEST_CHECKS, BY_HAND_CHECKS and SANDBOX_CHECKS are
-# newline-separated workflow names, and E2E_CLOUDS a newline-separated list of the clouds whose e2e
-# jobs (named "e2e-<cloud> (...)" in Tests) must have run, defaulting to the
-# ones below.
+# newline-separated workflow names, and E2E_CLOUDS a newline-separated list
+# of the clouds whose e2e jobs (named "e2e-<cloud> (...)" in Tests) must have
+# run, defaulting to the ones below.
 set -euo pipefail
 
 repo=${GH_REPO:?}
