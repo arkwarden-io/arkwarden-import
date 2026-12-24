@@ -6,6 +6,7 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -232,7 +233,7 @@ func (s *sandbox) importer(t *testing.T, regions, services []string) sandboxImpo
 }
 
 // checkImport checks the import in the output directory: nothing failed
-// or was left out, every check passed, every root plans as imports with
+// or was left out (but see accountParameter), every check passed, every root plans as imports with
 // no changes, and each resource the estate created is imported, by its
 // ID (see checkAWSFound). It returns the import's report and how many
 // resources of each type the roots import.
@@ -240,11 +241,17 @@ func (s *sandbox) checkImport(ctx context.Context, t *testing.T, created []*tfjs
 	t.Helper()
 	coverage := readCoverage(t, s.out)
 	t.Logf("totals: %+v", coverage.Totals)
+	accountOnly := map[string]int{} // left out as accountParameter allows, by root
 	for _, f := range coverage.Failures {
 		t.Errorf("failure: %+v", f)
 	}
 	for _, d := range coverage.Directories {
 		for _, l := range d.LeftOut {
+			if accountParameter(l, created) {
+				t.Logf("%s: %s (%s), a parameter of the account's, left out: %v", d.Path, l.Address, l.ID, l.Errors)
+				accountOnly[filepath.Join(s.out, filepath.FromSlash(d.Path))]++
+				continue
+			}
 			t.Errorf("%s: %s (%s) left out: %v", d.Path, l.Address, l.ID, l.Errors)
 		}
 		for _, c := range d.Checks {
@@ -256,7 +263,7 @@ func (s *sandbox) checkImport(ctx context.Context, t *testing.T, created []*tfjs
 
 	ids := map[string][]string{}
 	for _, dir := range generatedDirs(t, s.out) {
-		if rejected, err := os.ReadFile(filepath.Join(dir, rootfile.RejectedFileName)); err == nil {
+		if rejected, err := os.ReadFile(filepath.Join(dir, rootfile.RejectedFileName)); err == nil && bytes.Count(rejected, []byte(" was left out:\n")) > accountOnly[dir] {
 			t.Errorf("%s: resources left out:\n%s", dir, rejected)
 		}
 		for typ, found := range checkImportedIDs(ctx, t, dir, s.execPath, s.plugins, secretValues(t, dir, created)) {
@@ -270,6 +277,15 @@ func (s *sandbox) checkImport(ctx context.Context, t *testing.T, created []*tfjs
 		imported[typ] = len(found)
 	}
 	return coverage, imported
+}
+
+// accountParameter reports whether l is a parameter the shared account had
+// before the estate, which the import may leave out: the read-only role
+// denies kms:Decrypt, so it can't read a SecureString (docs/permissions.md).
+func accountParameter(l report.LeftOut, created []*tfjson.StateResource) bool {
+	return engine.AddressType(l.Address) == "aws_ssm_parameter" && !slices.ContainsFunc(created, func(r *tfjson.StateResource) bool {
+		return r.Type == "aws_ssm_parameter" && r.AttributeValues["id"] == l.ID
+	})
 }
 
 // checkSandboxAWSNewTypes checks that the estate creates each of
