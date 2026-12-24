@@ -18,8 +18,8 @@ import (
 
 // byResource assigns each diagnostic to the resource it is about, using, in
 // order: the address Terraform reports, the block its range points into in
-// generated.tf or imports.tf, and the one resource address its message
-// names. It returns the diagnostics it can't assign to exactly one resource
+// generated.tf or imports.tf, the one resource address its message names,
+// and the one import ID it has in brackets (see onlyIdentified). It returns the diagnostics it can't assign to exactly one resource
 // separately: they concern the whole directory, such as the provider
 // configuration.
 func byResource(diags []tfjson.Diagnostic, generated, imports *hclfile.File) (map[string][]tfjson.Diagnostic, []tfjson.Diagnostic) {
@@ -41,6 +41,9 @@ func byResource(diags []tfjson.Diagnostic, generated, imports *hclfile.File) (ma
 			addr = importAt().At(d.Range.Start.Line)
 		default:
 			addr = onlyMentioned(d.Summary+" "+d.Detail, addresses)
+			if addr == "" {
+				addr = onlyIdentified(d.Summary+" "+d.Detail, imports)
+			}
 		}
 		if addr == "" || !addresses[addr] {
 			unassigned = append(unassigned, d)
@@ -117,12 +120,7 @@ func (g *generation) noteGenerateErrors() {
 	if err != nil {
 		return
 	}
-	assigned, unassigned := byResource(g.diags, generated, imports)
-	for _, d := range unassigned {
-		if addr := onlyIdentified(d.Summary+" "+d.Detail, imports); addr != "" {
-			assigned[addr] = append(assigned[addr], d)
-		}
-	}
+	assigned, _ := byResource(g.diags, generated, imports)
 	for addr, ds := range assigned {
 		for _, d := range ds {
 			if d.Severity != tfjson.DiagnosticSeverityError || isMissingObject(d) || d.Summary == noConfiguration {
