@@ -5,6 +5,7 @@ package repocheck
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 
 const releaseGateScript = ".github/scripts/release-gate.sh"
 
-// fakeGH answers the two API calls release-gate.sh makes from JSON files in
+// fakeGH answers the API calls release-gate.sh makes from JSON files in
 // its directory, applying the call's --jq filter as gh does.
 const fakeGH = `#!/usr/bin/env bash
 set -euo pipefail
@@ -38,7 +39,7 @@ esac
 jq -r "$filter" "$file"
 `
 
-// gateJob is a job of a Tests run.
+// gateJob is a job of a run.
 type gateJob struct {
 	Name       string  `json:"name"`
 	Conclusion *string `json:"conclusion"`
@@ -68,6 +69,8 @@ type gateRun struct {
 	Name       string  `json:"name"`
 	Conclusion *string `json:"conclusion"`
 	CreatedAt  string  `json:"created_at"`
+	// jobs are a sandbox run's jobs.
+	jobs []gateJob
 }
 
 func run(name, conclusion, at string) gateRun {
@@ -78,19 +81,39 @@ func run(name, conclusion, at string) gateRun {
 	return r
 }
 
+// trip is a run of a sandbox workflow whose job is "round-trip (<options>)".
+func trip(workflow, options, conclusion, at string) gateRun {
+	r := run(workflow, conclusion, at)
+	r.jobs = []gateJob{{Name: "round-trip (" + options + ")", Conclusion: r.Conclusion}}
+	return r
+}
+
 // TestReleaseGate checks which workflow runs on the release commit, and on
 // the last commit of the pull request it merged, let a release go ahead.
 func TestReleaseGate(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("the release gate's test needs jq")
 	}
-	sandboxes := []gateRun{
-		run("Sandbox (AWS)", "success", "2026-11-10T10:00:00Z"),
-		run("Sandbox (Azure)", "success", "2026-11-10T10:00:00Z"),
-		run("Sandbox (Google Cloud)", "success", "2026-11-10T10:00:00Z"),
+	var sandboxes []gateRun
+	for _, workflow := range []string{"Sandbox (AWS)", "Sandbox (Azure)", "Sandbox (Google Cloud)"} {
+		for _, engine := range []string{"terraform", "tofu"} {
+			sandboxes = append(sandboxes, trip(workflow, "main, "+engine, "success", "2026-11-10T10:00:00Z"))
+		}
 	}
 	releaseCheck := run("Release check", "success", "2026-11-10T10:00:00Z")
 	byHand := append([]gateRun{releaseCheck}, sandboxes...)
+	passed := append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z"), releaseCheck}, sandboxes...)
+	// without is passed less the AWS tofu round trip, with others added.
+	without := func(others ...gateRun) []gateRun {
+		var out []gateRun
+		for _, r := range passed {
+			if r.Name != "Sandbox (AWS)" || r.jobs[0].Name != "round-trip (main, tofu)" {
+				out = append(out, r)
+			}
+		}
+		return append(out, others...)
+	}
+	const noAWSTofu = "::error::Sandbox (AWS) has no successful tofu round trip of the main estate on release: run it on main (gh workflow run 'Sandbox (AWS)' --ref main -f estate=main -f engine=tofu) before releasing"
 	for _, tt := range []struct {
 		name          string
 		release, head []gateRun
@@ -162,16 +185,47 @@ func TestReleaseGate(t *testing.T) {
 		},
 		{
 			name:    "a sandbox not run",
-			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand[:3]...),
+			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand[:5]...),
 			status:  1,
-			want:    "::error::Sandbox (Google Cloud) hasn't passed",
+			want:    "::error::Sandbox (Google Cloud) has no successful terraform round trip",
 		},
 		{
 			name:   "a sandbox passed only on the pull request",
-			head:   append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
+			head:   passed,
 			merged: true,
 			status: 1,
-			want:   "::error::Sandbox (AWS) hasn't passed",
+			want:   "::error::Sandbox (AWS) has no successful terraform round trip",
+		},
+		{
+			name:    "a sandbox run with one engine only",
+			release: without(),
+			status:  1,
+			want:    noAWSTofu,
+		},
+		{
+			name: "another estate or option doesn't count",
+			release: without(
+				trip("Sandbox (AWS)", "clusters, tofu", "success", "2026-11-10T11:00:00Z"),
+				trip("Sandbox (AWS)", "main, tofu, without import once", "success", "2026-11-10T11:00:00Z"),
+				trip("Sandbox (AWS)", "main, tofu, policy documents", "success", "2026-11-10T11:00:00Z"),
+			),
+			status: 1,
+			want:   noAWSTofu,
+		},
+		{
+			name:    "a later round trip still going",
+			release: append(without(), trip("Sandbox (AWS)", "main, tofu", "success", "2026-11-10T10:00:00Z"), trip("Sandbox (AWS)", "main, tofu", "", "2026-11-10T11:00:00Z")),
+			status:  1,
+			want:    "Sandbox (AWS), tofu: pending on the release commit",
+		},
+		{
+			name: "a failed round trip that a later one passes, and a later one of another estate fails",
+			release: without(
+				trip("Sandbox (AWS)", "main, tofu", "failure", "2026-11-10T09:00:00Z"),
+				trip("Sandbox (AWS)", "main, tofu", "success", "2026-11-10T11:00:00Z"),
+				trip("Sandbox (AWS)", "data, tofu", "failure", "2026-11-10T12:00:00Z"),
+			),
+			want: "Sandbox (AWS), tofu: success on the release commit",
 		},
 		{
 			name:        "the e2e jobs were skipped on the release commit and its pull request",
@@ -230,12 +284,19 @@ func TestReleaseGate(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGH), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			// The runs on the release commit have the ID 1, those on the pull
-			// request the ID 2, which the fake gh serves the jobs of.
-			withID := func(runs []gateRun, id int) []gateRun {
+			// The Tests runs on the release commit have the ID 1, those on the
+			// pull request the ID 2; every other run has an ID of its own.
+			// The fake gh serves a run's jobs by its ID.
+			next := 100
+			withID := func(runs []gateRun, tests int) []gateRun {
 				out := append([]gateRun{}, runs...)
 				for i := range out {
-					out[i].ID = id
+					if out[i].Name == "Tests" {
+						out[i].ID = tests
+						continue
+					}
+					out[i].ID, next = next, next+1
+					writeJSON(fmt.Sprintf("jobs-%d.json", out[i].ID), map[string]any{"jobs": out[i].jobs})
 				}
 				return out
 			}

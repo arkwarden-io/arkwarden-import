@@ -15,7 +15,9 @@ how to report a vulnerability are in [SECURITY.md](SECURITY.md).
 4. **An upstream fix less than 24 hours old.** Go modules have no install-time age gate here. Take the upstream
    fix as an exact version in `go.mod`, check its `go.sum` hashes come from the module proxy, and that `govulncheck ./...` is clean, and say in
    the fix PR that the version is newer than the usual cooldown.
-5. **Release.** Choose the next patch version and run
+5. **Release.** The release gate needs, on the commit to release, Release check and each cloud's sandbox round
+   trip of the main estate with both Terraform and OpenTofu (see [Releases](docs/development.md#releases)). Run
+   them, then choose the next patch version and run
    `gh workflow run release.yml --ref main -f version=vX.Y.Z`. The run checks the version is new and that the
    commit passed the release gate, then waits for approval in the `release` environment before it tags. GoReleaser
    builds the archives and the image; cosign signs the checksums and the image, the archives' provenance is
