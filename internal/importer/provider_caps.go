@@ -31,7 +31,8 @@ type providerCap struct {
 // providerCaps are the caps, by the provider's namespace and type, in
 // any registry, as provider_caps.json lists them. Remove one once a
 // release that imports again is out, and check that release in the
-// end-to-end tests first.
+// end-to-end tests first. The weekly tool versions workflow fails once a
+// provider's newest release may no longer have the bug.
 //
 // For hashicorp/aws, terraform-plugin-sdk 2.41 looks the attributes up in
 // a resource's Schema, which the AWS provider leaves empty for its
