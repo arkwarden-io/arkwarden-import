@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -426,4 +427,50 @@ func TestDiscoverSummaryHasTheQueryListCalls(t *testing.T) {
 	if want := (report.QueryCost{Types: 1, Scopes: 2, ListCalls: 2}); summary.Query == nil || *summary.Query != want {
 		t.Errorf("query in the summary: %+v, want %+v", summary.Query, want)
 	}
+}
+
+// @catalogued names the types of the provider's preset that no service of
+// it lists, beside those the run names; the preset's are optional.
+func TestExpandCataloguedQueryTypes(t *testing.T) {
+	t.Parallel()
+	preset := catalogued["aws"].Types
+	if len(preset) < 2 {
+		t.Fatalf("the aws preset has %v", preset)
+	}
+	provider := &namedQueryProvider{name: "aws", listed: map[string]string{preset[0]: "vpc"}}
+	options := Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"aws_named", "@catalogued"}}
+	if err := expandQueryTypes(provider, &options); err != nil {
+		t.Fatal(err)
+	}
+	if want := append([]string{"aws_named"}, preset[1:]...); !slices.Equal(options.QueryTypes, want) {
+		t.Errorf("types %v, want %v", options.QueryTypes, want)
+	}
+	for _, typ := range options.QueryTypes {
+		if got, want := options.optionalQueryTypes[typ], typ != "aws_named"; got != want {
+			t.Errorf("%s optional %v, want %v", typ, got, want)
+		}
+	}
+
+	empty := Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"@catalogued"}}
+	if err := checkOnly(&queryProvider{}, Options{Mode: ModeAll, Services: empty.Services, QueryTypes: empty.QueryTypes}); err == nil ||
+		!strings.Contains(err.Error(), "@catalogued has no types for fake") {
+		t.Errorf("a provider with no preset: %v", err)
+	}
+	if err := checkOnly(&queryProvider{}, Options{Mode: ModeAll, Services: []string{"vpc"}, QueryTypes: empty.QueryTypes}); err == nil ||
+		!strings.Contains(err.Error(), "add query to --services") {
+		t.Errorf("without the query service: %v", err)
+	}
+}
+
+// namedQueryProvider is a provider by another name, which lists listed.
+type namedQueryProvider struct {
+	queryProvider
+	name   string
+	listed map[string]string
+}
+
+func (p *namedQueryProvider) Name() string { return p.name }
+
+func (p *namedQueryProvider) Profile() harvest.Profile {
+	return harvest.Profile{ListedTypes: p.listed}
 }

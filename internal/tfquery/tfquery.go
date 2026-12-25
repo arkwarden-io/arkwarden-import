@@ -79,6 +79,10 @@ type Request struct {
 	ProviderName string
 	// Types are the resource types to list, each with a list block.
 	Types []string
+	// Optional are the Types to leave out, rather than fail the listing,
+	// when the release has no list resource for them or theirs needs
+	// arguments: a preset's.
+	Optional map[string]bool
 	// Config are arguments of a list block's config that narrow it to the
 	// scope (see harvest.ProviderWithQueryScope); each is set where the
 	// type's list resource takes it.
@@ -168,6 +172,10 @@ func (r runner) list(ctx context.Context, req Request) ([]harvest.Resource, erro
 	lists, err := listSchemas(schemas, req.Provider.Source)
 	if err != nil {
 		return nil, err
+	}
+	req.Types = listable(req, lists)
+	if len(req.Types) == 0 {
+		return nil, nil
 	}
 	blocks, err := listBlocks(req, lists)
 	if err != nil {
@@ -261,6 +269,20 @@ func listBlocks(req Request, lists map[string]*tfjson.Schema) ([]byte, error) {
 		}
 	}
 	return hclwrite.Format(f.Bytes()), nil
+}
+
+// listable returns req.Types without the optional ones lists can't list,
+// which it logs.
+func listable(req Request, lists map[string]*tfjson.Schema) []string {
+	var types []string
+	for _, typ := range req.Types {
+		if s, ok := lists[typ]; req.Optional[typ] && (!ok || len(requiredArguments(s)) > 0) {
+			logging.Infof("%s: query: leaving out %s: %s can't list it", req.ProviderName, typ, req.Provider.Source)
+			continue
+		}
+		types = append(types, typ)
+	}
+	return types
 }
 
 // label is the label of every list block: each lists a type of its own,

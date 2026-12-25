@@ -122,6 +122,7 @@ func (r *Run) query(c *callContext, provider harvest.Provider, listedByOthers []
 			Provider:       root.provider,
 			ProviderName:   provider.Name(),
 			Types:          queryTypes(options),
+			Optional:       options.optionalQueryTypes,
 		}
 		if scoped, ok := provider.(harvest.ProviderWithQueryScope); ok {
 			req.Config, req.InScope = scoped.QueryConfig(), scoped.InQueryScope

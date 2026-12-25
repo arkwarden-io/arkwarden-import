@@ -297,3 +297,27 @@ func TestListRetriesAnInitThatFailedReachingTheRegistry(t *testing.T) {
 		}
 	}
 }
+
+// An optional type the release has no list resource for, or one that needs
+// arguments, is left out rather than failing the listing; with nothing left
+// to list, terraform query doesn't run.
+func TestListLeavesOutOptionalTypes(t *testing.T) {
+	t.Parallel()
+	tf := &fakeTerraform{t: t, schemas: awsSchemas()}
+	req := request(t, "aws_api_gateway_resource", "aws_ebs_volume", "aws_nothing")
+	req.Optional = map[string]bool{"aws_api_gateway_resource": true, "aws_nothing": true}
+	if _, err := fakeRunner(t, tf, "1.16.0").list(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(tf.queried, `list "aws_ebs_volume" "all" {`) || strings.Count(tf.queried, "list \"") != 1 {
+		t.Errorf("list blocks:\n%s", tf.queried)
+	}
+
+	tf = &fakeTerraform{t: t, schemas: awsSchemas()}
+	req = request(t, "aws_nothing")
+	req.Optional = map[string]bool{"aws_nothing": true}
+	got, err := fakeRunner(t, tf, "1.16.0").list(context.Background(), req)
+	if err != nil || len(got) != 0 || tf.queried != "" {
+		t.Errorf("got %v, %v, queried %q", got, err, tf.queried)
+	}
+}

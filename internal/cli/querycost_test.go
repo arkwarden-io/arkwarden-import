@@ -48,3 +48,26 @@ func TestCheckQueryListCallsFromTheFlags(t *testing.T) {
 		})
 	}
 }
+
+// --query-types=@catalogued names no type a service lists, so --check takes
+// it, and counts the preset's types.
+func TestCheckCataloguedPreset(t *testing.T) {
+	t.Parallel()
+	cmd := NewCmdRoot()
+	var stdout bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"import", "aws", "--check", "--all", "--format=json", "--out=" + t.TempDir(), "--services=query", "--query-types=@catalogued"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Query report.QueryCost `json:"query"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Query.Types == 0 || got.Query.ListCalls != got.Query.Types {
+		t.Errorf("got %+v", got.Query)
+	}
+}

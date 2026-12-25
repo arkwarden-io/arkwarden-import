@@ -15,6 +15,13 @@
 //	go run ./internal/catalogue/cmd/listcoverage                          # the report, in Markdown
 //	go run ./internal/catalogue/cmd/listcoverage -json list-coverage.json # and the counts as JSON
 //
+// It also generates the types of --query-types=@catalogued (see
+// presetTypes), from the newest release a root can pin, and checks that the
+// file that holds them is current:
+//
+//	go run ./internal/catalogue/cmd/listcoverage -preset internal/importer/catalogued_query_types.json
+//	go run ./internal/catalogue/cmd/listcoverage -check-preset internal/importer/catalogued_query_types.json
+//
 // The types arkwarden-import lists are those docs/reference/services.md names:
 // the page is generated from the listers and the catalogue, and a golden
 // test keeps it current, so it is the one list of them.
@@ -65,13 +72,15 @@ func main() {
 	services := flag.String("services", filepath.Join("docs", "reference", "services.md"), "the services reference, which names the types arkwarden-import lists")
 	capsFile := flag.String("caps", filepath.Join("internal", "importer", "provider_caps.json"), "the provider caps, which name the releases arkwarden-import pins providers under")
 	jsonFile := flag.String("json", "", "also write the counts to this file, as JSON")
+	preset := flag.String("preset", "", "write the types of --query-types=@catalogued to this file")
+	check := flag.String("check-preset", "", "fail if the types of --query-types=@catalogued in this file are out of date")
 	flag.Parse()
-	if err := run(*services, *capsFile, *jsonFile); err != nil {
+	if err := run(*services, *capsFile, *jsonFile, *preset, *check); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(servicesFile, capsFile, jsonFile string) error {
+func run(servicesFile, capsFile, jsonFile, presetFile, checkFile string) error {
 	page, err := os.ReadFile(servicesFile)
 	if err != nil {
 		return err
@@ -105,6 +114,7 @@ func run(servicesFile, capsFile, jsonFile string) error {
 		}
 	}
 	var report []Coverage
+	presets := map[string]Preset{}
 	for _, source := range providers {
 		s, ok := schemas[registry+source]
 		if !ok {
@@ -115,6 +125,8 @@ func run(servicesFile, capsFile, jsonFile string) error {
 			return err
 		}
 		report = append(report, compare(source, versions[registry+source], s, known))
+		// The schema and release a root pins: the newest under the cap.
+		pinned, release := s, versions[registry+source]
 		if constraint, ok := constraints[source]; ok {
 			s, ok := pinSchemas[registry+source]
 			if !ok {
@@ -123,6 +135,12 @@ func run(servicesFile, capsFile, jsonFile string) error {
 			c := compare(source, pinVersions[registry+source], s, known)
 			c.Pin = constraint
 			report = append(report, c)
+			pinned, release = pinSchemas[registry+source], pinVersions[registry+source]
+		}
+		if slices.Contains(presetProviders, source) {
+			if err := addPreset(presets, source, release, pinned, known); err != nil {
+				return err
+			}
 		}
 	}
 	if jsonFile != "" {
@@ -134,7 +152,18 @@ func run(servicesFile, capsFile, jsonFile string) error {
 			return err
 		}
 	}
-	return writeMarkdown(os.Stdout, report)
+	if presetFile != "" {
+		if err := writePresets(presetFile, presets); err != nil {
+			return err
+		}
+	}
+	if err := writeMarkdown(os.Stdout, report); err != nil {
+		return err
+	}
+	if checkFile != "" {
+		return checkPresets(checkFile, presets)
+	}
+	return nil
 }
 
 // readCaps reads the provider caps: for each provider, by its namespace

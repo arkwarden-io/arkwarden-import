@@ -117,6 +117,9 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if err := resolveImportPolicies(ctx, &options); err != nil {
 		return err
 	}
+	if err := expandQueryTypes(cmd.Provider, &options); err != nil {
+		return err
+	}
 	if err := checkOptions(cmd.Provider, options); err != nil {
 		return err
 	}

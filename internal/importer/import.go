@@ -47,6 +47,9 @@ type Options struct {
 	// QueryTypes are the resource types the query service lists through
 	// Terraform's list resources (see harvest.QueryService).
 	QueryTypes []string
+	// optionalQueryTypes are those of QueryTypes that @catalogued named
+	// (see expandQueryTypes).
+	optionalQueryTypes map[string]bool
 	// IDFilters, TagFilters and WhereFilters keep only the resources these
 	// filters match: --id, --tag and --where, as harvest.ParseIDFilter,
 	// ParseTagFilter and ParseWhereFilter read them.
