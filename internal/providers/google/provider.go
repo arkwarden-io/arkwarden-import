@@ -32,6 +32,7 @@ var (
 	_ harvest.ProviderWithCatalogue       = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope      = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv    = (*Provider)(nil)
+	_ harvest.ProviderWithRootIdentity    = (*Provider)(nil)
 )
 
 // providerName is the Terraform provider's name, google, which a provider
@@ -301,6 +302,7 @@ func (*Provider) Profile() harvest.Profile {
 		Scope: harvest.Scope{
 			Noun:     "project",
 			Field:    "projects",
+			Argument: "project",
 			Identity: IdentityKeys(),
 			Needs:    []string{"projects", "organization", "folders"},
 			Flags:    []string{"regions", "projects", "organization", "folders"},

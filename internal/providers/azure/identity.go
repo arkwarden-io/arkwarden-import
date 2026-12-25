@@ -40,6 +40,14 @@ func IdentityKeys() []harvest.IdentityKey {
 	}
 }
 
+// UseIdentity gives Terraform the tenant and client of an environment's
+// identity (see harvest.ProviderWithRootIdentity). Terraform signs in with
+// them, and fails where it can't: there is nothing to exchange here.
+func (p *Provider) UseIdentity(ctx context.Context, id harvest.RootIdentity) (map[string]string, error) {
+	p.tenantID, p.clientID = id.Identity[tenantIDKey], id.Identity[clientIDKey]
+	return p.TerraformEnv(ctx)
+}
+
 // TerraformEnv gives Terraform the tenant and client an environment says
 // its subscription is read with, so that the plans of its roots sign in
 // as the listing did; none, for a subscription read with the ARM_*

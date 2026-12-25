@@ -48,6 +48,10 @@ func newDriftCmd() *cobra.Command {
 			"its var files; as they share its code, an accepted change is written into\n" +
 			"vars/<env>/terraform.tfvars where a variable sets the value, else needs a\n" +
 			"hand edit.\n\n" +
+			"Each root whose account, subscription or project an environment of --config\n" +
+			"gives an identity is read with it, as the import read it; its state is read\n" +
+			"with the run's own credentials. A root whose environments all have one needs\n" +
+			"no --environment.\n\n" +
 			"Without --accept, --rules or --decisions, the code isn't changed either. With\n" +
 			"them, the cloud's values of the changes they accept are written into the code,\n" +
 			"once the plan of the edited copy, without refreshing again, shows each accepted\n" +
@@ -80,6 +84,7 @@ func newDriftCmd() *cobra.Command {
 					return fmt.Errorf("%s: %w", configFile, err)
 				}
 				options.Modules = f.Modules
+				options.Identities, options.ProviderSettings = f.Environments, f.Providers
 			}
 			var err error
 			if options.Out, err = outDir(cmd, args, options.Out); err != nil {
@@ -102,7 +107,7 @@ func newDriftCmd() *cobra.Command {
 		Format: &options.Format, Catalogue: &options.Catalogue, ForceUnlock: &options.ForceUnlock, Environments: &options.Environments,
 		FormatHelp:      "text prints a line per root; json prints drift.json",
 		CatalogueHelp:   ": those the import used, whose arguments kept only in state aren't drift",
-		EnvironmentHelp: "for a root environments share, the environments to check it as, each with its backend settings and var files, with the credentials drift runs with, or all for every one under its vars/, if they reach every one; roots of more than one environment need it",
+		EnvironmentHelp: "for a root environments share, the environments to check it as, each with its backend settings and var files, or all for every one under its vars/; roots of more than one environment whose identity --config doesn't give need it",
 	})
 	cmd.Flags().IntVar(&options.Parallel, "parallel", 1, "how many roots to check at once; each runs its own Terraform, so memory use grows with it")
 	cmd.Flags().StringArrayVar(&options.Roots, "root", nil, "check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable)")

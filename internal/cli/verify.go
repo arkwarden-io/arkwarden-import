@@ -38,6 +38,8 @@ func newVerifyCmd() *cobra.Command {
 			"--root checks only the roots whose path matches a pattern. A plan that\n" +
 			"changes more than imports lists each resource it would change, with the\n" +
 			"actions, under changes in --format json.\n" +
+			"Each root whose account, subscription or project an environment of --config\n" +
+			"gives an identity is planned with it, as the import read it.\n" +
 			"--config takes the import's configuration file: its settings verify has,\n" +
 			"engine, terraform-path, engine-timeout, engine-parallelism, catalogue and policy, apply where the\n" +
 			"command line doesn't give them.\n" +
@@ -57,6 +59,7 @@ func newVerifyCmd() *cobra.Command {
 				if err := f.ApplyShared(cmd.Flags(), cmd.Name(), verifySettings); err != nil {
 					return fmt.Errorf("%s: %w", configFile, err)
 				}
+				options.Identities, options.ProviderSettings = f.Environments, f.Providers
 			}
 			var err error
 			if options.Out, err = outDir(cmd, args, options.Out); err != nil {
@@ -79,7 +82,7 @@ func newVerifyCmd() *cobra.Command {
 		Format: &options.Format, Catalogue: &options.Catalogue, ForceUnlock: &options.ForceUnlock, Environments: &options.Environments, Policies: &options.Policies,
 		FormatHelp:      "text prints a summary; json prints each root's checks as JSON",
 		CatalogueHelp:   ": those the import used",
-		EnvironmentHelp: "for a root environments share, the environments to plan it as, each with its var files, with the credentials verify runs with (default: every environment under its vars/)",
+		EnvironmentHelp: "for a root environments share, the environments to plan it as, each with its var files (default: every environment under its vars/)",
 	})
 	cmd.Flags().IntVar(&options.Parallel, "parallel", 1, "how many roots to check at once; each runs its own Terraform, so memory use grows with it")
 	cmd.Flags().StringArrayVar(&options.Roots, "root", nil, "check only the roots whose path in the output directory, or a directory it is in, matches this pattern, such as aws/*/eu-west-2 (repeatable)")

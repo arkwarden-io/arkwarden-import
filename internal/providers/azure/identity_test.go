@@ -4,8 +4,11 @@
 package azure
 
 import (
+	"maps"
 	"reflect"
 	"testing"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
 
 const (
@@ -62,5 +65,15 @@ func TestInitTakesTheIdentity(t *testing.T) {
 	}
 	if env, _ := other.TerraformEnv(t.Context()); len(env) != 0 {
 		t.Errorf("Terraform's environment: %v", env)
+	}
+}
+
+// verify and drift give Terraform the tenant and client of the root's
+// environment.
+func TestUseIdentity(t *testing.T) {
+	env, err := (&Provider{}).UseIdentity(t.Context(), harvest.RootIdentity{Identity: map[string]string{"tenant_id": "contoso.example", "client_id": "22222222-2222-2222-2222-222222222222"}})
+	want := map[string]string{"ARM_TENANT_ID": "contoso.example", "ARM_CLIENT_ID": "22222222-2222-2222-2222-222222222222"}
+	if err != nil || !maps.Equal(env, want) {
+		t.Errorf("got %v, %v, want %v", env, err, want)
 	}
 }

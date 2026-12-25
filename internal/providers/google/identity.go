@@ -60,6 +60,14 @@ func impersonation(ctx context.Context, project string) string {
 	return c.impersonations[project]
 }
 
+// UseIdentity gives Terraform the service account of an environment's
+// identity to impersonate (see harvest.ProviderWithRootIdentity). Terraform
+// impersonates it, and fails where it can't.
+func (p *Provider) UseIdentity(ctx context.Context, id harvest.RootIdentity) (map[string]string, error) {
+	p.serviceAccount = id.Identity[impersonateKey]
+	return p.TerraformEnv(ctx)
+}
+
 // TerraformEnv gives Terraform the service account a project is read as,
 // so that the plans of its roots sign in as the listing did; none for a
 // project read with the environment's credentials, which Terraform has

@@ -562,17 +562,17 @@ func TestDriftTargetsNeedAnEnvironmentForSeveral(t *testing.T) {
 		return dir
 	}
 	plain, dev, prod := root(), root("dev"), root("prod")
-	targets, err := driftTargets([]string{plain, dev}, nil)
+	targets, err := driftTargets([]string{plain, dev}, nil, noOwnIdentity)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(targets) != 2 || targets[1].env != "dev" {
 		t.Errorf("one environment: %+v", targets)
 	}
-	if _, err := driftTargets([]string{dev, prod}, nil); err == nil || !strings.Contains(err.Error(), "dev, prod") {
+	if _, err := driftTargets([]string{dev, prod}, nil, noOwnIdentity); err == nil || !strings.Contains(err.Error(), "dev, prod") {
 		t.Errorf("roots of dev and prod: %v, want an error naming them", err)
 	}
-	if targets, err := driftTargets([]string{dev, prod}, []string{"all"}); err != nil || len(targets) != 2 {
+	if targets, err := driftTargets([]string{dev, prod}, []string{"all"}, noOwnIdentity); err != nil || len(targets) != 2 {
 		t.Errorf("--environment all: %+v, %v", targets, err)
 	}
 }
@@ -943,3 +943,7 @@ func TestDriftRefusesConfirmedRootsThatAreGone(t *testing.T) {
 		}
 	}
 }
+
+// noOwnIdentity has every environment checked with drift's own
+// credentials.
+func noOwnIdentity(string, string) bool { return false }

@@ -449,7 +449,7 @@ arkwarden-import drift [output-directory] [flags]
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
 | `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
 | `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
-| `--environment` |  | for a root environments share, the environments to check it as, each with its backend settings and var files, with the credentials drift runs with, or all for every one under its vars/, if they reach every one; roots of more than one environment need it |
+| `--environment` |  | for a root environments share, the environments to check it as, each with its backend settings and var files, or all for every one under its vars/; roots of more than one environment whose identity --config doesn't give need it |
 | `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
 | `--format` | `text` | text prints a line per root; json prints drift.json |
 | `--keep` |  | keep the code's values of the changes this rule matches, which the next apply puts back, as it does for changes no rule matches: all, or a rule as --accept takes it (repeatable) |
@@ -708,7 +708,7 @@ arkwarden-import verify [output-directory] [flags]
 | `--engine` | `terraform` | terraform or tofu: run Terraform or OpenTofu on the roots |
 | `--engine-parallelism` | `0` | how many resources Terraform or OpenTofu plans and applies at once, as its -parallelism (default 0: its own default of 10); raise it for a very large root whose provider API allows more calls, lower it to ease rate limits |
 | `--engine-timeout` | `1h0m0s` | longest time one Terraform or OpenTofu command, such as the plan of one root, may run; a root whose command takes longer fails (0: no limit) |
-| `--environment` |  | for a root environments share, the environments to plan it as, each with its var files, with the credentials verify runs with (default: every environment under its vars/) |
+| `--environment` |  | for a root environments share, the environments to plan it as, each with its var files (default: every environment under its vars/) |
 | `--force-unlock` |  | run even when another run holds the output directory's lock, as when that run is stuck, or when the file system can't lock; a run that is killed releases the lock by itself |
 | `--format` | `text` | text prints a summary; json prints each root's checks as JSON |
 | `--lift-hashicorp-hold` |  | use the HashiCorp releases published on or after 5 December 2026, which are held back since the breach of HashiCorp's CI: set it only once HashiCorp confirms it has rotated its release signing keys (also ARKWARDEN_IMPORT_LIFT_HASHICORP_HOLD=true; see https://arkwarden-io.github.io/arkwarden-import/versions/) |

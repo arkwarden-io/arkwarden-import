@@ -67,7 +67,20 @@ func (p *Provider) TerraformEnv(ctx context.Context) (map[string]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	env := map[string]string{
+	env := credentialsEnv(creds)
+	if p.region == ProfileRegion {
+		config, err := service.sdkConfig()
+		if err != nil {
+			return nil, err
+		}
+		env["AWS_REGION"] = config.Region
+	}
+	return env, nil
+}
+
+// credentialsEnv is creds as Terraform takes them from its environment.
+func credentialsEnv(creds aws.Credentials) map[string]string {
+	return map[string]string{
 		"AWS_ACCESS_KEY_ID":     creds.AccessKeyID,
 		"AWS_SECRET_ACCESS_KEY": creds.SecretAccessKey,
 		// Empty unless temporary, so that a token from the environment
@@ -77,14 +90,6 @@ func (p *Provider) TerraformEnv(ctx context.Context) (map[string]string, error) 
 		"AWS_PROFILE":         "",
 		"AWS_DEFAULT_PROFILE": "",
 	}
-	if p.region == ProfileRegion {
-		config, err := service.sdkConfig()
-		if err != nil {
-			return nil, err
-		}
-		env["AWS_REGION"] = config.Region
-	}
-	return env, nil
 }
 
 // QueryConfig sets no argument of a list block: a list resource lists the
