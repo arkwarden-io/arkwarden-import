@@ -270,7 +270,7 @@ Without the section, nothing changes. It costs no cloud request.
 
 Rules match text exactly, case included. The owner tag's value matches a team's name whatever its case, as Google Cloud labels are lower case.
 
-A resource's owner is unclear if no team claims it, if several do, or if a team's rule is on tags that can't be read (Terraform's list resources return none).
+A resource's owner is unclear if no team claims it, if several do, or if a team's rule is on tags that weren't read (see [Listing through Terraform](usage.md#listing-through-terraform)).
 
 **Parts follow their resource.** A role's policies and attachments, a bucket's configuration, a function's permissions and its `/aws/lambda/` log group belong to whoever owns the role, bucket or function, whatever their own tags say. A team's rule that names such a part wins. The same goes for a part that has its resource's ID, such as a bucket's versioning. A part whose resource wasn't listed, as with a `--services` that leaves it out, has an unclear owner, whatever `unclear` says, and a listing narrowed or partial leaves the entry of another team's part as it is.
 
