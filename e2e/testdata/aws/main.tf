@@ -537,6 +537,13 @@ resource "aws_autoscaling_group" "web" {
     id      = aws_launch_template.web.id
     version = "$Latest"
   }
+
+  # The autoscaling module gives every group a Name tag.
+  tag {
+    key                 = "Name"
+    value               = "${local.name}-web"
+    propagate_at_launch = true
+  }
 }
 
 # A VPC built the way terraform-aws-modules/vpc builds one, named after

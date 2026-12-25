@@ -219,6 +219,7 @@ func TestAWSRoundTrip(t *testing.T) {
 	if !readsDefaultGroup {
 		t.Errorf("no root reads the default security group through %s", rootfile.DataFileName)
 	}
+	// The Auto Scaling group becomes a call of the autoscaling module.
 	// Each bucket becomes a call of the curated S3 module, the role shaped
 	// like the iam-role module a call of it, the VPC built like the vpc
 	// module a call of it, and the two other roles, of the same shape,
@@ -238,7 +239,7 @@ func TestAWSRoundTrip(t *testing.T) {
 			calls[m.Source]++
 		}
 	}
-	for source, want := range map[string]int{adapters.S3Bucket().Source: 3, adapters.IAMRole().Source: 1, adapters.VPC().Source: 1, queueModule(t): 1} {
+	for source, want := range map[string]int{adapters.S3Bucket().Source: 3, adapters.IAMRole().Source: 1, adapters.VPC().Source: 1, adapters.AutoscalingGroup().Source: 1, queueModule(t): 1} {
 		if calls[source] < want {
 			t.Errorf("%d calls of %s, want %d or more; modules:", calls[source], source, want)
 			for _, d := range coverage.Directories {
@@ -407,6 +408,9 @@ func importAWS(ctx context.Context, t *testing.T, engineName, execPath string, s
 // "aws_ecs_service.web: update (deployment_maximum_percent, ...)".
 var gateChange = regexp.MustCompile(`^(\S+): update \((.*)\)$`)
 
+// modulePrefix is the module path of a resource's address.
+var modulePrefix = regexp.MustCompile(`^(module\.[^.]+\.)+`)
+
 // emulatorGapsOnly reports whether every change a failed plan check
 // details only sets arguments the emulator leaves out (see emulatorGaps),
 // along with arguments the provider keeps only in state.
@@ -419,7 +423,7 @@ func emulatorGapsOnly(details []string) bool {
 		if m == nil {
 			return false
 		}
-		typ, _, _ := strings.Cut(m[1], ".")
+		typ, _, _ := strings.Cut(modulePrefix.ReplaceAllString(m[1], ""), ".")
 		for _, a := range strings.Split(m[2], ", ") {
 			if !slices.Contains(emulatorGaps[typ], a) && !stateOnly(typ, map[string]string{a: ""}) {
 				return false
