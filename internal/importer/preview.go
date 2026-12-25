@@ -18,12 +18,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
-	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
-	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/policycheck"
@@ -77,26 +74,34 @@ func (r *Run) startPreview(options *Options) error {
 	if err := fsutil.WriteFile(filepath.Join(out, ".gitignore"), []byte("*\n"), 0o644); err != nil {
 		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
 	}
+	if err := prunePreview(options.Out); err != nil {
+		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
+	}
 	options.previewOf, options.Out = options.Out, out
 	r.options = *options
 	return nil
 }
 
 // previewRoot decides what a preview does with the root in dir, in its
-// scratch directory: it keeps the one an earlier preview generated from
-// fp, and otherwise removes what that left and generates it afresh.
+// scratch directory under out: it keeps the one an earlier preview sealed
+// from fp, and otherwise removes what that left and generates it afresh.
 func previewRoot(out, dir, fp string) (rootDecision, error) {
-	result, err := resumed(out, dir, fp)
-	if err != nil || result != nil {
-		return rootDecision{mode: rootResumed, result: result}, err
-	}
-	files, err := rootFilesIn(dir)
+	scratch := previewDir(out)
+	root, err := openPreviewRoot(out, dir, fp)
 	if err != nil {
+		logging.Infof("%s: generating it afresh: %v", dir, err)
+	} else if root != nil {
+		return rootDecision{mode: rootResumed, result: root.result}, nil
+	}
+	paths := []string{rootCheckpoints.path(scratch, dir)}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return rootDecision{}, err
 	}
-	paths := []string{rootCheckpoints.path(out, dir)}
-	for _, name := range files {
-		paths = append(paths, filepath.Join(dir, name))
+	for _, e := range entries {
+		if !e.IsDir() && e.Name() != ".gitignore" {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
 	}
 	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -106,36 +111,25 @@ func previewRoot(out, dir, fp string) (rootDecision, error) {
 	return rootDecision{mode: rootFresh}, nil
 }
 
-// rootFilesIn returns the names of the files directly in dir, but local
-// state, none if it doesn't exist.
-func rootFilesIn(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if e.Type().IsRegular() && !tfrun.LocalStateFile(e.Name()) {
-			names = append(names, e.Name())
-		}
-	}
-	return names, nil
-}
-
 // adoptPreview copies into dir, under out, the root a preview generated
 // there from fp, with the local modules it calls, and returns its result,
-// so that --resume takes it as generated. It does so only where no import
-// has written the root, and overwrites no file: otherwise, and without such
-// a preview, the result is nil.
+// so that --resume takes it as generated. It does so only where the preview's
+// root is as this machine sealed it, no import has written the root, and no
+// module there differs: otherwise, and without such a preview, the result
+// is nil.
 func adoptPreview(out, dir, fp string) (*engine.Result, error) {
 	scratch := previewDir(out)
 	from := filepath.Join(scratch, filepath.FromSlash(relativePath(out, dir)))
-	result, err := resumed(scratch, from, fp)
-	if err != nil || result == nil {
-		return nil, err
+	declined := func(why any) {
+		logging.Infof("%s: not taken from the policy preview, so generated as without one: %v", dir, why)
+	}
+	root, err := openPreviewRoot(out, from, fp)
+	if err != nil {
+		declined(err)
+		return nil, nil
+	}
+	if root == nil {
+		return nil, nil
 	}
 	if merged, err := premerged(out, dir); err != nil || merged {
 		return nil, err
@@ -144,42 +138,35 @@ func adoptPreview(out, dir, fp string) (*engine.Result, error) {
 	if err != nil || onDisk.checkpointed || len(onDisk.names) > 0 || len(onDisk.foreign) > 0 {
 		return nil, err
 	}
-	names, err := rootFilesIn(from)
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range names {
+	for name := range root.files {
 		if exists, err := fileExists(filepath.Join(dir, name)); err != nil || exists {
+			if exists {
+				declined(filepath.Join(dir, name) + " already exists")
+			}
 			return nil, err
+		}
+	}
+	// The modules to copy, decided before anything is written. A module is
+	// named after its content, so one already there has to be the same.
+	missing := map[string]map[string]sealedFile{}
+	for source, files := range root.modules {
+		to := filepath.Join(dir, filepath.FromSlash(source))
+		if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) {
+			missing[to] = files
+		} else if !sameFiles(to, files) {
+			declined(to + " differs from the preview's module")
+			return nil, nil
 		}
 	}
 	// Before any file: a copy that stops leaves a root --resume generates.
 	if err := saveCheckpoint(out, dir, fp, nil); err != nil {
 		return nil, err
 	}
-	if err := copyFiles(from, dir, names); err != nil {
+	if err := writeSealed(dir, root.files); err != nil {
 		return nil, err
 	}
-	for _, m := range result.Modules {
-		if !strings.HasPrefix(m.Source, ".") {
-			continue // a registry module
-		}
-		source := filepath.Join(from, filepath.FromSlash(m.Source))
-		if filepath.Dir(source) != filepath.Join(scratch, hclfile.ModulesDirName) {
-			continue
-		}
-		// A module is named after its content: one already there is it.
-		to := filepath.Join(dir, filepath.FromSlash(m.Source))
-		if exists, err := fileExists(to); err != nil {
-			return nil, err
-		} else if exists {
-			continue
-		}
-		files, err := rootFilesIn(source)
-		if err != nil {
-			return nil, err
-		}
-		if err := copyFiles(source, to, files); err != nil {
+	for to, files := range missing {
+		if err := writeSealed(to, files); err != nil {
 			return nil, err
 		}
 	}
@@ -187,25 +174,16 @@ func adoptPreview(out, dir, fp string) (*engine.Result, error) {
 		return nil, err
 	}
 	logging.Infof("%s: taken from the policy preview", dir)
-	return result, saveCheckpoint(out, dir, fp, result)
+	return root.result, saveCheckpoint(out, dir, fp, root.result)
 }
 
-// copyFiles copies the files of from named names into to, with their modes.
-func copyFiles(from, to string, names []string) error {
-	if err := os.MkdirAll(to, 0o755); err != nil {
+// writeSealed writes files into dir, with their modes.
+func writeSealed(dir string, files map[string]sealedFile) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	for _, name := range names {
-		path := filepath.Join(from, name)
-		info, err := os.Stat(path)
-		if err != nil {
-			return err
-		}
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := fsutil.WriteFile(filepath.Join(to, name), content, info.Mode().Perm()); err != nil {
+	for name, f := range files {
+		if err := fsutil.WriteFile(filepath.Join(dir, name), f.content, f.mode); err != nil {
 			return err
 		}
 	}

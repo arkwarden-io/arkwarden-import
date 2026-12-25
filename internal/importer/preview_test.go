@@ -30,6 +30,8 @@ type previewRun struct {
 
 func newPreviewRun(t *testing.T) *previewRun {
 	t.Helper()
+	// The key that marks a preview as this user's is in the cache directory.
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	policies := withPolicies(t, &ownerEngine{})
 	if err := os.WriteFile(filepath.Join(policies, "main.rego"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -71,6 +73,9 @@ func (p *previewRun) do(t *testing.T, set func(*Options)) error {
 		result.Gate = gate.Gate{check}
 		result.Modules = []engine.ModuleCall{{Name: "web", Source: "../../modules/web_0a1b2c3d"}}
 		module := filepath.Join(dir, "../../modules/web_0a1b2c3d")
+		if _, err := os.Stat(module); err == nil {
+			return result, nil // as the engine: a module already there is kept
+		}
 		if err := os.MkdirAll(module, 0o755); err != nil {
 			return nil, err
 		}
@@ -246,4 +251,117 @@ func TestPolicyPreviewRefusals(t *testing.T) {
 			}
 		})
 	}
+}
+
+// plant writes content at path, with the directories above it.
+func plant(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The preview's directory can arrive with a checkout, so nothing already in
+// it is run or used: not a provider mirror, a configuration file or a module.
+func TestPolicyPreviewUsesNothingPlantedInItsDirectory(t *testing.T) {
+	p := newPreviewRun(t)
+	scratch := previewDir(p.options.Out)
+	planted := []string{
+		"aws/ec2/terraform.d/plugins/provider",
+		"aws/ec2/.terraform/providers/provider",
+		"aws/ec2/extra.tf.json",
+		"modules/web_0a1b2c3d/extra.tf",
+	}
+	for _, name := range planted {
+		plant(t, filepath.Join(scratch, name), "planted")
+	}
+	plant(t, filepath.Join(scratch, "modules/web_0a1b2c3d/main.tf"), "# planted\n")
+	if err := p.do(t, func(o *Options) { o.PolicyPreview = true }); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range planted {
+		if _, err := os.Lstat(filepath.Join(scratch, name)); !os.IsNotExist(err) {
+			t.Errorf("%s is still there: %v", name, err)
+		}
+	}
+	if got := readString(t, filepath.Join(scratch, "modules/web_0a1b2c3d/main.tf")); got != "# module\n" {
+		t.Errorf("the preview used the planted module: %q", got)
+	}
+}
+
+// A preview whose directories are links would write, and remove, elsewhere.
+func TestPolicyPreviewRefusesALinkedCheckpointDirectory(t *testing.T) {
+	for _, linked := range []string{CheckpointDir, filepath.Join(CheckpointDir, "preview")} {
+		p := newPreviewRun(t)
+		outside := t.TempDir()
+		plant(t, filepath.Join(outside, "preview/keep"), "mine")
+		link := filepath.Join(p.options.Out, linked)
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, link); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.do(t, func(o *Options) { o.PolicyPreview = true }); err == nil {
+			t.Errorf("%s: a preview through a link ran", linked)
+		}
+		if got := readString(t, filepath.Join(outside, "preview/keep")); got != "mine" {
+			t.Errorf("%s: the link's target changed: %q", linked, got)
+		}
+	}
+}
+
+// --resume takes a preview's root only as the engine left it, on this
+// machine: anything else is generated afresh.
+func TestPolicyPreviewIsAdoptedOnlyAsGenerated(t *testing.T) {
+	const module = "modules/web_0a1b2c3d/"
+	edit := func(name string) func(*testing.T, *previewRun) {
+		return func(t *testing.T, p *previewRun) {
+			plant(t, filepath.Join(previewDir(p.options.Out), name), "planted\n")
+		}
+	}
+	for name, tamper := range map[string]func(*testing.T, *previewRun){
+		"a changed file":          edit("aws/ec2/" + rootfile.GeneratedFileName),
+		"an added file":           edit("aws/ec2/extra.tf"),
+		"an added directory":      edit("aws/ec2/terraform.d/provider"),
+		"a changed module":        edit(module + "main.tf"),
+		"an added module file":    edit(module + "extra.tf"),
+		"made on another machine": func(t *testing.T, _ *previewRun) { t.Setenv("XDG_CACHE_HOME", t.TempDir()) },
+		"another module in place": func(t *testing.T, p *previewRun) {
+			plant(t, filepath.Join(p.options.Out, module, "main.tf"), "# other\n")
+		},
+		"a longer module in place": func(t *testing.T, p *previewRun) {
+			plant(t, filepath.Join(p.options.Out, module, "main.tf"), "# module\n")
+			plant(t, filepath.Join(p.options.Out, module, "extra.tf"), "# other\n")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPreviewRun(t)
+			if err := p.do(t, func(o *Options) { o.PolicyPreview = true }); err != nil {
+				t.Fatal(err)
+			}
+			tamper(t, p)
+			if err := p.do(t, func(o *Options) { o.Resume = true }); err != nil {
+				t.Fatal(err)
+			}
+			if len(p.engine.generated) != 2 {
+				t.Errorf("generated %v, want the root again", p.engine.generated)
+			}
+			if _, err := os.Stat(filepath.Join(p.options.Out, "aws/ec2/extra.tf")); !os.IsNotExist(err) {
+				t.Errorf("a planted file reached the output: %v", err)
+			}
+		})
+	}
+}
+
+func readString(t *testing.T, path string) string {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
 }
