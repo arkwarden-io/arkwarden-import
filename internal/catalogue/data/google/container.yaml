@@ -33,6 +33,9 @@ types:
     import_id:
       - "{asset.project}/{asset.location}/{asset.parent|after_last:/}/{asset.name}"
       - "{id}"
+    # State writes a zonal cluster's pool under locations/, where the
+    # search may write zones/.
+    state_id: "{project}/{location}/{cluster|after_last:/}/{name}"
     # A node pool has no labels of its own: the cloud_asset service
     # records its cluster's as asset.parent_labels.<key>, when the search
     # found the cluster too, and asset.parent_autopilot=true when the

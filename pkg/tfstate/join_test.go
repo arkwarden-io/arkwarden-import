@@ -41,12 +41,14 @@ func TestEveryJoinAttributeIsRead(t *testing.T) {
 	t.Parallel()
 	var fields joinFields
 	var azure azureAttributes
-	doc := map[string]string{}
+	doc := map[string]any{}
 	for _, names := range joinAttributes {
 		for _, name := range names {
 			doc[name] = "v"
 		}
 	}
+	// A list in state (see joinAttributes).
+	doc["groups"] = []string{"v"}
 	content, _ := json.Marshal(doc)
 	if err := json.Unmarshal(content, &fields); err != nil {
 		t.Fatal(err)

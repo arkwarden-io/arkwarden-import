@@ -138,14 +138,67 @@ func catalogueDriftOptions(cat *catalogue.Catalogue, v *goversion.Version) engin
 	return engine.Options{StateOnly: cat.StateOnly(v), Defaults: cat.Defaults(v), Omit: cat.Omit(v)}
 }
 
-// stateIDOf is the ID a resource of typ in state is joined to a listed one
-// by, from the catalogue of the provider the type belongs to (see
-// catalogue.Catalogue.StateID); false for a type with none.
-func stateIDOf(typ, id string, attributes map[string]string) (string, bool) {
+// stateIDsOf are the IDs a resource of typ in state is joined to listed
+// ones by, none for a type whose state id already is one. Most come from
+// the catalogue of the provider the type belongs to (see
+// catalogue.Catalogue.StateID); two shapes a template can't say are
+// worked out here:
+//
+//   - a user's group membership, whose state id is random and which may
+//     name several groups, where each is listed apart as user/group;
+//   - a member's grant of a role on a Google resource, whose state id is
+//     resource/role/member, with /title/description/expression after it
+//     where it has a condition, and which is listed and imported as the
+//     resource, role, member and title, separated by spaces.
+func stateIDsOf(typ, id string, attributes map[string]string) []string {
 	provider, _, _ := strings.Cut(typ, "_")
+	switch {
+	case typ == "aws_iam_user_group_membership":
+		user := attributes["user"]
+		var ids []string
+		for _, group := range strings.Split(attributes["groups"], "/") {
+			if user != "" && group != "" {
+				ids = append(ids, user+"/"+group)
+			}
+		}
+		return ids
+	case provider == "google" && strings.HasSuffix(typ, "_iam_member"):
+		if grant, ok := googleGrantID(id, attributes["role"], attributes["member"]); ok {
+			return []string{grant}
+		}
+		return nil
+	}
 	switch provider {
 	case "aws", "azapi", "azurerm", "google":
-		return catalogue.MustBuiltin(provider).StateID(typ, id, attributes)
+		if joined, ok := catalogue.MustBuiltin(provider).StateID(typ, id, attributes); ok {
+			return []string{joined}
+		}
 	}
-	return "", false
+	return nil
+}
+
+// googleGrantID is the ID the lister gives the grant whose state id is id
+// (see stateIDsOf). The provider writes a KMS key or key ring by its full
+// name, which the lister, as the grant's import ID, writes without the
+// names of the collections.
+func googleGrantID(id, role, member string) (string, bool) {
+	if role == "" || member == "" {
+		return "", false
+	}
+	resource, rest, ok := strings.Cut(id, "/"+role+"/"+member)
+	if !ok || resource == "" || (rest != "" && !strings.HasPrefix(rest, "/")) {
+		return "", false
+	}
+	if parts := strings.Split(resource, "/"); len(parts) >= 6 && parts[0] == "projects" && parts[4] == "keyRings" {
+		short := []string{parts[1], parts[3], parts[5]}
+		if len(parts) == 8 && parts[6] == "cryptoKeys" {
+			short = append(short, parts[7])
+		}
+		resource = strings.Join(short, "/")
+	}
+	grant := resource + " " + role + " " + member
+	if title, _, _ := strings.Cut(strings.TrimPrefix(rest, "/"), "/"); title != "" {
+		grant += " " + title
+	}
+	return grant, true
 }

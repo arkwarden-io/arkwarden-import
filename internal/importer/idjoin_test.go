@@ -156,6 +156,31 @@ var stateIDMismatches = []stateIDMismatch{
 	{"aws", "aws_wafv2_regex_pattern_set", "id1/n1/REGIONAL", nil, "id1/n1/REGIONAL", map[string]string{"id": "id1", "name": "n1", "scope": "REGIONAL"}},
 	{"aws", "aws_wafv2_rule_group", "id1/n1/CLOUDFRONT", nil, "id1/n1/CLOUDFRONT", map[string]string{"id": "id1", "name": "n1", "scope": "CLOUDFRONT"}},
 	{"aws", "aws_wafv2_web_acl", "id1/n1/REGIONAL", nil, "id1/n1/REGIONAL", map[string]string{"id": "id1", "name": "n1", "scope": "REGIONAL"}},
+	// tpgiamresource/resource_iam_member.go: d.SetId of the resource's ID,
+	// the role and the member, and the condition's key.
+	grant("google_storage_bucket_iam_member", "b/b1 roles/storage.objectViewer user:a@b.com",
+		"b/b1/roles/storage.objectViewer/user:a@b.com", "roles/storage.objectViewer", "user:a@b.com"),
+	grant("google_project_iam_member", "p1 projects/p1/roles/deploy group:g@b.com until 2027",
+		"p1/projects/p1/roles/deploy/group:g@b.com/until 2027/a date/request.time < timestamp(\"2027-01-01T00:00:00Z\")", "projects/p1/roles/deploy", "group:g@b.com"),
+	grant("google_kms_crypto_key_iam_member", "p1/europe-west2/r1/k1 roles/cloudkms.viewer user:a@b.com",
+		"projects/p1/locations/europe-west2/keyRings/r1/cryptoKeys/k1/roles/cloudkms.viewer/user:a@b.com", "roles/cloudkms.viewer", "user:a@b.com"),
+	grant("google_kms_key_ring_iam_member", "p1/europe-west2/r1 roles/cloudkms.viewer user:a@b.com",
+		"projects/p1/locations/europe-west2/keyRings/r1/roles/cloudkms.viewer/user:a@b.com", "roles/cloudkms.viewer", "user:a@b.com"),
+	grant("google_pubsub_topic_iam_member", "projects/p1/topics/t1 roles/pubsub.publisher user:a@b.com",
+		"projects/p1/topics/t1/roles/pubsub.publisher/user:a@b.com", "roles/pubsub.publisher", "user:a@b.com"),
+	grant("google_pubsub_subscription_iam_member", "projects/p1/subscriptions/s1 roles/pubsub.subscriber user:a@b.com",
+		"projects/p1/subscriptions/s1/roles/pubsub.subscriber/user:a@b.com", "roles/pubsub.subscriber", "user:a@b.com"),
+	grant("google_service_account_iam_member", "projects/p1/serviceAccounts/sa@p1.iam.gserviceaccount.com roles/iam.serviceAccountUser user:a@b.com",
+		"projects/p1/serviceAccounts/sa@p1.iam.gserviceaccount.com/roles/iam.serviceAccountUser/user:a@b.com", "roles/iam.serviceAccountUser", "user:a@b.com"),
+	grant("google_cloud_run_v2_service_iam_member", "projects/p1/locations/europe-west2/services/s1 roles/run.invoker allUsers",
+		"projects/p1/locations/europe-west2/services/s1/roles/run.invoker/allUsers", "roles/run.invoker", "allUsers"),
+	// sql/resource_sql_database_instance.go: d.SetId(instance.Name).
+	{"google", "google_sql_database_instance", "projects/p1/instances/db1", map[string]string{"asset.project": "p1"}, "projects/p1/instances/db1",
+		map[string]string{"id": "db1", "name": "db1", "project": "p1"}},
+	// container/resource_container_node_pool.go: locations/ for a zonal
+	// cluster too.
+	{"google", "google_container_node_pool", "projects/p1/zones/europe-west2-a/clusters/c1/nodePools/np", map[string]string{"asset.project": "p1", "asset.location": "europe-west2-a", "asset.parent": "projects/p1/zones/europe-west2-a/clusters/c1", "asset.name": "np"}, "p1/europe-west2-a/c1/np",
+		map[string]string{"id": "projects/p1/locations/europe-west2-a/clusters/c1/nodePools/np", "project": "p1", "location": "europe-west2-a", "cluster": "c1", "name": "np"}},
 	// logging/resource_logging_metric.go: "{{name}}".
 	{"google", "google_logging_metric", "projects/p1/metrics/m1", map[string]string{"asset.project": "p1"}, "p1 m1",
 		map[string]string{"id": "m1", "name": "m1", "project": "p1"}},
@@ -163,6 +188,19 @@ var stateIDMismatches = []stateIDMismatch{
 	// project ID, where the lister's name has the project's number.
 	{"google", "google_project", "projects/123", map[string]string{"asset.project": "p1"}, "p1",
 		map[string]string{"id": "projects/p1", "project_id": "p1", "number": "123"}},
+}
+
+// joinedInCode reports whether stateIDsOf works out the join of typ itself,
+// rather than from a catalogue template.
+func joinedInCode(typ string) bool {
+	return typ == "aws_iam_user_group_membership" || (strings.HasPrefix(typ, "google_") && strings.HasSuffix(typ, "_iam_member"))
+}
+
+// grant is a Google grant as stateIDMismatches has it: listed and imported
+// by id, and held in state with the id stateID.
+func grant(typ, id, stateID, role, member string) stateIDMismatch {
+	return stateIDMismatch{"google", typ, id, map[string]string{"role": role, "member": member}, id,
+		map[string]string{"id": stateID, "role": role, "member": member, "etag": "BwX"}}
 }
 
 // stateOf writes a Terraform state holding one instance of typ whose
@@ -275,6 +313,9 @@ func TestStateIDMismatchesAreEveryTypeTheCatalogueJoinsByAttributes(t *testing.T
 		}
 	}
 	for _, tc := range stateIDMismatches {
+		if joinedInCode(tc.typ) {
+			continue
+		}
 		tabled = append(tabled, tc.typ)
 		if len(tfstate.JoinAttributes(tc.typ)) > 0 {
 			read = append(read, tc.typ)
@@ -286,5 +327,33 @@ func TestStateIDMismatchesAreEveryTypeTheCatalogueJoinsByAttributes(t *testing.T
 	if !slices.Equal(derived, tabled) || !slices.Equal(read, tabled) {
 		t.Errorf("the catalogue joins by state attributes\n%s\nthe table has\n%s\nthe state reader keeps attributes of\n%s",
 			strings.Join(derived, "\n"), strings.Join(tabled, "\n"), strings.Join(read, "\n"))
+	}
+}
+
+// A membership's state id is random, and one resource may hold several of a
+// user's groups, each of which the lister lists apart: all are managed, and
+// another user's or group's are not.
+func TestManagedStateFindsEveryGroupOfAMembership(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "terraform.tfstate")
+	state := `{"version": 4, "resources": [{"mode": "managed", "type": "aws_iam_user_group_membership", "name": "x",
+	  "instances": [{"attributes": {"id": "terraform-20260101000000000000000001", "user": "alice", "groups": ["admins", "devs"]}}]}]}`
+	if err := os.WriteFile(path, []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var resources []harvest.Resource
+	for _, id := range []string{"alice/admins", "alice/devs", "alice/ops", "bob/devs"} {
+		resources = append(resources, harvest.Record(id, "n", "aws_iam_user_group_membership", "aws", map[string]string{"user": "alice"}))
+	}
+	listed := listing{resources: map[string][]harvest.Resource{"iam": resources}}
+	sources := sourcesOf(t, listed, nil)
+	importID := importIDFunc(catalogue.MustBuiltin("aws"))
+	if err := excludeManaged(t.Context(), NewRun(), Options{ManagedState: []string{path}}, listed.resources, sources, importID, nil); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if got := sources.Reason(resources[i]) != ""; got != want {
+			t.Errorf("%s: left out %v, want %v", resources[i].Observed.ID, got, want)
+		}
 	}
 }
