@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -178,6 +179,9 @@ func TestCredentialsThatFailAreReportedByEnvironment(t *testing.T) {
 // The state is read with the run's own credentials, and the cloud with the
 // environment's identity.
 func TestDriftKeepsTheRunsCredentialsForTheState(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake Terraform is a shell script")
+	}
 	record := filepath.Join(t.TempDir(), "record")
 	binary := filepath.Join(t.TempDir(), "terraform")
 	script := `#!/bin/sh
