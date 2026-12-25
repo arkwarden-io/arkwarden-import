@@ -474,3 +474,43 @@ func (p *namedQueryProvider) Name() string { return p.name }
 func (p *namedQueryProvider) Profile() harvest.Profile {
 	return harvest.Profile{ListedTypes: p.listed}
 }
+
+// queryTagsProvider reads the tags of the query results it has some for.
+type queryTagsProvider struct {
+	queryProvider
+	tags map[string]map[string]string
+}
+
+func (p *queryTagsProvider) Tags(context.Context, []harvest.Resource) (map[string]map[string]string, error) {
+	return p.tags, nil
+}
+
+// --tag applies to the query results whose tags the provider read, which
+// list resources don't return; those whose tags weren't read are kept, as
+// the filter can't tell.
+func TestTagFilterOnQueryResults(t *testing.T) {
+	t.Parallel()
+	volume := func(id string) harvest.Resource {
+		return harvest.RecordIdentity(map[string]string{"id": id}, id, "fake_volume", "fake")
+	}
+	prod, dev, unread := volume("prod"), volume("dev"), volume("unread")
+	provider := &queryTagsProvider{tags: map[string]map[string]string{
+		tagKey(prod): {"env": "prod"},
+		tagKey(dev):  {"env": "dev"},
+	}}
+	options := Options{
+		Out: t.TempDir(), Services: []string{harvest.QueryService}, QueryTypes: []string{"fake_volume"},
+		TagFilters: []string{"env=prod"},
+	}
+	c := callOf(options, "")
+	c.query = func(harvest.Provider, []harvest.Resource) harvest.Query {
+		return func(context.Context) ([]harvest.Resource, error) { return []harvest.Resource{prod, dev, unread}, nil }
+	}
+	listed, failures, err := listResources(t.Context(), provider, c, testSettings{"eu-west-2"})
+	if err != nil || len(failures) > 0 {
+		t.Fatalf("%v, %v", err, failures)
+	}
+	if got, want := listed.resources[harvest.QueryService], []harvest.Resource{prod, unread}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kept %+v, want %+v", got, want)
+	}
+}

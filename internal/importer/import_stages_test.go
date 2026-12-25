@@ -268,7 +268,7 @@ func TestPlaceWarnsOfUnreadEnvTags(t *testing.T) {
 			switch {
 			case tc.want == "" && got != "":
 				t.Errorf("warnings %q, want none", got)
-			case tc.want != "" && (!strings.Contains(got, "1 resources the query service listed have no tags") || !strings.Contains(got, tc.want)):
+			case tc.want != "" && (!strings.Contains(got, "1 resources the query service listed have no tags read") || !strings.Contains(got, tc.want)):
 				t.Errorf("warnings %q, want one saying %q", got, tc.want)
 			}
 		})

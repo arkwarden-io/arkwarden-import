@@ -66,7 +66,7 @@ const (
 	// decide a resource whose tags aren't read, as Terraform's list
 	// resources return none: what the rule makes of it can't be told, so it
 	// is left out until its entry includes it.
-	ReasonSelectionTagsUnread = "excluded by a rule in the selection file on tags, which Terraform's list resources don't return: include its entry to import it"
+	ReasonSelectionTagsUnread = "excluded by a rule in the selection file on tags, which weren't read for it: include its entry to import it"
 )
 
 // PolicyExcludedPrefix starts the reason of an entry --policy-exclude left

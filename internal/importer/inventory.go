@@ -336,6 +336,9 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 	if tagsErr != nil {
 		failures = append(failures, tagsErr)
 	}
+	if err := filterQueryByTags(options, listed); err != nil {
+		return listing{}, nil, err
+	}
 	if options.discovers() {
 		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), Narrowed: narrowingOf(provider), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}
 		for _, f := range failures {
@@ -346,6 +349,23 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 		}
 	}
 	return listed, failures, nil
+}
+
+// filterQueryByTags applies --tag to what the query service listed, whose
+// tags only now are read (see harvest.KeepsTags).
+func filterQueryByTags(options Options, listed listing) error {
+	queried := listed.resources[harvest.QueryService]
+	if len(queried) == 0 {
+		return nil
+	}
+	filters, err := options.filters()
+	if err != nil {
+		return err
+	}
+	listed.resources[harvest.QueryService] = slices.DeleteFunc(queried, func(r harvest.Resource) bool {
+		return !harvest.KeepsTags(filters, r, listed.tagsOf(r))
+	})
+	return nil
 }
 
 // readTags returns the tags of the listed resources by "type id": those

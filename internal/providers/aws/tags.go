@@ -90,31 +90,67 @@ func splitARNResource(resource string) (resourceType, name string) {
 	return trimmed[:i], trimmed[i+1:]
 }
 
-// lookup returns the tags of r, whose import ID is importID.
+// identityName returns the value of a query result's identity that names
+// its resource: its arn or, besides the account and region, its only
+// value, such as an ID or another ARN; "" when several do, which none
+// says which is meant.
+func identityName(identity map[string]string) string {
+	if arn := identity["arn"]; arn != "" {
+		return arn
+	}
+	name := ""
+	for k, v := range identity {
+		if k == "account_id" || k == "region" {
+			continue
+		}
+		if name != "" {
+			return ""
+		}
+		name = v
+	}
+	return name
+}
+
+// lookup returns the tags of r, whose import ID is importID. A query
+// result is found by its identity alone (see identityName): its IDs are
+// the whole identity written out.
 func (x *tagIndex) lookup(r harvest.Resource, importID string) (map[string]string, bool) {
+	if identity := r.Observed.Identity; identity != nil {
+		name := identityName(identity)
+		if tags, ok := x.byARN[name]; ok {
+			return tags, true
+		}
+		return x.lookupName(r.Address.Type, name)
+	}
 	candidates := []string{r.Observed.ID, importID, r.Observed.Attributes["arn"]}
 	for _, c := range candidates {
 		if tags, ok := x.byARN[c]; ok && c != "" {
 			return tags, true
 		}
 	}
-	key, ok := arnResourceOf(x.cat, r.Address.Type)
-	if !ok {
+	for _, c := range candidates[:2] {
+		if tags, ok := x.lookupName(r.Address.Type, c); ok {
+			return tags, true
+		}
+	}
+	return nil, false
+}
+
+// lookupName returns the tags of the resource of type typ that name, an ID
+// or a name, stands for in the ARNs its arn entry describes.
+func (x *tagIndex) lookupName(typ, name string) (map[string]string, bool) {
+	key, ok := arnResourceOf(x.cat, typ)
+	if !ok || name == "" {
 		return nil, false
 	}
-	for _, c := range candidates[:2] {
-		if c == "" {
-			continue
-		}
-		names := []string{c, strings.TrimPrefix(c, "/")}
-		// A queue's ID is its URL, which ends with its name.
-		if strings.Contains(c, "://") {
-			names = append(names, c[strings.LastIndex(c, "/")+1:])
-		}
-		for _, n := range names {
-			if arns := x.byName[key][n]; len(arns) == 1 {
-				return x.byARN[arns[0]], true
-			}
+	names := []string{name, strings.TrimPrefix(name, "/")}
+	// A queue's ID is its URL, which ends with its name.
+	if strings.Contains(name, "://") {
+		names = append(names, name[strings.LastIndex(name, "/")+1:])
+	}
+	for _, n := range names {
+		if arns := x.byName[key][n]; len(arns) == 1 {
+			return x.byARN[arns[0]], true
 		}
 	}
 	return nil, false
@@ -133,7 +169,7 @@ func tagServices(cat *catalogue.Catalogue, resources []harvest.Resource) []strin
 	seen := map[string]bool{}
 	for _, r := range resources {
 		id, _ := importID(cat, r)
-		for _, c := range []string{r.Observed.ID, id, r.Observed.Attributes["arn"]} {
+		for _, c := range []string{r.Observed.ID, id, r.Observed.Attributes["arn"], identityName(r.Observed.Identity)} {
 			if parts := strings.SplitN(c, ":", 6); len(parts) == 6 && parts[0] == "arn" && parts[2] != "" {
 				seen[parts[2]] = true
 			}
