@@ -93,7 +93,7 @@ func whatQueryWrites(t *testing.T, resources map[string][]harvest.Resource) (sel
 		{Type: "aws_ebs_volume", ID: "id=vol-0b2,region=eu-west-2", Scope: "aws/123456789012/eu-west-2"},
 		{Type: "aws_cloudwatch_log_group", ID: "account_id=123456789012,name=/app/audit,region=eu-west-2", Scope: "aws/123456789012/eu-west-2"},
 	}}
-	selected, external := NewRun().selectResources(listed, sourcesOf(t, listed, nil), f, "aws/123456789012/eu-west-2", "", importID)
+	selected, external := NewRun().selectResources(listed, sourcesOf(t, listed, nil), f, "aws/123456789012/eu-west-2", importID)
 	var out strings.Builder
 	for _, e := range external {
 		out.WriteString(e.Type + " " + e.ID + " " + e.Name + "\n")

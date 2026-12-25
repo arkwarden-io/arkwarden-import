@@ -282,6 +282,9 @@ func TestCappedBuffer(t *testing.T) {
 // The gate records each scanner it ran with its release, as the tool's
 // --version says it, whether or not it found anything.
 func TestRunScannersRecordsTheReleases(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the scanner is a shell script")
+	}
 	t.Parallel()
 	tool := filepath.Join(t.TempDir(), "trivy")
 	if err := os.WriteFile(tool, []byte("#!/bin/sh\necho 'Version: 0.67.2'\necho 'DB: 2.0.1'\n"), 0o700); err != nil {

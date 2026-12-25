@@ -847,21 +847,34 @@ func (f *File) refresh(m *Resource, l Resource) {
 			}
 		}
 	}
-	if f.Refresh.Ignore && IsIgnored(m.Reason) {
-		before, included := restoredInclude(m.Reason)
-		switch {
-		case m.Include:
-			m.Reason = ""
-		case keptByPerson(*m):
-			m.Reason = report.ReasonSelectionEntry
-			return
-		case included:
-			m.Include, m.Reason, m.New = true, before, true
-		default:
-			f.decideAgain(m, l)
-			return
-		}
+	if f.Refresh.Ignore && IsIgnored(m.Reason) && f.restoreEntry(m, l) {
+		return
 	}
+	f.refreshDecision(m, l)
+}
+
+// restoreEntry decides entry m, taken off the ignore list and listed now as
+// l, and reports whether that settles it.
+func (f *File) restoreEntry(m *Resource, l Resource) bool {
+	before, included := restoredInclude(m.Reason)
+	switch {
+	case m.Include:
+		m.Reason = ""
+	case keptByPerson(*m):
+		m.Reason = report.ReasonSelectionEntry
+		return true
+	case included:
+		m.Include, m.Reason, m.New = true, before, true
+	default:
+		f.decideAgain(m, l)
+		return true
+	}
+	return false
+}
+
+// refreshDecision gives entry m the include and reason of l, which is what
+// lists it now, where the run worked them out again (see refresh).
+func (f *File) refreshDecision(m *Resource, l Resource) {
 	switch {
 	case m.Note != "":
 	case m.Include:

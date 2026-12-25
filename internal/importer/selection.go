@@ -69,10 +69,9 @@ func (r *Run) selectionFile(options Options) (*selection.File, error) {
 // selectResources keeps the listed resources to import and records the
 // others as excluded, as defaults decide them with the selection file f,
 // nil for --all, in scope (see discoveryScope and selection.Sources.Decide).
-// It also returns the resources it leaves out, named by the provider's
-// nameTag (see resourceName).
-func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool)) (map[string][]harvest.Resource, []engine.External) {
-	return r.selectWithDependencies(listed, defaults, f, scope, nameTag, importID, nil)
+// It also returns the resources it leaves out.
+func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *selection.File, scope string, importID func(harvest.Resource) (string, bool)) (map[string][]harvest.Resource, []engine.External) {
+	return r.selectWithDependencies(listed, defaults, f, scope, importID, nil)
 }
 
 // dependencyCase is how the selection of a call adds the resources the
@@ -94,12 +93,12 @@ type leftOutResource struct {
 // directly or through each other, as far as the listing says (see
 // selection.Dependencies and addableDependency): no request goes to the
 // cloud for it, and what isn't listed stays a data source or a variable.
-func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) (map[string][]harvest.Resource, []engine.External) {
+func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources, f *selection.File, scope string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) (map[string][]harvest.Resource, []engine.External) {
 	var foldCase []string
 	if deps != nil {
 		foldCase = deps.foldCase
 	}
-	return r.selectWithOwners(listed, defaults, f, scope, nameTag, importID, deps, foldCase)
+	return r.selectWithOwners(listed, defaults, f, scope, "", importID, deps, foldCase)
 }
 
 // selectWithOwners is selectWithDependencies with the ownership section's

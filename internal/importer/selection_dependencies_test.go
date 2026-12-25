@@ -62,7 +62,7 @@ func TestSelectWithDependencies(t *testing.T) {
 
 	// Without the option, a subnet's VPC is left out, for a data source.
 	run := NewRun()
-	selected, leftOut := run.selectResources(listed, sourcesOf(t, listed, defaults), onlyInclude("subnet-shop"), "aws/1/eu-west-2", "", importIDForSelection)
+	selected, leftOut := run.selectResources(listed, sourcesOf(t, listed, defaults), onlyInclude("subnet-shop"), "aws/1/eu-west-2", importIDForSelection)
 	if want := []string{"subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("without the option: selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -72,7 +72,7 @@ func TestSelectWithDependencies(t *testing.T) {
 
 	// With it, the VPC comes in, and nothing the subnet doesn't refer to.
 	run = NewRun()
-	selected, leftOut = run.selectWithDependencies(listed, sourcesOf(t, listed, defaults), onlyInclude("subnet-shop"), "aws/1/eu-west-2", "", importIDForSelection, &dependencyCase{})
+	selected, leftOut = run.selectWithDependencies(listed, sourcesOf(t, listed, defaults), onlyInclude("subnet-shop"), "aws/1/eu-west-2", importIDForSelection, &dependencyCase{})
 	if want := []string{"subnet-shop", "vpc-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -95,7 +95,7 @@ func TestSelectWithDependencies(t *testing.T) {
 func TestSelectWithDependenciesIsTransitive(t *testing.T) {
 	listed := listing{resources: listedWithDependencies()}
 	run := NewRun()
-	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), onlyInclude("i-1"), "", "", importIDForSelection, &dependencyCase{})
+	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), onlyInclude("i-1"), "", importIDForSelection, &dependencyCase{})
 	if want := []string{"i-1", "subnet-shop", "vpc-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -110,7 +110,7 @@ func TestSelectWithDependenciesKeepsWhatOthersOwn(t *testing.T) {
 	f.Rules = []selection.Rule{{Exclude: &selection.Match{Type: selection.Patterns{"aws_vpc"}, ID: selection.Patterns{"vpc-shop"}}}}
 
 	run := NewRun()
-	selected, leftOut := run.selectWithDependencies(listed, sourcesOf(t, listed, defaults), f, "", "", importIDForSelection, &dependencyCase{})
+	selected, leftOut := run.selectWithDependencies(listed, sourcesOf(t, listed, defaults), f, "", importIDForSelection, &dependencyCase{})
 	// The default VPC is the cloud's, the shop's VPC is named by an exclude
 	// rule, and vpc-not-listed was never listed: all three stay as they were.
 	if want := []string{"subnet-default", "subnet-gone", "subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
@@ -133,7 +133,7 @@ func TestSelectWithDependenciesKeepsWhatAnEntryExcludes(t *testing.T) {
 	f.Resources = append(f.Resources, selection.Resource{Type: "aws_vpc", ID: "vpc-shop", Include: false})
 
 	run := NewRun()
-	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "", "", importIDForSelection, &dependencyCase{})
+	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "", importIDForSelection, &dependencyCase{})
 	if want := []string{"subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -162,7 +162,7 @@ func TestSelectWithDependenciesStopsAtTheLimit(t *testing.T) {
 	f := &selection.File{Version: selection.Version, Rules: []selection.Rule{{Include: &selection.Match{Type: selection.Patterns{"aws_subnet"}}}}}
 
 	run := NewRun()
-	selected, leftOut := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "", "", importIDForSelection, &dependencyCase{})
+	selected, leftOut := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "", importIDForSelection, &dependencyCase{})
 	if want := len(subnets) + selection.MaxDependencies; len(selectedIDs(selected)) != want {
 		t.Errorf("selected %d, want %d", len(selectedIDs(selected)), want)
 	}

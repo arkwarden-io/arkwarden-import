@@ -117,7 +117,7 @@ func TestIgnoreInImport(t *testing.T) {
 		if err := r.ignoreInCall(c, l, f); err != nil {
 			t.Fatal(err)
 		}
-		selected, _ := r.selectWithDependencies(listed, l.defaults, f, c.scope, "", importIDForSelection, &dependencyCase{})
+		selected, _ := r.selectWithDependencies(listed, l.defaults, f, c.scope, importIDForSelection, &dependencyCase{})
 		return selectedIDs(selected), r
 	}
 	entry := func(include bool, reason string) *selection.File {

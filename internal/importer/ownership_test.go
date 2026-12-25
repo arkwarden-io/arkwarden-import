@@ -31,7 +31,7 @@ func TestOwnershipDecidesWhatAnImportTakes(t *testing.T) {
 	for name, f := range map[string]*selection.File{"--all": nil, "--selection": {Version: selection.Version, Defaults: selection.Defaults{Include: true}}} {
 		run := NewRun()
 		run.ownership = testTeams()
-		selected, _ := run.selectResources(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+		selected, _ := run.selectResources(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", importIDForSelection)
 		if want := []string{"i-1", "subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 			t.Errorf("%s: selected %v, want %v", name, selectedIDs(selected), want)
 		}
@@ -48,7 +48,7 @@ func TestOwnershipDecidesWhatAnImportTakes(t *testing.T) {
 	run := NewRun()
 	run.ownership = testTeams()
 	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{{Type: "aws_subnet", ID: "subnet-shop", Include: true}}}
-	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", "", importIDForSelection, &dependencyCase{})
+	selected, _ := run.selectWithDependencies(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", importIDForSelection, &dependencyCase{})
 	if want := []string{"subnet-shop"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("--with-dependencies: selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -57,7 +57,7 @@ func TestOwnershipDecidesWhatAnImportTakes(t *testing.T) {
 	run = NewRun()
 	run.ownership = testTeams()
 	f = &selection.File{Version: selection.Version, Resources: []selection.Resource{{Type: "aws_vpc", ID: "vpc-shop", Include: true, Reason: report.TeamPrefix + "security", Team: "security"}}}
-	selected, _ = run.selectResources(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+	selected, _ = run.selectResources(listed, sourcesOf(t, listed, nil), f, "aws/1/eu-west-2", importIDForSelection)
 	if !slices.Contains(selectedIDs(selected), "vpc-shop") || len(run.report.Warnings) != 0 {
 		t.Errorf("selected %v, warnings %v", selectedIDs(selected), run.report.Warnings)
 	}
@@ -106,7 +106,7 @@ func TestOwnershipInDiscover(t *testing.T) {
 	inv := listingOf([]record{{Service: "good", Type: "aws_s3_bucket", ID: "b", ImportID: "b", Name: "b"}}, []string{"good"})
 	r := NewRun()
 	r.ownership = testTeams()
-	selected, _ := r.selectResources(inv, sourcesOf(t, inv, nil), nil, "aws/1/eu-west-2", "", func(res harvest.Resource) (string, bool) { return res.Observed.ID, true })
+	selected, _ := r.selectResources(inv, sourcesOf(t, inv, nil), nil, "aws/1/eu-west-2", func(res harvest.Resource) (string, bool) { return res.Observed.ID, true })
 	if len(selectedIDs(selected)) != 0 {
 		t.Errorf("selected %v", selectedIDs(selected))
 	}
