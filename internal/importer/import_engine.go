@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,11 +88,12 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	case rootRefused:
 		err = d.reason
 	case rootResumed:
-		logging.Infof("%s: %s is unchanged since it was generated (--resume)", c.provider.Name(), dir)
+		if result, err = c.keptResult(dir, d.result); err != nil {
+			return err
+		}
 		if run.lock == nil {
 			run.lock, _ = os.ReadFile(filepath.Join(rootSource(out, dir), tfrun.LockFileName))
 		}
-		result = d.result
 	case rootIncremental:
 		return c.addTo(ctx, dir, fp, d, dirOpts)
 	case rootFresh, rootRegenerated:
@@ -122,6 +124,25 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	return nil
 }
 
+// keptResult returns the result of the root in dir, which --resume keeps
+// as it is: recorded, with a warning naming the files that have changed
+// since the import that generated it, if any have, as its checks didn't
+// see them.
+func (c *listedCall) keptResult(dir string, recorded *engine.Result) (*engine.Result, error) {
+	changed, err := changedSince(c.options.Out, dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(changed) == 0 {
+		logging.Infof("%s: %s is unchanged since it was generated (--resume)", c.provider.Name(), dir)
+		return recorded, nil
+	}
+	logging.Infof("%s: %s is kept as it is, though it changed since it was generated (--resume)", c.provider.Name(), dir)
+	kept := *recorded
+	kept.Warnings = append(slices.Clip(kept.Warnings), fmt.Sprintf("changed since the import that generated it: %s. --resume kept the root as it is, and the checks reported here didn't see these changes: run terraform plan on it", strings.Join(changed, ", ")))
+	return &kept, nil
+}
+
 // terraformRun returns how the call runs the engine binary, with the
 // provider's credentials.
 func (c *listedCall) terraformRun(ctx context.Context) (terraformRun, error) {
@@ -150,7 +171,13 @@ func (c *listedCall) addTo(ctx context.Context, dir, fp string, d rootDecision, 
 		return ctx.Err()
 	}
 	if err == nil && holds != nil {
-		if err := saveCheckpoint(out, dir, fp, holds); err != nil {
+		save := saveCheckpoint
+		if addedResult == nil {
+			// Nothing was added or checked, so what changed since the root
+			// was generated still has.
+			save = saveHeld
+		}
+		if err := save(out, dir, fp, holds); err != nil {
 			return err
 		}
 	}

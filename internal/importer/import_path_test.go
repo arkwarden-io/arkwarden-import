@@ -419,6 +419,37 @@ func TestListCallResumes(t *testing.T) {
 	}
 }
 
+// --resume keeps a root whose files changed since it was generated, and
+// says which, as its checks didn't see them.
+func TestListCallResumeReportsChangedRoots(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	importPath(t, pathOptions(out, &fakeEngine{}, "alpha", "beta"))
+	alpha, beta := filepath.Join(out, "fake", "alpha"), filepath.Join(out, "fake", "beta")
+	writeFile(t, filepath.Join(alpha, rootfile.GeneratedFileName), "# edited\n")
+	writeFile(t, filepath.Join(alpha, "mine.tf"), "# added\n")
+	writeFile(t, filepath.Join(alpha, "mine.tofu"), "# added\n")
+	// What the README of an applied root says to delete.
+	if err := os.Remove(filepath.Join(beta, rootfile.ImportsFileName)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Twice: resuming doesn't take the changes as generated.
+	for range 2 {
+		f := &fakeEngine{}
+		options := pathOptions(out, f, "alpha", "beta")
+		options.Resume = true
+		run := importPath(t, options)
+		if len(f.generated) != 0 || len(run.failures) != 0 {
+			t.Fatalf("generated %v, failures %v, want both roots kept", f.generated, run.failures)
+		}
+		d := run.report.Directories
+		want := "generated.tf, mine.tf, mine.tofu."
+		if len(d) != 2 || len(d[0].Warnings) != 1 || !strings.Contains(d[0].Warnings[0], want) || len(d[1].Warnings) != 0 {
+			t.Fatalf("directories %+v, want alpha's alone to name %s", d, want)
+		}
+	}
+}
+
 // An import into roots an earlier import generated is refused without
 // --regenerate or --incremental. --regenerate generates them again, but
 // for a root whose resources get other addresses, which is left as it
