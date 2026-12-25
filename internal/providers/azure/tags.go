@@ -7,10 +7,9 @@ package azure
 // answers, as tags.<key> attributes (see harvest.AttributeTags):
 // resource_graph from the rows Resource Graph returns, and the Resource
 // Manager listers from their list responses, which carry each resource's
-// tags. So the provider reads no tags of its own, which would take a
-// second scan of the subscription in Resource Graph, and fail where
-// Resource Graph is missing, the very clouds the Resource Manager
-// listers are for.
+// tags. So the provider reads tags of its own only for what the query
+// service lists (see Provider.Tags): for the listed resources, that would
+// take a second scan of the subscription in Resource Graph.
 
 // tagMap is a resource's tags as Resource Graph returns them, leaving out
 // values that aren't strings.

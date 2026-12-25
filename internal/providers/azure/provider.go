@@ -36,6 +36,7 @@ var (
 	_ harvest.ProviderWithListedByOthers  = (*Provider)(nil)
 	_ harvest.ProviderWithModuleProviders = (*Provider)(nil)
 	_ harvest.ProviderWithPartialTypes    = (*Provider)(nil)
+	_ harvest.ProviderWithTags            = (*Provider)(nil)
 	_ harvest.ProviderWithNarrowing       = (*Provider)(nil)
 	_ harvest.ProviderWithScope           = (*Provider)(nil)
 	_ harvest.ProviderWithCatalogue       = (*Provider)(nil)
@@ -105,6 +106,8 @@ type Provider struct {
 	// azapi is --azapi (Settings.AzAPI): resource_graph imports what
 	// azurerm has no type for as azapi_resource (see azapiCandidates).
 	azapi bool
+	// graphTags are the tags resource_graph read in this call, for Tags.
+	graphTags graphTagRows
 	// tenantID and clientID are the identity the environment that names
 	// the subscription reads it with (see IdentityKeys), "" for ARM_TENANT_ID's
 	// and ARM_CLIENT_ID's.
@@ -198,6 +201,7 @@ func (p *Provider) Init(ctx context.Context, settings harvest.ProviderSettings) 
 	}
 	p.resourceGroup = s.ResourceGroup
 	p.azapi = s.AzAPI
+	p.graphTags = graphTagRows{}
 	return nil
 }
 
@@ -431,6 +435,7 @@ func (p *Provider) Lister(name string) (harvest.Lister, error) {
 		catalogue:      p.catalogue,
 		listed:         p.listed,
 		azapi:          p.azapi,
+		graphTags:      &p.graphTags,
 	})
 }
 

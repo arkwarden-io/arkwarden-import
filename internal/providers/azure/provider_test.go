@@ -45,8 +45,6 @@ func TestCapabilitiesNotImplemented(t *testing.T) {
 	for name, has := range map[string]bool{
 		"ChildImports":      implements[harvest.ProviderWithChildImports](p),
 		"ExcludedByDefault": implements[harvest.ProviderWithSelectionDefaults](p),
-		// The listers record the tags themselves, from their answers.
-		"Tags": implements[harvest.ProviderWithTags](p),
 	} {
 		if has {
 			t.Errorf("Provider has %s", name)
@@ -372,6 +370,7 @@ func TestLister(t *testing.T) {
 		resourceGroup:  "rg1",
 		catalogue:      cat,
 		listed:         listed,
+		graphTags:      &p.graphTags,
 	}
 	if got := s.Settings(); !reflect.DeepEqual(got, want) {
 		t.Errorf("settings %#v, want %#v", got, want)

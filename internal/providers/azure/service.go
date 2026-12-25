@@ -35,6 +35,9 @@ type serviceSettings struct {
 	// azapi is --azapi: resource_graph imports what azurerm has no type
 	// for as azapi_resource (see azapiCandidates).
 	azapi bool
+	// graphTags is where resource_graph keeps the tags it read (see
+	// Provider.Tags), nil to keep none.
+	graphTags *graphTagRows
 }
 
 // Service is what every Azure lister embeds: the service state, and the
