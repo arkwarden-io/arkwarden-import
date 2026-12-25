@@ -350,7 +350,7 @@ arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incrementa
 
 ## Policy before import
 
-`discover --policy <dir>` judges each entry of the selection file against your own [OPA](https://www.openpolicyagent.org/) policies, with [conftest](https://www.conftest.dev/) on `PATH`, once the file is written. It makes no cloud call: a policy sees what the file says about an entry, and nothing the cloud would say. That is enough for rules about tags, owners, regions and types. It is not enough for rules about attributes such as encryption, which the provider reads only at import: check those in the generated roots with [`--policy` on `import` and `verify`](output.md#your-own-policies).
+`discover --policy <dir>` judges each entry of the selection file against your own [OPA](https://www.openpolicyagent.org/) policies, with [conftest](https://www.conftest.dev/) on `PATH`, once the file is written. It makes no cloud call: a policy sees what the file says about an entry, and nothing the cloud would say. That is enough for rules about tags, owners, regions and types. It is not enough for rules about attributes such as encryption, which the provider reads only at import: [preview the generated configuration](#preview-the-generated-configuration) to check those before anything is written to the output, or check them in the generated roots with [`--policy` on `import` and `verify`](output.md#your-own-policies).
 
 A policy is Rego in `package inventory`. Only the selection file is judged with it: `import` and `verify` skip `package inventory` when they run the same directories against the generated roots (see [Your own policies](output.md#your-own-policies)), so one directory can hold both kinds of policy. It sees one entry as `input.resource` (`key`, `provider`, `type`, `id`, `name`, `scope`, `service`, `tags`, `reason`, `include` and `unread`, as [`policy-input-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/policy-input-v1.schema.json) describes) and says what is wrong with `deny` and `warn` rules:
 
@@ -430,6 +430,23 @@ The gate judges the entries of the selection file that include a resource, with 
 `--policy` on an import has always checked the generated roots too, in the verification gate (G5), and the same directories do both, each with its own rules: `package inventory` rules judge the selection, and the rules of other packages judge the roots' HCL. Policies with no rule in `package inventory` leave an import without `--policy-fail-on` as it was (it logs that the selection isn't judged); with `--policy-fail-on` they are an error, since a gate that judges nothing would pass everything. conftest evaluates every package against the roots in G5, so write an inventory rule that only means something for an entry, as the example above does with `input.resource.include`, so that it finds nothing in HCL.
 
 `discover` and `policy` only report, so they have no `--policy-fail-on` flag. A `policy-fail-on` setting in a configuration file shared with `discover`, as the Action passes one file to both, is left alone by `discover`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
+
+### Preview the generated configuration
+
+`import --selection <file> --policy <dir> --policy-preview` runs rules about attributes before anything is written to `--out`. It imports the selection as any import does, with the same calls to the cloud, but into `<out>/.arkwarden-import/preview`, and writes what the policies find onto the entries of the selection file, with `stage: generated`. Review the file, set `include: false` on what you don't want, and import with `--resume`:
+
+```sh
+arkwarden-import aws --services=s3,sqs --regions=eu-west-2 --selection=selection.yaml --policy=policies --policy-preview
+# review the findings on the entries of selection.yaml
+arkwarden-import aws --services=s3,sqs --regions=eu-west-2 --selection=selection.yaml --policy=policies --resume
+```
+
+- The findings are those of your rules outside `package inventory`, as the verification gate runs them ([Your own policies](output.md#your-own-policies)). Policies with `package inventory` rules alone are refused. They are advice: they change no `include` and no exit code. `--policy-fail-on` still judges the entries with your `inventory` rules only, as on any import.
+- With the same flags and an unchanged selection, `--resume` takes each root from the preview and reads none of its resources again; it still lists, so add `--reuse-inventory` to both runs to import from what `discover` listed. Leaving a resource out changes what the other roots of its account and region may refer to, so those are generated again. A new preview keeps the unchanged roots of the last one. `--resume` takes a root from the preview only into a directory no import has written.
+- Policies don't see inside modules: resources the roots write as module calls, as `--modules registry`, the default, may do, get no finding, and the log says how many. Pass `--modules none` to both runs to have every resource judged.
+- A finding about a resource with no entry, such as one that comes with another, or about no resource, is in the log and in the preview's report, `<out>/.arkwarden-import/preview/_reports/report.md`, not in the selection file.
+- A later `discover --policy` or `arkwarden-import policy` judges the entries afresh and drops the `generated` findings.
+- `--all`, `--regenerate` and `--incremental` don't go with `--policy-preview`, and it isn't a setting of the configuration file. The preview's directory holds configuration of your resources, as the output does: delete it when you no longer need it.
 
 ## Services
 

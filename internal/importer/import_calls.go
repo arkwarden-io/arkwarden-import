@@ -127,7 +127,8 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// stops before anything is listed, so that an earlier run's report in
 	// the output isn't taken for this one's (see Run.finish). --check and
 	// discover write none.
-	if !cmd.CheckOnly && !options.discovers() && !options.PrintAccounts && !r.used {
+	// A preview reports into its scratch directory, once it has one.
+	if !cmd.CheckOnly && !options.discovers() && !options.PrintAccounts && !options.PolicyPreview && !r.used {
 		r.options = options
 	}
 	judgeEntries, err := r.checkInputs(ctx, options)
@@ -144,6 +145,11 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	}
 	if options.PrintAccounts {
 		return r.printAccounts(ctx, cmd)
+	}
+	if options.PolicyPreview {
+		if err := r.startPreview(&options); err != nil {
+			return err
+		}
 	}
 	// Before the scopes are planned, which resolves credentials, and before
 	// anything is listed or read: what the policies say of the selection
@@ -189,6 +195,11 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	}
 	if err != nil {
 		return err
+	}
+	// A preview's roots are judged as generated: merging them across
+	// environments changes no resource's configuration.
+	if options.PolicyPreview {
+		return r.judgePreview(ctx, options)
 	}
 	// Once every scope is imported: the environments of a stack may be in
 	// different accounts, subscriptions or projects.

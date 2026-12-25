@@ -142,6 +142,14 @@ type Options struct {
 	// PolicyExclude is --policy-exclude, discover's: failure leaves out of
 	// the selection file it writes the entries that break a deny rule.
 	PolicyExclude string
+	// PolicyPreview is --policy-preview: the import generates its roots in a
+	// scratch directory under Out instead of in Out, and writes what the
+	// policies say about them onto the entries of the selection file (see
+	// preview.go).
+	PolicyPreview bool
+	// previewOf is, during a preview, the output directory the user named;
+	// Out is the scratch directory under it then.
+	previewOf string
 	// Engine is EngineTerraform or EngineTofu; empty means Terraform.
 	Engine string
 	// TerraformPath is the engine's binary; empty finds or installs it.

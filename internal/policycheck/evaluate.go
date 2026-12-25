@@ -4,7 +4,6 @@
 package policycheck
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -193,9 +192,7 @@ func Apply(f *selection.File, findings []Finding, run selection.PolicyRun) {
 		})
 	}
 	for k, list := range byKey {
-		slices.SortFunc(list, func(a, b selection.PolicyFinding) int {
-			return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Message, b.Message), cmp.Compare(a.Level, b.Level), cmp.Compare(a.Stage, b.Stage))
-		})
+		slices.SortFunc(list, compareFindings)
 		byKey[k] = slices.Compact(list)
 	}
 	for i := range f.Resources {

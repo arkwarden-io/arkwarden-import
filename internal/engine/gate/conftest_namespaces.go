@@ -92,6 +92,14 @@ func policyNamespaces(policies []string) ([]string, error) {
 	return namespaces, nil
 }
 
+// HasGeneratedRules reports whether the policy directories have a rule of
+// a package the gate runs on generated configuration: any but
+// InventoryNamespace.
+func HasGeneratedRules(policies []string) (bool, error) {
+	namespaces, err := policyNamespaces(policies)
+	return len(namespaces) > 0, err
+}
+
 // packageOf returns the package of the Rego file at path.
 func packageOf(path string) (string, error) {
 	f, err := os.Open(path)

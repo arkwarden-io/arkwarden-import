@@ -25,8 +25,7 @@ const (
 )
 
 // StageInventory is the stage of findings about the selection file's
-// entries, before any provider read. The generated configuration's
-// findings will have their own.
+// entries, before any provider read.
 const StageInventory = "inventory"
 
 // Finding is one thing a policy says about a selected resource.

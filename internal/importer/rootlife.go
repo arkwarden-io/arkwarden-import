@@ -91,8 +91,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	if err := c.handovers.refusal(dir); err != nil {
 		return rootDecision{}.refused(err), nil //nolint:nilerr // the refusal is the decision, not an error of the call
 	}
+	if options.previewOf != "" {
+		return previewRoot(out, dir, fp)
+	}
 	if options.Resume {
 		result, err := resumed(out, dir, fp)
+		if err == nil && result == nil {
+			result, err = adoptPreview(out, dir, fp)
+		}
 		if err != nil {
 			return rootDecision{}, err
 		}

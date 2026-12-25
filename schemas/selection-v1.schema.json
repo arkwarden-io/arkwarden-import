@@ -140,7 +140,7 @@
               "rule": {"description": "The rule's name: the rule key of the object the policy returns, else inventory.", "type": "string"},
               "level": {"description": "deny for a deny rule, warn for a warn rule.", "enum": ["deny", "warn"]},
               "message": {"type": "string"},
-              "stage": {"description": "inventory: judged from the entry alone, before any provider read.", "enum": ["inventory"]}
+              "stage": {"description": "inventory: judged from the entry alone, before any provider read. generated: judged from the resource's generated configuration, by import --policy-preview.", "enum": ["inventory", "generated"]}
             }
           }
         },
