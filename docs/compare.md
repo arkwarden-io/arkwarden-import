@@ -19,7 +19,7 @@ Several tools turn infrastructure that already exists into Terraform. This page 
 | | ArkWarden Import | Terraformer | terracognita | aztfexport | Former2 | gcloud bulk-export | `terraform query` |
 |---|---|---|---|---|---|---|---|
 | Terraform and OpenTofu | Both | Terraform | Terraform | Terraform (OpenTofu is a [request](https://github.com/Azure/aztfexport/issues/582)) | n/a | n/a | Terraform; OpenTofu has [no `query` yet](https://github.com/opentofu/opentofu/issues/3787) |
-| Latest provider release | Yes | The release you install | The release it vendors | Yes | Partly | Config Connector | Yes |
+| Latest provider release | Yes, except two [held back](limits.md#provider-releases-that-are-held-back) for a provider bug | The release you install | The release it vendors | Yes | Partly | Config Connector | Yes |
 | Secrets kept out of the files | Yes, as variables | No | No | Optional masking | No | No | Those the provider marks sensitive |
 | References between resources | Yes, across roots too | Yes (`--connect`, on by default), as remote state | Yes, matched by value | By ID, plus `depends_on` | Related resources | No | No |
 | Locals, modules, shared tags | Yes | No | Generated modules | No | No | No | No |
