@@ -544,6 +544,8 @@ type placement struct {
 	// merges, with --merge-environments (see mergePlaces).
 	kept   *keptRoots
 	places map[string]memberPlace
+	// warnings are about the roots no stack takes (see takeApart).
+	warnings []string
 	// split are the roots of the default layout that were over
 	// --split-threshold, and went by service instead (see splitDirs).
 	split []report.SplitRoot
@@ -604,10 +606,12 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 			return nil, err
 		}
 		stackOf := layoutDirs(stackLayouts[0], options.Out, providerDir(provider), envOf)
-		if region := scopeRegion(c.scope); region != "" {
+		region := scopeRegion(c.scope)
+		if region != "" {
 			stackOf = mappedStackDirs(r.stackRegions, provider.Profile().Command, region, pattern, options.Out, providerDir(provider), envOf, stackOf)
 		}
 		p.places = mergePlaces(resources.byService, envOf, dirOf, stackOf, p.kept, p.byDir)
+		p.warnings = takeApart(r.stackRegions, profile.Command, region, options.Out, p.places)
 	}
 	return p, nil
 }
@@ -638,6 +642,11 @@ func (r *Run) recordCall(c *callContext, l *callListing, resources callResources
 		Unused:   t.unused,
 	})
 	r.report.AddSplitRoots(p.split)
+	for _, w := range p.warnings {
+		if r.report.AddWarning(w) {
+			logging.Warnf("%s", w)
+		}
+	}
 	for _, f := range failures {
 		r.report.AddFailure(f)
 	}

@@ -25,7 +25,6 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
-	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
@@ -53,7 +52,8 @@ func stackLayout(pattern string) string {
 // stackLayout) with the call's region in, but for the environments whose
 // region the configuration file puts in the stack of another (see
 // config.StackRegions): the merged root's directory is then the one of
-// the stack's region. With no mapping for the provider command it is
+// the stack's region, and "" where the resource's root is in no stack (see
+// takeApart). With no mapping for the provider command it is
 // stackOf itself, so that the directories are as without the setting.
 func mappedStackDirs(regions config.StackRegions, command, region, pattern, out, providerName string, envOf func(harvest.Resource) string, stackOf func(string, harvest.Resource) string) func(string, harvest.Resource) string {
 	if len(regions[command]) == 0 {
@@ -61,12 +61,33 @@ func mappedStackDirs(regions config.StackRegions, command, region, pattern, out,
 	}
 	return func(service string, r harvest.Resource) string {
 		env := envOf(r)
-		stack := regions.StackRegion(command, env, region)
-		if stack == region {
+		stack, _ := regions.StackRegion(command, env, region)
+		switch stack {
+		case "":
+			return ""
+		case region:
 			return stackOf(service, r)
 		}
 		return rootDir(strings.ReplaceAll(pattern, "{region}", stack), rootValues{out: out, provider: providerName, service: service, env: env})
 	}
+}
+
+// takeApart removes from places, those of a call in region, the roots no
+// stack takes, as the configuration file names another region of their
+// environment for the stack of region (see config.StackRegions), and
+// returns a warning for each, by its path.
+func takeApart(regions config.StackRegions, command, region, out string, places map[string]memberPlace) []string {
+	var warnings []string
+	for _, dir := range slices.Sorted(maps.Keys(places)) {
+		p := places[dir]
+		if p.stack != "" {
+			continue
+		}
+		delete(places, dir)
+		_, named := regions.StackRegion(command, p.env, region)
+		warnings = append(warnings, fmt.Sprintf("%s keeps a root of its own: stack_regions names %s as %s's region in the stack of %s, and a stack takes one root of each environment. To merge this root instead, take %s out of that stack_regions entry.", relativePath(out, dir), named, p.env, region, p.env))
+	}
+	return warnings
 }
 
 // memberPlace is where a root of an environment goes when its stack
@@ -296,12 +317,9 @@ func mergeProfile(profile harvest.Profile) envmerge.MergeProfile {
 // merge checkpoint that can't be read refuses it too, rather than reading
 // as none.
 func mergeRefusal(out, stack string, members []mergeMember, adopted bool) string {
-	byEnv, regions := map[string][]string{}, map[string][]string{}
+	byEnv := map[string][]string{}
 	for _, m := range members {
 		byEnv[m.env] = append(byEnv[m.env], relativePath(out, m.dir))
-		if m.region != "" && !slices.Contains(regions[m.env], m.region) {
-			regions[m.env] = append(regions[m.env], m.region)
-		}
 		if inside(stack, m.dir) {
 			return fmt.Sprintf("the layout puts %s in the merged root's directory, %s", relativePath(out, m.dir), relativePath(out, stack))
 		}
@@ -310,13 +328,7 @@ func mergeRefusal(out, stack string, members []mergeMember, adopted bool) string
 		if len(byEnv[env]) < 2 {
 			continue
 		}
-		reason := fmt.Sprintf("%s has %d roots in the stack (%s): merging takes one root of each environment", env, len(byEnv[env]), strings.Join(byEnv[env], ", "))
-		// Only stack_regions puts two regions in one stack.
-		if in := regions[env]; len(in) > 1 {
-			slices.Sort(in)
-			reason += fmt.Sprintf(". stack_regions puts %s's %s in one stack: take %s out of stack_regions in the configuration file, so that each of those regions is a stack of its own, or import only one of them (--regions)", env, sentence.List(in, "and"), env)
-		}
-		return reason
+		return fmt.Sprintf("%s has %d roots in the stack (%s): merging takes one root of each environment", env, len(byEnv[env]), strings.Join(byEnv[env], ", "))
 	}
 	for _, m := range members {
 		if reason := localStateRefusal(out, m.dir); reason != "" {

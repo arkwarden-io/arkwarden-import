@@ -27,7 +27,10 @@ import (
 // puts the roots of dev's eu-west-1 in the stack of eu-west-2, with those
 // of the environments that are in eu-west-2 themselves. The stack's
 // region names the merged root's directory. Without a mapping, a stack is
-// the roots of one provider, region and service.
+// the roots of one provider, region and service. A stack takes one root of
+// each environment, so an environment the mapping names for a stack has
+// its root of that region in it, and not its root of the stack's own
+// region.
 type StackRegions map[string]map[string]map[string]string
 
 // regionName is the shape of the regions that name a stack's roots, such
@@ -37,14 +40,19 @@ var regionName = regexp.MustCompile(`^[a-z]+(-[a-z]+)+-[0-9]+$`)
 
 // StackRegion returns the region of the stack that the roots of env in
 // region belong to, for the provider command: the region the file says
-// env's region joins, else region.
-func (s StackRegions) StackRegion(command, env, region string) string {
+// env's region joins, else region. It returns "" where they belong to none,
+// as the file names another of env's regions, named, for the stack of
+// region: the roots keep roots of their own.
+func (s StackRegions) StackRegion(command, env, region string) (stack, named string) {
 	for stack, joining := range s[command] {
 		if joining[env] == region {
-			return stack
+			return stack, ""
 		}
 	}
-	return region
+	if named = s[command][region][env]; named != "" {
+		return "", named
+	}
+	return region, ""
 }
 
 // check returns why s doesn't map the regions of envs, the file's

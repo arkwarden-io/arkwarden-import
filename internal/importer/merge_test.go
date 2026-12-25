@@ -48,18 +48,6 @@ func TestMergeRefusal(t *testing.T) {
 	if reason := mergeRefusal(out, stack, []mergeMember{dev, prod, other}, false); !strings.Contains(reason, "prod has 2 roots") {
 		t.Errorf("two roots of prod: %q", reason)
 	}
-	// Two regions of dev in one stack, which only stack_regions does: the
-	// reason says what to change. Two accounts in one region don't.
-	west := mergeMember{env: "dev", region: "eu-west-1", dir: filepath.Join(out, "envs", "dev", "aws", "111111111111", "eu-west-1")}
-	home := dev
-	home.region = "eu-west-2"
-	if reason := mergeRefusal(out, stack, []mergeMember{home, west, prod}, false); !strings.Contains(reason, "stack_regions puts dev's eu-west-1 and eu-west-2 in one stack: take dev out of stack_regions") || !strings.Contains(reason, "--regions") {
-		t.Errorf("two regions of dev: %q", reason)
-	}
-	west.region = "eu-west-2"
-	if reason := mergeRefusal(out, stack, []mergeMember{home, west, prod}, false); strings.Contains(reason, "stack_regions") {
-		t.Errorf("two roots of dev in one region: %q", reason)
-	}
 	nested := mergeMember{env: "prod", dir: filepath.Join(stack, "prod")}
 	if reason := mergeRefusal(out, stack, []mergeMember{dev, nested}, false); !strings.Contains(reason, "in the merged root's directory") {
 		t.Errorf("a root in the merged root's directory: %q", reason)
@@ -425,5 +413,46 @@ func TestMergePlacesOfMappedRegions(t *testing.T) {
 	}
 	if !reflect.DeepEqual(places, want) {
 		t.Errorf("places = %v, want %v", places, want)
+	}
+}
+
+// An environment with resources in both regions of a stack still merges:
+// the root of the region stack_regions names is the environment's in the
+// stack, and its root of the stack's own region keeps a root of its own,
+// as the report's warning says.
+func TestMergePlacesOfAnEnvironmentInBothRegions(t *testing.T) {
+	t.Parallel()
+	const out = "/out"
+	regions := config.StackRegions{"aws": {"eu-west-2": {"dev": "eu-west-1"}}}
+	envOf := func(r harvest.Resource) string { return r.RawName }
+	stackDir := filepath.FromSlash("/out/aws/eu-west-2")
+	var members []mergeMember
+	var warnings []string
+	for _, call := range []struct{ env, account, region string }{{"dev", "111111111111", "eu-west-1"}, {"dev", "111111111111", "eu-west-2"}, {"prod", "222222222222", "eu-west-2"}} {
+		pattern := stackLayout(envLayout)
+		dirOf := layoutDirs(strings.NewReplacer("{account}", call.account, "{region}", call.region).Replace(envLayout), out, "aws", envOf)
+		stackOf := mappedStackDirs(regions, "aws", call.region, pattern, out, "aws", envOf, layoutDirs(strings.ReplaceAll(pattern, "{region}", call.region), out, "aws", envOf))
+		r := harvest.Record("q-1", call.env, "aws_sqs_queue", "aws", nil)
+		places := mergePlaces(map[string][]harvest.Resource{"sqs": {r}}, envOf, dirOf, stackOf, nil, map[string][]rootfile.Import{dirOf("sqs", r): nil})
+		warnings = append(warnings, takeApart(regions, "aws", call.region, out, places)...)
+		for dir, p := range places {
+			members = append(members, mergeMember{dir: dir, stack: p.stack, env: p.env, region: call.region})
+		}
+	}
+	if reason := mergeRefusal(t.TempDir(), stackDir, members, false); reason != "" {
+		t.Errorf("refused: %s", reason)
+	}
+	var roots []string
+	for _, m := range members {
+		if m.stack == stackDir {
+			roots = append(roots, m.env+" "+m.region)
+		}
+	}
+	if want := []string{"dev eu-west-1", "prod eu-west-2"}; !reflect.DeepEqual(roots, want) {
+		t.Errorf("the stack's roots = %v, want %v", roots, want)
+	}
+	want := []string{"envs/dev/aws/111111111111/eu-west-2 keeps a root of its own: stack_regions names eu-west-1 as dev's region in the stack of eu-west-2, and a stack takes one root of each environment. To merge this root instead, take dev out of that stack_regions entry."}
+	if !reflect.DeepEqual(warnings, want) {
+		t.Errorf("warnings = %q, want %q", warnings, want)
 	}
 }

@@ -46,14 +46,16 @@ func TestLoadStackRegions(t *testing.T) {
 		{"aws", "staging", "eu-west-3", "eu-west-2"},
 		// Those in the stack's region themselves, and the other regions.
 		{"aws", "prod", "eu-west-2", "eu-west-2"},
-		{"aws", "dev", "eu-west-2", "eu-west-2"},
+		// dev has named eu-west-1 for the stack of eu-west-2, so its own
+		// root there is in no stack.
+		{"aws", "dev", "eu-west-2", ""},
 		{"aws", "prod", "eu-west-1", "eu-west-1"},
 		{"aws", "staging", "eu-west-1", "eu-west-1"},
 		{"aws", "dev", "global", "global"},
 		// Another provider command has none.
 		{"azure", "dev", "eu-west-1", "eu-west-1"},
 	} {
-		if got := f.StackRegions.StackRegion(tc.command, tc.env, tc.region); got != tc.want {
+		if got, _ := f.StackRegions.StackRegion(tc.command, tc.env, tc.region); got != tc.want {
 			t.Errorf("StackRegion(%s, %s, %s) = %s, want %s", tc.command, tc.env, tc.region, got, tc.want)
 		}
 	}
@@ -63,7 +65,7 @@ func TestLoadStackRegions(t *testing.T) {
 func TestStackRegionOfNoMapping(t *testing.T) {
 	t.Parallel()
 	var none StackRegions
-	if got := none.StackRegion("aws", "dev", "eu-west-1"); got != "eu-west-1" {
+	if got, _ := none.StackRegion("aws", "dev", "eu-west-1"); got != "eu-west-1" {
 		t.Errorf("got %s", got)
 	}
 }
@@ -79,10 +81,10 @@ func TestStackRegionsSwap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.StackRegions.StackRegion("aws", "dev", "eu-west-1"); got != "eu-west-2" {
+	if got, _ := f.StackRegions.StackRegion("aws", "dev", "eu-west-1"); got != "eu-west-2" {
 		t.Errorf("eu-west-1 = %s", got)
 	}
-	if got := f.StackRegions.StackRegion("aws", "dev", "eu-west-2"); got != "eu-west-1" {
+	if got, _ := f.StackRegions.StackRegion("aws", "dev", "eu-west-2"); got != "eu-west-1" {
 		t.Errorf("eu-west-2 = %s", got)
 	}
 }
