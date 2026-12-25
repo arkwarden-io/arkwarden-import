@@ -126,6 +126,7 @@ func (g *ResourceGraphLister) list() error {
 	if err != nil {
 		return err
 	}
+	g.Settings().graphTags.record(rows)
 	// What is in a group the default selection leaves out whole, such as
 	// an AKS cluster's MC_* group, is listed, so that it can be selected,
 	// but without its child resources, and the data sources of its

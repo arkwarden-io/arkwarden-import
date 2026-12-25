@@ -66,4 +66,5 @@ func TestAWSQuery(t *testing.T) {
 		file:     "flow_log.tf",
 		plugins:  plugins,
 	})
+	reportListersAgainstQuery(ctx, t, execPath, plugins, queryProfile)
 }
