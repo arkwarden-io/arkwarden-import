@@ -31,7 +31,7 @@ type previewRun struct {
 func newPreviewRun(t *testing.T) *previewRun {
 	t.Helper()
 	// The key that marks a preview as this user's is in the cache directory.
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	newCacheDir(t)
 	policies := withPolicies(t, &ownerEngine{})
 	if err := os.WriteFile(filepath.Join(policies, "main.rego"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -333,7 +333,7 @@ func TestPolicyPreviewIsAdoptedOnlyAsGenerated(t *testing.T) {
 		"an added directory":      edit("aws/ec2/terraform.d/provider"),
 		"a changed module":        edit(module + "main.tf"),
 		"an added module file":    edit(module + "extra.tf"),
-		"made on another machine": func(t *testing.T, _ *previewRun) { t.Setenv("XDG_CACHE_HOME", t.TempDir()) },
+		"made on another machine": func(t *testing.T, _ *previewRun) { newCacheDir(t) },
 		"another module in place": func(t *testing.T, p *previewRun) {
 			plant(t, filepath.Join(p.options.Out, module, "main.tf"), "# other\n")
 		},
@@ -368,4 +368,15 @@ func readString(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(content)
+}
+
+// newCacheDir gives the test a user cache directory of its own, and so a
+// new key, as on another machine: os.UserCacheDir reads XDG_CACHE_HOME on
+// Linux, LocalAppData on Windows and HOME on macOS.
+func newCacheDir(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"XDG_CACHE_HOME", "LocalAppData", "HOME"} {
+		t.Setenv(name, dir)
+	}
 }
