@@ -140,6 +140,9 @@ type Discovery struct {
 	// Policy is what the policies said about the selected resources, when
 	// discover ran with --policy (see DiscoveryPolicy); omitted otherwise.
 	Policy *DiscoveryPolicy `json:"policy,omitempty"`
+	// Query is what the query service's listing costs, when discover ran it
+	// (see QueryCost); omitted otherwise.
+	Query *QueryCost `json:"query,omitempty"`
 	// Estate is the ranked view of what nothing manages, which discover
 	// --report adds (see importer.EstateView); the same document as
 	// arkwarden-import estate --format json prints.
@@ -153,6 +156,18 @@ type Discovery struct {
 	byOwner   map[string]*DiscoveryCount
 	byTeam    map[string]*DiscoveryCount
 	finished  bool
+}
+
+// QueryCost is what listing through Terraform's list resources costs: one
+// list call for each type in each scope (an account and region, a
+// subscription or a project), more where a list has pages. Where only the
+// cloud says which scopes there are, and nothing asked it, ScopesFrom is the
+// flag that names them, and Scopes and ListCalls are omitted.
+type QueryCost struct {
+	Types      int    `json:"types"`
+	Scopes     int    `json:"scopes,omitempty"`
+	ListCalls  int    `json:"list_calls,omitempty"`
+	ScopesFrom string `json:"scopes_from,omitempty"`
 }
 
 // DiscoveryCount counts listed resources: those the default selection

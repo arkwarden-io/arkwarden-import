@@ -36,6 +36,11 @@ policy.findings[].stage string
 policy.selected number
 policy.unjudged number omitempty
 policy.warnings number
+query object omitempty
+query.list_calls number omitempty
+query.scopes number omitempty
+query.scopes_from string omitempty
+query.types number
 schema_version number
 scopes array of object omitempty
 scopes[].cloud number

@@ -26,6 +26,15 @@ type StackScoped interface {
 	StackScoped() bool
 }
 
+// CloudPlannedScope is a scope whose accounts, subscriptions or projects
+// may be known only by asking the cloud, such as those of AWS's
+// --organization. --check, which asks it nothing, plans no such scope.
+type CloudPlannedScope interface {
+	// ScopesFromCloud returns the flag that names the scopes the cloud
+	// lists, "" when the flags name them all.
+	ScopesFromCloud() string
+}
+
 // ManagedStateScope is a scope that reads the state --managed-state names
 // with settings of its own, such as AWS's --profile for state in S3.
 type ManagedStateScope interface {

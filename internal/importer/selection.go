@@ -623,6 +623,7 @@ func (r *Run) summary() *report.Discovery {
 		d.Failures = append(d.Failures, err.Error())
 	}
 	d.Policy = r.policy
+	d.Query = r.queryCost
 	d.Finish()
 	return d
 }

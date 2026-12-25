@@ -4,11 +4,14 @@
 package importer
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -347,5 +350,80 @@ func TestLeaveOutQueryOverlap(t *testing.T) {
 	}
 	if len(resources["resource_graph"]) != 1 {
 		t.Error("the other service lost what it listed")
+	}
+}
+
+// planFromCloud is a scope whose accounts only the cloud knows.
+type planFromCloud struct{}
+
+func (planFromCloud) ScopesFromCloud() string { return "--organization" }
+
+// --check says how many list calls the query service makes: one for each
+// type named and each call that lists the service, over every scope. Where
+// only the cloud says which scopes there are, it asks nothing and says so.
+func TestCheckPrintsTheQueryListCalls(t *testing.T) {
+	t.Parallel()
+	options := Options{
+		Mode: ModeAll, Out: t.TempDir(), Format: FormatJSON,
+		Services: []string{"vpc", harvest.QueryService}, QueryTypes: []string{"fake_volume", "fake_disk", "fake_volume"},
+	}
+	withQuery, without := options, options
+	without.Services = []string{"vpc"}
+	plan := Plan{Scopes: []string{"a", "b"}, Calls: func(string) []Call {
+		return []Call{{Options: without}, {Options: withQuery}, {Options: withQuery}}
+	}}
+	check := func(options Options) string {
+		var out strings.Builder
+		options.Stdout = &out
+		err := NewRun().Import(t.Context(), Command{Options: options, Provider: &queryProvider{}, CheckOnly: true,
+			Plan: func(context.Context, Options) (Plan, error) {
+				if options.ProviderScope != nil {
+					t.Error("--check planned the scopes, which reads the cloud")
+				}
+				return plan, nil
+			}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	for want, got := range map[string]string{
+		`{"query":{"types":2,"scopes":4,"list_calls":8}}`:      check(options),
+		`{"query":{"types":2,"scopes_from":"--organization"}}`: check(func() Options { o := options; o.ProviderScope = planFromCloud{}; return o }()),
+	} {
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, []byte(got)); err != nil || compact.String() != want {
+			t.Errorf("got %q (%v), want %s", got, err, want)
+		}
+	}
+}
+
+// discover's JSON summary says how many list calls the query service made.
+func TestDiscoverSummaryHasTheQueryListCalls(t *testing.T) {
+	t.Parallel()
+	var out strings.Builder
+	options := Options{
+		Mode: ModeDiscover, Out: t.TempDir(), Format: FormatJSON, Stdout: &out,
+		Services: []string{harvest.QueryService}, QueryTypes: []string{"fake_volume"},
+	}
+	options.Selection = filepath.Join(options.Out, "selection.yaml")
+	steps := newFakeSteps()
+	cmd := Command{Options: options, Provider: &queryProvider{}, steps: steps.steps(),
+		Plan: func(context.Context, Options) (Plan, error) {
+			return oneScope(fakeCalls(options, "eu-west-1", "eu-west-2")), nil
+		}}
+	run := NewRun()
+	t.Cleanup(run.unlockOut)
+	if err := run.finish(run.Import(t.Context(), cmd)); err != nil {
+		t.Fatal(err)
+	}
+	var summary struct {
+		Query *report.QueryCost `json:"query"`
+	}
+	if err := json.Unmarshal([]byte(out.String()), &summary); err != nil {
+		t.Fatal(err)
+	}
+	if want := (report.QueryCost{Types: 1, Scopes: 2, ListCalls: 2}); summary.Query == nil || *summary.Query != want {
+		t.Errorf("query in the summary: %+v, want %+v", summary.Query, want)
 	}
 }

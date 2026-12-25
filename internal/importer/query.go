@@ -5,6 +5,7 @@ package importer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -16,6 +17,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
 	"github.com/arkwarden-io/arkwarden-import/internal/tftypes"
 )
@@ -119,7 +121,7 @@ func (r *Run) query(c *callContext, provider harvest.Provider, listedByOthers []
 			Parent:         filepath.Join(options.Out, CheckpointDir),
 			Provider:       root.provider,
 			ProviderName:   provider.Name(),
-			Types:          slices.Compact(slices.Sorted(slices.Values(options.QueryTypes))),
+			Types:          queryTypes(options),
 		}
 		if scoped, ok := provider.(harvest.ProviderWithQueryScope); ok {
 			req.Config, req.InScope = scoped.QueryConfig(), scoped.InQueryScope
@@ -175,4 +177,69 @@ func engineBinaryOf(options Options) tfrun.Binary {
 		return tfquery.Binary()
 	}
 	return engineBinary(options.Engine)
+}
+
+// queryCost counts the list calls the query service makes of options'
+// types in the scopes of plan: one for each type in each of its calls that
+// lists the service.
+func queryCost(options Options, plan Plan) report.QueryCost {
+	cost := report.QueryCost{Types: len(queryTypes(options))}
+	scopes := plan.Scopes
+	if scopes == nil {
+		scopes = []string{""}
+	}
+	for _, scope := range scopes {
+		for _, c := range plan.Calls(scope) {
+			if usesQuery(c.Options) {
+				cost.Scopes++
+			}
+		}
+	}
+	cost.ListCalls = cost.Types * cost.Scopes
+	return cost
+}
+
+// logQueryCost logs cost, the list calls of provider's query service,
+// before any is made.
+func logQueryCost(provider string, cost report.QueryCost) {
+	if cost.ScopesFrom != "" {
+		logging.Infof("%s: %s: %d types = about %d list calls in each scope; %s finds the scopes in the cloud, which --check doesn't read", provider, harvest.QueryService, cost.Types, cost.Types, cost.ScopesFrom)
+		return
+	}
+	logging.Infof("%s: %s: %d types x %d scopes = about %d list calls (a list with several pages takes more)", provider, harvest.QueryService, cost.Types, cost.Scopes, cost.ListCalls)
+}
+
+// queryTypes are the types the query service lists, sorted, each once.
+func queryTypes(options Options) []string {
+	return slices.Compact(slices.Sorted(slices.Values(options.QueryTypes)))
+}
+
+// checkQueryCost prints, for --check, what the query service would list:
+// as a log line, and with --format json on stdout too. It plans the scopes
+// only where the flags name them all, so that it asks the cloud nothing.
+func (r *Run) checkQueryCost(ctx context.Context, cmd Command, options Options) error {
+	if !usesQuery(options) || cmd.Plan == nil {
+		return nil
+	}
+	cost := report.QueryCost{Types: len(queryTypes(options))}
+	if s, ok := options.ProviderScope.(harvest.CloudPlannedScope); ok {
+		cost.ScopesFrom = s.ScopesFromCloud()
+	}
+	if cost.ScopesFrom == "" {
+		plan, err := cmd.Plan(ctx, options)
+		if err != nil {
+			return err
+		}
+		cost = queryCost(options, plan)
+	}
+	logQueryCost(cmd.Provider.Name(), cost)
+	if options.Format != FormatJSON {
+		return nil
+	}
+	r.options.Stdout = options.Stdout
+	enc := json.NewEncoder(r.stdout())
+	enc.SetIndent("", "  ")
+	return enc.Encode(struct {
+		Query report.QueryCost `json:"query"`
+	}{cost})
 }

@@ -60,6 +60,25 @@ type Plan struct {
 	Calls func(scope string) []Call
 }
 
+// once returns p with each scope's calls worked out once, for a caller that
+// reads them before the run does.
+func (p Plan) once() Plan {
+	calls := map[string][]Call{}
+	var mu sync.Mutex
+	of := p.Calls
+	p.Calls = func(scope string) []Call {
+		mu.Lock()
+		defer mu.Unlock()
+		c, ok := calls[scope]
+		if !ok {
+			c = of(scope)
+			calls[scope] = c
+		}
+		return c
+	}
+	return p
+}
+
 // Call is one of the Import calls that cover a scope (see
 // Run.importScope): the provider, options and settings of one, with what the
 // log says about it.
@@ -118,7 +137,7 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 		}
 	}
 	if cmd.CheckOnly {
-		return nil
+		return r.checkQueryCost(ctx, cmd, options)
 	}
 	if options.PrintAccounts {
 		return r.printAccounts(ctx, cmd)
@@ -137,6 +156,13 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	plan, err := cmd.Plan(r.withLimiter(ctx, options.RateLimit), options)
 	if err != nil {
 		return err
+	}
+	if options.discovers() && usesQuery(options) {
+		// Said before any is made.
+		plan = plan.once()
+		cost := queryCost(options, plan)
+		logQueryCost(cmd.Provider.Name(), cost)
+		r.queryCost = &cost
 	}
 	steps := cmd.steps
 	if steps.list == nil {

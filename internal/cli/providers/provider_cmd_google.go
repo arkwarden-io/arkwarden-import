@@ -72,6 +72,18 @@ func googleFlags(flags *pflag.FlagSet, options *importer.Options) (checker, plan
 	return scopes.check, scopes.plan
 }
 
+// ScopesFromCloud names the flag whose projects only the cloud knows (see
+// harvest.CloudPlannedScope).
+func (s *googleScopes) ScopesFromCloud() string {
+	switch {
+	case s.organization != "":
+		return "--organization"
+	case len(s.folders) > 0:
+		return "--folders"
+	}
+	return ""
+}
+
 // check rejects a run that names no projects to import: one that sets
 // none of the flags the profile says the command needs one of (see
 // harvest.Scope.Needs).
