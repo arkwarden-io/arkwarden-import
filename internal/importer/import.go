@@ -129,7 +129,8 @@ type Options struct {
 	// PolicyFailOn is --policy-fail-on: with --selection and --policy, the
 	// level of the policies' findings on the selected entries (report.PolicyFailOnFailure
 	// or report.PolicyFailOnWarning) at which the import stops before it
-	// reads anything from the cloud, with exit code 6 (see judgeBeforeImport);
+	// reads anything from the cloud, or before it generates anything for what
+	// only the listing shows, with exit code 6 (see importGated);
 	// empty or report.PolicyFailOnNever lists the findings and goes on.
 	PolicyFailOn string
 	// PolicyFailOnUnjudged is --policy-fail-on-unjudged: it stops the import

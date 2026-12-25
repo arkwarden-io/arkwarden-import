@@ -425,17 +425,17 @@ conftest gives the file of a finding, not the resource, so a rule says which res
 |---|---|
 | 0 | Everything found was imported (types Terraform can't import aside) |
 | 1 | Something couldn't be imported, and `--allow-partial` isn't set |
-| 2 | The import couldn't run, for example without credentials or a Terraform binary, or because `terraform init` failed in every root, as without a way to the registry; `--allow-partial` doesn't change it. Or `--policy-fail-on` with a selection file that would import resources no entry names (an `include` rule, `defaults.include: true`, `--with-dependencies`: see [Policy before import](usage.md#policy-before-import)) |
+| 2 | The import couldn't run, for example without credentials or a Terraform binary, or because `terraform init` failed in every root, as without a way to the registry; `--allow-partial` doesn't change it |
 | 3 | Something couldn't be imported, `--allow-partial` is set, and the output has the rest |
 | 4 | `arkwarden-import drift --detailed-exitcode` only: drift left, a change the next apply would revert or that can't be assessed (see [Drift](drift.md#exit-codes)) |
 | 5 | `arkwarden-import drift --detailed-exitcode` only: a change it was told to accept failed verification, so its edit wasn't written (see [Drift](drift.md#exit-codes)) |
-| 6 | `import` with `--policy-fail-on` or `--policy-fail-on-unjudged` only: a selected resource has a policy finding at or above the level the first names, or, with the second, tags that weren't read, so nothing was read from the cloud or generated (see [Policy before import](usage.md#policy-before-import)) |
+| 6 | `import` with `--policy-fail-on` or `--policy-fail-on-unjudged` only: a selected resource has a policy finding at or above the level the first names, or, with the second, tags that weren't read, so nothing was generated (see [Policy before import](usage.md#policy-before-import)) |
 | 130 | The import was interrupted (Ctrl-C, SIGINT), or its standard input closed with `--stop-on-stdin-close` (see [Stopping a run](reference/stability.md#stopping-a-run)) |
 | 143 | The import was terminated (SIGTERM) |
 
 `arkwarden-import drift` exits 2 when a root couldn't be checked, and still writes `drift.json` and `drift.md` for the others. With `--detailed-exitcode`, it exits 5 when a change it was told to accept failed verification, so its edit wasn't written.
 
-An import that `--policy-fail-on` stops (exit code 6) writes its report too, with the findings in `policy` (`stopped`: true) and in the "Policy before import" section of `report.md`, and nothing else into the output. `--policy-fail-on` judges only the entries of the selection file, so with it an import refuses, before it lists anything, a file whose rules include resources, whose defaults include, or that is run with `--with-dependencies`: those would be imported unjudged.
+An import that `--policy-fail-on` stops (exit code 6) writes its report too, with the findings in `policy` (`stopped`: true) and in the "Policy before import" section of `report.md`, and nothing else into the output. A stop on the file's entries comes before anything is read from the cloud; one on what was listed (`after_listing`: true), such as a resource an `include` rule adds, comes before any root is generated.
 
 An import that can't run still writes its report, with the error and exit code 2, so that an earlier run's report isn't taken for its own. So does an interrupted or terminated one, with exit code 130 or 143, as a shell reports a process the signal ended; a second Ctrl-C stops the process at once, without a report. A program that can't send Ctrl-C, such as a client library on Windows, closes the standard input of a process started with `--stop-on-stdin-close` to stop it the same way (see [Stopping a run](reference/stability.md#stopping-a-run)). `arkwarden-import verify` and `arkwarden-import drift` exit with the same codes when interrupted.
 

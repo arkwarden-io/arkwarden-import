@@ -102,6 +102,7 @@
         "fail_on": {"enum": ["failure", "warning", "never"], "description": "--policy-fail-on."},
         "fail_on_unjudged": {"type": "boolean", "description": "--policy-fail-on-unjudged. Omitted when not set."},
         "stopped": {"type": "boolean", "description": "The findings reached fail_on, or fail_on_unjudged is set and unjudged is above zero: the import exited with 6 before it read anything from the cloud or generated anything."},
+        "after_listing": {"type": "boolean", "description": "The judgement is of what the selection takes in of the listing, made once everything was listed and before any root was generated. Omitted when the import stopped before listing, or has no gate."},
         "digest": {"type": "string"},
         "engine": {"type": "string"},
         "selected": {"$ref": "#/$defs/count"},

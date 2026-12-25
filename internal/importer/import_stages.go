@@ -51,6 +51,9 @@ type listedCall struct {
 	// handovers are what the call's roots hand over to the other roots of
 	// the run, with --regenerate (see planHandovers).
 	handovers *handovers
+	// decided are the listed resources the selection keeps, as the policy
+	// gate judges them (see Run.judgeDecided); nil without a gate.
+	decided []selection.Resource
 	// opts are the engine's options, without the other roots, and
 	// toolchain what the roots are generated with.
 	opts      engine.Options
@@ -136,7 +139,11 @@ func listCall(ctx context.Context, run *Run, provider harvest.Provider, options 
 		}
 		referToKept(&opts, recorder.leaveOutHeld(placed.byDir, held))
 	}
-	return &listedCall{callRecorder: recorder, provider: provider, options: options, byDir: placed.byDir, places: placed.places, region: scopeRegion(c.scope), opts: opts, toolchain: *tools}, nil
+	call := &listedCall{callRecorder: recorder, provider: provider, options: options, byDir: placed.byDir, places: placed.places, region: scopeRegion(c.scope), opts: opts, toolchain: *tools}
+	if options.judgesSelection() && options.gated() {
+		call.decided = decidedEntries(c, listed)
+	}
+	return call, nil
 }
 
 // callContext is one Import call's Options, as the command gave them, and

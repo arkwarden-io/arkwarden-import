@@ -22,6 +22,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // fakeSteps list and generate calls as listCall and generate do, in
@@ -34,6 +35,9 @@ type fakeSteps struct {
 	locks  map[string]string
 	// list, if set, runs as each call lists, and its error fails it.
 	list func(ctx context.Context, call string) error
+	// decided are what the listing of each call gives the policy gate to
+	// judge (see listedCall.decided).
+	decided map[string][]selection.Resource
 }
 
 func newFakeSteps() *fakeSteps {
@@ -64,7 +68,7 @@ func (f *fakeSteps) steps() callSteps {
 				return nil, nil
 			}
 			byDir := map[string][]rootfile.Import{filepath.Join("out", name): {{Type: "aws_vpc", ID: name, Name: name}}}
-			return &listedCall{callRecorder: callRecorder{run: run, scope: "aws/111/" + name}, options: c.Options, byDir: byDir}, nil
+			return &listedCall{callRecorder: callRecorder{run: run, scope: "aws/111/" + name}, options: c.Options, byDir: byDir, decided: f.decided[name]}, nil
 		},
 		generate: func(_ context.Context, c *listedCall, roots map[string][]rootfile.Import) error {
 			name := strings.TrimPrefix(c.scope, "aws/111/")

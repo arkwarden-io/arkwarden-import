@@ -143,6 +143,7 @@ func fullReport() *Report {
 		Invalid:       []InvalidName{{Root: "aws/1/eu-west-2", Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket", ID: "My_Logs", Scope: "aws/1/eu-west-2", Name: "My_Logs", Reasons: []string{"breaks the character rule: lowercase letters, numbers, periods and hyphens"}}},
 		OffConvention: []OffConventionName{{Root: "aws/1/eu-west-2", Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket", ID: "My_Logs", Scope: "aws/1/eu-west-2", Name: "My_Logs", Problem: "doesn't follow the convention {workload}-{env}"}},
 	}
+	r.Policy.AfterListing = true
 	// Finish works out whether a stack is safe to delete, and what keeps it from being.
 	r.CloudFormationStacks[0].Blockers = []string{"Bucket must be removed"}
 	return r

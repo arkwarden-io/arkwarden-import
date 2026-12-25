@@ -14,7 +14,7 @@ import (
 const (
 	// PolicyFailOnNever lists the findings and never stops the import.
 	PolicyFailOnNever = "never"
-	// PolicyFailOnFailure stops the import before it reads anything when a
+	// PolicyFailOnFailure stops the import before it generates anything when a
 	// selected resource has a finding of a deny rule.
 	PolicyFailOnFailure = "failure"
 	// PolicyFailOnWarning stops it for a finding of a warn rule too.
@@ -23,7 +23,8 @@ const (
 
 // ImportPolicy is what the --policy directories said about the entries of
 // the selection file that include a resource, before the import read
-// anything from the cloud (the inventory stage of the policy checks). It
+// anything from the cloud, or about what it listed (see AfterListing):
+// the inventory stage of the policy checks. It
 // is the same judgement discover --policy and the policy command make
 // (see DiscoveryPolicy); the import adds whether it stopped for it.
 type ImportPolicy struct {
@@ -33,9 +34,12 @@ type ImportPolicy struct {
 	FailOnUnjudged bool `json:"fail_on_unjudged,omitempty"`
 	// Stopped says the findings reached FailOn, or that there are Unjudged
 	// entries with FailOnUnjudged, so that the import ended
-	// with exit code 6 before it read anything from the cloud or
-	// generated anything.
+	// with exit code 6 before it generated anything.
 	Stopped bool `json:"stopped"`
+	// AfterListing says the judgement is of what the selection keeps of
+	// the listing, made once everything was listed: a gated import judges
+	// the file's entries first, and only one that passes lists.
+	AfterListing bool `json:"after_listing,omitempty"`
 	// Digest and Engine are the policy files and the conftest and OPA
 	// releases the findings are of (see DiscoveryPolicy).
 	Digest string `json:"digest"`
@@ -100,12 +104,16 @@ func (r *Report) policyMarkdown(b *strings.Builder) {
 		return
 	}
 	b.WriteString("\n## Policy before import\n\n")
-	b.WriteString("Your policies (`--policy`, `package inventory`) judged the selection file's entries before anything was read from the cloud: they saw what the file says about each resource, not its attributes, which `Findings by resource` has once the roots are generated. ")
+	judged, before := "the selection file's entries before anything was read from the cloud: they saw what the file says about each resource", "nothing was read from the cloud or generated"
+	if p.AfterListing {
+		judged, before = "what the selection takes in of the listing, before any root was generated: they saw what a selection file says about each resource", "nothing was generated"
+	}
+	b.WriteString("Your policies (`--policy`, `package inventory`) judged " + judged + ", not its attributes, which `Findings by resource` has once the roots are generated. ")
 	switch {
 	case p.Stopped && !p.Reaches():
-		b.WriteString("`--policy-fail-on-unjudged` stopped the import because the tags of selected resources weren't read, so nothing was read from the cloud or generated.\n\n")
+		b.WriteString("`--policy-fail-on-unjudged` stopped the import because the tags of selected resources weren't read, so " + before + ".\n\n")
 	case p.Stopped:
-		fmt.Fprintf(b, "`--policy-fail-on=%s` stopped the import on these findings, so nothing was read from the cloud or generated.\n\n", p.FailOn)
+		fmt.Fprintf(b, "`--policy-fail-on=%s` stopped the import on these findings, so %s.\n\n", p.FailOn, before)
 	case p.FailOn == PolicyFailOnNever || p.FailOn == "":
 		b.WriteString("The findings are advice: without `--policy-fail-on` they don't change what is imported or the exit code.\n\n")
 	default:

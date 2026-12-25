@@ -150,9 +150,12 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	importScope := func(scopeRun *Run, scope string) error {
 		return scopeRun.importScope(ctx, options, scope, plan.Calls(scope), steps)
 	}
-	if plan.Scopes == nil {
+	switch {
+	case judgeEntries && options.gated():
+		err = r.importGated(ctx, options, plan, steps)
+	case plan.Scopes == nil:
 		err = importScope(r, "")
-	} else {
+	default:
 		err = r.importEach(options, plan.Kind, plan.Scopes, importScope)
 	}
 	if err != nil {
@@ -277,12 +280,8 @@ func (r *Run) checkInputs(ctx context.Context, options Options) (judgeEntries bo
 	// listed (discover writes it instead). The run keeps what it loaded,
 	// so the file is read once.
 	if options.Selection != "" && !options.discovers() {
-		f, err := r.selectionFile(options)
-		if err != nil {
+		if _, err := r.selectionFile(options); err != nil {
 			return false, fmt.Errorf("--selection: %w", err)
-		}
-		if err := checkGateable(f, options); err != nil {
-			return false, err
 		}
 	}
 	// A repository to --match that can't be read is rejected before anything
@@ -367,14 +366,40 @@ var engineSteps = callSteps{
 // that fails stops the others, and its error is the scope's; nothing is
 // generated after a call fails to list.
 func (r *Run) importScope(ctx context.Context, options Options, scope string, calls []Call, steps callSteps) error {
+	listed, err := r.listScope(ctx, options, scope, calls, steps)
+	if err != nil || listed == nil {
+		return err
+	}
+	return listed.generate(ctx)
+}
+
+// listedScope is a scope whose calls are all listed and none generated
+// yet (see Run.listScope). What its calls did is in their runs until
+// generate, or merge for a scope that isn't generated, puts it into the
+// scope's run.
+type listedScope struct {
+	// merge merges the calls' runs into the scope's.
+	merge func()
+	// calls are the listed calls, nil for one that listed nothing to
+	// generate.
+	calls []*listedCall
+	// generate generates the calls' roots, and then merges.
+	generate func(context.Context) error
+}
+
+// listScope is the first step of importScope: it lists every call into a
+// run of its own. It returns nil, with no error, where there is nothing to
+// generate, as for discover; then, and on an error, what the calls did is
+// in r already.
+func (r *Run) listScope(ctx context.Context, options Options, scope string, calls []Call, steps callSteps) (result *listedScope, err error) {
 	if len(calls) == 0 {
-		return nil
+		return nil, nil
 	}
 	// A command's calls share its run. Before the calls record anything: a
 	// run that can't take the lock writes nothing into the output (see
 	// Run.finish).
 	if err := r.lockOut(options); err != nil {
-		return err
+		return nil, err
 	}
 	if !r.used {
 		// Should the calls fail before any records, the run still writes
@@ -384,7 +409,7 @@ func (r *Run) importScope(ctx context.Context, options Options, scope string, ca
 	if !options.discovers() {
 		// Loaded before the calls share it.
 		if _, err := r.selectionFile(options); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// What the scope reads of the output is what earlier imports left.
@@ -395,9 +420,14 @@ func (r *Run) importScope(ctx context.Context, options Options, scope string, ca
 	}
 	// Whatever happens, what each call did goes into the report, in the
 	// order of calls.
-	defer func() {
+	merge := func() {
 		for _, child := range runs {
 			r.merge(child)
+		}
+	}
+	defer func() {
+		if result == nil {
+			merge()
 		}
 	}()
 	lead := 1
@@ -405,16 +435,7 @@ func (r *Run) importScope(ctx context.Context, options Options, scope string, ca
 		lead++
 	}
 	slots := r.shared.callSlots(options.Parallel)
-	// One call alone goes by its scope's name, as the scope's failure does.
-	name := func(i int) string {
-		if len(calls) == 1 && scope != "" {
-			return scope
-		}
-		if calls[i].Where != "" {
-			return calls[i].Where
-		}
-		return "call " + strconv.Itoa(i+1)
-	}
+	name := callNames(scope, calls)
 	// One call alone has no others to tell its steps from.
 	several := len(calls) > 1
 	logStep := func(i int, step string) {
@@ -424,7 +445,7 @@ func (r *Run) importScope(ctx context.Context, options Options, scope string, ca
 	}
 
 	listed := make([]*listedCall, len(calls))
-	err := eachCall(ctx, slots, len(calls), lead, options.Parallel, name, func(ctx context.Context, i int) error {
+	err = eachCall(ctx, slots, len(calls), lead, options.Parallel, name, func(ctx context.Context, i int) error {
 		calls[i].logWhere()
 		var err error
 		listed[i], err = steps.list(ctx, runs[i], calls[i])
@@ -434,51 +455,69 @@ func (r *Run) importScope(ctx context.Context, options Options, scope string, ca
 		return err
 	})
 	if err != nil || options.discovers() {
-		return err
+		return nil, err
 	}
-	// Before any root is generated: what goes from one to another is
-	// worked out from where the roots had their resources before.
-	if err := planHandovers(r.outputIndex(options.Out), listed); err != nil {
-		return err
-	}
-	if err := markMerging(options, listed); err != nil {
-		return err
-	}
+	generate := func(ctx context.Context) error {
+		defer merge()
+		// Before any root is generated: what goes from one to another is
+		// worked out from where the roots had their resources before.
+		if err := planHandovers(r.outputIndex(options.Out), listed); err != nil {
+			return err
+		}
+		if err := markMerging(options, listed); err != nil {
+			return err
+		}
 
-	byDirs := make([]map[string][]rootfile.Import, len(calls))
-	for i, c := range listed {
-		if c != nil {
-			byDirs[i] = c.byDir
+		byDirs := make([]map[string][]rootfile.Import, len(calls))
+		for i, c := range listed {
+			if c != nil {
+				byDirs[i] = c.byDir
+			}
 		}
+		// The first lock file seeds the calls after it, as one run's calls
+		// share it (see generateDir). Only the calls that go one at a time set
+		// it, before the others start.
+		seed := r.lock
+		// Once every root is generated, or the calls stopped: what a root that
+		// failed left half handed over.
+		defer warnIncomplete(r, listed)
+		return eachCall(ctx, slots, len(calls), lead, options.Parallel, name, func(ctx context.Context, i int) error {
+			if listed[i] == nil {
+				return nil
+			}
+			if runs[i].lock == nil {
+				runs[i].lock = seed
+			}
+			// A call that found nothing has no roots to log.
+			roots := len(listed[i].byDir) > 0
+			if roots {
+				logStep(i, "generating the roots")
+			}
+			err := steps.generate(ctx, listed[i], scopeRoots(byDirs, i))
+			if i < lead && seed == nil {
+				seed = runs[i].lock
+			}
+			if err == nil && roots {
+				logStep(i, "generated the roots")
+			}
+			return err
+		})
 	}
-	// The first lock file seeds the calls after it, as one run's calls
-	// share it (see generateDir). Only the calls that go one at a time set
-	// it, before the others start.
-	seed := r.lock
-	// Once every root is generated, or the calls stopped: what a root that
-	// failed left half handed over.
-	defer warnIncomplete(r, listed)
-	return eachCall(ctx, slots, len(calls), lead, options.Parallel, name, func(ctx context.Context, i int) error {
-		if listed[i] == nil {
-			return nil
+	return &listedScope{merge: merge, calls: listed, generate: generate}, nil
+}
+
+// callNames names each of a scope's calls in an error. One call alone
+// goes by its scope's name, as the scope's failure does.
+func callNames(scope string, calls []Call) func(int) string {
+	return func(i int) string {
+		if len(calls) == 1 && scope != "" {
+			return scope
 		}
-		if runs[i].lock == nil {
-			runs[i].lock = seed
+		if calls[i].Where != "" {
+			return calls[i].Where
 		}
-		// A call that found nothing has no roots to log.
-		roots := len(listed[i].byDir) > 0
-		if roots {
-			logStep(i, "generating the roots")
-		}
-		err := steps.generate(ctx, listed[i], scopeRoots(byDirs, i))
-		if i < lead && seed == nil {
-			seed = runs[i].lock
-		}
-		if err == nil && roots {
-			logStep(i, "generated the roots")
-		}
-		return err
-	})
+		return "call " + strconv.Itoa(i+1)
+	}
 }
 
 // eachCall runs do for 0 to n-1: the first lead of them one at a time, in

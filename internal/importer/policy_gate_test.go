@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -185,6 +186,7 @@ func TestImportGateLevels(t *testing.T) {
 func TestImportReportsTheFindingsItWentOnWith(t *testing.T) {
 	g := newGateRun(t, withPolicies(t, &ownerEngine{}), owned, abroad)
 	g.options.PolicyFailOn = report.PolicyFailOnFailure
+	g.steps.decided = map[string][]selection.Resource{"one": {owned, abroad}}
 	if err := g.do(t); err != nil {
 		t.Fatal(err)
 	}
@@ -374,52 +376,88 @@ func TestImportAllJudgesNoSelection(t *testing.T) {
 	}
 }
 
-// With --policy-fail-on the gate judges the file's entries, so a file that
-// also imports resources its entries don't name is refused before anything
-// is listed: an include rule, defaults.include, or --with-dependencies.
-// Exclude rules only take resources out, so they pass; without
-// --policy-fail-on none of them is refused.
-func TestImportGateRefusesWhatItWouldNotJudge(t *testing.T) {
-	match := &selection.Match{Type: selection.Patterns{"aws_vpc"}}
+// A gated import judges again once it has listed, what the selection takes
+// in of the listing: what an include rule, defaults.include or
+// --with-dependencies adds to the file's entries is judged too. A finding
+// in one account leaves no root generated in any, and the report says what
+// was judged and listed.
+func TestImportGateJudgesWhatTheListingAdds(t *testing.T) {
+	added := selection.Resource{Type: "aws_vpc", ID: "added", Scope: "aws/222/eu-west-2", Include: true}
+	fine := selection.Resource{Type: "aws_vpc", ID: "fine", Scope: "aws/111/eu-west-2", Tags: map[string]string{"owner": "platform"}, Include: true}
 	for name, tc := range map[string]struct {
-		rules    []selection.Rule
-		defaults selection.Defaults
-		deps     bool
-		failOn   string
-		want     string
+		decided  selection.Resource
+		parallel int
+		stops    bool
 	}{
-		"include rule":                {rules: []selection.Rule{{Include: match}}, failOn: "failure", want: "include rules"},
-		"include rule, warning":       {rules: []selection.Rule{{Exclude: match}, {Include: match}}, failOn: "warning", want: "include rules"},
-		"defaults.include":            {defaults: selection.Defaults{Include: true}, failOn: "failure", want: "defaults.include: true"},
-		"--with-dependencies":         {deps: true, failOn: "failure", want: "--with-dependencies"},
-		"all three":                   {defaults: selection.Defaults{Include: true}, rules: []selection.Rule{{Include: match}}, deps: true, failOn: "warning", want: "include rules"},
-		"exclude rules only":          {rules: []selection.Rule{{Exclude: match}}, failOn: "failure"},
-		"include rule, no fail-on":    {rules: []selection.Rule{{Include: match}}},
-		"include rule, never":         {rules: []selection.Rule{{Include: match}}, failOn: "never"},
-		"defaults.include, no gating": {defaults: selection.Defaults{Include: true}, failOn: "never"},
+		"a finding":              {added, 1, true},
+		"a finding, in parallel": {added, 3, true},
+		"none":                   {selection.Resource{Type: "aws_vpc", ID: "ok", Scope: "aws/222/eu-west-2", Tags: fine.Tags, Include: true}, 1, false},
+		"none, in parallel":      {selection.Resource{Type: "aws_vpc", ID: "ok", Scope: "aws/222/eu-west-2", Tags: fine.Tags, Include: true}, 3, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			g := newGateRun(t, withPolicies(t, &ownerEngine{}), owned)
-			f := selection.File{Version: selection.Version, Rules: tc.rules, Defaults: tc.defaults, Resources: []selection.Resource{owned}}
+			g := newGateRun(t, withPolicies(t, &ownerEngine{}))
+			match := &selection.Match{Type: selection.Patterns{"aws_vpc"}}
+			f := selection.File{Version: selection.Version, Rules: []selection.Rule{{Include: match}}, Defaults: selection.Defaults{Include: true}}
 			if err := f.Save(g.options.Selection); err != nil {
 				t.Fatal(err)
 			}
-			g.options.PolicyFailOn = tc.failOn
-			g.options.WithDependencies = tc.deps
-			err := g.do(t)
-			if tc.want == "" {
-				if err != nil && ExitCode(err) == report.ExitCouldNotRun && strings.Contains(err.Error(), "judges the entries of the selection file") {
-					t.Errorf("refused: %v", err)
+			g.options.PolicyFailOn = report.PolicyFailOnFailure
+			g.options.Parallel = tc.parallel
+			g.steps.decided = map[string][]selection.Resource{"a": {fine}, "b": {tc.decided}, "c": {fine}}
+			t.Cleanup(g.run.unlockOut)
+			plan := Plan{Kind: "account", Scopes: []string{"a", "b", "c"}, Calls: func(scope string) []Call { return fakeCalls(g.options, scope) }}
+			err := g.run.finish(g.run.Import(t.Context(), fakeCommand(g.options, plan, g.steps.steps())))
+
+			var listed, generated int
+			for _, event := range g.steps.events {
+				switch {
+				case strings.HasPrefix(event, "list "):
+					if generated > 0 {
+						t.Errorf("listed after generating: %v", g.steps.events)
+					}
+					listed++
+				case strings.HasPrefix(event, "generate "):
+					generated++
+				}
+			}
+			r := g.report(t)
+			if r.Policy == nil || !r.Policy.AfterListing || r.Policy.Stopped != tc.stops {
+				t.Fatalf("got %v, policy %+v", err, r.Policy)
+			}
+			// The two "fine" entries are one resource, judged once.
+			if r.Policy.Selected != 2 || len(r.Scopes) != 3 || listed != 3 {
+				t.Errorf("selected %d, scopes %+v, listed %d", r.Policy.Selected, r.Scopes, listed)
+			}
+			if !tc.stops {
+				if err != nil || generated != 3 || len(r.Directories) != 3 {
+					t.Errorf("got %v, generated %d, directories %+v", err, generated, r.Directories)
 				}
 				return
 			}
-			if err == nil || ExitCode(err) != report.ExitCouldNotRun || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "imported without being judged") {
-				t.Fatalf("got %v (exit %d), want exit %d with %q", err, ExitCode(err), report.ExitCouldNotRun, tc.want)
+			if ExitCode(err) != report.ExitPolicy || r.ExitCode != report.ExitPolicy || !strings.Contains(err.Error(), "[owner] added has no owner") {
+				t.Errorf("got %v (exit %d), report exit %d", err, ExitCode(err), r.ExitCode)
 			}
-			if len(g.steps.events) != 0 || g.planned != 0 {
-				t.Errorf("calls %v, planned %d: want none", g.steps.events, g.planned)
+			if generated != 0 || len(r.Directories) != 0 {
+				t.Errorf("generated %d, directories %+v: want none", generated, r.Directories)
+			}
+			md, err := os.ReadFile(filepath.Join(g.options.Out, report.Dir, "report.md"))
+			if err != nil || !strings.Contains(string(md), "before any root was generated") || !strings.Contains(string(md), "so nothing was generated") {
+				t.Errorf("report.md: %v\n%s", err, md)
 			}
 		})
+	}
+}
+
+// What the gate judges after the listing are the selected resources as
+// discover would write them, with the tags the listing read.
+func TestDecidedEntries(t *testing.T) {
+	bucket := harvest.Record("b1", "logs", "aws_s3_bucket", "aws", map[string]string{"tags.owner": "platform"})
+	listed := listing{resources: map[string][]harvest.Resource{"s3": {bucket}, "iam": {harvest.Record("r1", "r", "aws_iam_role", "aws", nil)}}}
+	c := &callContext{scope: "aws/1/eu-west-2", importID: func(r harvest.Resource) (string, bool) { return r.Observed.ID, r.Address.Type == "aws_s3_bucket" }}
+	got := decidedEntries(c, &callListing{listed: listed, defaults: sourcesOf(t, listed, nil), selected: listed.resources})
+	want := []selection.Resource{{Type: "aws_s3_bucket", ID: "b1", Name: "logs", Scope: "aws/1/eu-west-2", Service: "s3", Tags: listed.tagsOf(bucket), Include: true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
