@@ -478,6 +478,55 @@ func saveHeld(out, dir, fp string, result *engine.Result) error {
 	return rootCheckpoints.write(out, dir, c)
 }
 
+// changedWarning says that the root changed names, which were kept and
+// not checked.
+func changedWarning(names []string) string {
+	return fmt.Sprintf("changed since the import that generated it: %s. The root was kept as it is, and the checks reported here didn't see these changes: run terraform plan on it", strings.Join(names, ", "))
+}
+
+// editGenerated runs edit, which changes the configuration in dir, and
+// records in recorded, the digests of its files, what it changed of the
+// files that were as recorded: the tool's own edits aren't a person's.
+func editGenerated(dir string, recorded map[string]string, edit func() error) error {
+	before, err := digestConfiguration(dir)
+	if err != nil {
+		return err
+	}
+	if err := edit(); err != nil {
+		return err
+	}
+	after, err := digestConfiguration(dir)
+	if err != nil || recorded == nil {
+		return err
+	}
+	for name, sum := range after {
+		if sum != before[name] && before[name] == recorded[name] {
+			recorded[name] = sum
+		}
+	}
+	for name, sum := range before {
+		if _, ok := after[name]; !ok && sum == recorded[name] {
+			delete(recorded, name)
+		}
+	}
+	return nil
+}
+
+// editRoot is editGenerated of the root in dir, under out, recorded in its
+// checkpoint, if it has one.
+func editRoot(out, dir string, edit func() error) error {
+	c, err := rootCheckpoints.read(out, dir)
+	if err != nil || c == nil {
+		// Nothing is recorded of it, and an unreadable checkpoint says
+		// nothing.
+		return edit()
+	}
+	if err := editGenerated(dir, c.Generated, edit); err != nil {
+		return err
+	}
+	return rootCheckpoints.write(out, dir, *c)
+}
+
 // digestConfiguration returns the digests of the .tf files of dir, by name,
 // but for the backend's, which every import writes again.
 func digestConfiguration(dir string) (map[string]string, error) {
@@ -507,10 +556,18 @@ func digestConfiguration(dir string) (map[string]string, error) {
 // output can write the checkpoint too.
 func changedSince(out, dir string) ([]string, error) {
 	c, err := rootCheckpoints.read(out, dir)
-	if err != nil || c == nil || c.Generated == nil {
+	if err != nil || c == nil {
 		return nil, err
 	}
-	files := rootSource(out, dir)
+	return changedFiles(rootSource(out, dir), dir, c.Generated)
+}
+
+// changedFiles is changedSince of the files in files, the root in dir's,
+// against recorded, their digests; none are told where nothing is recorded.
+func changedFiles(files, dir string, recorded map[string]string) ([]string, error) {
+	if recorded == nil {
+		return nil, nil
+	}
 	now, err := digestConfiguration(files)
 	if err != nil {
 		return nil, err
@@ -521,11 +578,11 @@ func changedSince(out, dir string) ([]string, error) {
 		return nil, err
 	}
 	for name, sum := range now {
-		if c.Generated[name] != sum {
+		if recorded[name] != sum {
 			changed = append(changed, name)
 		}
 	}
-	for name := range c.Generated {
+	for name := range recorded {
 		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName {
 			changed = append(changed, name)
 		}

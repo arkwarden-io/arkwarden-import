@@ -139,7 +139,7 @@ func (c *listedCall) keptResult(dir string, recorded *engine.Result) (*engine.Re
 	}
 	logging.Infof("%s: %s is kept as it is, though it changed since it was generated (--resume)", c.provider.Name(), dir)
 	kept := *recorded
-	kept.Warnings = append(slices.Clip(kept.Warnings), fmt.Sprintf("changed since the import that generated it: %s. --resume kept the root as it is, and the checks reported here didn't see these changes: run terraform plan on it", strings.Join(changed, ", ")))
+	kept.Warnings = append(slices.Clip(kept.Warnings), changedWarning(changed))
 	return &kept, nil
 }
 

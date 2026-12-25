@@ -15,6 +15,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
@@ -560,7 +561,12 @@ func (p *mergePhase) writeVacated(stack string, c *mergeCheckpoint, removals []r
 		}
 		return backup.restore()
 	}
-	left, check, err := p.tools.vacateMerged(stack, files, append(removals, stillRemoved(kept, nil, removals)...))
+	var left []string
+	var check gate.Check
+	err = editGenerated(stack, c.Generated, func() (err error) {
+		left, check, err = p.tools.vacateMerged(stack, files, append(removals, stillRemoved(kept, nil, removals)...))
+		return err
+	})
 	if err != nil {
 		return err.Error(), restore()
 	}

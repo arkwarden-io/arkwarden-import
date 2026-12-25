@@ -541,7 +541,14 @@ func (s *stackMerge) conclude(ctx context.Context) error {
 			}
 		}
 	}
-	if err := mergeCheckpoints.write(out, s.stack, mergeCheckpoint{Fingerprint: s.fp, Members: checkpointMembers(out, members), Merge: merge, Files: s.result.Files, Imports: s.imports}); err != nil {
+	c := mergeCheckpoint{Fingerprint: s.fp, Members: checkpointMembers(out, members), Merge: merge, Files: s.result.Files, Imports: s.imports}
+	if merge.Merged {
+		var err error
+		if c.Generated, err = digestConfiguration(s.stack); err != nil {
+			return err
+		}
+	}
+	if err := mergeCheckpoints.write(out, s.stack, c); err != nil {
 		return err
 	}
 	// What the merged root had doesn't come back over the one written.

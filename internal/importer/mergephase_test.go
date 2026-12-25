@@ -164,3 +164,35 @@ func TestMergePhaseRunDisabled(t *testing.T) {
 		t.Errorf("merged %d times, merges %+v, failures %v", len(f.merged), p.report.Merges, p.report.Failures)
 	}
 }
+
+// A merged root kept as it is says what changed in it since it was merged,
+// as its checks didn't see that. What its README says to delete is no
+// change.
+func TestMergeKeptReportsChangedMergedRoot(t *testing.T) {
+	out := t.TempDir()
+	f := &fakeEngine{}
+	p, stack, members := stackMembers(t, out, f, "prod", "dev")
+	p.enabled, p.members = true, members
+	p.tools.terraform = func(context.Context, terraformRun, harvest.Provider) (func(string) (tfrun.Terraform, error), error) {
+		return (&fakeTerraform{}).in, nil
+	}
+	if err := p.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(stack, "main.tf"), "# edited\n")
+	writeFile(t, filepath.Join(stack, "mine.tf"), "# added\n")
+
+	for i := range members {
+		members[i].premerged = true
+	}
+	p.report = &report.Report{}
+	if err := p.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if m := p.report.Merges; len(m) != 1 || !m[0].Unchanged || len(f.merged) != 1 {
+		t.Fatalf("merges %+v, merged %d times, want the merged root kept", m, len(f.merged))
+	}
+	if w := p.report.Warnings; len(w) != 1 || !strings.Contains(w[0], "app: changed") || !strings.Contains(w[0], "main.tf, mine.tf.") {
+		t.Errorf("warnings %q, want one naming main.tf and mine.tf", w)
+	}
+}

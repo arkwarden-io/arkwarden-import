@@ -408,6 +408,32 @@ func (p *mergePhase) recordMerge(merge report.Merge, members []mergeMember) {
 		roots[i] = relativePath(p.out, m.dir)
 	}
 	p.report.AddMerge(merge, roots)
+	if merge.Unchanged {
+		p.warnMergedChanged(merge.Path)
+	}
+}
+
+// warnMergedChanged warns of what changed in the merged root at path,
+// which the run keeps, since the merge that wrote it.
+func (p *mergePhase) warnMergedChanged(path string) {
+	// The path can come from a checkpoint a repository commits.
+	if !filepath.IsLocal(filepath.FromSlash(path)) {
+		return
+	}
+	stack := filepath.Join(p.out, filepath.FromSlash(path))
+	c, err := mergeCheckpoints.read(p.out, stack)
+	var changed []string
+	if err == nil && c != nil {
+		changed, err = changedFiles(stack, stack, c.Generated)
+	}
+	switch {
+	case err != nil:
+		logging.Warnf("%s: can't tell what changed since it was merged: %v", path, err)
+	case len(changed) > 0:
+		w := path + ": " + changedWarning(changed)
+		logging.Warnf("%s", w)
+		p.report.AddWarning(w)
+	}
 }
 
 // premergeDirName holds, under the output's checkpoints, the roots of
@@ -515,6 +541,9 @@ type mergeCheckpoint struct {
 	// Imports are, by environment, the import IDs of its resources by
 	// their addresses in the merged root.
 	Imports map[string]map[string]string `json:"imports,omitempty"`
+	// Generated are the digests of the merged root's .tf files (see
+	// checkpoint.Generated).
+	Generated map[string]string `json:"generated,omitempty"`
 }
 
 // validate checks that the files of the merged root, which the next merge
