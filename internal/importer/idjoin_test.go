@@ -177,6 +177,10 @@ var stateIDMismatches = []stateIDMismatch{
 	// sql/resource_sql_database_instance.go: d.SetId(instance.Name).
 	{"google", "google_sql_database_instance", "projects/p1/instances/db1", map[string]string{"asset.project": "p1"}, "projects/p1/instances/db1",
 		map[string]string{"id": "db1", "name": "db1", "project": "p1"}},
+	// pubsub/resource_pubsub_subscription.go: the full name, but a state
+	// written by hand may name the subscription by its name alone.
+	{"google", "google_pubsub_subscription", "projects/p1/subscriptions/s1", map[string]string{"asset.project": "p1"}, "projects/p1/subscriptions/s1",
+		map[string]string{"id": "s1", "name": "s1", "project": "p1"}},
 	// container/resource_container_node_pool.go: locations/ for a zonal
 	// cluster too.
 	{"google", "google_container_node_pool", "projects/p1/zones/europe-west2-a/clusters/c1/nodePools/np", map[string]string{"asset.project": "p1", "asset.location": "europe-west2-a", "asset.parent": "projects/p1/zones/europe-west2-a/clusters/c1", "asset.name": "np"}, "p1/europe-west2-a/c1/np",

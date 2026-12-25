@@ -52,6 +52,7 @@ var joinAttributes = map[string][]string{
 	"google_kms_crypto_key_iam_member":       {"role", "member"},
 	"google_kms_key_ring_iam_member":         {"role", "member"},
 	"google_project_iam_member":              {"role", "member"},
+	"google_pubsub_subscription":             {"project", "name"},
 	"google_pubsub_subscription_iam_member":  {"role", "member"},
 	"google_pubsub_topic_iam_member":         {"role", "member"},
 	"google_service_account_iam_member":      {"role", "member"},
