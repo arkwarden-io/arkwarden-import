@@ -29,6 +29,7 @@ var (
 	_ harvest.ProviderWithStackMapper       = (*Provider)(nil)
 	_ harvest.ProviderWithTags              = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv      = (*Provider)(nil)
+	_ harvest.ProviderWithRootIdentity      = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope        = (*Provider)(nil)
 	_ harvest.ProviderWithNarrowing         = (*Provider)(nil)
 )
@@ -125,6 +126,7 @@ func (*Provider) Profile() harvest.Profile {
 		Scope: harvest.Scope{
 			Noun:     "account",
 			Field:    "accounts",
+			Argument: "allowed_account_ids",
 			ID:       accountID,
 			IDFormat: "an account ID, 12 digits",
 			Flags:    []string{"regions", "profile", "accounts", "cfn-stack", "cfn-ignore", "policy-style"},

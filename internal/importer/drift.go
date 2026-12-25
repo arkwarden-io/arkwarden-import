@@ -81,6 +81,13 @@ type DriftOptions struct {
 	// every one under its vars/. None checks the one environment the
 	// roots have, and fails on roots of more than one (see driftTargets).
 	Environments []string
+	// Identities are the configuration file's environments: a root whose
+	// account, subscription or project one gives an identity is read with
+	// it (see useRootIdentity), while its state is read with the run's own
+	// credentials. ProviderSettings are the file's settings of each
+	// provider's command, such as aws's external-id.
+	Identities       config.Environments
+	ProviderSettings map[string]map[string]any
 	// Provider and Names find each root's provider, for its catalogue
 	// (see rootProvider).
 	Provider func(name string) harvest.Provider
@@ -411,7 +418,10 @@ func selectDriftTargets(out string, options DriftOptions) ([]driftTarget, error)
 	if len(roots) == 0 {
 		return nil, fmt.Errorf("no root in %s matches --root %s", options.Out, strings.Join(options.Roots, ", "))
 	}
-	return driftTargets(roots, options.Environments)
+	return driftTargets(roots, options.Environments, func(dir, env string) bool {
+		provider := rootProvider(out, dir, VerifyOptions{Provider: options.Provider, Names: options.Names})
+		return identified(options.Identities, provider) && len(options.Identities[env].Identities[provider.Profile().Command]) > 0
+	})
 }
 
 // noRootsToCheck is what drift does for an output directory that holds no
@@ -482,6 +492,10 @@ func engineDriftCheck(ctx context.Context, options DriftOptions) (driftCheck, er
 			rootEnv = maps.Clone(env)
 			rootEnv["TF_DATA_DIR"] = opts.DataDir
 		}
+		// The environment's identity reads the cloud, in the staged copy;
+		// the root's own runner, which reads the state, keeps the run's
+		// credentials.
+		env = rootIdentity{env: opts.CloudEnv}.over(env)
 		newTF := func(dir string) (tfrun.DriftTerraform, error) {
 			tf, err := tfrun.New(dir, execPath, plugins, env, schemas, tfrun.Parallelism(options.EngineParallelism))
 			if err != nil {
@@ -576,18 +590,21 @@ func (t driftTarget) withRootLock(f func() error) error {
 
 // driftTargets returns what drift checks of roots: each root, but a root
 // environments share once per environment under its vars/ that envs
-// names, or every one with envs config.AllEnvironments. Each environment
-// is checked with the credentials drift runs with, so without envs,
-// roots of more than one environment are an error: with the credentials
-// of one, the resources of the others would look deleted. An environment
-// of envs that no root has is an error too.
-func driftTargets(roots, envs []string) ([]driftTarget, error) {
+// names, or every one with envs config.AllEnvironments. An environment
+// that own says has no identity of its own for a root is checked with the
+// credentials drift runs with, so without envs, more than one such
+// environment is an error: with the credentials of one, the resources of
+// the others would look deleted. An environment of envs that no root has
+// is an error too.
+func driftTargets(roots, envs []string, own func(dir, env string) bool) ([]driftTarget, error) {
 	all := slices.Contains(envs, config.AllEnvironments)
 	if all && len(envs) > 1 {
 		return nil, fmt.Errorf("--environment %s checks every environment, so it takes no other", config.AllEnvironments)
 	}
 	var targets []driftTarget
 	found := map[string]bool{}
+	// shared are the environments checked with drift's own credentials.
+	shared := map[string]bool{}
 	for _, dir := range roots {
 		merged, err := hclfile.MergedEnvironments(dir)
 		if err != nil {
@@ -600,13 +617,16 @@ func driftTargets(roots, envs []string) ([]driftTarget, error) {
 		lock := &sync.Mutex{}
 		for _, env := range merged {
 			found[env] = true
+			if !own(dir, env) {
+				shared[env] = true
+			}
 			if all || len(envs) == 0 || slices.Contains(envs, env) {
 				targets = append(targets, driftTarget{dir: dir, env: env, lock: lock})
 			}
 		}
 	}
-	if len(envs) == 0 && len(found) > 1 {
-		names := slices.Sorted(maps.Keys(found))
+	if len(envs) == 0 && len(shared) > 1 {
+		names := slices.Sorted(maps.Keys(shared))
 		return nil, fmt.Errorf("roots that the environments %s share are checked with the credentials drift runs with: set --environment to the one they are for, or to %s if they reach every one", strings.Join(names, ", "), config.AllEnvironments)
 	}
 	if all {
@@ -683,9 +703,15 @@ func checkDriftRoot(ctx context.Context, options DriftOptions, decider driftpoli
 			return d.Accept
 		}
 	}
-	result, err := check(ctx, dir, driftStagingDir(options.Out, root.Name()), opts)
+	identity, err := useRootIdentity(ctx, options.Identities, options.ProviderSettings, rootProvider(options.Out, dir, VerifyOptions{Provider: options.Provider, Names: options.Names}), dir, env)
 	if err != nil {
 		root.Error = err.Error()
+		return root, nil
+	}
+	opts.CloudEnv = identity.env
+	result, err := check(ctx, dir, driftStagingDir(options.Out, root.Name()), opts)
+	if err != nil {
+		root.Error = identity.about(err.Error())
 		return root, nil
 	}
 	root.Backend, root.Resources = result.Backend, result.Resources

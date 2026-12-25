@@ -219,7 +219,9 @@ func (c *verifyChecker) check(ctx context.Context, t verifyTarget) verifiedRoot 
 		return root
 	}
 	var opts engine.Options
-	if provider := rootProvider(c.run, t.dir, options); provider != nil {
+	provider := rootProvider(c.run, t.dir, options)
+	var identity rootIdentity
+	if provider != nil {
 		cat, err := providerCatalogue(provider, options.Catalogue)
 		if err != nil {
 			root.Error = err.Error()
@@ -227,10 +229,15 @@ func (c *verifyChecker) check(ctx context.Context, t verifyTarget) verifiedRoot 
 		}
 		opts = catalogueVerifyOptions(cat, lockedProviderVersion(t.dir, c.binary.Registry, provider))
 	}
+	identity, err := useRootIdentity(ctx, options.Identities, options.ProviderSettings, provider, t.dir, t.env)
+	if err != nil {
+		root.Error = err.Error()
+		return root
+	}
 	opts.Scanners, opts.CommandTimeout = c.scanners, options.EngineTimeout
 	// Each check runs in a private copy of the root (see engine.Verify).
 	newTF := func(d string) (tfrun.Terraform, error) {
-		tf, err := tfrun.New(d, c.execPath, filepath.Join(c.cacheDir, "plugins"), c.env, c.schemas, tfrun.Parallelism(options.EngineParallelism))
+		tf, err := tfrun.New(d, c.execPath, filepath.Join(c.cacheDir, "plugins"), identity.over(c.env), c.schemas, tfrun.Parallelism(options.EngineParallelism))
 		if err != nil {
 			return nil, err
 		}
@@ -246,11 +253,15 @@ func (c *verifyChecker) check(ctx context.Context, t verifyTarget) verifiedRoot 
 	}
 	checks, managed, err := verifyRoot(ctx, newTF, t, opts)
 	if err != nil {
-		root.Error = err.Error()
+		root.Error = identity.about(err.Error())
 		return root
 	}
 	root.Findings = report.GateFindings(root.Path, root.Environment, managed, checks)
 	for _, ck := range checks {
+		// A plan that failed under an environment's identity says so.
+		if !ck.Passed && !ck.Skipped && identity.from != "" {
+			ck.Details = append([]string{"read with " + identity.from}, ck.Details...)
+		}
 		root.Checks = append(root.Checks, report.Check{Name: ck.Name, Passed: ck.Passed, Skipped: ck.Skipped, Reason: ck.Reason, Details: ck.Details})
 		for _, ch := range ck.Changes {
 			root.Changes = append(root.Changes, report.VerifyChange{Address: ch.Address, Actions: ch.Actions, Attributes: ch.Attributes})
@@ -571,6 +582,12 @@ type VerifyOptions struct {
 	// checked in a copy of what the digest covers, never in Out, whose
 	// files could change while they are (see copyConfirmedRoots).
 	RootsDigest string
+	// Identities are the configuration file's environments: a root whose
+	// account, subscription or project one gives an identity is planned
+	// with it (see useRootIdentity). ProviderSettings are the file's
+	// settings of each provider's command, such as aws's external-id.
+	Identities       config.Environments
+	ProviderSettings map[string]map[string]any
 	// Provider returns a new provider of the given name, or nil when it
 	// isn't compiled in: each root's catalogue comes from its provider.
 	Provider func(name string) harvest.Provider

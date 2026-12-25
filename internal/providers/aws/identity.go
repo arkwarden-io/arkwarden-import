@@ -4,6 +4,9 @@
 package aws
 
 import (
+	"cmp"
+	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -46,6 +49,46 @@ func checkRoleAccounts(role string, accounts []string) error {
 		return fmt.Errorf("%s is in account %s, but the environment reads %s: use {account} in the ARN, or a role name", role, fields[4], strings.Join(accounts, ", "))
 	}
 	return nil
+}
+
+// UseIdentity makes the provider read with an environment's identity (see
+// harvest.ProviderWithRootIdentity): its profile's credentials, and, where
+// the root's provider block assumes no role, those of its assume_role,
+// which it assumes once a run for each profile and role. A block that
+// assumes another role than the environment's is an error, as Terraform
+// would assume the block's.
+func (p *Provider) UseIdentity(ctx context.Context, id harvest.RootIdentity) (map[string]string, error) {
+	role := ""
+	if name := id.Identity["assume_role"]; name != "" {
+		role = RoleARN(name, id.Scope, id.Region)
+		if id.RoleARN != "" && id.RoleARN != role {
+			return nil, fmt.Errorf("the root's provider block assumes %s, but the environment's assume_role is %s: import it again, or change assume_role", id.RoleARN, role)
+		}
+	}
+	p.region, p.profile, p.roleARN = id.Region, id.Identity["profile"], cmp.Or(role, id.RoleARN)
+	p.externalID, _ = id.Settings["external-id"].(string)
+	p.sessionName, _ = id.Settings["role-session-name"].(string)
+	// The block assumes its role itself, from the profile's credentials,
+	// or else the run's own, which Terraform has already.
+	terraform := *p
+	if id.RoleARN != "" {
+		if p.profile == "" {
+			return nil, nil
+		}
+		terraform.roleARN = ""
+	}
+	cfg, err := terraform.service(ctx).sdkConfig()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Credentials == nil {
+		return nil, errors.New("no AWS credentials found")
+	}
+	creds, err := cfg.Credentials.Retrieve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return credentialsEnv(creds), nil
 }
 
 // RoleARN returns the role an environment's assume_role names in account:

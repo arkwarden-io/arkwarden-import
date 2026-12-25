@@ -166,3 +166,30 @@ type ChangeRecord struct {
 	By, Call, Log string
 	At            time.Time
 }
+
+// RootIdentity is how verify and drift read one generated root whose
+// account, subscription or project an environment of the configuration
+// file gives an identity (see Scope.Identity).
+type RootIdentity struct {
+	// Identity is that identity, by key, such as assume_role.
+	Identity map[string]string
+	// Scope is the account, subscription or project the root's provider
+	// block names.
+	Scope string
+	// Region and RoleARN are the region and the assume_role role_arn of
+	// that block, "" where it has none.
+	Region, RoleARN string
+	// Settings are the configuration file's settings of the provider's
+	// command, by flag name, such as external-id.
+	Settings map[string]any
+}
+
+// ProviderWithRootIdentity is a provider that can read a generated root
+// with an environment's identity. UseIdentity makes the provider's own
+// calls use it, and returns what the Terraform that reads the root's
+// cloud needs in its environment, nil for nothing. It fails when the
+// identity can't be used, and never leaves the run's own credentials in
+// its place.
+type ProviderWithRootIdentity interface {
+	UseIdentity(ctx context.Context, id RootIdentity) (map[string]string, error)
+}

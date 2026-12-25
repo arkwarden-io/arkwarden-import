@@ -65,6 +65,11 @@ func addLastChanges(ctx context.Context, options DriftOptions, targets []driftTa
 			continue
 		}
 		name := relativePath(options.Out, target.dir)
+		// The log is read with the identity the root was.
+		if _, err := useRootIdentity(ctx, options.Identities, options.ProviderSettings, provider, target.dir, target.env); err != nil {
+			logging.Warnf("drift: %s: who last changed the resources that drifted: %v", name, err)
+			continue
+		}
 		found, err := history.LastChanges(ctx, providerSettings(target.dir, catalogueName(provider.Name())), ids)
 		if err != nil {
 			logging.Warnf("drift: %s: who last changed the resources that drifted: %v", name, err)

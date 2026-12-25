@@ -41,6 +41,7 @@ var (
 	_ harvest.ProviderWithCatalogue       = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope      = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv    = (*Provider)(nil)
+	_ harvest.ProviderWithRootIdentity    = (*Provider)(nil)
 )
 
 // providerName is the Terraform provider the generated configuration uses,
@@ -492,6 +493,7 @@ func (*Provider) Profile() harvest.Profile {
 		Scope: harvest.Scope{
 			Noun:     "subscription",
 			Field:    "subscriptions",
+			Argument: "subscription_id",
 			Identity: IdentityKeys(),
 			FoldCase: true,
 			Flags:    []string{"subscriptions", "management-group", "resource-group", "azapi"},

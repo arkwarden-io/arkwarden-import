@@ -118,6 +118,11 @@ type Options struct {
 	// instead; in a block only the environment has, counted by a variable
 	// only it sets true, the block is edited; else it needs a hand edit.
 	Environment string
+	// CloudEnv is what the Terraform of the staged copy, which reads the
+	// cloud, gets on top of the run's environment, such as the credentials
+	// of the root's environment. Check doesn't read it: it is for whoever
+	// makes the runners.
+	CloudEnv map[string]string
 	// WithRootLock, for a root environments share, runs what Check does
 	// in the root's own directory, initialise it with Environment's
 	// backend settings, pull its state and stage its files, holding a lock

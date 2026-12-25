@@ -118,7 +118,20 @@ An identity needs the environment to name the scopes it is for, a key the provid
 
 The generated Terraform holds no credentials. The identity decides how ArkWarden Import lists, and how Terraform's plans of the roots it generates sign in while the roots are checked (an Azure `tenant_id` and `client_id` become `ARM_TENANT_ID` and `ARM_CLIENT_ID`, a Google service account `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT`, and an AWS profile's credentials are handed to Terraform as keys).
 
-The provider blocks stay as they are without an identity: on AWS, the `assume_role` of an environment's root is the role its accounts were read through, as with `--assume-role`, and a root environments share has none (each environment plans and applies with its own credentials, see below). `arkwarden-import verify` and `arkwarden-import drift` plan with the credentials of their own run, as before; run them once per environment with that environment's credentials (`--environment`), or, for a root that assumes a role, with credentials that may assume it.
+The provider blocks stay as they are without an identity: on AWS, the `assume_role` of an environment's root is the role its accounts were read through, as with `--assume-role`, and a root environments share has none (each environment plans and applies with its own credentials, see below).
+
+#### Verify and drift
+
+`arkwarden-import verify --config` and `arkwarden-import drift --config` read each root with the identity its environment names, so one run checks environments in different accounts, subscriptions or projects. The root's own provider block says which account, subscription or project it is of (`allowed_account_ids`, `subscription_id` or `project`, from `vars/<env>/terraform.tfvars` in a root environments share), so `shared` roots and your own `--layout` work too.
+
+- **No identity.** A root whose account, subscription or project no environment gives an identity is read with the run's own credentials.
+- **Never a fallback.** An identity that can't be used is not replaced by the run's own credentials: the root is reported as not checked, with the environment's name. So is a root environments share whose environment has an identity but doesn't name the root's account, subscription or project.
+- **The state.** `drift` reads the state with the run's own credentials, which need access to every backend. The identity reads only the cloud, so the import's read-only role is enough for it.
+- **AWS.** Where a root's provider block assumes a role, it must be the environment's `assume_role`. Where it assumes none, ArkWarden Import assumes the role itself, once a run for each account, with `external-id` and `role-session-name` as `providers.aws` of the file sets them.
+- **Azure and Google Cloud.** Terraform signs in with the tenant, client or service account. Where it can't, its plan fails and the root is reported with the environment's name.
+- **What it needs.** The same as the import: each identity's read-only role, and the run's credentials may assume or impersonate it (see [Permissions](permissions.md)).
+
+Without `--config`, or without identities in it, both use the credentials of their own run.
 
 ### Merging environments
 

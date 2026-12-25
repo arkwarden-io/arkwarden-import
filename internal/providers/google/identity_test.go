@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/ratelimit"
 	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 )
@@ -91,4 +92,14 @@ func TestRunsKeepTheirOwnServiceAccount(t *testing.T) {
 			}
 		}
 	})
+}
+
+// verify and drift have Terraform impersonate the service account of the
+// root's environment.
+func TestUseIdentity(t *testing.T) {
+	const account = "reader@shop-prod.iam.gserviceaccount.com"
+	env, err := (&Provider{}).UseIdentity(t.Context(), harvest.RootIdentity{Identity: map[string]string{"impersonate_service_account": account}})
+	if err != nil || len(env) != 1 || env[impersonateEnv] != account {
+		t.Errorf("got %v, %v, want %s impersonated", env, err, account)
+	}
 }

@@ -124,6 +124,9 @@ type Scope struct {
 	// FoldCase says two IDs that differ only in case are the same scope,
 	// as Azure's subscription IDs, which are GUIDs, are.
 	FoldCase bool
+	// Argument is the argument of the provider block of a generated root
+	// that names its scope, such as subscription_id.
+	Argument string
 	// Identity are the keys, in an environment of the configuration file,
 	// that name the identity its scopes are read with, under the
 	// provider's command beside Field, such as profile and assume_role in
