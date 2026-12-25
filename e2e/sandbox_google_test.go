@@ -75,6 +75,13 @@ var googleAuthorizationErrors = []string{
 // estate's function apart.
 var sandboxGoogleLagging = []string{"cloudfunctions.googleapis.com/Function"}
 
+// sandboxGoogleSlow are the asset types the search lists within minutes on
+// most days, and on some not within inventoryWait: a new Cloud Run job. The
+// test waits for them like the rest, and if they are all that is missing at
+// the end it goes on without them, with a warning on the run: what Google
+// doesn't list, the import can't find.
+var sandboxGoogleSlow = []string{"run.googleapis.com/Job"}
+
 // sandboxGoogleUnlisted are the types the estate creates that no lister
 // lists: a bucket's objects, such as the function's source, aren't
 // resources Cloud Asset Inventory finds, nor are Cloud SQL users, which
@@ -144,18 +151,18 @@ func TestSandboxGoogle(t *testing.T) {
 	// From here on the test's own Google calls, the search, the import and
 	// the plans, are the read-only service account's.
 	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", s.readonlyCredentials)
-	waitForInventory(ctx, t, s.project, created, name)
+	listed := waitForInventory(ctx, t, s.project, created, name)
 
 	logged := s.importGoogle(ctx, t)
 	coverage := readCoverage(t, s.out)
 	checkNoAuthorizationErrors(t, logged, coverage, googleAuthorizationErrors)
-	imported := s.checkGoogleImport(ctx, t, coverage, created)
-	s.checkGoogleFound(t, coverage, created)
-	checkGoogleLabels(ctx, t, s, coverage, created)
+	imported := s.checkGoogleImport(ctx, t, coverage, listed)
+	s.checkGoogleFound(t, coverage, listed)
+	checkGoogleLabels(ctx, t, s, coverage, listed)
 	checkGoogleFunction(t, coverage, created)
 	checkGoogleDisks(t, coverage, created)
 	checkGoogleSecrets(t, s.out, created)
-	checkGoogleNewTypes(t, created, imported)
+	checkGoogleNewTypes(t, created, listed, imported)
 	s.checkGoogleQuery(ctx, t, created)
 	if imported["google_project"] == 0 {
 		t.Errorf("the import doesn't import the project %s", s.project)
@@ -280,8 +287,10 @@ func estateName(ctx context.Context, t *testing.T, estate *sandboxEstate) string
 // function (see googleManagedFor), which the default selection must leave
 // out, and for the instance's boot disk (see googleBootDisks), but not
 // for the function itself, whose search results lag by hours (see
-// sandboxGoogleLagging).
-func waitForInventory(ctx context.Context, t *testing.T, project string, created []*tfjson.StateResource, name string) {
+// sandboxGoogleLagging). It returns the resources of created the import can
+// be held to: all of them, less those of sandboxGoogleSlow the search still
+// doesn't find at the end.
+func waitForInventory(ctx context.Context, t *testing.T, project string, created []*tfjson.StateResource, name string) []*tfjson.StateResource {
 	t.Helper()
 	cat := catalogue.MustBuiltin("google")
 	var (
@@ -313,7 +322,7 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 	}
 	start := time.Now()
 	for {
-		missing, earlier, err := searchEstate(ctx, svc, cat, project, assetTypes, estateTypes, want, managed, name)
+		missing, slow, earlier, err := searchEstate(ctx, svc, cat, project, assetTypes, estateTypes, want, managed, name)
 		if err == nil {
 			var grants []string
 			grants, err = grantsMissing(ctx, svc, project, created)
@@ -323,9 +332,9 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 		switch {
 		case errors.As(err, &apiErr) && apiErr.Code == http.StatusForbidden:
 			t.Fatalf("Cloud Asset Inventory denies the read-only service account its search: %v", err)
-		case err == nil && len(missing) == 0 && len(earlier) == 0:
+		case err == nil && len(missing) == 0 && len(slow) == 0 && len(earlier) == 0:
 			t.Logf("Cloud Asset Inventory finds the estate after %v", time.Since(start).Round(time.Second))
-			return
+			return created
 		case time.Since(start) >= inventoryWait:
 			if err != nil {
 				t.Fatalf("searching Cloud Asset Inventory: %v", err)
@@ -333,10 +342,16 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 			if len(missing) > 0 {
 				t.Fatalf("after %v, Cloud Asset Inventory doesn't find %v", inventoryWait, missing)
 			}
-			t.Logf("after %v, Cloud Asset Inventory still finds resources of earlier runs, which the import lists too: %v", inventoryWait, earlier)
-			return
+			if len(earlier) > 0 {
+				t.Logf("after %v, Cloud Asset Inventory still finds resources of earlier runs, which the import lists too: %v", inventoryWait, earlier)
+			}
+			for _, r := range slow {
+				// On a line of its own, which GitHub shows as a warning of the run.
+				fmt.Printf("\n::warning::after %v, Cloud Asset Inventory doesn't list %s, so this run doesn't check its import\n", inventoryWait, r.Address)
+			}
+			return slices.DeleteFunc(slices.Clone(created), func(r *tfjson.StateResource) bool { return slices.Contains(slow, r) })
 		}
-		t.Logf("waiting for Cloud Asset Inventory: not found yet %v; of earlier runs %v; error %v", missing, earlier, err)
+		t.Logf("waiting for Cloud Asset Inventory: not found yet %v; nor, of the slow types, %v; of earlier runs %v; error %v", missing, addresses(slow), earlier, err)
 		select {
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())
@@ -347,10 +362,10 @@ func waitForInventory(ctx context.Context, t *testing.T, project string, created
 
 // searchEstate searches the project once for resources of assetTypes, and
 // returns the addresses of those of want and what of managed it doesn't
-// find yet, and the names of those of earlier runs it finds, of the
+// find yet, those of want of sandboxGoogleSlow it doesn't, and the names of those of earlier runs it finds, of the
 // estate's asset types: named after the sandbox's prefix but not after
 // this run's name.
-func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.Catalogue, project string, assetTypes, estateTypes []string, want []*tfjson.StateResource, managed []googleManaged, name string) (missing, earlier []string, err error) {
+func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.Catalogue, project string, assetTypes, estateTypes []string, want []*tfjson.StateResource, managed []googleManaged, name string) (missing []string, slow []*tfjson.StateResource, earlier []string, err error) {
 	found := map[string]bool{}
 	foundOfType := map[string][]string{}
 	foundManaged := make([]bool, len(managed))
@@ -382,11 +397,16 @@ func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.C
 			return nil
 		})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, r := range want {
 		e, _ := cat.Entry(r.Type)
-		if keys := stateKeys(r, e.Inventory.Type); !slices.ContainsFunc(keys, func(k string) bool { return found[k] }) {
+		keys := stateKeys(r, e.Inventory.Type)
+		switch {
+		case slices.ContainsFunc(keys, func(k string) bool { return found[k] }):
+		case slices.Contains(sandboxGoogleSlow, e.Inventory.Type):
+			slow = append(slow, r)
+		default:
 			missing = append(missing, fmt.Sprintf("%s (none of %q among %q)", r.Address, keys, foundOfType[e.Inventory.Type]))
 		}
 	}
@@ -395,7 +415,16 @@ func searchEstate(ctx context.Context, svc *cloudasset.Service, cat *catalogue.C
 			missing = append(missing, m.what)
 		}
 	}
-	return missing, earlier, nil
+	return missing, slow, earlier, nil
+}
+
+// addresses are the addresses of rs.
+func addresses(rs []*tfjson.StateResource) []string {
+	as := make([]string, 0, len(rs))
+	for _, r := range rs {
+		as = append(as, r.Address)
+	}
+	return as
 }
 
 // assetKeys are the ways the estate's state can name a resource the search
@@ -537,12 +566,15 @@ func grantsMissing(ctx context.Context, svc *cloudasset.Service, project string,
 
 // checkGoogleNewTypes checks that the estate creates each of
 // sandboxGoogleNewTypes, that the roots import each at least as many times
-// as it was created (checkGoogleImport planned them with no changes, and
-// checkGoogleFound found each by ID), and that every grant is of a role to
+// as listed holds it (see waitForInventory; checkGoogleImport planned them
+// with no changes, and checkGoogleFound found each by ID), and that every grant is of a role to
 // a service account, never to a person.
-func checkGoogleNewTypes(t *testing.T, created []*tfjson.StateResource, imported map[string]int) {
+func checkGoogleNewTypes(t *testing.T, created, listed []*tfjson.StateResource, imported map[string]int) {
 	t.Helper()
-	count := map[string]int{}
+	count, want := map[string]int{}, map[string]int{}
+	for _, r := range listed {
+		want[r.Type]++
+	}
 	for _, r := range created {
 		count[r.Type]++
 		if _, ok := sandboxGoogleGrants[r.Type]; ok {
@@ -555,8 +587,8 @@ func checkGoogleNewTypes(t *testing.T, created []*tfjson.StateResource, imported
 		switch {
 		case count[typ] == 0:
 			t.Errorf("the estate creates no %s", typ)
-		case imported[typ] < count[typ]:
-			t.Errorf("%s: created %d, imported %d", typ, count[typ], imported[typ])
+		case imported[typ] < want[typ]:
+			t.Errorf("%s: listed %d, imported %d", typ, want[typ], imported[typ])
 		}
 	}
 }
