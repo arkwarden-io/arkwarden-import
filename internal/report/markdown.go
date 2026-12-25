@@ -51,6 +51,9 @@ func (r *Report) summaryMarkdown(b *strings.Builder) {
 	t := r.Totals
 	b.WriteString("| Discovered | Imported | Excluded | Left out | Not importable | Failed |\n|---|---|---|---|---|---|\n")
 	fmt.Fprintf(b, "| %d | %d | %d | %d | %d | %d |\n", t.Discovered, t.Imported, t.Excluded, t.LeftOut, t.Skipped, t.Failed)
+	if t.OtherTeam > 0 || t.OwnerUnclear > 0 {
+		fmt.Fprintf(b, "\nOf those excluded, other teams own %d and %d need an owner decision.\n", t.OtherTeam, t.OwnerUnclear)
+	}
 }
 
 // typesMarkdown writes the counts by type, then what is managed and what

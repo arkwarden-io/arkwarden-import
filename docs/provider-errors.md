@@ -91,7 +91,7 @@ Error: Invalid or unknown key
 
 **Cause.** Release 5.16.0 moved to terraform-plugin-sdk 2.41, as AWS 6.74 did; release 5.15.0, on 2.40, is not affected.
 
-**What ArkWarden Import does.** It holds `hashicorp/azurerm` below 5.16 for now: each root pins the newest 5.15 release, with `~> 5.15.0` in `versions.tf`. The cap is a line of [`provider_caps.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/internal/importer/provider_caps.json), and goes when a release that imports again is out and tested.
+**What ArkWarden Import does.** It holds `hashicorp/azurerm` below 5.16 for now: each root pins the newest 5.15 release, with `~> 5.15.0` in `versions.tf`. The cap is a line of [`provider_caps.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/internal/importer/provider_caps.json), and goes when a release that imports again is out and tested. The weekly tool versions workflow lists a cap once the provider's newest release is built with a newer terraform-plugin-sdk than the affected one, which holds for the AWS cap too.
 
 **What to do.** Nothing, unless you loosen `versions.tf`: then the next `--regenerate` or `--incremental` may hit the bug.
 

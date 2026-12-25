@@ -278,3 +278,22 @@ func TestCappedBuffer(t *testing.T) {
 		t.Errorf("a write that fits was cut: %q", got)
 	}
 }
+
+// The gate records each scanner it ran with its release, as the tool's
+// --version says it, whether or not it found anything.
+func TestRunScannersRecordsTheReleases(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the scanner is a shell script")
+	}
+	t.Parallel()
+	tool := filepath.Join(t.TempDir(), "trivy")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\necho 'Version: 0.67.2'\necho 'DB: 2.0.1'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	none := func(context.Context, string) ([]Finding, error) { return nil, nil }
+	failed := func(context.Context, string) ([]Finding, error) { return nil, errors.New("timeout") }
+	check := runScanners(t.Context(), t.TempDir(), []Scanner{{Name: "trivy", Version: versionOf(tool), Run: none}, {Name: "other", Run: none}, {Name: "broken", Run: failed}}, nil)
+	if want := []ScannerRun{{Name: "trivy", Version: "0.67.2"}, {Name: "other"}}; !slices.Equal(check.Scanners, want) {
+		t.Errorf("got %+v, want %+v", check.Scanners, want)
+	}
+}

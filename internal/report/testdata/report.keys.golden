@@ -52,11 +52,15 @@ directories[].imported[].address string
 directories[].imported[].cloud_id string omitempty
 directories[].imported[].id string
 directories[].imported[].owner string omitempty
+directories[].imported[].team string omitempty
+directories[].imported[].team_hint string omitempty
 directories[].left_out array of object omitempty
 directories[].left_out[].address string
 directories[].left_out[].errors array of string
 directories[].left_out[].id string
 directories[].left_out[].owner string omitempty
+directories[].left_out[].team string omitempty
+directories[].left_out[].team_hint string omitempty
 directories[].merged_into string omitempty
 directories[].modules array of object omitempty
 directories[].modules[].declined string omitempty
@@ -84,6 +88,8 @@ excluded[].owned_by string omitempty
 excluded[].owner string omitempty
 excluded[].reason string
 excluded[].scope string omitempty
+excluded[].team string omitempty
+excluded[].team_hint string omitempty
 excluded[].type string
 exit_code number
 failures array of string omitempty
@@ -210,6 +216,7 @@ not_in_cloud[].id string
 not_in_cloud[].path string
 not_in_cloud[].removed boolean omitempty
 not_in_cloud[].scope string omitempty
+ours array of string omitempty
 owners array of object omitempty
 owners[].cloud number omitempty
 owners[].discovered number
@@ -218,14 +225,17 @@ owners[].failed number
 owners[].imported number
 owners[].left_out number
 owners[].managed number omitempty
+owners[].other_team number omitempty
 owners[].other_tool number omitempty
 owners[].owner string
+owners[].owner_unclear number omitempty
 owners[].skipped number
 policy object omitempty
 policy.breaking number
 policy.digest string
 policy.engine string
 policy.fail_on string
+policy.fail_on_unjudged boolean omitempty
 policy.failures number
 policy.findings array of object
 policy.findings[].level string
@@ -235,12 +245,16 @@ policy.findings[].rule string
 policy.findings[].stage string
 policy.selected number
 policy.stopped boolean
+policy.unjudged number omitempty
 policy.warnings number
 provider object
 provider.constraint string
 provider.held_back string omitempty
 provider.source string
 provider.version string omitempty
+scanners array of object omitempty
+scanners[].name string
+scanners[].version string omitempty
 schema_version number
 scopes array of object omitempty
 scopes[].cloud number omitempty
@@ -250,7 +264,9 @@ scopes[].failed number
 scopes[].imported number
 scopes[].left_out number
 scopes[].managed number omitempty
+scopes[].other_team number omitempty
 scopes[].other_tool number omitempty
+scopes[].owner_unclear number omitempty
 scopes[].scope string
 scopes[].skipped number
 skipped array of object omitempty
@@ -272,7 +288,9 @@ tags[].imported number
 tags[].key string
 tags[].left_out number
 tags[].managed number omitempty
+tags[].other_team number omitempty
 tags[].other_tool number omitempty
+tags[].owner_unclear number omitempty
 tags[].skipped number
 tags[].value string
 tool object
@@ -286,7 +304,9 @@ totals.failed number
 totals.imported number
 totals.left_out number
 totals.managed number omitempty
+totals.other_team number omitempty
 totals.other_tool number omitempty
+totals.owner_unclear number omitempty
 totals.skipped number
 types array of object
 types[].cloud number omitempty
@@ -296,7 +316,9 @@ types[].failed number
 types[].imported number
 types[].left_out number
 types[].managed number omitempty
+types[].other_team number omitempty
 types[].other_tool number omitempty
+types[].owner_unclear number omitempty
 types[].skipped number
 types[].type string
 unused_modules array of object omitempty

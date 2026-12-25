@@ -4,6 +4,7 @@
 package report
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -48,6 +49,7 @@ func (r *Report) Merge(other *Report) {
 	r.Merges = append(r.Merges, other.Merges...)
 	r.CloudFormationStacks.Add(other.CloudFormationStacks)
 	r.Findings = append(r.Findings, other.Findings...)
+	r.Scanners = append(r.Scanners, other.Scanners...)
 	r.arrived = append(r.arrived, other.arrived...)
 	r.Failures = append(r.Failures, other.Failures...)
 	r.Warnings = append(r.Warnings, other.Warnings...)
@@ -240,6 +242,10 @@ func (r *Report) listFindings() {
 	}
 	sortFindings(r.Findings)
 	r.Findings = slices.Compact(r.Findings)
+	slices.SortFunc(r.Scanners, func(a, b Scanner) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Version, b.Version))
+	})
+	r.Scanners = slices.Compact(r.Scanners)
 }
 
 // matchArrivals sets on each departure the address the root it goes to
@@ -386,28 +392,35 @@ func (r *Report) countByOwner() []OwnerCount {
 // resource from the tags its listing returned.
 func (r *Report) setOwners() {
 	owners := map[string]string{}
+	teams := map[string]Listed{}
 	for _, l := range r.listed {
+		if l.Team != "" || l.TeamHint != "" {
+			teams[listedKey(l.Scope, l.Type, l.ID)] = l
+		}
 		if owner := TagOwner(l.Tags, r.ownerKeys); owner != "" {
 			owners[listedKey(l.Scope, l.Type, l.ID)] = owner
 		}
 	}
-	if len(owners) == 0 {
+	if len(owners) == 0 && len(teams) == 0 {
 		return
 	}
 	for i := range r.Directories {
 		d := &r.Directories[i]
 		for j := range d.Imported {
 			res := &d.Imported[j]
-			res.Owner = owners[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)]
+			k := listedKey(d.Scope, engine.AddressType(res.Address), res.ID)
+			res.Owner, res.Team, res.TeamHint = owners[k], teams[k].Team, teams[k].TeamHint
 		}
 		for j := range d.LeftOut {
 			res := &d.LeftOut[j]
-			res.Owner = owners[listedKey(d.Scope, engine.AddressType(res.Address), res.ID)]
+			k := listedKey(d.Scope, engine.AddressType(res.Address), res.ID)
+			res.Owner, res.Team, res.TeamHint = owners[k], teams[k].Team, teams[k].TeamHint
 		}
 	}
 	for i := range r.Excluded {
 		e := &r.Excluded[i]
-		e.OwnedBy = owners[listedKey(e.Scope, e.Type, e.ID)]
+		k := listedKey(e.Scope, e.Type, e.ID)
+		e.OwnedBy, e.Team, e.TeamHint = owners[k], teams[k].Team, teams[k].TeamHint
 	}
 }
 

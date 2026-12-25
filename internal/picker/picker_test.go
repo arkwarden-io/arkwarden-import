@@ -6,12 +6,14 @@ package picker
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -830,5 +832,64 @@ func TestPolicyBadges(t *testing.T) {
 	}
 	if got := New("selection.yaml", testFile(), nil).summary(); strings.Contains(got, "policy") {
 		t.Errorf("summary %q of a file without findings mentions policy", got)
+	}
+}
+
+func TestGroupByTeam(t *testing.T) {
+	t.Parallel()
+	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{
+		{Type: "aws_sqs_queue", ID: "a", Include: true, Team: "payments"},
+		{Type: "aws_sqs_queue", ID: "b", Team: "security", Reason: report.TeamPrefix + "security"},
+		{Type: "aws_sqs_queue", ID: "c", Reason: report.UnclearPrefix + "no team claims it"},
+	}}
+	m := New("unused", f, nil)
+	m.key("t", "t")
+	var groups []string
+	for _, r := range m.rows() {
+		if r.depth == 0 {
+			groups = append(groups, r.label)
+		}
+	}
+	if want := []string{"owner unclear", "team payments", "team security"}; !slices.Equal(groups, want) {
+		t.Errorf("groups %v, want %v", groups, want)
+	}
+	for search, want := range map[string]int{"team:sec": 1, "team:": 1, "unclear": 1} {
+		m.search = search
+		n := 0
+		for _, r := range f.Resources {
+			if m.shown(r) {
+				n++
+			}
+		}
+		if n != want {
+			t.Errorf("%q shows %d, want %d", search, n, want)
+		}
+	}
+}
+
+// Including another team's resource and leaving it out again is a person's
+// decision, which discover keeps.
+func TestIncludeThenExcludeOfATeamsEntry(t *testing.T) {
+	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{{Type: "aws_iam_role", ID: "sec", Scope: global, Reason: report.TeamPrefix + "security", Team: "security"}}}
+	m := New("selection.yaml", f, nil)
+	m.include([]int{0}, true)
+	m.include([]int{0}, false)
+	if got := f.Resources[0]; got.Include || got.Reason != report.ReasonSelectionEntry {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Excluding an entry an ignore list left out is a person's, which restoring
+// the resource keeps.
+func TestExcludingAnIgnoredEntryIsAPersons(t *testing.T) {
+	for _, reason := range []string{report.ReasonIgnored, report.ReasonIgnored + "; included before"} {
+		f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: true}, Resources: []selection.Resource{
+			{Type: "aws_sqs_queue", ID: "q", Reason: reason},
+		}}
+		m := New("selection.yaml", f, nil)
+		press(m, "n")
+		if r := f.Resources[0]; r.Include || r.Reason != report.ReasonSelectionEntry {
+			t.Errorf("%q: %+v", reason, r)
+		}
 	}
 }

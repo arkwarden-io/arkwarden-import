@@ -43,7 +43,10 @@
 # says: a 402 (the plan keeps no hosted evidence) is a notice, any other
 # refusal or failure a warning.
 #
-# Usage: control-plane.sh check|upload
+# Usage: control-plane.sh check|upload|ignored <accounts-file> <out-file>
+#
+# ignored reads, before an import or a discover lists anything, the resources
+# a member told Import to ignore (see ignored below); DISCOVER says which.
 #
 # check validates the inputs, before anything long has run. upload exports
 # and sends; it writes control-plane-run-id (the run_id of the run document)
@@ -101,6 +104,7 @@ url="${URL-}"
 audience="${AUDIENCE-}"
 cp_token="${TOKEN-}"
 optional="${OPTIONAL-false}"
+optional_note="control-plane-optional is true: not failing the step"
 hash_ids="${HASH_IDS-false}"
 drop_tags="${DROP_TAGS-false}"
 drop_addresses="${DROP_ADDRESSES-false}"
@@ -116,7 +120,7 @@ fail() {
 # step, unless the control plane is optional.
 problem() {
   if [[ "$optional" == true ]]; then
-    annotation warning "control plane: $1 (control-plane-optional is true: not failing the step)"
+    annotation warning "control plane: $1 ($optional_note)"
     exit 0
   fi
   annotation error "control plane: $1"
@@ -848,6 +852,83 @@ upload() {
 
 base=
 target_scheme=
+# The bounds of the ignore list: the pages of one account, the bytes of one
+# page, the resources in all (arkwarden-import reads no more), and the seconds
+# the whole fetch may take.
+max_ignore_pages=200
+max_ignore_page_bytes=4000000
+max_ignore_entries=100000
+max_ignore_seconds=300
+
+# ignored <accounts-file> <out-file>: writes to out-file the ignore list of
+# the accounts in accounts-file, one "<provider> <account>" a line, as
+# arkwarden-import --ignore reads it: GET <url>/api/v1/import/ignored for each,
+# page by page, with the credential the upload sends. A control plane that
+# answers 404 has no such list: nothing is written. Any other failure fails,
+# whatever control-plane-optional says, as importing what someone said to
+# ignore is not put right; a discover only warns, and writes nothing.
+ignored() {
+  # What the list names is as private as the inventory: what is written here
+  # is for this user alone.
+  umask 077
+  local accounts=$1 out=$2 provider account cursor query pages next deadline
+  set_base
+  set_audience
+  optional=false
+  if [[ "${DISCOVER-false}" == true ]]; then
+    optional=true
+    optional_note="discover goes on without the ignore list, and marks nothing as ignored"
+  fi
+  tmp=$(umask 077; mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/arkwarden-import-ignored.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  rm -f "$out"
+  command -v jq > /dev/null || problem "jq is needed to read the ignore list and isn't installed"
+  if [[ -n "$cp_token" ]]; then
+    use_token
+  else
+    open_session
+  fi
+  deadline=$((SECONDS + max_ignore_seconds))
+  : > "$tmp/resources"
+  while read -r provider account; do
+    [[ -n "$provider" ]] || continue
+    [[ "$provider" =~ ^(AWS|Azure|GCP)$ && -n "$account" ]] || problem "arkwarden-import named no cloud account to read the ignore list of"
+    cursor=
+    pages=0
+    while :; do
+      ((pages += 1))
+      ((pages <= max_ignore_pages)) || problem "the ignore list of $provider $account has more than $max_ignore_pages pages"
+      ((SECONDS < deadline)) || problem "reading the ignore list took more than $max_ignore_seconds seconds"
+      query=$(jq -rn --arg p "$provider" --arg a "$account" --arg c "$cursor" \
+        '"provider=\($p|@uri)&account=\($a|@uri)" + (if $c == "" then "" else "&cursor=\($c|@uri)" end)')
+      rm -f "$tmp/page"
+      if ! http_request "$base/api/v1/import/ignored?$query" "$tmp/headers" "$tmp/page" --max-filesize "$max_ignore_page_bytes"; then
+        if [[ "$http_code" == 404 && -z "$cursor" ]]; then
+          annotation warning "control plane: it keeps no ignore list (HTTP 404): nothing is ignored, so what was ignored there is not left out"
+          return 0
+        fi
+        problem "reading the ignore list of $provider $account failed: $(describe "$tmp/page" "ignore list")"
+      fi
+      (($(wc -c < "$tmp/page") <= max_ignore_page_bytes)) || problem "a page of the ignore list is larger than $max_ignore_page_bytes bytes"
+      jq -e --arg p "$provider" --arg a "$account" '
+        type == "object" and .version == 1 and (.resources | type) == "array"
+          and (.next == null or (.next | type == "string" and length > 0 and length <= 4096))
+          and all(.resources[]; type == "object" and .provider == $p and .account == $a
+            and (.type | type == "string" and length > 0) and (.id | type == "string" and length > 0)
+            and (.alt == null or (.alt | type == "string" and length > 0)))' \
+        "$tmp/page" > /dev/null 2>&1 || problem "the answer for the ignore list of $provider $account isn't one"
+      jq -c '.resources[] | {provider, account, type, id} + (if .alt == null then {} else {alt} end)' "$tmp/page" >> "$tmp/resources" || problem "couldn't write the ignore list"
+      (($(wc -l < "$tmp/resources") <= max_ignore_entries)) || problem "the ignore list has more than $max_ignore_entries resources"
+      next=$(jq -r '.next // empty' "$tmp/page")
+      [[ -n "$next" ]] || break
+      [[ "$next" != "$cursor" ]] || problem "the ignore list of $provider $account gives the same page again"
+      cursor=$next
+    done
+  done < "$accounts"
+  jq -cs '{version: 1, resources: ., next: null}' "$tmp/resources" > "$out" || problem "couldn't write the ignore list"
+  annotation notice "control plane: $(wc -l < "$tmp/resources" | tr -d '[:space:]') resources are ignored"
+}
+
 tmp=
 token=
 run_token=
@@ -856,8 +937,9 @@ http_code=
 case "${1-}" in
   check) check ;;
   upload) upload ;;
+  ignored) ignored "${2:?}" "${3:?}" ;;
   *)
-    echo "usage: control-plane.sh check|upload" >&2
+    echo "usage: control-plane.sh check|upload|ignored <accounts-file> <out-file>" >&2
     exit 2
     ;;
 esac

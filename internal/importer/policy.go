@@ -152,24 +152,26 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 }
 
 // checkPolicyFailOn rejects a --policy-fail-on that isn't failure, warning
-// or never, or that has nothing to judge: it needs --policy, which says
+// or never, or that, like --policy-fail-on-unjudged, has nothing to judge: it needs --policy, which says
 // the rules, and --selection, whose entries they judge. Discover and the
 // policy command only report, so discover has no such flag.
 func checkPolicyFailOn(options Options) error {
 	switch options.PolicyFailOn {
-	case "", report.PolicyFailOnNever:
-		return nil
-	case report.PolicyFailOnFailure, report.PolicyFailOnWarning:
+	case "", report.PolicyFailOnNever, report.PolicyFailOnFailure, report.PolicyFailOnWarning:
 	default:
 		return fmt.Errorf("--policy-fail-on must be %s, %s or %s, not %q", report.PolicyFailOnFailure, report.PolicyFailOnWarning, report.PolicyFailOnNever, options.PolicyFailOn)
 	}
+	if !options.gated() {
+		return nil
+	}
+	flag, _, _ := strings.Cut(options.gateFlag(), "=")
 	switch {
 	case options.discovers():
-		return errors.New("--policy-fail-on is for import: discover and the policy command only report what the policies find")
+		return fmt.Errorf("%s is for import: discover and the policy command only report what the policies find", flag)
 	case len(options.Policies) == 0:
-		return errors.New("--policy-fail-on needs --policy: the directories of the OPA policies that judge the selection file's entries")
+		return fmt.Errorf("%s needs --policy: the directories of the OPA policies that judge the selection file's entries", flag)
 	case options.Selection == "":
-		return errors.New("--policy-fail-on needs --selection: the policies judge the entries of a selection file, and --all has none")
+		return fmt.Errorf("%s needs --selection: the policies judge the entries of a selection file, and --all has none", flag)
 	}
 	return nil
 }
@@ -184,9 +186,22 @@ func (o Options) judgesSelection() bool {
 	return !o.discovers() && o.Selection != "" && len(o.Policies) > 0
 }
 
-// gated reports whether --policy-fail-on is failure or warning.
+// gated reports whether findings or unjudged entries can stop the import:
+// --policy-fail-on is failure or warning, or --policy-fail-on-unjudged is set.
 func (o Options) gated() bool {
+	return o.failsOnFindings() || o.PolicyFailOnUnjudged
+}
+
+func (o Options) failsOnFindings() bool {
 	return o.PolicyFailOn == report.PolicyFailOnFailure || o.PolicyFailOn == report.PolicyFailOnWarning
+}
+
+// gateFlag is the flag that gates the import, as messages name it.
+func (o Options) gateFlag() string {
+	if o.failsOnFindings() {
+		return "--policy-fail-on=" + o.PolicyFailOn
+	}
+	return "--policy-fail-on-unjudged"
 }
 
 // checkGateable refuses, with --policy-fail-on, a selection file that
@@ -211,7 +226,8 @@ func checkGateable(f *selection.File, options Options) error {
 	if len(why) == 0 {
 		return nil
 	}
-	return fmt.Errorf("--policy-fail-on=%s judges the entries of the selection file, and %s: those would be imported without being judged, so nothing is listed. List each resource to import as an entry (arkwarden-import discover writes them) and keep only exclude rules, with defaults.include false and no --with-dependencies, or run without --policy-fail-on", options.PolicyFailOn, strings.Join(why, ", and "))
+	flag, _, _ := strings.Cut(options.gateFlag(), "=")
+	return fmt.Errorf("%s judges the entries of the selection file, and %s: those would be imported without being judged, so nothing is listed. List each resource to import as an entry (arkwarden-import discover writes them) and keep only exclude rules, with defaults.include false and no --with-dependencies, or run without %s", options.gateFlag(), strings.Join(why, ", and "), flag)
 }
 
 // verifyImportPolicies checks, before anything is listed, that the --policy
@@ -260,7 +276,7 @@ func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
 	if failOn == "" {
 		failOn = report.PolicyFailOnNever
 	}
-	judged := report.NewImportPolicy(*summary, failOn)
+	judged := report.NewImportPolicy(*summary, failOn, options.PolicyFailOnUnjudged)
 	// Whatever follows, the run has something to report.
 	r.used = true
 	r.options = options
@@ -269,18 +285,22 @@ func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
 	if !judged.Stopped {
 		return nil
 	}
-	return &ExitError{Code: report.ExitPolicy, Err: policyStop(judged, options.Out)}
+	return &ExitError{Code: report.ExitPolicy, Err: policyStop(judged, options)}
 }
 
 // maxStopFindings is how many findings the error of a stopped import
 // lists; the report has them all.
 const maxStopFindings = 20
 
-// policyStop is the error of an import that --policy-fail-on stopped: what
+// policyStop is the error of an import that the policy gate stopped: what
 // it found, and where the report that lists every finding is.
-func policyStop(p *report.ImportPolicy, out string) error {
+func policyStop(p *report.ImportPolicy, options Options) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "policy findings on selected resources; nothing generated (--policy-fail-on=%s): %s", p.FailOn, strings.TrimPrefix(p.Line(), "policy: "))
+	what, flag := "policy findings on selected resources", "--policy-fail-on="+p.FailOn
+	if !p.Reaches() {
+		what, flag = "selected resources the policies couldn't wholly judge", "--policy-fail-on-unjudged"
+	}
+	fmt.Fprintf(&b, "%s; nothing generated (%s): %s", what, flag, strings.TrimPrefix(p.Line(), "policy: "))
 	for i, f := range p.Findings {
 		if i == maxStopFindings {
 			fmt.Fprintf(&b, "\n  and %d more", len(p.Findings)-i)
@@ -288,6 +308,6 @@ func policyStop(p *report.ImportPolicy, out string) error {
 		}
 		fmt.Fprintf(&b, "\n  %-4s %s: [%s] %s", f.Level, f.Resource, f.Rule, f.Message)
 	}
-	fmt.Fprintf(&b, "\nsee %s", filepath.Join(out, report.Dir, "report.md"))
+	fmt.Fprintf(&b, "\nsee %s", filepath.Join(options.Out, report.Dir, "report.md"))
 	return errors.New(b.String())
 }

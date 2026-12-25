@@ -21,6 +21,8 @@ import (
 type Listed struct {
 	harvest.Resource
 	Tags map[string]string
+	// Claim is what the ownership section says of it, nil without one.
+	Claim *Claim
 }
 
 // Sources are what the default selection of one provider call's listing
@@ -47,6 +49,9 @@ type Sources struct {
 	// inside and outside are the import scope's (see harvest.ImportScope).
 	inside  map[string]bool
 	outside map[string]string
+	// ignored, kept and restores are the ignore list's (see Ignore).
+	ignored, kept map[string]bool
+	restores      bool
 }
 
 // NewSources returns the sources of the default selection of listed:
@@ -159,22 +164,54 @@ func (s *Sources) Reason(r harvest.Resource) string {
 // import scope leaves out stays out. An entry of f decides l; without
 // one, f's rules do, then the defaults (see Reason), then f's defaults,
 // except that a rule doesn't include what another Terraform state or tool
-// manages (see File.byRuleFor). Without f, the defaults decide.
+// manages (see File.byRuleFor). Without f, the defaults decide. With a
+// Claim, what ownership says comes after what the defaults leave out and
+// after f's rules, and before f's defaults; an entry of f still decides.
 func (s *Sources) Decide(f *File, scope, id string, l Listed) Decision {
+	d := s.decide(f, scope, id, l)
+	if s.ignored[listedKey(l.Resource)] && (d.Include || !owned(d.Reason)) {
+		d = Decision{Reason: report.ReasonIgnored, Team: d.Team, TeamHint: d.TeamHint}
+	}
+	if c := l.Claim; c != nil && d.Team == "" && d.TeamHint == "" && s.Reason(l.Resource) == "" {
+		d.Team, d.TeamHint = c.Team, c.Hint
+	}
+	return d
+}
+
+func (s *Sources) decide(f *File, scope, id string, l Listed) Decision {
 	if reason := s.outside[listedKey(l.Resource)]; reason != "" {
 		return Decision{Reason: reason}
 	}
 	typ := l.Address.Type
 	reason := s.Reason(l.Resource)
 	unread := harvest.ListedByIdentity(l.Resource)
+	listedEntry := f != nil && f.hasIn(scope, typ, id)
+	// An entry an ignore list left out is decided again once the list no
+	// longer names it, and one a root has stays in it.
+	if r := f.entryIgnored(scope, typ, id); r != nil && !s.ignored[listedKey(l.Resource)] && !keptByPerson(*r) {
+		_, included := restoredInclude(r.Reason)
+		switch {
+		case s.kept[listedKey(l.Resource)], s.restores && included:
+			return Decision{Include: true, Team: r.Team, TeamHint: r.TeamHint}
+		case s.restores:
+			listedEntry = false
+		}
+	}
 	switch {
-	case f != nil && f.hasIn(scope, typ, id):
+	case listedEntry:
 		d := f.decideIn(scope, typ, id, l.RawName, l.Tags, unread)
 		// An entry doesn't take what a state of --managed-state has: that
 		// would be a second owner. An entry from a discover run without the
 		// flag includes it only because nothing said it was managed then.
 		if where, ok := s.managed[listedKey(l.Resource)]; ok && d.Include {
 			return Decision{Reason: managedReason(where), Warning: fmt.Sprintf("the selection file includes %s %s, which a Terraform state of --managed-state manages (%s), so it is left out; run discover again with --managed-state to update the file", typ, id, where)}
+		}
+		// An entry that says nothing of the owner was written without the
+		// ownership section: it stands, and the run says so.
+		if c := l.Claim; c != nil && d.Include && d.Team == "" && c.Team != "" && !c.Include && reason == "" {
+			if r, ok := f.lookup(scope, typ, id); ok && r.Note == "" && r.Reason == "" {
+				d.Warning = fmt.Sprintf("the selection file includes resources that the ownership section gives to another team, such as %s %s (%s): run discover again to update the file", typ, id, c.Team)
+			}
 		}
 		return d
 	case f != nil:
@@ -184,9 +221,20 @@ func (s *Sources) Decide(f *File, scope, id string, l Listed) Decision {
 		if reason != "" {
 			return Decision{Reason: reason}
 		}
-		return f.decideIn(scope, typ, id, l.RawName, l.Tags, unread)
+		if c := l.Claim; c != nil && !c.Include {
+			return Decision{Reason: c.Reason}
+		}
+		if d, ok := f.byRule(typ, id, l.RawName, l.Tags, unread); ok {
+			return d
+		}
+		if f.Defaults.Include {
+			return Decision{Include: true}
+		}
+		return Decision{Reason: report.ReasonSelectionDefaults}
 	case reason != "":
 		return Decision{Reason: reason}
+	case l.Claim != nil:
+		return Decision{Include: l.Claim.Include, Reason: l.Claim.Reason}
 	}
 	return Decision{Include: true}
 }

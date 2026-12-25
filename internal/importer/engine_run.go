@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -63,6 +64,11 @@ type Run struct {
 	// stackRegions say which environments' regions are one stack (see
 	// config.StackRegions).
 	stackRegions config.StackRegions
+	// ownership is the configuration file's ownership section, nil without
+	// one.
+	ownership *selection.Ownership
+	// ignore is the ignore list of --ignore, nil without one.
+	ignore *selection.IgnoreList
 	// mergeState is what the run hands its merge phase.
 	mergeState
 	// shared is what the run and its children work out once.
@@ -97,6 +103,11 @@ type discoverState struct {
 	filtered bool
 	// app is what was listed for --app, across the calls (see Run.scopeToApp).
 	app appListing
+	// owned is what was listed for the ownership section, across the calls
+	// (see Run.claimListed): owned[i] is of listed[ownedAt[i]].
+	owned         []selection.OwnedItem
+	ownedAt       []int
+	ownedFoldCase []string
 	// appFound are the seeds of --app that named a listed resource, by the
 	// seed as given (see Run.checkApp).
 	appFound map[string]bool
@@ -112,6 +123,15 @@ type discoverState struct {
 // add adds what a child run listed (see Run.merge) to d.
 func (d *discoverState) add(child *discoverState) {
 	d.app.add(&child.app, len(d.listed))
+	d.owned = append(d.owned, child.owned...)
+	for _, i := range child.ownedAt {
+		d.ownedAt = append(d.ownedAt, i+len(d.listed))
+	}
+	for _, p := range child.ownedFoldCase {
+		if !slices.Contains(d.ownedFoldCase, p) {
+			d.ownedFoldCase = append(d.ownedFoldCase, p)
+		}
+	}
 	d.listed = append(d.listed, child.listed...)
 	maps.Copy(d.covered, child.covered)
 	maps.Copy(d.appFound, child.appFound)
@@ -333,7 +353,9 @@ func (r *Run) finish(err error) error {
 	defer r.unlockOut()
 	defer r.shared.removeIsolation()
 	if r.options.discovers() {
+		r.claimListed()
 		r.scopeToApp()
+		r.ignoreListed()
 	}
 	if err == nil && r.options.discovers() {
 		// Before anything is written: a selection file that leaves out
@@ -410,6 +432,9 @@ func (r *Run) finish(err error) error {
 		return couldNotRun(err, writeErr)
 	}
 	logging.Infof("imported %d of %d resources; report in %s", r.report.Totals.Imported, r.report.Totals.Discovered, filepath.Join(r.options.Out, report.Dir, "report.md"))
+	if n := r.report.Totals.OwnerUnclear; n > 0 {
+		logging.Infof("%d resources need an owner decision, so they were left out: report.json lists them under excluded, with owner unclear", n)
+	}
 	r.report.CloudFormationStacks.Log()
 	if r.options.Format == FormatJSON {
 		if writeErr := r.report.WriteJSON(r.stdout()); writeErr != nil {
@@ -447,6 +472,7 @@ func (r *Run) child() *Run {
 	c.selection, c.backend, c.lock, c.modules, c.shared, c.tools = r.selection, r.backend, r.lock, r.modules, r.shared, r.tools
 	c.environments, c.index = r.environments, r.index
 	c.stackRegions = r.stackRegions
+	c.ownership, c.ignore = r.ownership, r.ignore
 	return c
 }
 
@@ -496,6 +522,10 @@ func (r *Run) ApplyConfig(path string, flags *pflag.FlagSet, command string, pro
 	r.modules = f.Modules
 	r.environments = f.Environments
 	r.stackRegions = f.StackRegions
+	r.ownership = f.Ownership
+	if f.Ownership != nil {
+		r.report.Ours = f.Ownership.Ours
+	}
 	return nil
 }
 

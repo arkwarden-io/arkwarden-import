@@ -580,6 +580,20 @@ runs:
           exit 1
         fi
         printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/arkwarden-import-discover-args"
+    # With control-plane-url, what a member told the control plane to ignore
+    # is read before anything is listed, and given to the import or the
+    # discover: an import that can't read it stops (see ignored.sh).
+    - name: Ignore list
+      if: inputs.control-plane-url != '' && (inputs.import == 'true' || inputs.discover == 'true')
+      shell: bash
+      env:
+        BINARY: ${{ inputs.binary }}
+        DISCOVER: ${{ inputs.discover }}
+        CONFIG: ${{ inputs.config }}
+        URL: ${{ inputs.control-plane-url }}
+        AUDIENCE: ${{ inputs.control-plane-audience }}
+        TOKEN: ${{ inputs.control-plane-token }}
+      run: bash "$GITHUB_ACTION_PATH/action/ignored.sh"
     # Before drift and the import, which write the out directory: the graph
     # an earlier run signed, which the diagram shows the changes since.
     - name: Keep the earlier graph
@@ -694,6 +708,9 @@ runs:
       if: inputs.import == 'true'
       shell: bash
       env:
+        # The key the control plane's IDs are hashed with, by which the
+        # ignore list's hashes are matched.
+        ARKWARDEN_IMPORT_EXPORT_KEY: ${{ inputs.control-plane-hash-ids == 'true' && inputs.control-plane-hash-key || env.ARKWARDEN_IMPORT_EXPORT_KEY }}
         BINARY: ${{ inputs.binary }}
         OUT: ${{ inputs.out }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
@@ -739,6 +756,9 @@ runs:
       if: inputs.discover == 'true'
       shell: bash
       env:
+        # The key the control plane's IDs are hashed with, by which the
+        # ignore list's hashes are matched.
+        ARKWARDEN_IMPORT_EXPORT_KEY: ${{ inputs.control-plane-hash-ids == 'true' && inputs.control-plane-hash-key || env.ARKWARDEN_IMPORT_EXPORT_KEY }}
         BINARY: ${{ inputs.binary }}
         SELECTION: ${{ inputs.selection }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
@@ -871,10 +891,10 @@ runs:
       id: diagram-cli
       if: inputs.diagram == 'true'
       continue-on-error: true
-      uses: arkwarden-io/arkwarden-diagram/action/install-cli@56a519440cd3bbe815a611926520b8ce4c257543d4785343d25c65269b44fe84 # cli-v0.1.0
+      uses: arkwarden-io/arkwarden-diagram/action/install-cli@1d470b510388ecd90889b10bef35feb000a273b95408aaae3f2ff10842bbf5df # v0.2.4
       with:
-        version: 0.1.0
-        sha256: 8a616a676459b1b94a0a3e066d974a8e4a93fb71a58a738cd4ed55b3ac89a511
+        version: 0.2.4
+        sha256: 22be0836fd3b88a4ae5f884e5b22cb55f5447f6ac42069080d0c0d0e43825ce8
     - name: Draw the diagram
       id: diagram
       if: inputs.diagram == 'true'

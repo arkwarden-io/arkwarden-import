@@ -69,10 +69,9 @@ func (r *Run) selectionFile(options Options) (*selection.File, error) {
 // selectResources keeps the listed resources to import and records the
 // others as excluded, as defaults decide them with the selection file f,
 // nil for --all, in scope (see discoveryScope and selection.Sources.Decide).
-// It also returns the resources it leaves out, named by the provider's
-// nameTag (see resourceName).
-func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool)) (map[string][]harvest.Resource, []engine.External) {
-	return r.selectWithDependencies(listed, defaults, f, scope, nameTag, importID, nil)
+// It also returns the resources it leaves out.
+func (r *Run) selectResources(listed listing, defaults *selection.Sources, f *selection.File, scope string, importID func(harvest.Resource) (string, bool)) (map[string][]harvest.Resource, []engine.External) {
+	return r.selectWithDependencies(listed, defaults, f, scope, importID, nil)
 }
 
 // dependencyCase is how the selection of a call adds the resources the
@@ -94,7 +93,20 @@ type leftOutResource struct {
 // directly or through each other, as far as the listing says (see
 // selection.Dependencies and addableDependency): no request goes to the
 // cloud for it, and what isn't listed stays a data source or a variable.
-func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) (map[string][]harvest.Resource, []engine.External) {
+func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources, f *selection.File, scope string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) (map[string][]harvest.Resource, []engine.External) {
+	var foldCase []string
+	if deps != nil {
+		foldCase = deps.foldCase
+	}
+	return r.selectWithOwners(listed, defaults, f, scope, "", importID, deps, foldCase)
+}
+
+// selectWithOwners is selectWithDependencies with the ownership section's
+// claims on what the call listed, whose IDs' case foldCase says doesn't
+// count.
+func (r *Run) selectWithOwners(listed listing, defaults *selection.Sources, f *selection.File, scope, nameTag string, importID func(harvest.Resource) (string, bool), deps *dependencyCase, foldCase []string) (map[string][]harvest.Resource, []engine.External) {
+	claims := r.claimsOf(listed, scope, importID, foldCase)
+	theirs := map[string]bool{}
 	selected := make(map[string][]harvest.Resource, len(listed.resources))
 	var left []leftOutResource
 	for service, resources := range listed.resources {
@@ -109,13 +121,19 @@ func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources
 			}
 			typ := res.Address.Type
 			tags := listed.tagsOf(res)
-			r.report.AddListed(report.Listed{Scope: scope, Service: service, Type: typ, ID: id, Tags: tags})
 			if f != nil {
 				if k, ok := f.EntryKey(fileScope, typ, id); ok {
 					r.shared.noteMatched(k)
 				}
 			}
-			d := defaults.Decide(f, fileScope, id, selection.Listed{Resource: res, Tags: tags})
+			claim := claims[typ+" "+id]
+			d := defaults.Decide(f, fileScope, id, selection.Listed{Resource: res, Tags: tags, Claim: claim})
+			r.report.AddListed(report.Listed{Scope: scope, Service: service, Type: typ, ID: id, Tags: tags, Team: d.Team, TeamHint: d.TeamHint})
+			// What another team owns, or nobody is known to, is never
+			// added as a dependency.
+			if claim != nil && !claim.Include {
+				theirs[typ+" "+id] = true
+			}
 			if d.Warning != "" && r.report.AddWarning(d.Warning) {
 				logging.Warnf("%s", d.Warning)
 			}
@@ -135,7 +153,7 @@ func (r *Run) selectWithDependencies(listed listing, defaults *selection.Sources
 	})
 	pulled := map[int]bool{}
 	if deps != nil {
-		pulled = r.dependenciesOf(selected, left, scope, importID, deps)
+		pulled = r.dependenciesOf(selected, left, scope, importID, deps, theirs)
 	}
 	var leftOut []engine.External
 	for i, l := range left {
@@ -164,7 +182,7 @@ func addableDependency(d selection.Decision) bool {
 // dependenciesOf returns the indexes of the resources of left that the
 // selected resources refer to, which may be added (see addableDependency),
 // and records how many in the report and the log.
-func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []leftOutResource, scope string, importID func(harvest.Resource) (string, bool), deps *dependencyCase) map[int]bool {
+func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []leftOutResource, scope string, importID func(harvest.Resource) (string, bool), deps *dependencyCase, theirs map[string]bool) map[int]bool {
 	var chosen []selection.Node
 	for _, service := range slices.Sorted(maps.Keys(selected)) {
 		for _, res := range selected[service] {
@@ -176,7 +194,7 @@ func (r *Run) dependenciesOf(selected map[string][]harvest.Resource, left []left
 	var nodes []selection.Node
 	var index []int // the index in left of each node
 	for i, l := range left {
-		if addableDependency(l.d) {
+		if addableDependency(l.d) && !theirs[l.res.Address.Type+" "+l.id] {
 			nodes = append(nodes, selection.NodeOf(l.res, l.id))
 			index = append(index, i)
 		}
@@ -355,7 +373,7 @@ func (r *Run) scopeToApp() {
 	}
 	reason := app.reason()
 	for i, j := range r.app.at {
-		if !in[i] && r.listed[j].Reason == "" {
+		if !in[i] && (r.listed[j].Include || r.listed[j].Reason == "") {
 			r.listed[j].Include, r.listed[j].Reason = false, reason
 		}
 	}
@@ -548,7 +566,7 @@ func (r *Run) writeSelection(partial bool) error {
 		// those discover made up to date, where it worked them out again in
 		// full: not after a listing that failed in part, such as on tags.
 		if !partial {
-			f.Refresh = selection.Refresh{State: len(r.options.ManagedState) > 0, Tags: !r.options.IncludeOwned, Defaults: true, App: true}
+			f.Refresh = selection.Refresh{State: len(r.options.ManagedState) > 0, Tags: !r.options.IncludeOwned, Defaults: true, App: true, Ownership: true, Narrowed: r.filtered, Ignore: r.ignore != nil}
 		}
 		added, dropped := f.Merge(r.listed, r.covers(partial))
 		switch {
@@ -579,6 +597,9 @@ func (r *Run) writeSelection(partial bool) error {
 			logging.Info(line)
 		}
 	}
+	for _, line := range r.teamLines(d, path) {
+		logging.Info(line)
+	}
 	r.judgeListed()
 	return nil
 }
@@ -595,6 +616,9 @@ func (r *Run) summary() *report.Discovery {
 		}
 		seen[k] = true
 		d.Add(l.Scope, l.Type, l.Reason, l.Tags)
+		if l.Team != "" {
+			d.AddTeam(l.Team, l.Reason)
+		}
 	}
 	for _, err := range r.failures {
 		d.Failures = append(d.Failures, err.Error())
@@ -684,7 +708,7 @@ func backendStateSource(backend *config.Backend, getenv func(string) string) (st
 // says otherwise. Each source is read with the settings of the provider's
 // scope, such as AWS's --profile for state in S3 (see
 // harvest.ManagedStateScope).
-func excludeManaged(ctx context.Context, run *Run, options Options, listed map[string][]harvest.Resource, defaults *selection.Sources, importID func(harvest.Resource) (string, bool)) error {
+func excludeManaged(ctx context.Context, run *Run, options Options, listed map[string][]harvest.Resource, defaults *selection.Sources, importID func(harvest.Resource) (string, bool), stated map[string]string) error {
 	if len(options.ManagedState) == 0 {
 		return nil
 	}
@@ -737,6 +761,9 @@ func excludeManaged(ctx context.Context, run *Run, options Options, listed map[s
 				continue
 			}
 			if dir, ok := own[stateLocation(found.Where)]; ok {
+				if stated != nil {
+					stated[res.Address.Type+" "+id] = "the state " + found.Where
+				}
 				// An address of another type would move it to a resource
 				// of another type, which a moved block can't.
 				if id != "" && found.Address != "" && found.Type == res.Address.Type {
@@ -745,6 +772,9 @@ func excludeManaged(ctx context.Context, run *Run, options Options, listed map[s
 				continue
 			}
 			if _, ok := mergedOwn[stateLocation(found.Where)]; ok {
+				if stated != nil {
+					stated[res.Address.Type+" "+id] = "the state " + found.Where
+				}
 				continue
 			}
 			if dir, ok := held[engine.ResourceKey(res.Address.Type, id)]; ok {

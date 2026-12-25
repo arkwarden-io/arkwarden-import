@@ -199,10 +199,10 @@ func TestSelectionFileIsRefused(t *testing.T) {
 func TestSelectionOwnersLookup(t *testing.T) {
 	t.Parallel()
 	o := selectionOwners{
-		{"s", "t", "scoped"}:   report.OwnerCloud,
-		{"", "t", "unscoped"}:  report.OwnerTerraformState,
-		{"s", "t", "included"}: "",
-		{"", "t", "included"}:  report.OwnerCloud,
+		{"s", "t", "scoped"}:   {owner: report.OwnerCloud},
+		{"", "t", "unscoped"}:  {owner: report.OwnerTerraformState},
+		{"s", "t", "included"}: {owner: ""},
+		{"", "t", "included"}:  {owner: report.OwnerCloud},
 	}
 	for _, c := range []struct {
 		scope, id string
@@ -219,8 +219,8 @@ func TestSelectionOwnersLookup(t *testing.T) {
 		{"s", "included", 1, ""},
 		{"s", "unlisted", 1, ""},
 	} {
-		if got := o.ownerOf(c.scope, "t", c.id, c.listedIn); got != c.want {
-			t.Errorf("%s in %s listed in %d: %q, want %q", c.id, c.scope, c.listedIn, got, c.want)
+		if got := o.ownerOf(c.scope, "t", c.id, c.listedIn); got.owner != c.want {
+			t.Errorf("%s in %s listed in %d: %q, want %q", c.id, c.scope, c.listedIn, got.owner, c.want)
 		}
 	}
 }
@@ -230,7 +230,7 @@ func TestSelectionOwnersLookup(t *testing.T) {
 // none when two accounts list the same ID.
 func TestStampLeavesAScopelessEntryOffAmbiguousIDs(t *testing.T) {
 	t.Parallel()
-	o := selectionOwners{{"", "aws_iam_role", "deploy"}: report.OwnerTerraformState, {"", "aws_iam_role", "solo"}: report.OwnerTerraformState}
+	o := selectionOwners{{"", "aws_iam_role", "deploy"}: {owner: report.OwnerTerraformState}, {"", "aws_iam_role", "solo"}: {owner: report.OwnerTerraformState}}
 	listed := []listedResource{
 		{Scope: "aws/111111111111/global", Type: "aws_iam_role", ID: "deploy"},
 		{Scope: "aws/222222222222/global", Type: "aws_iam_role", ID: "deploy"},
@@ -330,7 +330,7 @@ resources:
 // entry still names it.
 func TestStampCountsScopesTheProviderKeepsNotCalls(t *testing.T) {
 	t.Parallel()
-	o := selectionOwners{{"", "aws_iam_role", "deploy"}: report.OwnerTerraformState}
+	o := selectionOwners{{"", "aws_iam_role", "deploy"}: {owner: report.OwnerTerraformState}}
 	listed := []listedResource{
 		{Scope: "aws/111111111111/eu-west-2", Provider: "aws", Service: "iam", Type: "aws_iam_role", ID: "deploy"},
 		{Scope: "aws/111111111111/global", Provider: "aws", Service: "iam", Type: "aws_iam_role", ID: "deploy"},

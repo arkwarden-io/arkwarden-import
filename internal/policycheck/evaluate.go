@@ -221,6 +221,9 @@ func Summarize(f *selection.File) *report.DiscoveryPolicy {
 			continue
 		}
 		s.Selected++
+		if r.TagsUnread() {
+			s.Unjudged++
+		}
 		if len(r.Policy) == 0 {
 			continue
 		}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/estate"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // The OCSF inventory is the inventory document's resources as events of
@@ -337,8 +339,21 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 		// What the cloud manages itself and what people left out are
 		// unmanaged but not by neglect: the label tells them from the
 		// resources nothing manages, which a coverage figure counts.
-		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud || e.owner == report.OwnerSelection {
+		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud || e.owner == report.OwnerSelection || e.owner == report.OwnerTeam || e.owner == report.OwnerUnclear {
 			res.Labels = append(res.Labels, "owner:"+e.owner)
+		}
+		// Whose it is by the ownership section: its team, or, for one of
+		// unclear owner, the team it is probably of. A name the
+		// configuration would refuse, as a hand-edited selection file may
+		// hold, is left out.
+		// A team with no owner: label reads as ours, so another team's that
+		// the repository holds, as a person chose, goes without one.
+		disowned := slices.ContainsFunc(res.Labels, func(l string) bool { return strings.HasPrefix(l, "owner:") })
+		if (disowned || e.ours || slices.Contains(r.Ours, e.team)) && selection.ValidTeamName(e.team) {
+			res.Labels = append(res.Labels, "team:"+e.team)
+		}
+		if e.owner == report.OwnerUnclear && selection.ValidTeamName(e.teamHint) {
+			res.Labels = append(res.Labels, "team_hint:"+e.teamHint)
 		}
 		// What the resource's type is says how much it matters that nothing
 		// manages it: the type's tier, and the kind of type that sets it, as

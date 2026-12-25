@@ -125,6 +125,9 @@
         "tags": {"type": "object", "additionalProperties": {"type": "string"}},
         "include": {"type": "boolean"},
         "reason": {"description": "Why the default rules exclude the resource.", "type": "string"},
+        "team": {"description": "The team of the configuration file's ownership section that owns the resource.", "type": "string"},
+        "ours": {"description": "Written by discover: the entry is included as one of ownership.ours.", "type": "boolean"},
+        "team_hint": {"description": "The team that what refers to a resource of unclear owner points at. It decides nothing.", "type": "string"},
         "note": {"description": "For people; arkwarden-import keeps it.", "type": "string"},
         "policy": {
           "description": "What the policies said about the entry the last time they judged it, sorted by rule and message. Advice only: it never changes include.",

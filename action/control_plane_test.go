@@ -91,6 +91,7 @@ type controlPlane struct {
 	sessionExtra  string // when set, more members of the session answer, such as `"entitlements":{}`
 	plain         bool   // refuse with plain text, not JSON
 	audience      string
+	queries       []string // the path and query of each call, in order
 }
 
 func newControlPlane(t *testing.T) *controlPlane {
@@ -111,6 +112,8 @@ func newControlPlane(t *testing.T) *controlPlane {
 		body, _ := io.ReadAll(r.Body)
 		cp.calls[r.URL.Path]++
 		cp.headers[r.URL.Path] = r.Header.Clone()
+		target := r.URL.RequestURI()
+		cp.queries = append(cp.queries, target)
 		cp.bodies[r.URL.Path] = string(body)
 		cp.sizes[r.URL.Path] = len(body)
 		if r.Header.Get("Content-Encoding") == "gzip" {
@@ -160,6 +163,8 @@ func newControlPlane(t *testing.T) *controlPlane {
 			} else {
 				fmt.Fprintf(w, `{"error":%q}`, reason)
 			}
+		case cp.answers[target] != "": // an answer for one query
+			fmt.Fprint(w, cp.answers[target])
 		case cp.answers[r.URL.Path] != "":
 			fmt.Fprint(w, cp.answers[r.URL.Path])
 		case r.URL.Path == sessionPath:

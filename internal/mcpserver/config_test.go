@@ -240,6 +240,7 @@ func TestConfigSettingsByTool(t *testing.T) {
 		"a provider's engine":   {"version: 1\nproviders:\n  aws:\n    engine: tofu\n", drifting, "it takes none there", nil},
 		"drift's settings list": {"version: 1\nsettings:\n  services: [vpc]\n", drifting, "which are engine, engine-timeout;", nil},
 		"the backend":           {"version: 1\nbackend:\n  s3: { bucket: states, region: eu-west-2 }\n", drifting, "backend: the drift", nil},
+		"the ownership":         {"version: 1\nownership:\n  ours: [a]\n  teams: [{name: a}]\n", drifting, "ownership: the drift", nil},
 		"the environments":      {"version: 1\nenvironments:\n  prod: { aws: { accounts: [\"111111111111\"] } }\n", drifting, "environments: the drift", []string{"aws"}},
 		"root":                  {"version: 1\nsettings:\n  root: [aws/*]\n", all, "settings: root isn't a setting the", nil},
 		"environment":           {"version: 1\nsettings:\n  environment: [prod]\n", all, "settings: environment isn't a setting the", nil},

@@ -89,7 +89,7 @@ func excludedManaged(t *testing.T, run *Run, options Options, excluded map[strin
 	t.Helper()
 	listed := listing{resources: listedForSelection}
 	sources := sourcesOf(t, listed, excluded)
-	err := excludeManaged(t.Context(), run, options, listed.resources, sources, importIDForSelection)
+	err := excludeManaged(t.Context(), run, options, listed.resources, sources, importIDForSelection, nil)
 	return reasonsOf(listed, sources), err
 }
 
@@ -125,7 +125,7 @@ func selectedIDs(selected map[string][]harvest.Resource) []string {
 func TestSelectResourcesWithAll(t *testing.T) {
 	run := NewRun()
 
-	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), nil, "", "", importIDForSelection)
+	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), nil, "", importIDForSelection)
 
 	// Unimportable resources go on, for importsByDir to count.
 	if want := []string{"old-archive", "rtbassoc-1", "vpc-0abc1234"}; !reflect.DeepEqual(selectedIDs(selected), want) {
@@ -147,7 +147,7 @@ func TestSelectResourcesWithFile(t *testing.T) {
 		{Type: "aws_s3_bucket", ID: "old-archive", Include: false, Note: "to be deleted"},
 	}}
 
-	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), f, "", "", importIDForSelection)
+	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), f, "", importIDForSelection)
 
 	if want := []string{"rtbassoc-1", "vpc-0abc1234", "vpc-default"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
@@ -170,13 +170,13 @@ func TestSelectResourcesByScope(t *testing.T) {
 	}}
 
 	run := NewRun()
-	selected, _ := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, a, "", importIDForSelection)
+	selected, _ := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, a, importIDForSelection)
 	if !reflect.DeepEqual(selectedIDs(selected), []string{"admin"}) {
 		t.Errorf("account %s: selected %v, want the role", a, selectedIDs(selected))
 	}
 
 	run = NewRun()
-	selected, leftOut := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, b, "", importIDForSelection)
+	selected, leftOut := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, b, importIDForSelection)
 	if len(selectedIDs(selected)) != 0 || len(leftOut) != 1 {
 		t.Errorf("account %s: selected %v, left out %v; want the role excluded", b, selectedIDs(selected), leftOut)
 	}
@@ -195,7 +195,7 @@ func TestSelectResourcesRulesBeforeDefaults(t *testing.T) {
 		},
 	}
 
-	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), f, "", "", importIDForSelection)
+	selected, _ := run.selectResources(listing{resources: listedForSelection}, sourcesOf(t, listing{resources: listedForSelection}, defaultsForSelection), f, "", importIDForSelection)
 
 	// The default VPC is included by the rule; the bucket excluded by one.
 	if want := []string{"rtbassoc-1", "vpc-0abc1234", "vpc-default"}; !reflect.DeepEqual(selectedIDs(selected), want) {
@@ -229,7 +229,7 @@ func TestSelectResourcesRulesKeepOwnedOut(t *testing.T) {
 	exclude := selection.Rule{Exclude: &selection.Match{Type: selection.Patterns{"aws_s3_bucket"}}}
 
 	run := NewRun()
-	selected, _ := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(include, false), "", "", importIDForSelection)
+	selected, _ := run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(include, false), "", importIDForSelection)
 	if want := []string{"app-bucket", "kept-bucket"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -238,13 +238,13 @@ func TestSelectResourcesRulesKeepOwnedOut(t *testing.T) {
 	}
 
 	run = NewRun()
-	selected, _ = run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(include, true), "", "", importIDForSelection)
+	selected, _ = run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(include, true), "", importIDForSelection)
 	if want := []string{"app-bucket", "kept-bucket", "stack-bucket"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("with --include-owned: selected %v, want %v", selectedIDs(selected), want)
 	}
 
 	run = NewRun()
-	selected, _ = run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(exclude, false), "", "", importIDForSelection)
+	selected, _ = run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, defaults), file(exclude, false), "", importIDForSelection)
 	if want := []string{"kept-bucket"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("with an exclude rule: selected %v, want %v", selectedIDs(selected), want)
 	}
@@ -873,7 +873,7 @@ func TestSelectResourcesByOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, "aws/1/eu-west-2", importIDForSelection)
 		if got := selectedIDs(selected); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("--owner-keys=%v: selected %v, want %v", tc.keys, got, tc.want)
 		}
@@ -919,7 +919,7 @@ func TestSelectResourcesMatchesTheScopeOfTheService(t *testing.T) {
 	// An import in either scope leaves team-b out.
 	for _, scope := range []string{profileRegion, global} {
 		run := NewRun()
-		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, scope, "", importIDForSelection)
+		selected, _ := run.selectResources(l, sourcesOf(t, l, nil), f, scope, importIDForSelection)
 		if got := selectedIDs(selected); slices.Contains(got, "team-b") || !slices.Contains(got, "team-a") {
 			t.Errorf("an import in %s selected %v, want team-a and not team-b", scope, got)
 		}
@@ -956,7 +956,7 @@ func TestWarnUnmatchedEntries(t *testing.T) {
 		run := NewRun()
 		run.options = Options{Selection: "selection.yaml", Mode: ModeSelection}
 		run.selection = f
-		run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, "aws/1/eu-west-2", "", importIDForSelection)
+		run.selectResources(listing{resources: listed}, sourcesOf(t, listing{resources: listed}, nil), f, "aws/1/eu-west-2", importIDForSelection)
 		tc.mutate(run)
 		run.warnUnmatchedEntries()
 		var warnings []string
@@ -987,7 +987,7 @@ func TestSelectResourcesLeavesOutWhatAStateManagesWhateverTheEntry(t *testing.T)
 	}}
 	run := NewRun()
 
-	selected, leftOut := run.selectResources(l, sources, f, "", "", importIDForSelection)
+	selected, leftOut := run.selectResources(l, sources, f, "", importIDForSelection)
 
 	if want := []string{"vpc-free"}; !reflect.DeepEqual(selectedIDs(selected), want) {
 		t.Errorf("selected %v, want %v", selectedIDs(selected), want)
@@ -1053,7 +1053,7 @@ func TestFinishWarnsOfUnmatchedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run.selectResources(listed, sourcesOf(t, listed, nil), loaded, "aws/1/eu-west-2", "", importIDForSelection)
+	run.selectResources(listed, sourcesOf(t, listed, nil), loaded, "aws/1/eu-west-2", importIDForSelection)
 
 	if err := run.finish(nil); err != nil {
 		t.Fatal(err)

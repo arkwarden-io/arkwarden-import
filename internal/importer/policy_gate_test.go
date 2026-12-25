@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/policycheck"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -417,6 +418,38 @@ func TestImportGateRefusesWhatItWouldNotJudge(t *testing.T) {
 			}
 			if len(g.steps.events) != 0 || g.planned != 0 {
 				t.Errorf("calls %v, planned %d: want none", g.steps.events, g.planned)
+			}
+		})
+	}
+}
+
+// --policy-fail-on-unjudged, off by default, stops the import when a
+// selected entry's tags weren't read, which the rules on tags skip.
+func TestImportPolicyFailOnUnjudged(t *testing.T) {
+	// An entry the query service listed: see selection.Resource.TagsUnread.
+	unread := selection.Resource{Type: "aws_vpc", ID: "queried", Scope: "aws/1/eu-west-2", Service: harvest.QueryService, Include: true}
+	if !unread.TagsUnread() {
+		t.Fatal("the entry has its tags read")
+	}
+	for name, tc := range map[string]struct {
+		set   bool
+		entry selection.Resource
+		stops bool
+	}{
+		"off, unread": {false, unread, false},
+		"set, unread": {true, unread, true},
+		"set, read":   {true, owned, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGateRun(t, withPolicies(t, &ownerEngine{}), tc.entry)
+			g.options.PolicyFailOnUnjudged = tc.set
+			err := g.do(t)
+			r := g.report(t)
+			if r.Policy == nil || r.Policy.Stopped != tc.stops || (ExitCode(err) == report.ExitPolicy) != tc.stops {
+				t.Fatalf("got %v, policy %+v, want stopped %v", err, r.Policy, tc.stops)
+			}
+			if tc.stops && (r.Policy.Unjudged != 1 || !strings.Contains(err.Error(), "nothing generated (--policy-fail-on-unjudged)") || len(g.steps.events) != 0) {
+				t.Errorf("got %v, policy %+v, calls %v", err, r.Policy, g.steps.events)
 			}
 		})
 	}

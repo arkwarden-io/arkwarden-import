@@ -136,7 +136,7 @@ func TestEvaluateRecordsFindingsOnTheEntries(t *testing.T) {
 	if summary.Selected != 4 || summary.Breaking != 2 || summary.Failures != 2 || summary.Warnings != 0 {
 		t.Errorf("summary %+v", summary)
 	}
-	if want := "policy: 2 of 4 selected resources break policy (2 failure, 0 warning)"; summary.Line() != want {
+	if want := "policy: 2 of 4 selected resources break policy (2 failure, 0 warning); 1 without tags read, which rules on tags don't judge"; summary.Line() != want {
 		t.Errorf("line %q, want %q", summary.Line(), want)
 	}
 	// The queue isn't selected, so its findings aren't in the summary.

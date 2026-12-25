@@ -52,6 +52,9 @@ type Model struct {
 	search    string
 	searching bool
 	onlyNew   bool
+	// byTeam groups the tree by the ownership section's teams rather than
+	// by scope.
+	byTeam bool
 	// withScopes is whether the file lists more than one scope; the tree
 	// then starts with them. The resources never change, only their
 	// decisions.
@@ -129,7 +132,7 @@ func (m *Model) shown(r selection.Resource) bool {
 	if m.search == "" {
 		return true
 	}
-	if !strings.Contains(m.search, "=") && !strings.Contains(strings.ToLower(m.search), ownerTerm) {
+	if lower := strings.ToLower(m.search); !strings.Contains(lower, "=") && !strings.Contains(lower, ownerTerm) && !strings.Contains(lower, teamTerm) {
 		return matchesText(r, strings.ToLower(m.search))
 	}
 	// key=value terms filter by tag and owner:value by owner, all of them;
@@ -137,6 +140,12 @@ func (m *Model) shown(r selection.Resource) bool {
 	for _, term := range strings.Fields(strings.ToLower(m.search)) {
 		if value, isOwner := strings.CutPrefix(term, ownerTerm); isOwner {
 			if !m.matchesOwner(r, value) {
+				return false
+			}
+			continue
+		}
+		if value, isTeam := strings.CutPrefix(term, teamTerm); isTeam {
+			if value == "" && r.Team != "" || !strings.Contains(strings.ToLower(r.Team), value) {
 				return false
 			}
 			continue
@@ -158,6 +167,29 @@ func (m *Model) shown(r selection.Resource) bool {
 // ownerTerm starts a search term that filters by owner, as a selection
 // rule's owner does.
 const ownerTerm = "owner:"
+
+// teamTerm starts a search term that filters by the ownership section's
+// team.
+const teamTerm = "team:"
+
+// teamLabel is the group of an entry in the tree by team.
+func teamLabel(r selection.Resource) string {
+	switch {
+	case r.Team != "":
+		return "team " + logging.Printable(r.Team)
+	case report.OwnerOf(r.Reason) == report.OwnerUnclear:
+		return "owner unclear"
+	}
+	return "no team"
+}
+
+// hasTeams reports whether the ownership section said anything of the
+// file's entries.
+func (m *Model) hasTeams() bool {
+	return slices.ContainsFunc(m.file.Resources, func(r selection.Resource) bool {
+		return r.Team != "" || report.OwnerOf(r.Reason) == report.OwnerUnclear
+	})
+}
 
 // owner returns who owns the resource, as its tags say (see
 // report.TagOwner), by the file's owner keys, or "" if nobody.
@@ -226,10 +258,14 @@ func (m *Model) layout() []row {
 		if !m.shown(r) {
 			continue
 		}
-		if byScope[r.Scope] == nil {
-			byScope[r.Scope] = map[string][]int{}
+		group := r.Scope
+		if m.byTeam {
+			group = teamLabel(r)
 		}
-		byScope[r.Scope][r.Type] = append(byScope[r.Scope][r.Type], i)
+		if byScope[group] == nil {
+			byScope[group] = map[string][]int{}
+		}
+		byScope[group][r.Type] = append(byScope[group][r.Type], i)
 	}
 	scopes := make([]string, 0, len(byScope))
 	for s := range byScope {
@@ -249,7 +285,7 @@ func (m *Model) layout() []row {
 		sort.Strings(types)
 		sort.Ints(all)
 		depth := 0
-		if m.withScopes {
+		if m.withScopes || m.byTeam {
 			rows = append(rows, row{key: scopeKey(scope), label: scopeLabel(scope), resources: all})
 			if !open(scopeKey(scope)) {
 				continue
@@ -375,6 +411,18 @@ func (m *Model) browseKey(name string, rows []row, quitting bool) bool {
 		m.onlyNew = !m.onlyNew
 		m.cursor = 0
 		m.invalidate()
+	case "t":
+		if !m.hasTeams() {
+			return false
+		}
+		m.byTeam = !m.byTeam
+		if m.byTeam {
+			for _, r := range m.file.Resources {
+				m.expanded[scopeKey(teamLabel(r))] = true
+			}
+		}
+		m.cursor = 0
+		m.invalidate()
 	case "s":
 		if err := m.file.Save(m.path); err != nil {
 			m.err = err
@@ -456,6 +504,13 @@ func (m *Model) include(indexes []int, include bool) {
 		r := &m.file.Resources[i]
 		if r.Include != include || r.New {
 			m.changed = true
+		}
+		// Excluding what a person had included of another team's is theirs:
+		// with the team's reason the next discover would decide it again.
+		// The same goes for one an ignore list left out, which restoring it
+		// would otherwise include.
+		if !include && (report.OwnerOf(r.Reason) == report.OwnerTeam || selection.IsIgnored(r.Reason)) {
+			r.Reason = report.ReasonSelectionEntry
 		}
 		r.Include, r.New = include, false
 	}
@@ -551,7 +606,11 @@ func (m *Model) render() string {
 	case m.searching:
 		b.WriteString(faintStyle.Render("type to search, key=value for a tag (key= for untagged), owner:name for an owner (owner: for none) · enter done · esc clear") + "\n")
 	default:
-		b.WriteString(faintStyle.Render("↑↓ move · → ← open, close · space include/exclude · a/n all/none shown · / search · u new only · s save · q quit") + "\n")
+		help := "↑↓ move · → ← open, close · space include/exclude · a/n all/none shown · / search · u new only · s save · q quit"
+		if m.hasTeams() {
+			help = strings.Replace(help, "u new only", "u new only · t by team", 1)
+		}
+		b.WriteString(faintStyle.Render(help) + "\n")
 	}
 	return b.String()
 }
@@ -580,6 +639,12 @@ func (m *Model) renderRow(r row) string {
 	}
 	if warn != "" {
 		line += " " + warn
+	}
+	if res.Team != "" {
+		line += " " + faintStyle.Render("· team "+logging.Printable(res.Team))
+	}
+	if res.TeamHint != "" {
+		line += " " + faintStyle.Render("· probably "+logging.Printable(res.TeamHint))
 	}
 	if res.Reason != "" {
 		line += " " + faintStyle.Render("· "+logging.Printable(res.Reason))

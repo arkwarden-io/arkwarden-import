@@ -204,7 +204,7 @@ func TestListedInScopeCountsWhatTheSelectionLeavesOut(t *testing.T) {
 		harvest.RecordBare("https://sqs.eu-west-2.amazonaws.com/123/jobs", "jobs", "aws_sqs_queue", "aws"),
 	}}}
 	r := &Run{discovered: map[string]int{}, options: Options{Selection: "selection.yaml"}}
-	selected, _ := r.selectResources(listed, sourcesOf(t, listed, map[string]string{"aws_sqs_queue https://sqs.eu-west-2.amazonaws.com/123/jobs": "excluded by default"}), nil, "aws/123/eu-west-2", "", importIDFunc(cat))
+	selected, _ := r.selectResources(listed, sourcesOf(t, listed, map[string]string{"aws_sqs_queue https://sqs.eu-west-2.amazonaws.com/123/jobs": "excluded by default"}), nil, "aws/123/eu-west-2", importIDFunc(cat))
 
 	here, why := listedInScope(&fakeProvider{}, &callContext{cat: cat, services: []string{"sqs"}, scope: "aws/123/eu-west-2", importID: importIDFunc(cat)}, "", listed, nil, selected)
 	if here == nil {

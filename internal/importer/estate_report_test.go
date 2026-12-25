@@ -172,7 +172,7 @@ func TestEstateSelectionRoundTrip(t *testing.T) {
 		harvest.RecordBare("vpc-default", "vpc-default", "aws_vpc", "aws"),
 	}}
 	l := listing{resources: listed}
-	selected, left := NewRun().selectResources(l, sourcesOf(t, l, defaultsForSelection), f, estateScope, "", importIDForSelection)
+	selected, left := NewRun().selectResources(l, sourcesOf(t, l, defaultsForSelection), f, estateScope, importIDForSelection)
 	// Of the same type, "data" is in and "state" is not: only the entry
 	// that names a resource brings it in.
 	if want := []string{"data", "deploy"}; !reflect.DeepEqual(selectedIDs(selected), want) {

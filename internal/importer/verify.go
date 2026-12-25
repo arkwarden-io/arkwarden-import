@@ -201,6 +201,7 @@ func Verify(ctx context.Context, options VerifyOptions, w io.Writer) error {
 	}
 	defer release()
 	// The roots' checks share the providers' schemas they read.
+	//nolint:contextcheck // a scanner's version is read once for the process, so no caller's context bounds it
 	c := &verifyChecker{options: options, run: run, binary: binary, execPath: execPath, cacheDir: cacheDir, env: env, schemas: &tfrun.SchemaCache{}, scanners: gate.DefaultScanners(policies)}
 	results := verifyTargets(ctx, options.Parallel, verifyTargetsOf(run, roots, options.Environments), c.check)
 	if err := writeVerified(w, results, format); err != nil {

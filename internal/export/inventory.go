@@ -67,6 +67,10 @@ type listedResource struct {
 	// constants, as the selection file's reason for it says (see
 	// selectionOwners); "" for a resource the inventories alone list.
 	Owner string
+	// Team and TeamHint are the selection file's.
+	Team, TeamHint string
+	// Ours says Team is one of ownership.ours.
+	Ours bool
 }
 
 // readInventories reads the inventories discover saved in the output

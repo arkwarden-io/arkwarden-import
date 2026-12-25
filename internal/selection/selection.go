@@ -93,6 +93,16 @@ type Refresh struct {
 	// report.OutsideAppPrefix): the entries it left out of the application
 	// are decided again by this one's, which may be none.
 	App bool
+	// Ownership: what the configuration file's ownership section says (see
+	// report.OwnerTeam and report.OwnerUnclear), or, without the section,
+	// nothing.
+	Ownership bool
+	// Ignore: the run has an ignore list, so that an entry one left out,
+	// which the listing no longer says is, is decided again.
+	Ignore bool
+	// Narrowed: the listing was filtered, so it says too little of whose a
+	// team's entry is to decide it again.
+	Narrowed bool
 }
 
 // covers reports whether r says reason, of an entry, is up to date in the
@@ -105,6 +115,8 @@ func (r Refresh) covers(reason string) bool {
 		return r.Tags
 	case report.OwnerOf(reason) == report.OwnerTerraformState:
 		return r.State
+	case ownershipReason(reason):
+		return r.Ownership
 	}
 	return r.Defaults
 }
@@ -168,6 +180,18 @@ type Resource struct {
 	Include bool              `yaml:"include"`
 	// Reason says why the default rules exclude the resource.
 	Reason string `yaml:"reason,omitempty"`
+	// Team is the team of the configuration file's ownership section that
+	// owns the resource, and TeamHint the team that what refers to a
+	// resource of unclear owner points at.
+	Team     string `yaml:"team,omitempty"`
+	TeamHint string `yaml:"team_hint,omitempty"`
+	// Ours says discover included the entry as one of ownership.ours, so
+	// that an include of another team's entry that a person made is told
+	// from one it made itself.
+	Ours bool `yaml:"ours,omitempty"`
+	// Orphan marks a listed part of a resource that wasn't listed (see
+	// Claim.Orphan). It isn't saved.
+	Orphan bool `yaml:"-"`
 	// Policy is what the policies said about the entry the last time they
 	// judged it (see File.Policy): advisory, never a reason to exclude.
 	Policy []PolicyFinding `yaml:"policy,omitempty"`
@@ -193,6 +217,8 @@ type Decision struct {
 	// includes a resource another Terraform state manages (see
 	// Sources.Decide).
 	Warning string
+	// Team and TeamHint are Resource's.
+	Team, TeamHint string
 }
 
 // Decide returns the decision for the untagged resource of resourceType
@@ -208,13 +234,13 @@ func (f *File) Decide(resourceType, id, name string) Decision {
 func (f *File) decideIn(scope, resourceType, id, name string, tags map[string]string, tagsUnread bool) Decision {
 	if r, ok := f.lookup(scope, resourceType, id); ok {
 		if r.Include {
-			return Decision{Include: true}
+			return Decision{Include: true, Team: r.Team, TeamHint: r.TeamHint}
 		}
 		reason := r.Reason
 		if reason == "" {
 			reason = report.ReasonSelectionEntry
 		}
-		return Decision{Reason: reason}
+		return Decision{Reason: reason, Team: r.Team, TeamHint: r.TeamHint}
 	}
 	if d, ok := f.byRule(resourceType, id, name, tags, tagsUnread); ok {
 		return d
@@ -659,7 +685,9 @@ func (f *File) index() {
 	f.included = map[string]bool{}
 	for i := range f.Resources {
 		r := &f.Resources[i]
-		if r.Include {
+		// One an ignore list left out may be restored, so its type is
+		// listed (see Unwanted).
+		if r.Include || IsIgnored(r.Reason) {
 			f.included[r.Type] = true
 		}
 		f.byKey[key(r.Scope, r.Type, r.ID)] = r
@@ -724,11 +752,17 @@ func (f *File) Merge(listed []Resource, covered func(Resource) bool) (added, dro
 			merged = append(merged, m)
 			continue
 		}
-		if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), l.Reason); ok {
-			l.Include, l.Reason = d.Include, d.Reason
-		} else if l.Include {
-			d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.TagsUnread())
-			l.Include, l.Reason = d.Include, d.Reason
+		// Nothing includes what is ignored.
+		if !IsIgnored(l.Reason) {
+			if d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), l.Reason); ok {
+				l.Include, l.Reason = d.Include, d.Reason
+			} else if l.Include {
+				// An included resource keeps its reason, such as why its
+				// owner is unclear.
+				if d := f.decideIn(l.Scope, l.Type, l.ID, l.Name, l.Tags, l.TagsUnread()); !d.Include {
+					l.Include, l.Reason = false, d.Reason
+				}
+			}
 		}
 		l.New = true
 		changed = true
@@ -789,6 +823,58 @@ func judgedDifferently(before, after Resource) bool {
 // A change of what manages the resource, or of whether it is included,
 // marks the entry New for review.
 func (f *File) refresh(m *Resource, l Resource) {
+	if IsIgnored(l.Reason) {
+		f.ignoreEntry(m)
+		return
+	}
+	// A team's entry is left as it is where the listing can't tell whose it
+	// is: what it is part of wasn't listed, or the listing was filtered.
+	keep := m.Team != "" && (l.Orphan || f.Refresh.Narrowed)
+	if keep && ownershipReason(m.Reason) && !owned(l.Reason) {
+		return
+	}
+	if f.Refresh.Ownership && !keep {
+		// An include of a team's entry that ownership didn't make, and that
+		// says no reason, is a person's.
+		person := m.Include && m.Reason == "" && m.Team != "" && !m.Ours
+		// Whose it is comes from the listing, as its tags do.
+		m.Team, m.TeamHint = l.Team, l.TeamHint
+		if !person {
+			m.Ours = l.Ours
+			if m.Note == "" && decidedByOwnership(*m, l) {
+				f.decideAgain(m, l)
+				return
+			}
+		}
+	}
+	if f.Refresh.Ignore && IsIgnored(m.Reason) && f.restoreEntry(m, l) {
+		return
+	}
+	f.refreshDecision(m, l)
+}
+
+// restoreEntry decides entry m, taken off the ignore list and listed now as
+// l, and reports whether that settles it.
+func (f *File) restoreEntry(m *Resource, l Resource) bool {
+	before, included := restoredInclude(m.Reason)
+	switch {
+	case m.Include:
+		m.Reason = ""
+	case keptByPerson(*m):
+		m.Reason = report.ReasonSelectionEntry
+		return true
+	case included:
+		m.Include, m.Reason, m.New = true, before, true
+	default:
+		f.decideAgain(m, l)
+		return true
+	}
+	return false
+}
+
+// refreshDecision gives entry m the include and reason of l, which is what
+// lists it now, where the run worked them out again (see refresh).
+func (f *File) refreshDecision(m *Resource, l Resource) {
 	switch {
 	case m.Note != "":
 	case m.Include:
@@ -797,11 +883,16 @@ func (f *File) refresh(m *Resource, l Resource) {
 		}
 	case m.Reason == "" || m.Reason == l.Reason || f.peoplesReason(m.Reason):
 	case !f.Refresh.covers(m.Reason):
+	case strings.HasSuffix(m.Reason, report.UnclearIncluded):
+		// Excluded though ownership included it: a person's.
+	case ownershipReason(l.Reason):
+		// The file's rules and defaults have their say first.
+		f.decideAgain(m, l)
 	case l.Reason != "":
 		if report.OwnerOf(l.Reason) != report.OwnerOf(m.Reason) {
 			m.New = true
 		}
-		m.Reason = l.Reason
+		m.Include, m.Reason = l.Include, l.Reason
 	default:
 		d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), "")
 		if !ok {
@@ -810,6 +901,44 @@ func (f *File) refresh(m *Resource, l Resource) {
 				d.Reason = report.ReasonSelectionDefaults
 			}
 		}
+		m.Include, m.Reason, m.New = d.Include, d.Reason, true
+	}
+}
+
+// ownershipReason reports whether reason is one ownership gives.
+func ownershipReason(reason string) bool {
+	owner := report.OwnerOf(reason)
+	return owner == report.OwnerTeam || owner == report.OwnerUnclear
+}
+
+// decidedByOwnership reports whether ownership decides entry m, listed now
+// as l, rather than people: it has ownership's reason and include as
+// ownership gave them, or is included by default and ownership now has
+// something to say of it. An entry with ownership's reason and the other
+// include is one a person changed.
+func decidedByOwnership(m, l Resource) bool {
+	if ownershipReason(m.Reason) {
+		return m.Include == strings.HasSuffix(m.Reason, report.UnclearIncluded)
+	}
+	return m.Include && m.Reason == "" && ownershipReason(l.Reason)
+}
+
+// decideAgain decides m, which ownership decided, as a new entry would be.
+func (f *File) decideAgain(m *Resource, l Resource) {
+	d, ok := f.byRuleFor(l.Type, l.ID, l.Name, l.Tags, l.TagsUnread(), l.Reason)
+	switch {
+	case ok:
+	case l.Reason != "":
+		d = Decision{Include: l.Include, Reason: l.Reason}
+		if l.Include && !f.Defaults.Include {
+			d = Decision{Reason: report.ReasonSelectionDefaults}
+		}
+	case f.Defaults.Include:
+		d = Decision{Include: true}
+	default:
+		d = Decision{Reason: report.ReasonSelectionDefaults}
+	}
+	if d.Include != m.Include || d.Reason != m.Reason {
 		m.Include, m.Reason, m.New = d.Include, d.Reason, true
 	}
 }

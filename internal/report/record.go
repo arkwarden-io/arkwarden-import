@@ -56,7 +56,12 @@ func InOtherRoot(root string) Why {
 // Decided is why the selection left out a resource, as its decision says:
 // what manages the resource is what reason says (see OwnerOf).
 func Decided(reason string) Why {
-	return Why{reason: reason, owner: OwnerOf(reason)}
+	owner := OwnerOf(reason)
+	// Left out though ownership.unclear included it: a person's decision.
+	if owner == OwnerUnclear && strings.HasSuffix(reason, UnclearIncluded) {
+		owner = OwnerSelection
+	}
+	return Why{reason: reason, owner: owner}
 }
 
 // Gone returns why an import leaves out a resource that was listed, but
@@ -205,9 +210,20 @@ func (r *Report) addFindings(path, scope string, result *engine.Result) {
 	if len(managed) == 0 {
 		managed = engine.InferredAddresses(result)
 	}
+	r.AddScanners(result.Gate)
 	for _, f := range GateFindings(path, "", managed, result.Gate) {
 		f.Scope = scope
 		r.Findings = append(r.Findings, f)
+	}
+}
+
+// AddScanners records the scanners that checks, a root's gate, ran.
+// Finish lists each once.
+func (r *Report) AddScanners(checks gate.Gate) {
+	for _, c := range checks {
+		for _, s := range c.Scanners {
+			r.Scanners = append(r.Scanners, Scanner{Name: s.Name, Version: s.Version})
+		}
 	}
 }
 
