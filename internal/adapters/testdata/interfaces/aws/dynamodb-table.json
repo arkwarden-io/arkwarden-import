@@ -1,0 +1,222 @@
+{
+  "source": "terraform-aws-modules/dynamodb-table/aws",
+  "version": "5.5.3",
+  "variables": {
+    "attributes": {
+      "required": false,
+      "type": "list(map(string))",
+      "default": []
+    },
+    "autoscaling_defaults": {
+      "required": false,
+      "type": "map(string)",
+      "default": {
+        "scale_in_cooldown": 0,
+        "scale_out_cooldown": 0,
+        "target_value": 70
+      }
+    },
+    "autoscaling_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "autoscaling_indexes": {
+      "required": false,
+      "type": "map(map(string))",
+      "default": {}
+    },
+    "autoscaling_read": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "autoscaling_write": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "billing_mode": {
+      "required": false,
+      "type": "string",
+      "default": "PAY_PER_REQUEST"
+    },
+    "create_table": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "deletion_protection_enabled": {
+      "required": false,
+      "type": "bool"
+    },
+    "global_secondary_indexes": {
+      "required": false,
+      "type": "any",
+      "default": []
+    },
+    "global_table_witness": {
+      "required": false,
+      "type": "object({ region_name = optional(string) })"
+    },
+    "hash_key": {
+      "required": false,
+      "type": "string"
+    },
+    "ignore_changes_global_secondary_index": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "import_table": {
+      "required": false,
+      "type": "any",
+      "default": {}
+    },
+    "local_secondary_indexes": {
+      "required": false,
+      "type": "any",
+      "default": []
+    },
+    "name": {
+      "required": false,
+      "type": "string"
+    },
+    "on_demand_throughput": {
+      "required": false,
+      "type": "any",
+      "default": {}
+    },
+    "point_in_time_recovery_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "point_in_time_recovery_period_in_days": {
+      "required": false,
+      "type": "number"
+    },
+    "range_key": {
+      "required": false,
+      "type": "string"
+    },
+    "read_capacity": {
+      "required": false,
+      "type": "number"
+    },
+    "region": {
+      "required": false,
+      "type": "string"
+    },
+    "replica_regions": {
+      "required": false,
+      "type": "any",
+      "default": []
+    },
+    "resource_policy": {
+      "required": false,
+      "type": "string"
+    },
+    "restore_date_time": {
+      "required": false,
+      "type": "string"
+    },
+    "restore_source_name": {
+      "required": false,
+      "type": "string"
+    },
+    "restore_source_table_arn": {
+      "required": false,
+      "type": "string"
+    },
+    "restore_to_latest_time": {
+      "required": false,
+      "type": "bool"
+    },
+    "server_side_encryption_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "server_side_encryption_kms_key_arn": {
+      "required": false,
+      "type": "string"
+    },
+    "stream_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "stream_view_type": {
+      "required": false,
+      "type": "string"
+    },
+    "table_class": {
+      "required": false,
+      "type": "string"
+    },
+    "tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "timeouts": {
+      "required": false,
+      "type": "map(string)",
+      "default": {
+        "create": "10m",
+        "delete": "10m",
+        "update": "60m"
+      }
+    },
+    "ttl_attribute_name": {
+      "required": false,
+      "type": "string",
+      "default": ""
+    },
+    "ttl_enabled": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "warm_throughput": {
+      "required": false,
+      "type": "any",
+      "default": {}
+    },
+    "write_capacity": {
+      "required": false,
+      "type": "number"
+    }
+  },
+  "outputs": [
+    "dynamodb_table_arn",
+    "dynamodb_table_id",
+    "dynamodb_table_replica_arns",
+    "dynamodb_table_replica_stream_arns",
+    "dynamodb_table_replica_stream_labels",
+    "dynamodb_table_replicas",
+    "dynamodb_table_stream_arn",
+    "dynamodb_table_stream_label"
+  ],
+  "providers": {
+    "aws": {
+      "source": "hashicorp/aws",
+      "version": "\u003e= 6.37"
+    }
+  },
+  "resources": [
+    "aws_appautoscaling_policy.index_read_policy",
+    "aws_appautoscaling_policy.index_write_policy",
+    "aws_appautoscaling_policy.table_read_policy",
+    "aws_appautoscaling_policy.table_write_policy",
+    "aws_appautoscaling_target.index_read",
+    "aws_appautoscaling_target.index_write",
+    "aws_appautoscaling_target.table_read",
+    "aws_appautoscaling_target.table_write",
+    "aws_dynamodb_resource_policy.this",
+    "aws_dynamodb_table.autoscaled",
+    "aws_dynamodb_table.autoscaled_gsi_ignore",
+    "aws_dynamodb_table.this"
+  ]
+}

@@ -1,0 +1,430 @@
+{
+  "source": "terraform-aws-modules/ec2-instance/aws",
+  "version": "6.4.1",
+  "variables": {
+    "ami": {
+      "required": false,
+      "type": "string"
+    },
+    "ami_ssm_parameter": {
+      "required": false,
+      "type": "string",
+      "default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+    },
+    "associate_public_ip_address": {
+      "required": false,
+      "type": "bool"
+    },
+    "availability_zone": {
+      "required": false,
+      "type": "string"
+    },
+    "capacity_reservation_specification": {
+      "required": false,
+      "type": "object({ capacity_reservation_preference = optional(string) capacity_reservation_target = optional(object({ capacity_reservation_id = optional(string) capacity_reservation_resource_group_arn = optional(string) })) })"
+    },
+    "cpu_credits": {
+      "required": false,
+      "type": "string"
+    },
+    "cpu_options": {
+      "required": false,
+      "type": "object({ amd_sev_snp = optional(string) core_count = optional(number) nested_virtualization = optional(string) threads_per_core = optional(number) })"
+    },
+    "create": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "create_eip": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "create_iam_instance_profile": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "create_security_group": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "create_spot_instance": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "disable_api_stop": {
+      "required": false,
+      "type": "bool"
+    },
+    "disable_api_termination": {
+      "required": false,
+      "type": "bool"
+    },
+    "ebs_optimized": {
+      "required": false,
+      "type": "bool"
+    },
+    "ebs_volumes": {
+      "required": false,
+      "type": "map(object({ encrypted = optional(bool) final_snapshot = optional(bool) iops = optional(number) kms_key_id = optional(string) multi_attach_enabled = optional(bool) outpost_arn = optional(string) size = optional(number) snapshot_id = optional(string) tags = optional(map(string), {}) throughput = optional(number) type = optional(string, \"gp3\") volume_initialization_rate = optional(number) # Attachment device_name = optional(string) # Will fall back to use map key as device name force_detach = optional(bool) skip_destroy = optional(bool) stop_instance_before_detaching = optional(bool) }))"
+    },
+    "eip_domain": {
+      "required": false,
+      "type": "string",
+      "default": "vpc"
+    },
+    "eip_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "enable_primary_ipv6": {
+      "required": false,
+      "type": "bool"
+    },
+    "enable_volume_tags": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "enclave_options_enabled": {
+      "required": false,
+      "type": "bool"
+    },
+    "ephemeral_block_device": {
+      "required": false,
+      "type": "map(object({ device_name = string no_device = optional(bool) virtual_name = optional(string) }))"
+    },
+    "force_destroy": {
+      "required": false,
+      "type": "bool"
+    },
+    "get_password_data": {
+      "required": false,
+      "type": "bool"
+    },
+    "hibernation": {
+      "required": false,
+      "type": "bool"
+    },
+    "host_id": {
+      "required": false,
+      "type": "string"
+    },
+    "host_resource_group_arn": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_instance_profile": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_description": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_name": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_path": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_permissions_boundary": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_policies": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "iam_role_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "iam_role_use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "ignore_ami_changes": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "instance_initiated_shutdown_behavior": {
+      "required": false,
+      "type": "string"
+    },
+    "instance_market_options": {
+      "required": false,
+      "type": "object({ market_type = optional(string) spot_options = optional(object({ instance_interruption_behavior = optional(string) max_price = optional(string) spot_instance_type = optional(string) valid_until = optional(string) })) })"
+    },
+    "instance_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "instance_type": {
+      "required": false,
+      "type": "string",
+      "default": "t3.micro"
+    },
+    "ipv6_address_count": {
+      "required": false,
+      "type": "number"
+    },
+    "ipv6_addresses": {
+      "required": false,
+      "type": "list(string)"
+    },
+    "key_name": {
+      "required": false,
+      "type": "string"
+    },
+    "launch_template": {
+      "required": false,
+      "type": "object({ id = optional(string) name = optional(string) version = optional(string) })"
+    },
+    "maintenance_options": {
+      "required": false,
+      "type": "object({ auto_recovery = optional(string) })"
+    },
+    "metadata_options": {
+      "required": false,
+      "type": "object({ http_endpoint = optional(string, \"enabled\") http_protocol_ipv6 = optional(string) http_put_response_hop_limit = optional(number, 1) http_tokens = optional(string, \"required\") instance_metadata_tags = optional(string) })",
+      "default": {
+        "http_endpoint": "enabled",
+        "http_put_response_hop_limit": 1,
+        "http_tokens": "required"
+      }
+    },
+    "monitoring": {
+      "required": false,
+      "type": "bool"
+    },
+    "name": {
+      "required": false,
+      "type": "string",
+      "default": ""
+    },
+    "network_interface": {
+      "required": false,
+      "type": "map(object({ delete_on_termination = optional(bool) device_index = optional(number) # Will fall back to use map key as device index network_card_index = optional(number) network_interface_id = string }))"
+    },
+    "placement_group": {
+      "required": false,
+      "type": "string"
+    },
+    "placement_group_id": {
+      "required": false,
+      "type": "string"
+    },
+    "placement_partition_number": {
+      "required": false,
+      "type": "number"
+    },
+    "private_dns_name_options": {
+      "required": false,
+      "type": "object({ enable_resource_name_dns_a_record = optional(bool) enable_resource_name_dns_aaaa_record = optional(bool) hostname_type = optional(string) })"
+    },
+    "private_ip": {
+      "required": false,
+      "type": "string"
+    },
+    "putin_khuylo": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "region": {
+      "required": false,
+      "type": "string"
+    },
+    "root_block_device": {
+      "required": false,
+      "type": "object({ delete_on_termination = optional(bool) encrypted = optional(bool) iops = optional(number) kms_key_id = optional(string) tags = optional(map(string)) throughput = optional(number) size = optional(number) type = optional(string) })"
+    },
+    "secondary_network_interface": {
+      "required": false,
+      "type": "map(object({ delete_on_termination = optional(bool) device_index = optional(number) # Will fall back to use map key as device index interface_type = optional(string) network_card_index = number private_ip_address_count = optional(number) private_ip_addresses = optional(list(string)) secondary_subnet_id = string }))"
+    },
+    "secondary_private_ips": {
+      "required": false,
+      "type": "list(string)"
+    },
+    "security_group_description": {
+      "required": false,
+      "type": "string"
+    },
+    "security_group_egress_rules": {
+      "required": false,
+      "type": "map(object({ cidr_ipv4 = optional(string) cidr_ipv6 = optional(string) description = optional(string) from_port = optional(number) ip_protocol = optional(string, \"tcp\") prefix_list_id = optional(string) referenced_security_group_id = optional(string) tags = optional(map(string), {}) to_port = optional(number) }))",
+      "default": {
+        "ipv4_default": {
+          "cidr_ipv4": "0.0.0.0/0",
+          "description": "Allow all IPv4 traffic",
+          "ip_protocol": "-1"
+        },
+        "ipv6_default": {
+          "cidr_ipv6": "::/0",
+          "description": "Allow all IPv6 traffic",
+          "ip_protocol": "-1"
+        }
+      }
+    },
+    "security_group_ingress_rules": {
+      "required": false,
+      "type": "map(object({ cidr_ipv4 = optional(string) cidr_ipv6 = optional(string) description = optional(string) from_port = optional(number) ip_protocol = optional(string, \"tcp\") prefix_list_id = optional(string) referenced_security_group_id = optional(string) tags = optional(map(string), {}) to_port = optional(number) }))"
+    },
+    "security_group_name": {
+      "required": false,
+      "type": "string"
+    },
+    "security_group_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "security_group_use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "security_group_vpc_id": {
+      "required": false,
+      "type": "string"
+    },
+    "source_dest_check": {
+      "required": false,
+      "type": "bool"
+    },
+    "spot_instance_interruption_behavior": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_launch_group": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_price": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_type": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_valid_from": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_valid_until": {
+      "required": false,
+      "type": "string"
+    },
+    "spot_wait_for_fulfillment": {
+      "required": false,
+      "type": "bool"
+    },
+    "subnet_id": {
+      "required": false,
+      "type": "string"
+    },
+    "tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "tenancy": {
+      "required": false,
+      "type": "string"
+    },
+    "timeouts": {
+      "required": false,
+      "type": "object({ create = optional(string) update = optional(string) delete = optional(string) })"
+    },
+    "user_data": {
+      "required": false,
+      "type": "string"
+    },
+    "user_data_base64": {
+      "required": false,
+      "type": "string"
+    },
+    "user_data_replace_on_change": {
+      "required": false,
+      "type": "bool"
+    },
+    "volume_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "vpc_security_group_ids": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    }
+  },
+  "outputs": [
+    "ami",
+    "arn",
+    "availability_zone",
+    "capacity_reservation_specification",
+    "ebs_block_device",
+    "ebs_volumes",
+    "ephemeral_block_device",
+    "iam_instance_profile_arn",
+    "iam_instance_profile_id",
+    "iam_instance_profile_unique",
+    "iam_role_arn",
+    "iam_role_name",
+    "iam_role_unique_id",
+    "id",
+    "instance_state",
+    "ipv6_addresses",
+    "outpost_arn",
+    "password_data",
+    "primary_network_interface_id",
+    "private_dns",
+    "private_ip",
+    "public_dns",
+    "public_ip",
+    "root_block_device",
+    "security_group_arn",
+    "security_group_id",
+    "spot_bid_status",
+    "spot_instance_id",
+    "spot_request_state",
+    "tags_all"
+  ],
+  "providers": {
+    "aws": {
+      "source": "hashicorp/aws",
+      "version": "\u003e= 6.37"
+    }
+  },
+  "resources": [
+    "aws_ebs_volume.this",
+    "aws_ec2_tag.spot_instance",
+    "aws_eip.this",
+    "aws_iam_instance_profile.this",
+    "aws_iam_role.this",
+    "aws_iam_role_policy_attachment.this",
+    "aws_instance.ignore_ami",
+    "aws_instance.this",
+    "aws_security_group.this",
+    "aws_spot_instance_request.this",
+    "aws_volume_attachment.this",
+    "aws_vpc_security_group_egress_rule.this",
+    "aws_vpc_security_group_ingress_rule.this"
+  ]
+}

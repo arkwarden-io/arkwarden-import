@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -317,6 +318,11 @@ func (o *Object) Copy(r *Reader, names ...string) {
 			o.Set(name, value)
 		}
 	}
+}
+
+// hasAny reports whether the object sets one of names.
+func (o *Object) hasAny(names ...string) bool {
+	return slices.ContainsFunc(o.attrs, func(a hclwrite.ObjectAttrTokens) bool { return slices.Contains(names, string(a.Name.Bytes())) })
 }
 
 // Empty reports whether the object has no attributes.
