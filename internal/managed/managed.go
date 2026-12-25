@@ -174,13 +174,13 @@ func (r Resources) add(doc tfstate.Document) {
 }
 
 // JoinIDs makes a resource whose state id isn't the one a listed resource is
-// found by findable by another: stateID gives, from the type and id of a
-// resource and its Attributes, the ID it is joined by (see
-// catalogue.Catalogue.StateID), and false for a type that has none. A lambda
+// found by findable by another: stateIDs gives, from the type and id of a
+// resource and its Attributes, the IDs it is joined by (see
+// catalogue.Catalogue.StateID), and none for a type that has none. A lambda
 // permission's state id is its statement ID, which another function's
 // permission can have, so it is found by the function's name and the
 // statement's together.
-func (r Resources) JoinIDs(stateID func(typ, id string, attributes map[string]string) (string, bool)) {
+func (r Resources) JoinIDs(stateIDs func(typ, id string, attributes map[string]string) []string) {
 	var joined []Resource
 	for _, res := range r {
 		if len(res.Attributes) > 0 {
@@ -188,7 +188,7 @@ func (r Resources) JoinIDs(stateID func(typ, id string, attributes map[string]st
 		}
 	}
 	for _, res := range joined {
-		if id, ok := stateID(res.Type, res.ID, res.Attributes); ok {
+		for _, id := range stateIDs(res.Type, res.ID, res.Attributes) {
 			r[key(res.Type, id)] = res
 		}
 	}

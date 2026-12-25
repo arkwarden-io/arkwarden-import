@@ -45,7 +45,7 @@ const (
 	ExitDriftRejected = 5
 	// ExitPolicy: arkwarden-import import --policy-fail-on found a selected
 	// resource whose policy findings reach the level it names (see
-	// ImportPolicy), so nothing was read from the cloud or generated.
+	// ImportPolicy), so nothing was generated.
 	ExitPolicy = 6
 	// ExitInterrupted: the import was interrupted (SIGINT, as by Ctrl-C).
 	// Like the codes a shell gives a process a signal ends, it is 128

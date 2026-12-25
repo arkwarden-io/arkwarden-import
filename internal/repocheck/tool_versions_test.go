@@ -7,8 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const toolVersionsScript = ".github/scripts/tool-versions.sh"
@@ -103,5 +106,67 @@ esac
 		if !strings.Contains(out, "| "+source+" cap (below ") || !strings.Contains(out, "may be liftable") {
 			t.Errorf("no row for the cap of %s:\n%s", source, out)
 		}
+	}
+}
+
+// TestToolVersionsFailsOnLiftableCap runs the tool versions workflow's step
+// with gh and the script faked: it fails when a provider cap may be
+// lifted, after writing the issue, and passes while none may.
+func TestToolVersionsFailsOnLiftableCap(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the step is a bash script with shell stand-ins, run on Linux")
+	}
+	content, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "tool-versions.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct{ Run string }
+		}
+	}
+	if err := yaml.Unmarshal(content, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	steps := workflow.Jobs["versions"].Steps
+	step := steps[len(steps)-1].Run
+	for name, tc := range map[string]struct {
+		row    string
+		failed bool
+	}{
+		"liftable":     {"| hashicorp/aws cap (below 1.0.0) | SDK v1 | SDK v2 in v2: the cap may be liftable, test it | caps |", true},
+		"another tool": {"| Trivy | 1.0.0 | 2.0.0 | setup |", false},
+		"all current":  {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			script := "#!/bin/sh\n"
+			if tc.row != "" {
+				script += "echo '" + tc.row + "'\n"
+			}
+			for path, script := range map[string]string{
+				".github/scripts/tool-versions.sh": script,
+				"bin/gh":                           "#!/bin/sh\necho \"$1 $2\" >>gh.log\n",
+			} {
+				path = filepath.Join(dir, filepath.FromSlash(path))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.CommandContext(t.Context(), "bash", "-e", "-c", step)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"), "RUN_URL=run")
+			out, err := cmd.CombinedOutput()
+			if (err != nil) != tc.failed {
+				t.Fatalf("failed %v, want %v: %v\n%s", err != nil, tc.failed, err, out)
+			}
+			log, _ := os.ReadFile(filepath.Join(dir, "gh.log"))
+			if tc.failed && !strings.Contains(string(log), "issue create") {
+				t.Errorf("it failed before writing the issue: %s", log)
+			}
+		})
 	}
 }

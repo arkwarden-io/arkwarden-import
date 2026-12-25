@@ -378,3 +378,138 @@ func TestDiscoverSucceedsWhenTheEngineFailsAfterTheListing(t *testing.T) {
 		t.Errorf("summary policy %+v", p)
 	}
 }
+
+// --policy-exclude=failure leaves out what breaks a deny rule, and nothing
+// else: a warning stays in. A later discover keeps the exclusion, as it
+// keeps a person's, and the summary counts it as the selection's doing.
+func TestDiscoverPolicyExclude(t *testing.T) {
+	policies := withPolicies(t, &ownerEngine{})
+	dir := t.TempDir()
+	var stdout bytes.Buffer
+	options := Options{
+		Mode:          ModeDiscover,
+		Out:           filepath.Join(dir, "out"),
+		Selection:     filepath.Join(dir, "selection.yaml"),
+		Services:      []string{"good"},
+		ListParallel:  1,
+		Policies:      []string{policies},
+		PolicyExclude: report.PolicyFailOnFailure,
+		Format:        FormatJSON,
+		Stdout:        &stdout,
+	}
+	discover := func() report.Discovery {
+		t.Helper()
+		stdout.Reset()
+		run := NewRun()
+		cmd := Command{
+			Options:  options,
+			Provider: &knownProvider{services: options.Services},
+			Plan: func(context.Context, Options) (Plan, error) {
+				return oneScope([]Call{{Provider: &fakeProvider{}, Options: options, Settings: testSettings{"eu-west-2"}}}), nil
+			},
+		}
+		if err := run.finish(run.Import(t.Context(), cmd)); err != nil {
+			t.Fatal(err)
+		}
+		var summary report.Discovery
+		if err := json.Unmarshal(stdout.Bytes(), &summary); err != nil {
+			t.Fatalf("%v\n%s", err, &stdout)
+		}
+		return summary
+	}
+	check := func(f *selection.File) {
+		t.Helper()
+		if len(f.Resources) != 1 || f.Resources[0].Include || f.Resources[0].Reason != "policy: owner" {
+			t.Fatalf("resources %+v", f.Resources)
+		}
+		inputs, err := policycheck.InputsDigest(f)
+		if err != nil || f.Policy == nil || f.Policy.Inputs != inputs {
+			t.Errorf("the header's inputs are not the file's: %+v, %v", f.Policy, err)
+		}
+	}
+
+	first := discover()
+	f, err := selection.Load(options.Selection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(f)
+	if p := first.Policy; p == nil || p.Excluded != 1 || p.Failures != 1 || len(p.Findings) != 1 {
+		t.Errorf("summary policy %+v", p)
+	}
+	if first.Included != 0 || first.Excluded != 1 || first.Cloud != 0 {
+		t.Errorf("summary %+v", first.DiscoveryCount)
+	}
+
+	options.PolicyExclude = ""
+	if second := discover(); second.Policy == nil || second.Policy.Selected != 0 {
+		t.Errorf("summary policy %+v", second.Policy)
+	}
+	f, err = selection.Load(options.Selection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Resources) != 1 || f.Resources[0].Include || f.Resources[0].Reason != "policy: owner" {
+		t.Errorf("the next discover didn't keep the exclusion: %+v", f.Resources)
+	}
+}
+
+// A policy run that fails is advice lost, unless --policy-exclude asked for
+// entries to be left out: then the file would include them, so it is an error.
+func TestDiscoverPolicyExcludeFailsWhenItCannotJudge(t *testing.T) {
+	policies := withPolicies(t, &ownerEngine{failAfter: 1, err: errors.New("conftest: eval_conflict_error")})
+	dir := t.TempDir()
+	options := Options{
+		Mode: ModeDiscover, Out: filepath.Join(dir, "out"), Selection: filepath.Join(dir, "selection.yaml"),
+		Services: []string{"good"}, ListParallel: 1, Policies: []string{policies}, PolicyExclude: report.PolicyFailOnFailure,
+	}
+	run := NewRun()
+	err := run.finish(run.Import(t.Context(), Command{
+		Options:  options,
+		Provider: &knownProvider{services: options.Services},
+		Plan: func(context.Context, Options) (Plan, error) {
+			return oneScope([]Call{{Provider: &fakeProvider{}, Options: options, Settings: testSettings{"eu-west-2"}}}), nil
+		},
+	}))
+	if err == nil || !strings.Contains(err.Error(), "none was left out") || ExitCode(err) != report.ExitCouldNotRun {
+		t.Errorf("got %v (exit %d)", err, ExitCode(err))
+	}
+}
+
+// The policy command leaves out too, when told to; a value other than
+// failure, or no policies, is an error.
+func TestPolicyCommandExclude(t *testing.T) {
+	policies := withPolicies(t, &ownerEngine{})
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	f := &selection.File{Version: selection.Version, Resources: []selection.Resource{
+		{Type: "aws_s3_bucket", ID: "abroad", Scope: "aws/1/us-east-1", Tags: map[string]string{"owner": "platform"}, Include: true},
+		{Type: "aws_s3_bucket", ID: "scratch", Scope: "aws/1/eu-west-2", Include: true},
+	}}
+	if err := f.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := Policy(t.Context(), PolicyOptions{Selection: path, Policies: []string{policies}, Exclude: "warning"}); err == nil || !strings.Contains(err.Error(), "--policy-exclude must be failure") {
+		t.Errorf("got %v", err)
+	}
+	var out bytes.Buffer
+	if err := Policy(t.Context(), PolicyOptions{Selection: path, Policies: []string{policies}, Exclude: report.PolicyFailOnFailure, Stdout: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "--policy-exclude left out 1") {
+		t.Errorf("output %s", &out)
+	}
+	got, err := selection.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range got.Resources {
+		if r.Include != (r.ID == "abroad") || (r.ID == "scratch" && r.Reason != "policy: owner") {
+			t.Errorf("%+v", r)
+		}
+	}
+	for _, options := range []Options{{PolicyExclude: "failure"}, {PolicyExclude: "never", Policies: []string{policies}}} {
+		if err := checkPolicyExclude(options.PolicyExclude, options.Policies); err == nil {
+			t.Errorf("%+v passed", options)
+		}
+	}
+}

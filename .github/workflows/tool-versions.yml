@@ -11,7 +11,8 @@ name: Tool versions
 # the provider caps whose newest release has a newer plugin SDK. It
 # opens an issue with the list, updates it while the list changes, and
 # closes it when nothing is behind. Bump a tool by hand, in one pull
-# request, with its checksum where it has one.
+# request, with its checksum where it has one. A cap that may be lifted
+# also fails the run, after the issue is written.
 on:
   schedule:
   - cron: "29 6 * * 3"
@@ -65,4 +66,11 @@ jobs:
           gh issue edit "$number" --body "$body" > /dev/null
         else
           gh issue create --title "$title" --label tool-versions --body "$body"
+        fi
+        # A provider cap holds users back, so it also fails the run once it
+        # may be lifted. It takes a release's go.mod to tell, and no cloud
+        # call.
+        if grep -q 'the cap may be liftable' <<<"$rows"; then
+          echo "::error::A provider cap may be liftable: test the newest release, then remove its entry from internal/importer/provider_caps.json."
+          exit 1
         fi

@@ -25,6 +25,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
 	"github.com/arkwarden-io/arkwarden-import/internal/version"
 )
 
@@ -295,17 +296,27 @@ func mergeProfile(profile harvest.Profile) envmerge.MergeProfile {
 // merge checkpoint that can't be read refuses it too, rather than reading
 // as none.
 func mergeRefusal(out, stack string, members []mergeMember, adopted bool) string {
-	byEnv := map[string][]string{}
+	byEnv, regions := map[string][]string{}, map[string][]string{}
 	for _, m := range members {
 		byEnv[m.env] = append(byEnv[m.env], relativePath(out, m.dir))
+		if m.region != "" && !slices.Contains(regions[m.env], m.region) {
+			regions[m.env] = append(regions[m.env], m.region)
+		}
 		if inside(stack, m.dir) {
 			return fmt.Sprintf("the layout puts %s in the merged root's directory, %s", relativePath(out, m.dir), relativePath(out, stack))
 		}
 	}
 	for _, env := range slices.Sorted(maps.Keys(byEnv)) {
-		if len(byEnv[env]) > 1 {
-			return fmt.Sprintf("%s has %d roots in the stack (%s): merging takes one root of each environment", env, len(byEnv[env]), strings.Join(byEnv[env], ", "))
+		if len(byEnv[env]) < 2 {
+			continue
 		}
+		reason := fmt.Sprintf("%s has %d roots in the stack (%s): merging takes one root of each environment", env, len(byEnv[env]), strings.Join(byEnv[env], ", "))
+		// Only stack_regions puts two regions in one stack.
+		if in := regions[env]; len(in) > 1 {
+			slices.Sort(in)
+			reason += fmt.Sprintf(". stack_regions puts %s's %s in one stack: take %s out of stack_regions in the configuration file, so that each of those regions is a stack of its own, or import only one of them (--regions)", env, sentence.List(in, "and"), env)
+		}
+		return reason
 	}
 	for _, m := range members {
 		if reason := localStateRefusal(out, m.dir); reason != "" {

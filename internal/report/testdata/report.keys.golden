@@ -231,6 +231,7 @@ owners[].owner string
 owners[].owner_unclear number omitempty
 owners[].skipped number
 policy object omitempty
+policy.after_listing boolean omitempty
 policy.breaking number
 policy.digest string
 policy.engine string

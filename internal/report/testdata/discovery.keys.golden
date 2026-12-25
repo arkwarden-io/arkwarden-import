@@ -25,6 +25,7 @@ policy.breaking number
 policy.digest string
 policy.engine string
 policy.error string omitempty
+policy.excluded number omitempty
 policy.failures number
 policy.findings array of object
 policy.findings[].level string

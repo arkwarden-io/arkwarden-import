@@ -311,7 +311,7 @@ func (s *shared) managedState(ctx context.Context, sources []string, stores mana
 	if err != nil {
 		return nil, err
 	}
-	state.JoinIDs(stateIDOf)
+	state.JoinIDs(stateIDsOf)
 	if s.managed == nil {
 		s.managed = map[string]managed.Resources{}
 	}

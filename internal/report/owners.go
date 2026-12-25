@@ -69,6 +69,11 @@ const (
 	ReasonSelectionTagsUnread = "excluded by a rule in the selection file on tags, which Terraform's list resources don't return: include its entry to import it"
 )
 
+// PolicyExcludedPrefix starts the reason of an entry --policy-exclude left
+// out, followed by the rule it broke. It stays, as a person's exclusion
+// does (see OwnerSelection): the user asked for it.
+const PolicyExcludedPrefix = "policy: "
+
 // ReasonIgnored is why a resource on the ignore list (--ignore), which
 // ArkWarden Cloud keeps, is left out: people's decision, as the selection
 // file's.
@@ -99,7 +104,7 @@ func OwnerOf(reason string) string {
 		return OwnerCloudFormation
 	case strings.HasPrefix(reason, OtherToolPrefix):
 		return OwnerOtherTool
-	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix), strings.HasPrefix(reason, OutsideAppPrefix), strings.HasPrefix(reason, ReasonIgnored):
+	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix), strings.HasPrefix(reason, OutsideAppPrefix), strings.HasPrefix(reason, ReasonIgnored), strings.HasPrefix(reason, PolicyExcludedPrefix):
 		return OwnerSelection
 	}
 	return OwnerCloud
@@ -408,6 +413,10 @@ type DiscoveryPolicy struct {
 	// Unjudged counts the entries that include a resource whose tags
 	// weren't read, which a rule on tags skips.
 	Unjudged int `json:"unjudged,omitempty"`
+	// Excluded counts the entries --policy-exclude left out. The counts
+	// and findings above are of the selection as it was judged, with them
+	// in it.
+	Excluded int `json:"excluded,omitempty"`
 	// Findings are the findings on the selected entries, by resource (its
 	// scope, type and ID), rule and message.
 	Findings []DiscoveryPolicyFinding `json:"findings"`
@@ -426,6 +435,9 @@ type DiscoveryPolicyFinding struct {
 // selected resources break policy (4 failure, 8 warning)".
 func (d DiscoveryPolicy) Line() string {
 	line := d.findingsLine()
+	if d.Excluded > 0 {
+		line += fmt.Sprintf("; --policy-exclude left out %d, with the rule in each entry's reason", d.Excluded)
+	}
 	if d.Unjudged > 0 {
 		line += fmt.Sprintf("; %d without tags read, which rules on tags don't judge", d.Unjudged)
 	}

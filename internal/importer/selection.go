@@ -600,8 +600,7 @@ func (r *Run) writeSelection(partial bool) error {
 	for _, line := range r.teamLines(d, path) {
 		logging.Info(line)
 	}
-	r.judgeListed()
-	return nil
+	return r.judgeListed()
 }
 
 // summary summarises what discover listed, each resource once, as the

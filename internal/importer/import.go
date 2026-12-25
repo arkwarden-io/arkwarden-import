@@ -129,12 +129,16 @@ type Options struct {
 	// PolicyFailOn is --policy-fail-on: with --selection and --policy, the
 	// level of the policies' findings on the selected entries (report.PolicyFailOnFailure
 	// or report.PolicyFailOnWarning) at which the import stops before it
-	// reads anything from the cloud, with exit code 6 (see judgeBeforeImport);
+	// reads anything from the cloud, or before it generates anything for what
+	// only the listing shows, with exit code 6 (see importGated);
 	// empty or report.PolicyFailOnNever lists the findings and goes on.
 	PolicyFailOn string
 	// PolicyFailOnUnjudged is --policy-fail-on-unjudged: it stops the import
 	// as PolicyFailOn does when a selected entry's tags weren't read.
 	PolicyFailOnUnjudged bool
+	// PolicyExclude is --policy-exclude, discover's: failure leaves out of
+	// the selection file it writes the entries that break a deny rule.
+	PolicyExclude string
 	// Engine is EngineTerraform or EngineTofu; empty means Terraform.
 	Engine string
 	// TerraformPath is the engine's binary; empty finds or installs it.

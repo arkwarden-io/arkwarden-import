@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
@@ -42,21 +44,43 @@ func verifyPolicies(ctx context.Context, dirs []string) error {
 // judgeSelection judges the entries of the selection file at path with
 // the policies in dirs and writes the findings back into it, with the
 // policy header: it loads the file as it was saved, so that the policies
-// see what a reader of the file sees. The listing is not touched; no
-// entry's include changes.
-func judgeSelection(ctx context.Context, path string, dirs []string) (*report.DiscoveryPolicy, error) {
+// see what a reader of the file sees. The listing is not touched, and no
+// entry's include changes unless exclude, --policy-exclude, asks for it:
+// then the entries that break a deny rule are left out, and returned.
+func judgeSelection(ctx context.Context, path string, dirs []string, exclude string) (*report.DiscoveryPolicy, []selection.Resource, error) {
 	f, err := selection.Load(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	summary, err := policycheck.Evaluate(ctx, policyEngine, f, dirs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var excluded []selection.Resource
+	if exclude == report.PolicyFailOnFailure {
+		if excluded, err = policycheck.Exclude(f); err != nil {
+			return nil, nil, err
+		}
+		summary.Excluded = len(excluded)
 	}
 	if err := f.Save(path); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return summary, nil
+	return summary, excluded, nil
+}
+
+// checkPolicyExclude rejects a --policy-exclude that isn't failure, or that
+// has no policies to judge with.
+func checkPolicyExclude(exclude string, policies []string) error {
+	switch {
+	case exclude == "":
+		return nil
+	case exclude != report.PolicyFailOnFailure:
+		return fmt.Errorf("--policy-exclude must be %s, not %q", report.PolicyFailOnFailure, exclude)
+	case len(policies) == 0:
+		return errors.New("--policy-exclude needs --policy: the directories of the OPA policies that judge the selection file's entries")
+	}
+	return nil
 }
 
 // judgeTimeout bounds judging the listed selection: conftest's version
@@ -69,25 +93,42 @@ const judgeTimeout = 20 * time.Minute
 // advice and the listing is done and written: a policy run that fails now
 // (conftest or OPA failing at run time) is a warning and "could not judge"
 // in the summary, and discover still succeeds. Policies that don't compile
-// are caught before the listing (see verifyPolicies).
-func (r *Run) judgeListed() {
+// are caught before the listing (see verifyPolicies). With
+// --policy-exclude it is an error: the file would include what the user
+// asked to have left out.
+func (r *Run) judgeListed() error {
 	if len(r.options.Policies) == 0 {
-		return
+		return nil
 	}
 	// The policies are local and bounded by a time limit of their own, and
 	// don't take the interrupt's context, so that an interrupt, which still
 	// writes the selection file, doesn't leave the file without them.
 	ctx, cancel := context.WithTimeout(context.Background(), judgeTimeout)
 	defer cancel()
-	summary, err := judgeSelection(ctx, r.selectionPath(), r.options.Policies)
+	summary, excluded, err := judgeSelection(ctx, r.selectionPath(), r.options.Policies, r.options.PolicyExclude)
+	if err != nil && r.options.PolicyExclude != "" {
+		return fmt.Errorf("--policy-exclude: could not judge the selection file's entries, so none was left out of %s: %w", r.selectionPath(), err)
+	}
 	if err != nil {
 		logging.Warnf("--policy: could not judge the selection file's entries: %v", err)
 		r.policy = &report.DiscoveryPolicy{Error: err.Error(), Findings: []report.DiscoveryPolicyFinding{}}
 		logging.Info(r.policy.Line())
-		return
+		return nil
 	}
 	r.policy = summary
+	// The summary of what was listed counts them as left out.
+	reasons := map[string]string{}
+	for _, e := range excluded {
+		reasons[e.Scope+"\n"+e.Type+" "+e.ID] = e.Reason
+	}
+	for i := range r.listed {
+		l := &r.listed[i]
+		if reason := reasons[l.Scope+"\n"+l.Type+" "+l.ID]; reason != "" {
+			l.Include, l.Reason = false, reason
+		}
+	}
 	logging.Info(summary.Line())
+	return nil
 }
 
 // PolicyOptions are the options of the policy command.
@@ -97,6 +138,8 @@ type PolicyOptions struct {
 	Selection string
 	// Policies are the directories of the OPA policies.
 	Policies []string
+	// Exclude is --policy-exclude (see Options.PolicyExclude).
+	Exclude string
 	// Format is FormatText, which prints the summary and the findings, or
 	// FormatJSON, which prints the summary as JSON.
 	Format string
@@ -108,7 +151,8 @@ type PolicyOptions struct {
 // Policy re-evaluates the policies on the entries of a selection file,
 // offline: it lists nothing and calls no cloud, replaces the findings on
 // the entries and the file's policy header, and prints what they say. The
-// findings are advice: they change no entry's include and no exit code.
+// findings are advice: they change no exit code, and no entry's include
+// unless --policy-exclude asks for it.
 func Policy(ctx context.Context, options PolicyOptions) error {
 	if len(options.Policies) == 0 {
 		return errors.New("--policy is required: the directory of the OPA policies to judge the selection file's entries with")
@@ -122,6 +166,9 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 	if path == "" {
 		path = DefaultSelectionFile
 	}
+	if err := checkPolicyExclude(options.Exclude, options.Policies); err != nil {
+		return err
+	}
 	dirs, err := resolveSelectionPolicies(options.Policies)
 	if err != nil {
 		return err
@@ -129,7 +176,7 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 	if err := verifyPolicies(ctx, dirs); err != nil {
 		return err
 	}
-	summary, err := judgeSelection(ctx, path, dirs)
+	summary, _, err := judgeSelection(ctx, path, dirs, options.Exclude)
 	if err != nil {
 		return err
 	}
@@ -204,32 +251,6 @@ func (o Options) gateFlag() string {
 	return "--policy-fail-on-unjudged"
 }
 
-// checkGateable refuses, with --policy-fail-on, a selection file that
-// imports resources its entries don't name: the gate judges the entries,
-// and what a rule, the file's defaults or --with-dependencies adds would be
-// imported unjudged, so the gate would pass what it never saw. Rules that
-// only exclude are fine: they take resources out, never in.
-func checkGateable(f *selection.File, options Options) error {
-	if f == nil || !options.gated() {
-		return nil
-	}
-	var why []string
-	if slices.ContainsFunc(f.Rules, func(r selection.Rule) bool { return r.Include != nil }) {
-		why = append(why, "it has include rules, which take in resources the entries don't list")
-	}
-	if f.Defaults.Include {
-		why = append(why, "its defaults include what the entries don't list (defaults.include: true)")
-	}
-	if options.WithDependencies {
-		why = append(why, "--with-dependencies adds resources the entries don't list")
-	}
-	if len(why) == 0 {
-		return nil
-	}
-	flag, _, _ := strings.Cut(options.gateFlag(), "=")
-	return fmt.Errorf("%s judges the entries of the selection file, and %s: those would be imported without being judged, so nothing is listed. List each resource to import as an entry (arkwarden-import discover writes them) and keep only exclude rules, with defaults.include false and no --with-dependencies, or run without %s", options.gateFlag(), strings.Join(why, ", and "), flag)
-}
-
 // verifyImportPolicies checks, before anything is listed, that the --policy
 // directories can judge the selection file's entries: conftest runs and the
 // policies compile (see verifyPolicies). It says whether they have a rule in
@@ -260,32 +281,174 @@ func verifyImportPolicies(ctx context.Context, options Options) (judge bool, err
 // the level: nothing is listed, read or generated. Findings never change
 // what is imported by themselves, and a resource the policies say nothing
 // about, such as one whose tags weren't read, never stops it. The selection
-// file is only read: the judgement goes into the report.
+// file is only read: the judgement goes into the report. A gated import
+// judges again once it has listed (see judgeDecided).
 func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
 	f, err := selection.Load(options.Selection)
 	if err != nil {
 		return fmt.Errorf("--selection: %w", err)
 	}
+	return r.judge(ctx, options, f, false)
+}
+
+// judgeDecided is the second stage of a gated import: once everything is
+// listed and before any root is generated, it judges what the selection
+// keeps of the listing, which takes in what the file's include rules, its
+// defaults and --with-dependencies add to its entries, with the tags the
+// resources have now. Its judgement replaces that of the entries in the
+// report. The resources that come with a selected one, such as a bucket's
+// versioning, are not judged: they follow it, as they have no entry.
+func (r *Run) judgeDecided(ctx context.Context, options Options, scopes []*listedScope) error {
+	f := &selection.File{Version: selection.Version}
+	// A global resource can be listed by more than one call.
+	seen := map[[3]string]bool{}
+	for _, s := range scopes {
+		for _, c := range s.calls {
+			if c == nil {
+				continue
+			}
+			for _, e := range c.decided {
+				if key := [3]string{e.Scope, e.Type, e.ID}; !seen[key] {
+					seen[key] = true
+					f.Resources = append(f.Resources, e)
+				}
+			}
+		}
+	}
+	return r.judge(ctx, options, f, true)
+}
+
+// judge judges the entries of f, those of the selection file or, after the
+// listing, what the selection keeps of it, records the judgement in the
+// report, and returns the error that stops the import where the gate says.
+func (r *Run) judge(ctx context.Context, options Options, f *selection.File, afterListing bool) error {
 	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
 	defer cancel()
 	summary, err := policycheck.Evaluate(ctx, policyEngine, f, options.Policies)
 	if err != nil {
-		return fmt.Errorf("--policy: could not judge the selection file's entries: %w", err)
+		what := "the selection file's entries"
+		if afterListing {
+			what = "the selected resources"
+		}
+		return fmt.Errorf("--policy: could not judge %s: %w", what, err)
 	}
 	failOn := options.PolicyFailOn
 	if failOn == "" {
 		failOn = report.PolicyFailOnNever
 	}
 	judged := report.NewImportPolicy(*summary, failOn, options.PolicyFailOnUnjudged)
+	judged.AfterListing = afterListing
 	// Whatever follows, the run has something to report.
-	r.used = true
-	r.options = options
+	if !r.used {
+		r.used = true
+		r.options = options
+	}
 	r.report.Policy = judged
 	logging.Info(judged.Line())
 	if !judged.Stopped {
 		return nil
 	}
 	return &ExitError{Code: report.ExitPolicy, Err: policyStop(judged, options)}
+}
+
+// decidedEntries are the resources the call c listed and selected, l, as
+// selection file entries, which is what the policies read: what discover
+// would write for each, included.
+func decidedEntries(c *callContext, l *callListing) []selection.Resource {
+	var entries []selection.Resource
+	for service, resources := range l.selected {
+		for _, res := range resources {
+			id, importable := c.importID(res)
+			if !importable {
+				continue
+			}
+			entries = append(entries, selection.Resource{
+				Type:    res.Address.Type,
+				ID:      id,
+				Name:    res.RawName,
+				Scope:   l.listed.selectionScope(service, c.scope),
+				Service: service,
+				Tags:    l.listed.tagsOf(res),
+				Include: true,
+				Reason:  l.defaults.Reason(res),
+			})
+		}
+	}
+	return entries
+}
+
+// importGated imports the scopes of plan behind the policy gate: it lists
+// every one, judges what they would import together (see judgeDecided),
+// and only then generates, so that a finding in one account leaves no root
+// generated in any.
+func (r *Run) importGated(ctx context.Context, options Options, plan Plan, steps callSteps) error {
+	each := func(do func(into *Run, scope string) error) error {
+		if plan.Scopes == nil {
+			return do(r, "")
+		}
+		return r.importEach(options, plan.Kind, plan.Scopes, do)
+	}
+	// By scope, each with the run it records into: a scope's own, where the
+	// plan names scopes, merged into the command's once it is done.
+	type pending struct {
+		run    *Run
+		listed *listedScope
+	}
+	var mu sync.Mutex
+	scopes := map[string]pending{}
+	err := each(func(into *Run, scope string) error {
+		own := into
+		if plan.Scopes != nil {
+			own = into.child()
+		}
+		listed, err := own.listScope(ctx, options, scope, plan.Calls(scope), steps)
+		if listed == nil {
+			if own != into {
+				into.merge(own)
+			}
+			return err
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		scopes[scope] = pending{own, listed}
+		return nil
+	})
+	// What is left is not generated: its listing still goes in the report.
+	abandon := func() {
+		for _, scope := range slices.Sorted(maps.Keys(scopes)) {
+			p := scopes[scope]
+			p.listed.merge()
+			if p.run != r {
+				r.merge(p.run)
+			}
+		}
+	}
+	if err != nil {
+		abandon()
+		return err
+	}
+	var listed []*listedScope
+	for _, scope := range slices.Sorted(maps.Keys(scopes)) {
+		listed = append(listed, scopes[scope].listed)
+	}
+	if err := r.judgeDecided(ctx, options, listed); err != nil {
+		abandon()
+		return err
+	}
+	return each(func(into *Run, scope string) error {
+		p, ok := scopes[scope]
+		if !ok {
+			return nil // failed to list, and recorded as such
+		}
+		if p.run.lock == nil {
+			p.run.lock = into.lock
+		}
+		err := p.listed.generate(ctx)
+		if p.run != into {
+			into.merge(p.run)
+		}
+		return err
+	})
 }
 
 // maxStopFindings is how many findings the error of a stopped import

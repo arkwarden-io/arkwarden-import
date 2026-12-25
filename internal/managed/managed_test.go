@@ -491,14 +491,14 @@ func TestJoinIDs(t *testing.T) {
 	]}`), "s"); err != nil {
 		t.Fatal(err)
 	}
-	r.JoinIDs(func(typ, id string, attributes map[string]string) (string, bool) {
+	r.JoinIDs(func(typ, id string, attributes map[string]string) []string {
 		switch typ {
 		case "aws_lambda_permission":
-			return attributes["function_name"] + "/" + id, true
+			return []string{attributes["function_name"] + "/" + id}
 		case "aws_bedrock_guardrail":
-			return attributes["guardrail_id"] + "," + attributes["version"], true
+			return []string{attributes["guardrail_id"] + "," + attributes["version"]}
 		}
-		return "", false
+		return nil
 	})
 	for _, tc := range []struct{ typ, id, address string }{
 		{"aws_lambda_permission", "fn/AllowS3", "aws_lambda_permission.a"},
