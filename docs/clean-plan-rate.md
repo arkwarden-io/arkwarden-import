@@ -2,7 +2,15 @@
 
 The clean-plan rate is the share of the resources ArkWarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
 
-There are no recorded runs yet, so this page publishes no figure. When there are, they are published per cloud and provider version, with the versions of Terraform or OpenTofu and the commit each run used. A figure with no run behind it would be worth nothing, so none is written here by hand.
+The figures below come from the sandbox runs of 5 to 24 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
+
+| Cloud | Provider | Records | Clean / imported | Left out |
+|---|---|---|---|---|
+| AWS | hashicorp/aws 6.73.0 | 14 | 1937 / 1937 (100%) | 2 |
+| Azure | hashicorp/azurerm 5.15.0 | 15 | 1131 / 1132 (99.9%) | 1 |
+| Google Cloud | hashicorp/google 8.12.0 | 9 | 1016 / 1017 (99.9%) | 0 |
+
+A resource imported by several runs counts once in each.
 
 ## What is counted
 
@@ -58,6 +66,77 @@ gh run download <run-id> --name sandbox-aws-main-terraform-clean-plan-rate --dir
 ```
 
 `rate` prints, for each cloud and provider version, the resources imported and clean, the rate as a percentage with one decimal, the engines and number of runs behind it, and the date and commit of the newest run.
+
+## Recorded runs
+
+Each row is the `clean-plan-rate.json` record a run uploaded, as it was uploaded. "Failed" means the run as a whole failed, at the stage named below the table. It still counts here if it had written a record.
+
+| Date | Commit | Cloud (estate) | Engine | Provider | Clean / imported | Left out | Run |
+|---|---|---|---|---|---|---|---|
+| 2026-12-24 | `20438586` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51678713001) |
+| 2026-12-24 | `66f60bb2` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667456474) |
+| 2026-12-24 | `66f60bb2` | Azure (main) | OpenTofu 1.13.12 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667460108) |
+| 2026-12-15 | `74e85c75` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 159 / 159 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/49602424941) |
+| 2026-12-15 | `74e85c75` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/49602430559) |
+| 2026-12-15 | `74e85c75` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 138 / 138 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/49602436552) |
+| 2026-12-12 | `f4198f02` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 159 / 159 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48961465866) |
+| 2026-12-12 | `f4198f02` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48961468976) |
+| 2026-12-12 | `f4198f02` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 136 / 136 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48961472089) |
+| 2026-12-11 | `26ea74ec` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48680542278) |
+| 2026-12-10 | `65548530` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 158 / 158 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48630899757) |
+| 2026-12-10 | `65548530` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 1 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48630908051) |
+| 2026-12-10 | `65548530` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 134 / 134 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48630916389) |
+| 2026-12-09 | `36828827` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 158 / 158 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48374216748) |
+| 2026-12-09 | `67d21e54` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 158 / 158 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48258137391) |
+| 2026-12-09 | `ab36e557` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 158 / 158 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48249993740) |
+| 2026-12-09 | `36828827` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48374222554) |
+| 2026-12-09 | `67d21e54` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48258142350) |
+| 2026-12-09 | `ab36e557` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48249998002) |
+| 2026-12-09 | `36828827` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 132 / 132 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48374228326) |
+| 2026-12-07 | `7e0215ea` | Azure (environments) | OpenTofu 1.13.11 | 5.15.0 | 0 / 1 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920) |
+| 2026-12-06 | `98594bd4` | AWS (environments) | OpenTofu 1.13.11 | 6.73.0 | 14 / 14 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705535862) |
+| 2026-12-06 | `98594bd4` | AWS (main) | OpenTofu 1.13.11 | 6.73.0 | 154 / 154 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700865568) |
+| 2026-12-06 | `813f61f8` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 121 / 121 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641181443) |
+| 2026-12-06 | `98594bd4` | Azure (environments) | OpenTofu 1.13.11 | 5.15.0 | 1 / 1 | 0 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705538672) |
+| 2026-12-06 | `98594bd4` | Azure (main) | OpenTofu 1.13.11 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700868783) |
+| 2026-12-06 | `813f61f8` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641183881) |
+| 2026-12-06 | `98594bd4` | Google Cloud (environments) | OpenTofu 1.13.11 | 8.12.0 | 0 / 1 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381) |
+| 2026-12-06 | `98594bd4` | Google Cloud (main) | OpenTofu 1.13.11 | 8.12.0 | 122 / 122 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700871622) |
+| 2026-12-06 | `813f61f8` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 120 / 120 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641185949) |
+| 2026-12-05 | `93c60de2` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 121 / 121 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47544409063) |
+| 2026-12-05 | `93c60de2` | AWS (main) | OpenTofu 1.13.11 | 6.73.0 | 121 / 121 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47540943204) |
+| 2026-12-05 | `9e7e2805` | AWS (main) | OpenTofu 1.13.11 | 6.73.0 | 128 / 128 | 0 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47529525866) |
+| 2026-12-05 | `93c60de2` | Azure (main) | OpenTofu 1.13.11 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47543872990) |
+| 2026-12-05 | `93c60de2` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47540166142) |
+| 2026-12-05 | `93c60de2` | Azure (main) | OpenTofu 1.13.11 | 5.15.0 | 86 / 86 | 0 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47537802311) |
+| 2026-12-05 | `93c60de2` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 118 / 118 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47546591874) |
+| 2026-12-05 | `93c60de2` | Google Cloud (main) | OpenTofu 1.13.11 | 8.12.0 | 116 / 116 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47543621747) |
+
+Why the runs marked failed did so:
+
+- [51667456474](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667456474) (AWS, OpenTofu, 24 December): a parameter in the account, not one of the sandbox's own, was left out because its import found no such resource. The test fails on anything left out.
+- [48630908051](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48630908051) (Azure, 10 December): a custom role definition in the account was left out, as the provider rejected its ID.
+- [47705538672](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705538672) (Azure, 6 December): the merge of the environments could not read something it needed (`AuthorizationFailed`).
+- [47537802311](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47537802311) (Azure, 5 December): the import missed the estate's Key Vault access policy.
+- [47529525866](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47529525866) (AWS, 5 December): a later drift step failed to plan, with `Cannot import non-existent remote object`.
+
+Runs that failed before writing a record, so they have no figure:
+
+| Date | Commit | Cloud | Engine | Reason | Run |
+|---|---|---|---|---|---|
+| 2026-12-24 | `20438586` | Google Cloud | OpenTofu | Cloud Asset Inventory had not listed the estate's Cloud Run job after 30 minutes | [51678718911](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51678718911) |
+| 2026-12-24 | `66f60bb2` | Google Cloud | OpenTofu | Cloud Asset Inventory had not listed the estate's Cloud Run job after 30 minutes | [51667463754](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667463754) |
+| 2026-12-09 | `67d21e54` | Google Cloud | Terraform | Cloud Asset Inventory had not listed a service account of the estate after 10 minutes | [48258074879](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48258074879) |
+| 2026-12-09 | `ab36e557` | Google Cloud | Terraform | Cloud Asset Inventory had not listed the Cloud Run job and service account after 10 minutes | [48250002008](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48250002008) |
+| 2026-12-05 | `93c60de2` | Google Cloud | Terraform | The workflow could not sign in to Google Cloud | [47538115708](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47538115708) |
+| 2026-12-05 | `93c60de2` | Google Cloud | OpenTofu | The workflow could not sign in to Google Cloud | [47537892291](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47537892291) |
+| 2026-12-05 | `9e7e2805` | Google Cloud | OpenTofu | The workflow could not sign in to Google Cloud | [47529528472](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47529528472) |
+
+Cancelled runs are not listed.
+
+Two records, [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381) (Google Cloud) and [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920) (Azure), show 0 of 1 for the merged environments. Both runs passed, but were counted by an earlier rule, under which a skipped check of an environment the import didn't have held against the others ([changed on 7 December](https://github.com/arkwarden-io/arkwarden-import/pull/106)). The rows and totals here keep what was uploaded.
+
+The table on arkwarden.io counts three runs for each cloud, all of 6 and 7 December: 289 of 289 (AWS: [47641181443](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641181443), [47700865568](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700865568), [47705535862](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705535862)), 175 of 175 (Azure: [47641183881](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641183881), [47700868783](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700868783), [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920)) and 243 of 243 (Google Cloud: [47641185949](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641185949), [47700871622](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700871622), [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381)). Its Azure and Google Cloud figures count the two merged-root resources above as clean, by the current rule. The run reports weren't kept, so those two can't be recounted from the runs.
 
 ## Reproduce it yourself
 
