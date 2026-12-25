@@ -407,6 +407,15 @@ func TestApplyLeavesImportOnlySettingsToDiscover(t *testing.T) {
 	if err := f.Apply(imp, "aws"); err != nil || *failOn != "warning" {
 		t.Errorf("import: %v, policy-fail-on=%s, want the provider's warning", err, *failOn)
 	}
+	// And the other way: policy-exclude is discover's, which import leaves.
+	exclude, err := Load(write(t, "version: 1\nsettings:\n  policy-exclude: failure\n"), testProfiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp, _, _, _, _ = flags()
+	if err := exclude.Apply(imp, "aws"); err != nil {
+		t.Errorf("import with policy-exclude: %v", err)
+	}
 	typo, err := Load(write(t, "version: 1\nsettings:\n  policy-fail-no: failure\n"), testProfiles)
 	if err != nil {
 		t.Fatal(err)

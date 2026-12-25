@@ -1115,6 +1115,12 @@
         "persistent": true
       },
       {
+        "name": "policy-exclude",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
         "name": "policy-style",
         "type": "string",
         "default": "jsonencode",
@@ -1485,6 +1491,12 @@
         "persistent": true
       },
       {
+        "name": "policy-exclude",
+        "type": "string",
+        "default": "",
+        "persistent": true
+      },
+      {
         "name": "print-accounts",
         "type": "bool",
         "default": "false",
@@ -1840,6 +1852,12 @@
         "name": "policy",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": true
+      },
+      {
+        "name": "policy-exclude",
+        "type": "string",
+        "default": "",
         "persistent": true
       },
       {
@@ -3862,6 +3880,12 @@
         "name": "policy",
         "type": "stringSlice",
         "default": "[]",
+        "persistent": false
+      },
+      {
+        "name": "policy-exclude",
+        "type": "string",
+        "default": "",
         "persistent": false
       },
       {

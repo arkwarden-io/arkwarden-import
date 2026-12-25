@@ -136,6 +136,9 @@ type Options struct {
 	// PolicyFailOnUnjudged is --policy-fail-on-unjudged: it stops the import
 	// as PolicyFailOn does when a selected entry's tags weren't read.
 	PolicyFailOnUnjudged bool
+	// PolicyExclude is --policy-exclude, discover's: failure leaves out of
+	// the selection file it writes the entries that break a deny rule.
+	PolicyExclude string
 	// Engine is EngineTerraform or EngineTofu; empty means Terraform.
 	Engine string
 	// TerraformPath is the engine's binary; empty finds or installs it.

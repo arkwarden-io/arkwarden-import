@@ -44,21 +44,43 @@ func verifyPolicies(ctx context.Context, dirs []string) error {
 // judgeSelection judges the entries of the selection file at path with
 // the policies in dirs and writes the findings back into it, with the
 // policy header: it loads the file as it was saved, so that the policies
-// see what a reader of the file sees. The listing is not touched; no
-// entry's include changes.
-func judgeSelection(ctx context.Context, path string, dirs []string) (*report.DiscoveryPolicy, error) {
+// see what a reader of the file sees. The listing is not touched, and no
+// entry's include changes unless exclude, --policy-exclude, asks for it:
+// then the entries that break a deny rule are left out, and returned.
+func judgeSelection(ctx context.Context, path string, dirs []string, exclude string) (*report.DiscoveryPolicy, []selection.Resource, error) {
 	f, err := selection.Load(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	summary, err := policycheck.Evaluate(ctx, policyEngine, f, dirs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var excluded []selection.Resource
+	if exclude == report.PolicyFailOnFailure {
+		if excluded, err = policycheck.Exclude(f); err != nil {
+			return nil, nil, err
+		}
+		summary.Excluded = len(excluded)
 	}
 	if err := f.Save(path); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return summary, nil
+	return summary, excluded, nil
+}
+
+// checkPolicyExclude rejects a --policy-exclude that isn't failure, or that
+// has no policies to judge with.
+func checkPolicyExclude(exclude string, policies []string) error {
+	switch {
+	case exclude == "":
+		return nil
+	case exclude != report.PolicyFailOnFailure:
+		return fmt.Errorf("--policy-exclude must be %s, not %q", report.PolicyFailOnFailure, exclude)
+	case len(policies) == 0:
+		return errors.New("--policy-exclude needs --policy: the directories of the OPA policies that judge the selection file's entries")
+	}
+	return nil
 }
 
 // judgeTimeout bounds judging the listed selection: conftest's version
@@ -71,25 +93,42 @@ const judgeTimeout = 20 * time.Minute
 // advice and the listing is done and written: a policy run that fails now
 // (conftest or OPA failing at run time) is a warning and "could not judge"
 // in the summary, and discover still succeeds. Policies that don't compile
-// are caught before the listing (see verifyPolicies).
-func (r *Run) judgeListed() {
+// are caught before the listing (see verifyPolicies). With
+// --policy-exclude it is an error: the file would include what the user
+// asked to have left out.
+func (r *Run) judgeListed() error {
 	if len(r.options.Policies) == 0 {
-		return
+		return nil
 	}
 	// The policies are local and bounded by a time limit of their own, and
 	// don't take the interrupt's context, so that an interrupt, which still
 	// writes the selection file, doesn't leave the file without them.
 	ctx, cancel := context.WithTimeout(context.Background(), judgeTimeout)
 	defer cancel()
-	summary, err := judgeSelection(ctx, r.selectionPath(), r.options.Policies)
+	summary, excluded, err := judgeSelection(ctx, r.selectionPath(), r.options.Policies, r.options.PolicyExclude)
+	if err != nil && r.options.PolicyExclude != "" {
+		return fmt.Errorf("--policy-exclude: could not judge the selection file's entries, so none was left out of %s: %w", r.selectionPath(), err)
+	}
 	if err != nil {
 		logging.Warnf("--policy: could not judge the selection file's entries: %v", err)
 		r.policy = &report.DiscoveryPolicy{Error: err.Error(), Findings: []report.DiscoveryPolicyFinding{}}
 		logging.Info(r.policy.Line())
-		return
+		return nil
 	}
 	r.policy = summary
+	// The summary of what was listed counts them as left out.
+	reasons := map[string]string{}
+	for _, e := range excluded {
+		reasons[e.Scope+"\n"+e.Type+" "+e.ID] = e.Reason
+	}
+	for i := range r.listed {
+		l := &r.listed[i]
+		if reason := reasons[l.Scope+"\n"+l.Type+" "+l.ID]; reason != "" {
+			l.Include, l.Reason = false, reason
+		}
+	}
 	logging.Info(summary.Line())
+	return nil
 }
 
 // PolicyOptions are the options of the policy command.
@@ -99,6 +138,8 @@ type PolicyOptions struct {
 	Selection string
 	// Policies are the directories of the OPA policies.
 	Policies []string
+	// Exclude is --policy-exclude (see Options.PolicyExclude).
+	Exclude string
 	// Format is FormatText, which prints the summary and the findings, or
 	// FormatJSON, which prints the summary as JSON.
 	Format string
@@ -110,7 +151,8 @@ type PolicyOptions struct {
 // Policy re-evaluates the policies on the entries of a selection file,
 // offline: it lists nothing and calls no cloud, replaces the findings on
 // the entries and the file's policy header, and prints what they say. The
-// findings are advice: they change no entry's include and no exit code.
+// findings are advice: they change no exit code, and no entry's include
+// unless --policy-exclude asks for it.
 func Policy(ctx context.Context, options PolicyOptions) error {
 	if len(options.Policies) == 0 {
 		return errors.New("--policy is required: the directory of the OPA policies to judge the selection file's entries with")
@@ -124,6 +166,9 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 	if path == "" {
 		path = DefaultSelectionFile
 	}
+	if err := checkPolicyExclude(options.Exclude, options.Policies); err != nil {
+		return err
+	}
 	dirs, err := resolveSelectionPolicies(options.Policies)
 	if err != nil {
 		return err
@@ -131,7 +176,7 @@ func Policy(ctx context.Context, options PolicyOptions) error {
 	if err := verifyPolicies(ctx, dirs); err != nil {
 		return err
 	}
-	summary, err := judgeSelection(ctx, path, dirs)
+	summary, _, err := judgeSelection(ctx, path, dirs, options.Exclude)
 	if err != nil {
 		return err
 	}

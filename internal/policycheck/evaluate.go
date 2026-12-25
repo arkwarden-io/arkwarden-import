@@ -204,6 +204,32 @@ func Apply(f *selection.File, findings []Finding, run selection.PolicyRun) {
 	f.Policy = &run
 }
 
+// Exclude leaves out each entry of f that includes a resource with a deny
+// finding (see Apply), with the first such rule in its reason, and returns
+// those it left out. The header's digest of the inputs becomes that of the
+// file as it now is.
+func Exclude(f *selection.File) ([]selection.Resource, error) {
+	var excluded []selection.Resource
+	for i := range f.Resources {
+		r := &f.Resources[i]
+		at := slices.IndexFunc(r.Policy, func(p selection.PolicyFinding) bool { return Level(p.Level) == Deny })
+		if !r.Include || at < 0 {
+			continue
+		}
+		r.Include, r.Ours, r.Reason = false, false, report.PolicyExcludedPrefix+r.Policy[at].Rule
+		excluded = append(excluded, *r)
+	}
+	if len(excluded) == 0 || f.Policy == nil {
+		return excluded, nil
+	}
+	inputs, err := InputsDigest(f)
+	if err != nil {
+		return nil, err
+	}
+	f.Policy.Inputs = inputs
+	return excluded, nil
+}
+
 // Summarize counts what the policies said about the entries of f that
 // include a resource, from the findings on the entries. The findings are
 // in the order of the resources' keys, then rule, message and level: the

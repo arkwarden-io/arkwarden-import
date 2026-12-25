@@ -393,6 +393,8 @@ resources:
 
 `deny` rules count as failures and `warn` rules as warnings; a resource counts once, as a failure if any of its findings is. The summary counts the entries that are included, and `--format json` prints the same data under `policy`. The findings are advice: they never change `include` and never change the exit code. You decide what to leave out.
 
+To have what breaks a `deny` rule left out for you, add `--policy-exclude=failure` to `discover` or `policy`. Each such entry gets `include: false` and a `reason` naming the rule, such as `policy: owner-tag`; `warn` findings leave nothing out. It is off by default. The exclusion stays until you take it back, as one you made by hand does: later runs keep it even once the policy passes, so set `include: true` and remove the `reason` to import the resource. With it, a policy run that fails while judging is an error (exit 2) instead of a warning.
+
 After editing the file or the policies, judge again, offline: it lists nothing and calls no cloud.
 
 ```sh
@@ -405,7 +407,7 @@ arkwarden-import policy --selection selection.yaml --policy policies
 
 Findings are about an entry as the policies saw it, so they don't outlive a change to it. When `discover` lists again, an entry whose tags, scope, service, `include` or reason changed loses its `policy` list, and the `policy:` block is dropped from the header if any entry was added, changed or dropped; with `--policy` the file is then judged again as a whole. A hand edit of an entry is told by `inputs`, which no longer matches what the policies would see, and `arkwarden-import policy` judges again whatever the header says. Tags whose values look like secrets reach the policies, and so the findings, as `<redacted>`, as they are written to the file. A finding's message is cut to 1000 characters and has no control characters.
 
-`--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Policies that don't compile stop `discover` before it lists. Once the listing is written, the findings are advice and nothing more: if conftest then fails while judging, `discover` logs a warning, says `could not judge` in the summary (`policy.error` with `--format json`), leaves the file as it listed it and exits as it would without `--policy`.
+`--check` with `--policy` checks that the directories exist, that conftest is on `PATH` and that the policies compile and have a rule in `package inventory`, evaluates no resource, and exits 2 with OPA's error if they don't. Policies that don't compile stop `discover` before it lists. Once the listing is written, the findings are advice and nothing more (but for `--policy-exclude`): if conftest then fails while judging, `discover` logs a warning, says `could not judge` in the summary (`policy.error` with `--format json`), leaves the file as it listed it and exits as it would without `--policy`.
 
 ### Stopping an import on findings
 

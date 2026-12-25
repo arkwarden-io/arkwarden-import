@@ -284,6 +284,10 @@ var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-re
 // command line the flag is still unknown to discover.
 var importOnly = []string{"policy-fail-on", "policy-fail-on-unjudged"}
 
+// discoverOnly are settings of discover that import takes from the same
+// file and leaves: what discover left out is in the selection file.
+var discoverOnly = []string{"policy-exclude"}
+
 // Apply sets the flags the command line didn't, from the provider's section
 // and the file's settings: a key of the provider's section replaces the
 // same key of the settings, a list's too. It fails on a setting that isn't
@@ -304,7 +308,7 @@ func (f *File) Apply(flags *pflag.FlagSet, provider string) error {
 				return fmt.Errorf("%q is for the command line, not a setting of the configuration file", name)
 			}
 			if flags.Lookup(name) == nil {
-				if slices.Contains(importOnly, name) {
+				if slices.Contains(importOnly, name) || slices.Contains(discoverOnly, name) {
 					continue
 				}
 				return fmt.Errorf("%q isn't a setting of arkwarden-import %s", name, provider)
