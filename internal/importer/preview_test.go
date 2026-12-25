@@ -137,6 +137,10 @@ func TestPolicyPreviewThenResumeReadsOnce(t *testing.T) {
 	if got := files(t, p.options.Out, CheckpointDir); len(got) != 0 {
 		t.Errorf("the preview wrote into the output: %v", got)
 	}
+	// The output has no .gitignore of its own yet, and the lock is there.
+	if got := readString(t, filepath.Join(p.options.Out, CheckpointDir, ".gitignore")); got != "*\n" {
+		t.Errorf("the preview's .gitignore: %q", got)
+	}
 	f, err := selection.Load(p.options.Selection)
 	if err != nil {
 		t.Fatal(err)

@@ -69,10 +69,12 @@ func (r *Run) startPreview(options *Options) error {
 	if err := fsutil.MkdirPrivate(out); err != nil {
 		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
 	}
-	// Nothing of it is for a repository, and the output directory may not
-	// have its .gitignore yet.
-	if err := fsutil.WriteFile(filepath.Join(out, ".gitignore"), []byte("*\n"), 0o644); err != nil {
-		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
+	// Nothing of it, nor the lock beside it, is for a repository, and the
+	// output directory may not have its .gitignore yet.
+	for _, dir := range []string{filepath.Dir(out), out} {
+		if err := fsutil.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o644); err != nil {
+			return &ExitError{Code: report.ExitCouldNotRun, Err: err}
+		}
 	}
 	if err := prunePreview(options.Out); err != nil {
 		return &ExitError{Code: report.ExitCouldNotRun, Err: err}
