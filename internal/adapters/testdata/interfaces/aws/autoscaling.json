@@ -1,0 +1,465 @@
+{
+  "source": "terraform-aws-modules/autoscaling/aws",
+  "version": "9.3.2",
+  "variables": {
+    "autoscaling_group_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "autoscaling_group_tags_not_propagate_at_launch": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
+    "availability_zone_distribution": {
+      "required": false,
+      "type": "object({ capacity_distribution_strategy = optional(string) })"
+    },
+    "availability_zones": {
+      "required": false,
+      "type": "list(string)"
+    },
+    "block_device_mappings": {
+      "required": false,
+      "type": "list(object({ device_name = optional(string) ebs = optional(object({ delete_on_termination = optional(bool) encrypted = optional(bool) iops = optional(number) kms_key_id = optional(string) snapshot_id = optional(string) throughput = optional(number) volume_initialization_rate = optional(number) volume_size = optional(number) volume_type = optional(string) })) no_device = optional(string) virtual_name = optional(string) }))"
+    },
+    "capacity_rebalance": {
+      "required": false,
+      "type": "bool"
+    },
+    "capacity_reservation_specification": {
+      "required": false,
+      "type": "object({ capacity_reservation_preference = optional(string) capacity_reservation_target = optional(object({ capacity_reservation_id = optional(string) capacity_reservation_resource_group_arn = optional(string) })) })"
+    },
+    "context": {
+      "required": false,
+      "type": "string"
+    },
+    "cpu_options": {
+      "required": false,
+      "type": "object({ amd_sev_snp = optional(string) core_count = optional(number) nested_virtualization = optional(string) threads_per_core = optional(number) })"
+    },
+    "create": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "create_iam_instance_profile": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "create_launch_template": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "credit_specification": {
+      "required": false,
+      "type": "object({ cpu_credits = optional(string) })"
+    },
+    "default_cooldown": {
+      "required": false,
+      "type": "number"
+    },
+    "default_instance_warmup": {
+      "required": false,
+      "type": "number"
+    },
+    "default_version": {
+      "required": false,
+      "type": "string"
+    },
+    "desired_capacity": {
+      "required": false,
+      "type": "number"
+    },
+    "desired_capacity_type": {
+      "required": false,
+      "type": "string"
+    },
+    "disable_api_stop": {
+      "required": false,
+      "type": "bool"
+    },
+    "disable_api_termination": {
+      "required": false,
+      "type": "bool"
+    },
+    "ebs_optimized": {
+      "required": false,
+      "type": "bool"
+    },
+    "enable_monitoring": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "enabled_metrics": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
+    "enclave_options": {
+      "required": false,
+      "type": "object({ enabled = optional(bool) })"
+    },
+    "force_delete": {
+      "required": false,
+      "type": "bool"
+    },
+    "force_delete_warm_pool": {
+      "required": false,
+      "type": "bool"
+    },
+    "health_check_grace_period": {
+      "required": false,
+      "type": "number"
+    },
+    "health_check_type": {
+      "required": false,
+      "type": "string"
+    },
+    "hibernation_options": {
+      "required": false,
+      "type": "object({ configured = optional(bool) })"
+    },
+    "iam_instance_profile_arn": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_instance_profile_name": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_description": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_name": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_path": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_permissions_boundary": {
+      "required": false,
+      "type": "string"
+    },
+    "iam_role_policies": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "iam_role_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "iam_role_use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "ignore_desired_capacity_changes": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "ignore_failed_scaling_activities": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "image_id": {
+      "required": false,
+      "type": "string"
+    },
+    "initial_lifecycle_hooks": {
+      "required": false,
+      "type": "list(object({ default_result = optional(string) heartbeat_timeout = optional(number) lifecycle_transition = string name = string notification_metadata = optional(string) notification_target_arn = optional(string) role_arn = optional(string) }))"
+    },
+    "instance_initiated_shutdown_behavior": {
+      "required": false,
+      "type": "string"
+    },
+    "instance_lifecycle_policy": {
+      "required": false,
+      "type": "object({ retention_triggers = optional(object({ terminate_hook_abandon = optional(string) })) })"
+    },
+    "instance_maintenance_policy": {
+      "required": false,
+      "type": "object({ max_healthy_percentage = number min_healthy_percentage = number })"
+    },
+    "instance_market_options": {
+      "required": false,
+      "type": "object({ market_type = optional(string) spot_options = optional(object({ block_duration_minutes = optional(number) instance_interruption_behavior = optional(string) max_price = optional(string) spot_instance_type = optional(string) valid_until = optional(string) })) })"
+    },
+    "instance_name": {
+      "required": false,
+      "type": "string",
+      "default": ""
+    },
+    "instance_refresh": {
+      "required": false,
+      "type": "object({ preferences = optional(object({ alarm_specification = optional(object({ alarms = optional(list(string)) })) auto_rollback = optional(bool) checkpoint_delay = optional(number) checkpoint_percentages = optional(list(number)) instance_warmup = optional(number) max_healthy_percentage = optional(number) min_healthy_percentage = optional(number) scale_in_protected_instances = optional(string) skip_matching = optional(bool) standby_instances = optional(string) })) strategy = string triggers = optional(list(string)) })"
+    },
+    "instance_requirements": {
+      "required": false,
+      "type": "object({ accelerator_count = optional(object({ max = optional(number) min = optional(number) })) accelerator_manufacturers = optional(list(string)) accelerator_names = optional(list(string)) accelerator_total_memory_mib = optional(object({ max = optional(number) min = optional(number) })) accelerator_types = optional(list(string)) allowed_instance_types = optional(list(string)) bare_metal = optional(string) baseline_ebs_bandwidth_mbps = optional(object({ max = optional(number) min = optional(number) })) burstable_performance = optional(string) cpu_manufacturers = optional(list(string)) excluded_instance_types = optional(list(string)) instance_generations = optional(list(string)) local_storage = optional(string) local_storage_types = optional(list(string)) max_spot_price_as_percentage_of_optimal_on_demand_price = optional(number) memory_gib_per_vcpu = optional(object({ max = optional(number) min = optional(number) })) memory_mib = optional(object({ max = optional(number) min = optional(number) })) network_bandwidth_gbps = optional(object({ max = optional(number) min = optional(number) })) network_interface_count = optional(object({ max = optional(number) min = optional(number) })) on_demand_max_price_percentage_over_lowest_price = optional(number) require_hibernate_support = optional(bool) spot_max_price_percentage_over_lowest_price = optional(number) total_local_storage_gb = optional(object({ max = optional(number) min = optional(number) })) vcpu_count = optional(object({ max = optional(number) min = optional(number) })) })"
+    },
+    "instance_type": {
+      "required": false,
+      "type": "string"
+    },
+    "kernel_id": {
+      "required": false,
+      "type": "string"
+    },
+    "key_name": {
+      "required": false,
+      "type": "string"
+    },
+    "launch_template_description": {
+      "required": false,
+      "type": "string"
+    },
+    "launch_template_id": {
+      "required": false,
+      "type": "string"
+    },
+    "launch_template_name": {
+      "required": false,
+      "type": "string",
+      "default": ""
+    },
+    "launch_template_tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "launch_template_use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "launch_template_version": {
+      "required": false,
+      "type": "string"
+    },
+    "license_specifications": {
+      "required": false,
+      "type": "list(object({ license_configuration_arn = string }))"
+    },
+    "maintenance_options": {
+      "required": false,
+      "type": "object({ auto_recovery = optional(string) })"
+    },
+    "max_instance_lifetime": {
+      "required": false,
+      "type": "number"
+    },
+    "max_size": {
+      "required": false,
+      "type": "number"
+    },
+    "metadata_options": {
+      "required": false,
+      "type": "object({ http_endpoint = optional(string, \"enabled\") http_protocol_ipv6 = optional(string) http_put_response_hop_limit = optional(number, 1) http_tokens = optional(string, \"required\") instance_metadata_tags = optional(string) })",
+      "default": {
+        "http_endpoint": "enabled",
+        "http_put_response_hop_limit": 1,
+        "http_tokens": "required"
+      }
+    },
+    "metrics_granularity": {
+      "required": false,
+      "type": "string"
+    },
+    "min_elb_capacity": {
+      "required": false,
+      "type": "number"
+    },
+    "min_size": {
+      "required": false,
+      "type": "number"
+    },
+    "mixed_instances_policy": {
+      "required": false,
+      "type": "object({ instances_distribution = optional(object({ on_demand_allocation_strategy = optional(string) on_demand_base_capacity = optional(number) on_demand_percentage_above_base_capacity = optional(number) spot_allocation_strategy = optional(string) spot_instance_pools = optional(number) spot_max_price = optional(string) })) launch_template = object({ override = optional(list(object({ instance_requirements = optional(object({ accelerator_count = optional(object({ max = optional(number) min = optional(number) })) accelerator_manufacturers = optional(list(string)) accelerator_names = optional(list(string)) accelerator_total_memory_mib = optional(object({ max = optional(number) min = optional(number) })) accelerator_types = optional(list(string)) allowed_instance_types = optional(list(string)) bare_metal = optional(string) baseline_ebs_bandwidth_mbps = optional(object({ max = optional(number) min = optional(number) })) burstable_performance = optional(string) cpu_manufacturers = optional(list(string)) excluded_instance_types = optional(list(string)) instance_generations = optional(list(string)) local_storage = optional(string) local_storage_types = optional(list(string)) max_spot_price_as_percentage_of_optimal_on_demand_price = optional(number) memory_gib_per_vcpu = optional(object({ max = optional(number) min = optional(number) })) memory_mib = optional(object({ max = optional(number) min = optional(number) })) network_bandwidth_gbps = optional(object({ max = optional(number) min = optional(number) })) network_interface_count = optional(object({ max = optional(number) min = optional(number) })) on_demand_max_price_percentage_over_lowest_price = optional(number) require_hibernate_support = optional(bool) spot_max_price_percentage_over_lowest_price = optional(number) total_local_storage_gb = optional(object({ max = optional(number) min = optional(number) })) vcpu_count = optional(object({ max = optional(number) min = optional(number) })) })) instance_type = optional(string) launch_template_specification = optional(object({ launch_template_id = optional(string) launch_template_name = optional(string) version = optional(string) })) weighted_capacity = optional(string) }))) }) })"
+    },
+    "name": {
+      "required": true,
+      "type": "string"
+    },
+    "network_interfaces": {
+      "required": false,
+      "type": "list(object({ associate_carrier_ip_address = optional(bool) associate_public_ip_address = optional(bool) connection_tracking_specification = optional(object({ tcp_established_timeout = optional(number) udp_stream_timeout = optional(number) udp_timeout = optional(number) })) delete_on_termination = optional(bool) description = optional(string) device_index = optional(number) ena_srd_specification = optional(object({ ena_srd_enabled = optional(bool) ena_srd_udp_specification = optional(object({ ena_srd_udp_enabled = optional(bool) })) })) interface_type = optional(string) ipv4_address_count = optional(number) ipv4_addresses = optional(list(string)) ipv4_prefix_count = optional(number) ipv4_prefixes = optional(list(string)) ipv6_address_count = optional(number) ipv6_addresses = optional(list(string)) ipv6_prefix_count = optional(number) ipv6_prefixes = optional(list(string)) network_card_index = optional(number) network_interface_id = optional(string) primary_ipv6 = optional(bool) private_ip_address = optional(string) security_groups = optional(list(string), []) subnet_id = optional(string) }))"
+    },
+    "network_performance_options": {
+      "required": false,
+      "type": "object({ bandwidth_weighting = optional(string) })"
+    },
+    "placement": {
+      "required": false,
+      "type": "object({ affinity = optional(string) availability_zone = optional(string) group_id = optional(string) group_name = optional(string) host_id = optional(string) host_resource_group_arn = optional(string) partition_number = optional(number) spread_domain = optional(string) tenancy = optional(string) })"
+    },
+    "placement_group": {
+      "required": false,
+      "type": "string"
+    },
+    "private_dns_name_options": {
+      "required": false,
+      "type": "object({ enable_resource_name_dns_aaaa_record = optional(bool) enable_resource_name_dns_a_record = optional(bool) hostname_type = optional(string) })"
+    },
+    "protect_from_scale_in": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "putin_khuylo": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "ram_disk_id": {
+      "required": false,
+      "type": "string"
+    },
+    "region": {
+      "required": false,
+      "type": "string"
+    },
+    "scaling_policies": {
+      "required": false,
+      "type": "map(object({ adjustment_type = optional(string) cooldown = optional(number) enabled = optional(bool) estimated_instance_warmup = optional(number) metric_aggregation_type = optional(string) min_adjustment_magnitude = optional(number) name = optional(string) # Will fall back to the map key if not provided policy_type = optional(string) predictive_scaling_configuration = optional(object({ max_capacity_breach_behavior = optional(string) max_capacity_buffer = optional(number) metric_specification = object({ customized_capacity_metric_specification = optional(object({ metric_data_queries = optional(list(object({ expression = optional(string) id = string label = optional(string) metric_stat = optional(object({ metric = object({ dimensions = optional(list(object({ name = string value = string }))) metric_name = string namespace = string }) stat = string unit = optional(string) })) return_data = optional(bool) }))) })) customized_load_metric_specification = optional(object({ metric_data_queries = optional(list(object({ expression = optional(string) id = string label = optional(string) metric_stat = optional(object({ metric = object({ dimensions = optional(list(object({ name = string value = string }))) metric_name = string namespace = string }) stat = string unit = optional(string) })) return_data = optional(bool) }))) })) customized_scaling_metric_specification = optional(object({ metric_data_queries = optional(list(object({ expression = optional(string) id = string label = optional(string) metric_stat = optional(object({ metric = object({ dimensions = optional(list(object({ name = string value = string }))) metric_name = string namespace = string }) stat = string unit = optional(string) })) return_data = optional(bool) }))) })) predefined_load_metric_specification = optional(object({ predefined_metric_type = string resource_label = optional(string) })) predefined_metric_pair_specification = optional(object({ predefined_metric_type = string resource_label = optional(string) })) predefined_scaling_metric_specification = optional(object({ predefined_metric_type = string resource_label = optional(string) })) target_value = optional(number) }) mode = optional(string) scheduling_buffer_time = optional(number) })) scaling_adjustment = optional(number) step_adjustment = optional(list(object({ metric_interval_lower_bound = optional(number) metric_interval_upper_bound = optional(number) scaling_adjustment = number }))) target_tracking_configuration = optional(object({ customized_metric_specification = optional(object({ metric_dimension = optional(list(object({ name = string value = string }))) metric_name = optional(string) metrics = optional(list(object({ expression = optional(string) id = string label = optional(string) metric_stat = optional(object({ metric = object({ dimensions = optional(list(object({ name = string value = string }))) metric_name = string namespace = string }) period = optional(number) stat = string unit = optional(string) })) return_data = optional(bool) }))) namespace = optional(string) period = optional(number) statistic = optional(string) unit = optional(string) })) disable_scale_in = optional(bool) predefined_metric_specification = optional(object({ predefined_metric_type = string resource_label = optional(string) })) target_value = number })) }))"
+    },
+    "schedules": {
+      "required": false,
+      "type": "map(object({ desired_capacity = optional(number) end_time = optional(string) max_size = optional(number) min_size = optional(number) recurrence = optional(string) start_time = optional(string) time_zone = optional(string) }))"
+    },
+    "secondary_interfaces": {
+      "required": false,
+      "type": "list(object({ delete_on_termination = optional(bool) device_index = optional(number) interface_type = optional(string) network_card_index = optional(number) private_ip_address_count = optional(number) private_ip_addresses = optional(list(string)) secondary_subnet_id = optional(string) }))"
+    },
+    "security_groups": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
+    "service_linked_role_arn": {
+      "required": false,
+      "type": "string"
+    },
+    "suspended_processes": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
+    "tag_specifications": {
+      "required": false,
+      "type": "list(object({ resource_type = optional(string) tags = optional(map(string), {}) }))"
+    },
+    "tags": {
+      "required": false,
+      "type": "map(string)",
+      "default": {}
+    },
+    "termination_policies": {
+      "required": false,
+      "type": "list(string)",
+      "default": []
+    },
+    "timeouts": {
+      "required": false,
+      "type": "object({ delete = optional(string) })"
+    },
+    "traffic_source_attachments": {
+      "required": false,
+      "type": "map(object({ traffic_source_identifier = string traffic_source_type = optional(string, \"elbv2\") }))"
+    },
+    "update_default_version": {
+      "required": false,
+      "type": "bool"
+    },
+    "use_mixed_instances_policy": {
+      "required": false,
+      "type": "bool",
+      "default": false
+    },
+    "use_name_prefix": {
+      "required": false,
+      "type": "bool",
+      "default": true
+    },
+    "user_data": {
+      "required": false,
+      "type": "string"
+    },
+    "vpc_zone_identifier": {
+      "required": false,
+      "type": "list(string)"
+    },
+    "wait_for_capacity_timeout": {
+      "required": false,
+      "type": "string"
+    },
+    "wait_for_elb_capacity": {
+      "required": false,
+      "type": "number"
+    },
+    "warm_pool": {
+      "required": false,
+      "type": "object({ instance_reuse_policy = optional(object({ reuse_on_scale_in = optional(bool) })) max_group_prepared_capacity = optional(number) min_size = optional(number) pool_state = optional(string) })"
+    }
+  },
+  "outputs": [
+    "autoscaling_group_arn",
+    "autoscaling_group_availability_zones",
+    "autoscaling_group_default_cooldown",
+    "autoscaling_group_desired_capacity",
+    "autoscaling_group_enabled_metrics",
+    "autoscaling_group_health_check_grace_period",
+    "autoscaling_group_health_check_type",
+    "autoscaling_group_id",
+    "autoscaling_group_load_balancers",
+    "autoscaling_group_max_size",
+    "autoscaling_group_min_size",
+    "autoscaling_group_name",
+    "autoscaling_group_target_group_arns",
+    "autoscaling_group_vpc_zone_identifier",
+    "autoscaling_policy_arns",
+    "autoscaling_schedule_arns",
+    "iam_instance_profile_arn",
+    "iam_instance_profile_id",
+    "iam_instance_profile_unique",
+    "iam_role_arn",
+    "iam_role_name",
+    "iam_role_unique_id",
+    "launch_template_arn",
+    "launch_template_default_version",
+    "launch_template_id",
+    "launch_template_latest_version",
+    "launch_template_name"
+  ],
+  "providers": {
+    "aws": {
+      "source": "hashicorp/aws",
+      "version": "\u003e= 6.56"
+    }
+  },
+  "resources": [
+    "aws_autoscaling_group.idc",
+    "aws_autoscaling_group.this",
+    "aws_autoscaling_policy.this",
+    "aws_autoscaling_schedule.this",
+    "aws_autoscaling_traffic_source_attachment.this",
+    "aws_iam_instance_profile.this",
+    "aws_iam_role.this",
+    "aws_iam_role_policy_attachment.this",
+    "aws_launch_template.this"
+  ]
+}
