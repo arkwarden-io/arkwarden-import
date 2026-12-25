@@ -6,7 +6,6 @@ package export
 import (
 	"fmt"
 
-	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -14,9 +13,15 @@ import (
 // as the reason it gives for leaving the resource out says (see
 // report.OwnerOf). Discover writes the reason and the saved inventories
 // hold none, so a discover run's export joins the two by scope, type and ID.
-// Only the reasons are read: no tag, name or other field of an entry is
-// used.
-type selectionOwners map[entryKey]string
+// Only what says who has a resource is read, its reason, include and team:
+// no tag, name or other field of an entry is used.
+type selectionOwners map[entryKey]entryOwner
+
+// entryOwner is what an entry says of who has its resource.
+type entryOwner struct {
+	owner, team, teamHint string
+	ours                  bool
+}
 
 // readSelectionOwners reads the selection file at path and returns the
 // manager of every entry, "" for one the default rules include. A resource
@@ -28,7 +33,7 @@ func readSelectionOwners(path string) (selectionOwners, error) {
 	}
 	owners := make(selectionOwners, len(f.Resources))
 	for _, r := range f.Resources {
-		owners[entryKey{r.Scope, r.Type, r.ID}] = report.OwnerOf(r.Reason)
+		owners[entryKey{r.Scope, r.Type, r.ID}] = entryOwner{r.Owner(), r.Team, r.TeamHint, r.Ours}
 	}
 	return owners, nil
 }
@@ -41,12 +46,12 @@ func readSelectionOwners(path string) (selectionOwners, error) {
 // without a scope can't tell two accounts' resources of one ID apart, so it
 // is never taken for the one of another scope when the ID is listed in more
 // than one: a resource nothing is known to manage is not told managed.
-func (o selectionOwners) ownerOf(scope, typ, id string, listedIn int) string {
+func (o selectionOwners) ownerOf(scope, typ, id string, listedIn int) entryOwner {
 	if owner, ok := o[entryKey{scope, typ, id}]; ok {
 		return owner
 	}
 	if listedIn > 1 {
-		return ""
+		return entryOwner{}
 	}
 	return o[entryKey{"", typ, id}]
 }
@@ -74,6 +79,7 @@ func (o selectionOwners) stamp(listed []listedResource, scopeOf func(provider, s
 		in[k][scopes[i]] = true
 	}
 	for i, l := range listed {
-		listed[i].Owner = o.ownerOf(scopes[i], l.Type, l.ID, len(in[idKey{l.Type, l.ID}]))
+		e := o.ownerOf(scopes[i], l.Type, l.ID, len(in[idKey{l.Type, l.ID}]))
+		listed[i].Owner, listed[i].Team, listed[i].TeamHint, listed[i].Ours = e.owner, e.team, e.teamHint, e.ours
 	}
 }

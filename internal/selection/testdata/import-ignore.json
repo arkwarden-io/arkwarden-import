@@ -1,0 +1,272 @@
+{
+  "about": "What the ignored list matches: the stored entry, as GET /api/v1/import/ignored answers it under listedAccount, against inventory rows (uid, and alt where the run also gave an import ID). The same file is in arkwarden-cloud (contracts/import-ignore.json) and arkwarden-import (internal/selection/testdata/import-ignore.json); keep them byte-identical.",
+  "cases": [
+    {
+      "name": "aws: ignored after an import, by the ARN and the import ID",
+      "provider": "AWS",
+      "storedAccount": "123456789012",
+      "listedAccount": "123456789012",
+      "ignored": {
+        "type": "aws_sqs_queue",
+        "id": "arn:aws:sqs:eu-west-2:123456789012:q",
+        "alt": "https://sqs.eu-west-2.amazonaws.com/123456789012/q"
+      },
+      "inventory": [
+        {
+          "type": "aws_sqs_queue",
+          "uid": "arn:aws:sqs:eu-west-2:123456789012:q",
+          "alt": "https://sqs.eu-west-2.amazonaws.com/123456789012/q",
+          "match": true
+        },
+        {
+          "type": "aws_sqs_queue",
+          "uid": "https://sqs.eu-west-2.amazonaws.com/123456789012/q",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "aws_sqs_queue",
+          "uid": "arn:aws:sqs:eu-west-2:123456789012:other",
+          "alt": "https://sqs.eu-west-2.amazonaws.com/123456789012/q-other",
+          "match": false
+        },
+        {
+          "type": "aws_sqs_queue",
+          "uid": "https://sqs.eu-west-2.amazonaws.com/123456789012/q",
+          "alt": null,
+          "match": false,
+          "account": "210987654321"
+        },
+        {
+          "type": "aws_sns_topic",
+          "uid": "https://sqs.eu-west-2.amazonaws.com/123456789012/q",
+          "alt": null,
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "aws: ignored by the import ID alone, then listed under the ARN",
+      "provider": "AWS",
+      "storedAccount": "123456789012",
+      "listedAccount": "123456789012",
+      "ignored": {
+        "type": "aws_iam_role",
+        "id": "app"
+      },
+      "inventory": [
+        {
+          "type": "aws_iam_role",
+          "uid": "arn:aws:iam::123456789012:role/app",
+          "alt": "app",
+          "match": true
+        },
+        {
+          "type": "aws_iam_role",
+          "uid": "app",
+          "alt": null,
+          "match": true
+        }
+      ]
+    },
+    {
+      "name": "aws: the same name in another region is another resource",
+      "provider": "AWS",
+      "storedAccount": "123456789012",
+      "listedAccount": "123456789012",
+      "ignored": {
+        "type": "aws_lambda_function",
+        "id": "arn:aws:lambda:eu-west-1:123456789012:function:api",
+        "alt": "api"
+      },
+      "inventory": [
+        {
+          "type": "aws_lambda_function",
+          "uid": "arn:aws:lambda:eu-west-1:123456789012:function:api",
+          "alt": "api",
+          "match": true
+        },
+        {
+          "type": "aws_lambda_function",
+          "uid": "arn:aws:lambda:eu-west-2:123456789012:function:api",
+          "alt": "api",
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "aws: the same name in another type is another resource",
+      "provider": "AWS",
+      "storedAccount": "123456789012",
+      "listedAccount": "123456789012",
+      "ignored": {
+        "type": "aws_iam_role",
+        "id": "arn:aws:iam::123456789012:role/app",
+        "alt": "app"
+      },
+      "inventory": [
+        {
+          "type": "aws_iam_role",
+          "uid": "app",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "aws_iam_instance_profile",
+          "uid": "arn:aws:iam::123456789012:instance-profile/app",
+          "alt": "app",
+          "match": false
+        },
+        {
+          "type": "aws_iam_instance_profile",
+          "uid": "app",
+          "alt": null,
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "aws: the case of an ID counts",
+      "provider": "AWS",
+      "storedAccount": "123456789012",
+      "listedAccount": "123456789012",
+      "ignored": {
+        "type": "aws_s3_bucket",
+        "id": "arn:aws:s3:::logs",
+        "alt": "logs"
+      },
+      "inventory": [
+        {
+          "type": "aws_s3_bucket",
+          "uid": "logs",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "aws_s3_bucket",
+          "uid": "Logs",
+          "alt": null,
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "azure: an ID of its own beside the import ID",
+      "provider": "Azure",
+      "storedAccount": "0a1b2c3d-1111-4222-8333-444455556666",
+      "listedAccount": "0a1b2c3d-1111-4222-8333-444455556666",
+      "ignored": {
+        "type": "azurerm_monitor_diagnostic_setting",
+        "id": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata/providers/microsoft.insights/diagnosticSettings/diag",
+        "alt": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata|diag"
+      },
+      "inventory": [
+        {
+          "type": "azurerm_monitor_diagnostic_setting",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata/providers/microsoft.insights/diagnosticSettings/diag",
+          "alt": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata|diag",
+          "match": true
+        },
+        {
+          "type": "azurerm_monitor_diagnostic_setting",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata|diag",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "azurerm_monitor_diagnostic_setting",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata|other",
+          "alt": null,
+          "match": false
+        },
+        {
+          "type": "azurerm_monitor_diagnostic_setting",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata|diag",
+          "alt": null,
+          "match": false,
+          "account": "ffffffff-1111-4222-8333-444455556666"
+        }
+      ]
+    },
+    {
+      "name": "azure: the run spells the subscription in capitals",
+      "provider": "Azure",
+      "storedAccount": "0a1b2c3d-1111-4222-8333-444455556666",
+      "listedAccount": "0A1B2C3D-1111-4222-8333-444455556666",
+      "ignored": {
+        "type": "azurerm_storage_account",
+        "id": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata"
+      },
+      "inventory": [
+        {
+          "type": "azurerm_storage_account",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "azurerm_storage_container",
+          "uid": "/subscriptions/0a1b2c3d-1111-4222-8333-444455556666/resourceGroups/app/providers/Microsoft.Storage/storageAccounts/appdata",
+          "alt": null,
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "google: a resource with one ID",
+      "provider": "GCP",
+      "storedAccount": "held-project",
+      "listedAccount": "Held-Project",
+      "ignored": {
+        "type": "google_storage_bucket",
+        "id": "app-bucket"
+      },
+      "inventory": [
+        {
+          "type": "google_storage_bucket",
+          "uid": "app-bucket",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "google_storage_bucket",
+          "uid": "app-bucket-2",
+          "alt": null,
+          "match": false
+        },
+        {
+          "type": "google_pubsub_topic",
+          "uid": "app-bucket",
+          "alt": null,
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "google: the import ID beside a full name",
+      "provider": "GCP",
+      "storedAccount": "e2e-project",
+      "listedAccount": "e2e-project",
+      "ignored": {
+        "type": "google_pubsub_topic",
+        "id": "//pubsub.googleapis.com/projects/e2e-project/topics/jobs",
+        "alt": "projects/e2e-project/topics/jobs"
+      },
+      "inventory": [
+        {
+          "type": "google_pubsub_topic",
+          "uid": "projects/e2e-project/topics/jobs",
+          "alt": null,
+          "match": true
+        },
+        {
+          "type": "google_pubsub_topic",
+          "uid": "projects/e2e-project/topics/jobs",
+          "alt": null,
+          "match": false,
+          "account": "other-project"
+        }
+      ]
+    }
+  ]
+}

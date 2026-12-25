@@ -95,12 +95,23 @@ func (g *LambdaLister) addFunctions(svc *lambda.Client, used map[string]bool, pa
 				used[aws.ToString(layer.Arn)] = true
 			}
 			g.Resources = append(g.Resources, harvest.Record(arn, name, "aws_lambda_function", "aws",
-				map[string]string{"function_name": name}))
+				lambdaAttributes(name, aws.ToString(function.Role))))
 			g.Resources = append(g.Resources, reads[i]...)
 			parts.Add(awsCodes, "the permissions and event invoke configs of "+name, errs[i])
 		}
 	}
 	return nil
+}
+
+// lambdaAttributes are what a function records: its name, and the ARN of
+// its role, which says whose the role probably is (see
+// selection.Ownership).
+func lambdaAttributes(name, role string) map[string]string {
+	attributes := map[string]string{"function_name": name}
+	if role != "" {
+		attributes["role"] = role
+	}
+	return attributes
 }
 
 // functionParts returns the permissions, then the event invoke configs, of

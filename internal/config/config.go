@@ -28,6 +28,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
 // Version is the configuration file format's version.
@@ -54,6 +55,9 @@ type File struct {
 	// StackRegions say which environments' regions merge into one stack
 	// (see StackRegions).
 	StackRegions StackRegions `yaml:"stack_regions,omitempty"`
+	// Ownership says whose the resources of the accounts are (see
+	// selection.Ownership).
+	Ownership *selection.Ownership `yaml:"ownership,omitempty"`
 	// profiles are those Load read the file with, of the provider
 	// commands the binary is built with, whose settings Apply takes.
 	profiles []harvest.Profile
@@ -126,6 +130,9 @@ func Load(file string, profiles []harvest.Profile) (*File, error) {
 	}
 	if err := f.StackRegions.check(f.Environments, profiles); err != nil {
 		return nil, fmt.Errorf("%s: stack_regions: %w", file, err)
+	}
+	if err := f.Ownership.Check(); err != nil {
+		return nil, fmt.Errorf("%s: ownership: %w", file, err)
 	}
 	for i, m := range f.Modules {
 		resolved, err := m.check(filepath.Dir(file))
@@ -269,13 +276,13 @@ func required(values map[string]string) []string {
 // check its flags and import nothing; so are the release hold's flags, which
 // a file in a repository must not set for whoever runs it (see holdlist);
 // and stop-on-stdin-close, which the program that runs the command decides.
-var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age", "stop-on-stdin-close"}
+var commandLineOnly = []string{"check", "config", "lift-hashicorp-hold", "min-release-age", "print-accounts", "stop-on-stdin-close"}
 
 // importOnly are settings of the import that discover, which has no such
 // flag, takes from a file and leaves: the Action passes one file to both,
 // and discover only reports what --policy-fail-on would stop on. On the
 // command line the flag is still unknown to discover.
-var importOnly = []string{"policy-fail-on"}
+var importOnly = []string{"policy-fail-on", "policy-fail-on-unjudged"}
 
 // Apply sets the flags the command line didn't, from the provider's section
 // and the file's settings: a key of the provider's section replaces the

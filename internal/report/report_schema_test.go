@@ -59,7 +59,8 @@ func fullReport() *Report {
 		{Name: gate.CheckPlan, Passed: false, Details: []string{"1 to add"}},
 	}
 	r := &Report{
-		Policy: NewImportPolicy(DiscoveryPolicy{Digest: "sha256:aa", Engine: "conftest 0.71.1, OPA 1.21.1", Selected: 3, Breaking: 1, Failures: 1, Findings: []DiscoveryPolicyFinding{{Resource: "aws/1/eu-west-2 aws_s3_bucket logs", Rule: "owner", Level: "deny", Message: "no owner tag", Stage: "inventory"}}}, PolicyFailOnWarning),
+		Ours:   []string{"web"},
+		Policy: NewImportPolicy(DiscoveryPolicy{Digest: "sha256:aa", Engine: "conftest 0.71.1, OPA 1.21.1", Selected: 3, Breaking: 1, Failures: 1, Findings: []DiscoveryPolicyFinding{{Resource: "aws/1/eu-west-2 aws_s3_bucket logs", Rule: "owner", Level: "deny", Message: "no owner tag", Stage: "inventory"}}, Unjudged: 1}, PolicyFailOnWarning, true),
 		Match: &Match{
 			Dir:       "../terraform",
 			Matched:   []MatchItem{{Aspect: "required_version", Detail: "required_version >= 1.9, < 2.0, from the repository's \"~> 1.9\""}},
@@ -76,8 +77,8 @@ func fullReport() *Report {
 			Directories: []Directory{
 				{
 					Path: "aws/1/eu-west-2", Scope: "aws/1/eu-west-2",
-					Imported: []Resource{{Address: "aws_s3_bucket.logs", ID: "logs", CloudID: "arn:aws:s3:::logs", Owner: "web"}, {Address: "module.web.aws_instance.this", ID: "i-1"}},
-					LeftOut:  []LeftOut{{Address: "aws_lb.web", ID: "arn:lb", Errors: []string{"Invalid combination of arguments"}, Owner: "web"}},
+					Imported: []Resource{{Address: "aws_s3_bucket.logs", ID: "logs", CloudID: "arn:aws:s3:::logs", Owner: "web", Team: "web", TeamHint: "data"}, {Address: "module.web.aws_instance.this", ID: "i-1"}},
+					LeftOut:  []LeftOut{{Address: "aws_lb.web", ID: "arn:lb", Errors: []string{"Invalid combination of arguments"}, Owner: "web", Team: "web", TeamHint: "data"}},
 					Secrets:  []Secret{{Variable: "aws_ssm_parameter_token_value", Address: "aws_ssm_parameter.token", Attribute: "value"}},
 					Warnings: []string{"a tag is named after an access key ID"},
 					Modules: []Module{
@@ -91,7 +92,7 @@ func fullReport() *Report {
 				{Path: "aws/1/us-east-1", Error: "terraform init: no network"},
 			},
 			Skipped:  []Skipped{{Type: "aws_main_route_table_association", Count: 1, Reason: "Terraform can't import this resource type"}},
-			Excluded: []Excluded{{Type: "aws_vpc", ID: "vpc-default", Reason: "default VPC", Scope: "aws/1/eu-west-2", Owner: OwnerCloud, OwnedBy: "web"}, {Type: "aws_s3_bucket", ID: "old", Reason: "in the selection file"}},
+			Excluded: []Excluded{{Type: "aws_vpc", ID: "vpc-default", Reason: "default VPC", Scope: "aws/1/eu-west-2", Owner: OwnerCloud, OwnedBy: "web", Team: "web", TeamHint: "data"}, {Type: "aws_s3_bucket", ID: "old", Reason: "in the selection file"}},
 			Failures: []string{"s3 in aws/1/eu-west-2: access denied"},
 			Warnings: []string{"environment prod couldn't apply"},
 			NotInCloud: []NotInCloud{
@@ -126,14 +127,16 @@ func fullReport() *Report {
 				SafeToDelete: false, Blockers: []string{"Bucket must be removed"},
 			}},
 			Findings: []Finding{finding, {Root: "aws/1/global", Scanner: "tflint", Rule: "error"}},
+			Scanners: []Scanner{{Name: "trivy", Version: "0.67.2"}},
 		},
 	}
 	r.Finish(map[string]int{"aws_s3_bucket": 3, "aws_iam_role": 1}, map[string]int{"aws_lb": 1}, true)
-	r.Tags = []TagCount{{Key: "Project", Value: "app", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1}}}
-	r.Owners = []OwnerCount{{Owner: "web", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1}}}
-	r.Scopes = append(r.Scopes, ScopeCount{Scope: "aws/1/eu-west-2", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
-	r.Types = append(r.Types, TypeCount{Type: "aws_x", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1}})
+	r.Tags = []TagCount{{Key: "Project", Value: "app", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1, OtherTeam: 1, OwnerUnclear: 1}}}
+	r.Owners = []OwnerCount{{Owner: "web", CoverageTotal: CoverageTotal{Discovered: 2, Imported: 1, Managed: 1, OtherTool: 1, Cloud: 1, OtherTeam: 1, OwnerUnclear: 1}}}
+	r.Scopes = append(r.Scopes, ScopeCount{Scope: "aws/1/eu-west-2", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1, OtherTeam: 1, OwnerUnclear: 1}})
+	r.Types = append(r.Types, TypeCount{Type: "aws_x", CoverageTotal: CoverageTotal{Discovered: 1, Managed: 1, OtherTool: 1, Cloud: 1, OtherTeam: 1, OwnerUnclear: 1}})
 	r.Totals.Managed, r.Totals.OtherTool, r.Totals.Cloud = 1, 1, 1
+	r.Totals.OtherTeam, r.Totals.OwnerUnclear = 1, 1
 	r.Names = &Names{
 		Pattern: "{workload}-{env}", Presets: []string{"azure-caf"},
 		Clouds:        []NameCloud{{Cloud: "aws", Imported: 2, Judged: 1, NotJudged: 1, ConventionJudged: 2, ConventionNotJudged: 0}},

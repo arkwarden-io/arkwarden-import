@@ -132,6 +132,9 @@ type Options struct {
 	// reads anything from the cloud, with exit code 6 (see judgeBeforeImport);
 	// empty or report.PolicyFailOnNever lists the findings and goes on.
 	PolicyFailOn string
+	// PolicyFailOnUnjudged is --policy-fail-on-unjudged: it stops the import
+	// as PolicyFailOn does when a selected entry's tags weren't read.
+	PolicyFailOnUnjudged bool
 	// Engine is EngineTerraform or EngineTofu; empty means Terraform.
 	Engine string
 	// TerraformPath is the engine's binary; empty finds or installs it.
@@ -153,6 +156,12 @@ type Options struct {
 
 	// Selection is the selection file discover writes and import follows.
 	Selection string
+	// Ignore is the ignore list (--ignore): resources discover and import
+	// leave out, whatever the selection says.
+	Ignore string
+	// PrintAccounts prints the cloud accounts the command would read, and
+	// lists nothing (--print-accounts).
+	PrintAccounts bool
 	// Mode is what the run lists and imports: what Selection includes,
 	// what the default selection includes without a file (--all), or, for
 	// discover, a listing into the selection file instead of an import.

@@ -89,7 +89,7 @@ func excludedManaged(t *testing.T, run *Run, options Options, excluded map[strin
 	t.Helper()
 	listed := listing{resources: listedForSelection}
 	sources := sourcesOf(t, listed, excluded)
-	err := excludeManaged(t.Context(), run, options, listed.resources, sources, importIDForSelection)
+	err := excludeManaged(t.Context(), run, options, listed.resources, sources, importIDForSelection, nil)
 	return reasonsOf(listed, sources), err
 }
 

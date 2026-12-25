@@ -750,3 +750,55 @@ func TestOCSFInventoryLabelsTheTier(t *testing.T) {
 		t.Errorf("the document without the severity labels fails the schema: %v", err)
 	}
 }
+
+// The labels say whose a resource is by the ownership section, as Cloud
+// reads them: it takes nothing else of it, as the schema is closed.
+func TestOCSFInventoryLabelsTheOwnership(t *testing.T) {
+	t.Parallel()
+	out := writeOCSFOut(t, ocsfDir, report.Resource{Address: "aws_sqs_queue.mine", ID: "mine", Team: "payments"})
+	r, err := report.Read(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Ours = []string{"payments"}
+	r.Excluded = append(r.Excluded,
+		// Another team's, left out by the selection for another reason,
+		// keeps its team: the owner: label says it isn't ours.
+		report.Excluded{Type: "aws_iam_role", ID: "theirs", Scope: scope, Reason: report.TeamPrefix + "security", Owner: report.OwnerTeam, Team: "security"},
+		report.Excluded{Type: "aws_iam_role", ID: "nobodys", Scope: scope, Reason: report.UnclearPrefix + "no team claims it", Owner: report.OwnerUnclear, TeamHint: "payments"},
+		report.Excluded{Type: "aws_iam_role", ID: "badname", Scope: scope, Reason: report.TeamPrefix + "x", Owner: report.OwnerTeam, Team: "a\nb"},
+	)
+	// Another team's that a person included, which the import took.
+	r.Directories[0].Imported = append(r.Directories[0].Imported, report.Resource{Address: "aws_sqs_queue.taken", ID: "taken", Team: "security"})
+	if err := r.WriteFiles(out); err != nil {
+		t.Fatal(err)
+	}
+	doc := decodeOCSF(t, build(t, Options{Out: out, Document: DocOCSFInventory}))
+	ownership := func(id string) []string {
+		var labels []string
+		for _, l := range eventOf(t, doc, id).Resources[0].Labels {
+			if strings.HasPrefix(l, "owner:") || strings.HasPrefix(l, "team:") || strings.HasPrefix(l, "team_hint:") {
+				labels = append(labels, l)
+			}
+		}
+		return labels
+	}
+	for id, want := range map[string][]string{
+		"mine":        {"team:payments"},
+		"theirs":      {"owner:team", "team:security"},
+		"nobodys":     {"owner:unclear", "team_hint:payments"},
+		"badname":     {"owner:team"},
+		"taken":       nil,
+		"logs-bucket": nil,
+	} {
+		if got := ownership(id); !slices.Equal(got, want) {
+			t.Errorf("%s: labels %v, want %v", id, got, want)
+		}
+	}
+	inv := decodeInventory(t, build(t, Options{Out: out, Document: DocInventory}))
+	for _, res := range inv.Resources {
+		if res.ID == "theirs" && (res.Owner != report.OwnerTeam || res.Team != "security" || res.Status != report.StatusUnmanaged) {
+			t.Errorf("inventory: %+v", res)
+		}
+	}
+}

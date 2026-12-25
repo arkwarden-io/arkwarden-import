@@ -109,6 +109,9 @@ func listCall(ctx context.Context, run *Run, provider harvest.Provider, options 
 	var resources callResources
 	var childFailures []error
 	resources.byService, resources.parents, childFailures = withChildImports(ctx, provider, listed.selected, childParallel(provider, options), options.ListTimeout)
+	if err := run.ignoreChildren(c, listed, resources.byService); err != nil {
+		return nil, err
+	}
 	var here *listedHere
 	if options.Roots == RootsIncremental {
 		var why string
@@ -235,6 +238,9 @@ type callListing struct {
 	// Run.selectResources). Discover selects none.
 	selected map[string][]harvest.Resource
 	leftOut  []engine.External
+	// stated are where the states of the roots have a resource, by
+	// "<type> <import ID>" (see excludeManaged).
+	stated map[string]string
 }
 
 // listAndSelect lists the resources of the call c, with settings, leaves out
@@ -253,7 +259,8 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 		// leave out.
 		return nil, fmt.Errorf("default selection: %w", err)
 	}
-	if err := excludeManaged(ctx, r, c.options, listed.resources, l.defaults, c.importID); err != nil {
+	l.stated = map[string]string{}
+	if err := excludeManaged(ctx, r, c.options, listed.resources, l.defaults, c.importID, l.stated); err != nil {
 		return nil, err
 	}
 	// A scope that can't be applied stops the call: going on would import
@@ -262,18 +269,21 @@ func (r *Run) listAndSelect(ctx context.Context, provider harvest.Provider, c *c
 		return nil, err
 	}
 	profile := provider.Profile()
+	l.foldCase = profile.Traits.CaseInsensitiveIDs
 	if c.options.discovers() {
-		l.foldCase = profile.Traits.CaseInsensitiveIDs
 		return l, nil
 	}
 	chosen, err := r.selectionFile(c.options)
 	if err != nil {
 		return nil, err
 	}
+	if err := r.ignoreInCall(c, l, chosen); err != nil {
+		return nil, err
+	}
 	if c.options.WithDependencies {
-		l.selected, l.leftOut = r.selectWithDependencies(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, &dependencyCase{foldCase: profile.Traits.CaseInsensitiveIDs})
+		l.selected, l.leftOut = r.selectWithOwners(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, &dependencyCase{foldCase: l.foldCase}, l.foldCase)
 	} else {
-		l.selected, l.leftOut = r.selectResources(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID)
+		l.selected, l.leftOut = r.selectWithOwners(listed, l.defaults, chosen, c.scope, profile.NameTag, c.importID, nil, l.foldCase)
 	}
 	return l, nil
 }
@@ -285,7 +295,9 @@ func (r *Run) recordDiscovery(c *callContext, l *callListing, inventory string) 
 	r.used = true
 	r.inventories = append(r.inventories, filepath.Base(inventory))
 	r.failures = append(r.failures, l.failures...)
+	first := len(r.listed)
 	r.addDiscoveredIn(l.listed, l.defaults, c.scope, c.importID, appScopeOf(c.options, l.foldCase))
+	r.addOwned(l.listed, first, c.importID, l.foldCase)
 	r.cover(c)
 }
 

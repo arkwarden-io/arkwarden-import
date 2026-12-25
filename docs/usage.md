@@ -53,6 +53,33 @@ These tags and labels mark a resource as managed by something else:
 - `--include-owned` imports everything another tool owns, for example to move resources from a state that is lost.
 - Rules in the file decide resources `discover` doesn't list, such as ones created since: `exclude: { type: aws_cloudwatch_log_group, id: "/aws/lambda/*" }`. A rule does include what the cloud manages, such as a default VPC. A rule does not include what another state or tool manages, whether a CloudFormation stack, a tag or `--managed-state` says so. Those stay excluded with their reason, and only their entry, or `--include-owned`, includes them.
 
+### Ignoring resources
+
+An ignore list names resources not to import, whatever the selection file says. ArkWarden Cloud keeps one for each account, and you can give it to `discover` and the import with `--ignore <file>` (`ignore` in the configuration file). The file is the JSON document `GET /api/v1/import/ignored` answers, with all its pages in one:
+
+```json
+{
+  "version": 1,
+  "resources": [
+    { "provider": "AWS", "account": "123456789012", "type": "aws_iam_role", "id": "arn:aws:iam::123456789012:role/ci-deploy", "alt": "ci-deploy" }
+  ],
+  "next": null
+}
+```
+
+`provider` is `AWS`, `Azure` or `GCP`, and `account` the account, subscription or project. A file with another version, another field or only one page of the list is refused. `id` is the ID in a selection entry, or the one the inventory sent to ArkWarden Cloud has, such as an ARN, and `alt`, where the inventory had both, is the other: a resource matches by cloud, account, type and either of the two. Where `id` is an ARN that names a region, `alt` matches in that region alone, so ignoring a function or a table in one region leaves its namesake in another (a hashed ARN names none). The case of an account never counts, and the case of an ID only outside Azure. Where the inventory was made with `--hash-ids`, set `ARKWARDEN_IMPORT_EXPORT_KEY` to the same key.
+
+- An ignored resource is left out whatever `include: true`, `--all`, `--with-dependencies`, a seed or [ownership](configuration.md#ownership-import-only-what-is-yours) say. Its parts go with it, such as a role's attachments and a bucket's configuration. A resource that only shares its name, such as an instance profile named as the role, is not a part.
+- Its entry has the reason `ignored in ArkWarden Cloud`, and the report and exports count it as excluded by the selection.
+- Taken off the list, the next run that is given the list decides it again. An entry you had included is included again, and your own exclusions are kept: to keep an ignored entry left out whatever the list says, replace its reason with your own, or add a note (a note on an entry whose reason ends `included before` doesn't count). A run without `--ignore` leaves the entries as they are, and an import with [`--policy-fail-on`](#stopping-an-import-on-findings) restores none: run `discover` first.
+- A resource that a root in `--out`, or its state, already has stays there, with a warning. To stop managing it, take it out of the code in a pull request.
+
+`--print-accounts` prints the accounts a command would read, one `<provider> <account>` a line, and lists nothing: these are the accounts whose lists to fetch. The [GitHub Action](ci.md) does both for you with `control-plane-url`. Without ArkWarden Cloud, `include: false` on an entry does the same job.
+
+### Other teams' resources
+
+With an [`ownership` section](configuration.md#ownership-import-only-what-is-yours) in the configuration file, `discover` writes each entry's `team`, leaves out what another team owns, and ends with the count per team and how many need an owner decision. In the picker, `t` groups the tree by team, `team:security` shows one team's resources, `team:` shows those with no team, and `unclear` shows those to decide.
+
 ### Tags in the selection file
 
 Each entry records the resource's tags (labels on Google Cloud) where `discover` can read them, except that a value that looks like a secret is written as `<redacted>` and a tag whose key is a credential is left out. Rules can match tags too: `exclude: { tags: { env: dev } }` leaves out what is tagged `env=dev`, and `{ owner: "" }` matches resources without an `owner` tag.
@@ -394,7 +421,7 @@ arkwarden-import aws --selection selection.yaml --policy policies --policy-fail-
 | `failure` | A finding of a `deny` rule |
 | `warning` | A finding of a `deny` or a `warn` rule |
 
-A stopped import lists, reads and generates nothing, so no call is made to the cloud and no credentials are resolved: it exits 6 with `policy findings on selected resources; nothing generated`, the findings, and the path of the report, which it still writes into `--out` (`exit_code` 6 and `policy.stopped` in `report.json`). A resource the policies say nothing about, such as one whose tags weren't read and whose rules skip it (`unread`), has no finding and never stops the import. Policies that don't compile, or no conftest, are exit 2 before anything is listed, with or without `--policy-fail-on`, and `--check` finds them.
+A stopped import lists, reads and generates nothing, so no call is made to the cloud and no credentials are resolved: it exits 6 with `policy findings on selected resources; nothing generated`, the findings, and the path of the report, which it still writes into `--out` (`exit_code` 6 and `policy.stopped` in `report.json`). A resource the policies say nothing about, such as one whose tags weren't read and whose rules skip it (`unread`), has no finding and doesn't stop the import by itself. The summary counts the selected entries whose tags weren't read (`unjudged` in `report.json`), and `--policy-fail-on-unjudged`, off by default, stops the import with exit code 6 when there is one, whatever its findings and whatever `--policy-fail-on` says. It counts them even if none of your rules reads tags, and needs `--policy` and `--selection` as `--policy-fail-on` does, with the same limits on the selection file. Policies that don't compile, or no conftest, are exit 2 before anything is listed, with or without `--policy-fail-on`, and `--check` finds them.
 
 The gate judges the entries of the selection file that include a resource, with the policies as they are now: it never takes the findings the file stores, which anyone who edits the file could delete, so it always runs the policies again (the file is not rewritten). The gate judges only entries, so it refuses, with exit code 2 before anything is listed, a file that would import something no entry names: a rule with `include`, `defaults.include: true`, or `--with-dependencies`. Those resources would be imported without being judged, and a gate that passes what it never saw would be worse than none. Rules that only `exclude` are fine, as they take resources out. Run `discover` to give every resource to import an entry, drop the include rules and the include default, or run without `--policy-fail-on` (the findings of the entries are still listed).
 

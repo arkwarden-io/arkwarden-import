@@ -71,6 +71,12 @@ func (r *Report) Markdown() string {
 	if t.CloudManaged > 0 || t.Excluded > 0 {
 		fmt.Fprintf(&b, " The cloud manages %d itself and the selection file leaves %d out by hand: neither counts.", t.CloudManaged, t.Excluded)
 	}
+	if t.OtherTeam > 0 {
+		fmt.Fprintf(&b, " Other teams own %d, which don't count either.", t.OtherTeam)
+	}
+	if t.OwnerUnclear > 0 {
+		fmt.Fprintf(&b, " The owner is unclear for %d of those nothing manages: someone has to decide.", t.OwnerUnclear)
+	}
 	b.WriteString("\n")
 	if partial := r.partialScopes(); partial > 0 {
 		fmt.Fprintf(&b, "\nNot every scope was listed in full: the listing of %d of %d is partial or can't be told, so what is missing from it is missing from these counts.\n", partial, len(r.Scopes))

@@ -78,6 +78,10 @@ type Report struct {
 	// match, and what they keep as the importer writes it; omitted
 	// without --match.
 	Match *Match `json:"match,omitempty"`
+	// Ours are the teams of the ownership section whose resources the
+	// repository holds, so that a team named on a resource can be told from
+	// another's; omitted without the section.
+	Ours []string `json:"ours,omitempty"`
 	// Policy says what the --policy directories said about the selection
 	// file's entries before anything was read (see ImportPolicy); omitted
 	// without --policy and --selection.
@@ -261,6 +265,16 @@ type Coverage struct {
 	// roots, with the policies of --policy, each with the resource it is
 	// about where it names one.
 	Findings []Finding `json:"findings,omitempty"`
+	// Scanners are the scanners of the verification gate that ran, with
+	// the release of each.
+	Scanners []Scanner `json:"scanners,omitempty"`
+}
+
+// Scanner is a scanner of the verification gate that ran, whether or not
+// it found anything: Version is its release, empty where it didn't say.
+type Scanner struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
 }
 
 // Finding is what a scanner of the verification gate found in a root
@@ -335,6 +349,9 @@ type OwnerCount struct {
 type Listed struct {
 	Scope, Service, Type, ID string
 	Tags                     map[string]string
+	// Team and TeamHint are what the ownership section says (see
+	// Resource.Team).
+	Team, TeamHint string
 }
 
 // ScopeCount counts the resources of one scope.
@@ -369,6 +386,10 @@ type CoverageTotal struct {
 	// for another reason, mostly as the cloud creates and manages them
 	// itself, such as a default VPC (see OwnerCloud).
 	Cloud int `json:"cloud,omitempty"`
+	// OtherTeam counts the excluded resources that are another team's, and
+	// OwnerUnclear those excluded as their owner is unclear.
+	OtherTeam    int `json:"other_team,omitempty"`
+	OwnerUnclear int `json:"owner_unclear,omitempty"`
 }
 
 // exclude counts an excluded resource, and what manages it, owner, one of
@@ -382,6 +403,10 @@ func (c *CoverageTotal) exclude(owner string) {
 		c.OtherTool++
 	case OwnerCloud:
 		c.Cloud++
+	case OwnerTeam:
+		c.OtherTeam++
+	case OwnerUnclear:
+		c.OwnerUnclear++
 	}
 }
 
@@ -430,6 +455,10 @@ type Resource struct {
 	// Owner is who owns it, as its tags say (see TagOwner); empty when
 	// they say none or weren't read.
 	Owner string `json:"owner,omitempty"`
+	// Team is the team of the ownership section that owns it, and TeamHint
+	// the team that what refers to a resource of unclear owner points at.
+	Team     string `json:"team,omitempty"`
+	TeamHint string `json:"team_hint,omitempty"`
 }
 
 // LeftOut is a resource Terraform couldn't import or generate valid
@@ -440,6 +469,9 @@ type LeftOut struct {
 	Errors  []string `json:"errors"`
 	// Owner is who owns it (see Resource.Owner).
 	Owner string `json:"owner,omitempty"`
+	// Team and TeamHint are Resource's.
+	Team     string `json:"team,omitempty"`
+	TeamHint string `json:"team_hint,omitempty"`
 }
 
 // Plans counts the plans a step of generating a directory ran, failed
@@ -510,6 +542,9 @@ type Excluded struct {
 	// OwnedBy is who owns it, as its tags say (see TagOwner), which is not
 	// what manages it (Owner); empty when they say none or weren't read.
 	OwnedBy string `json:"owned_by,omitempty"`
+	// Team and TeamHint are Resource's.
+	Team     string `json:"team,omitempty"`
+	TeamHint string `json:"team_hint,omitempty"`
 }
 
 // ManagedBy returns what manages e, one of the Owner constants: its Owner,

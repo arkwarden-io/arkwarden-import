@@ -113,6 +113,10 @@ type resource struct {
 	// Owner is what manages it; OwnedBy is who owns it, as its tags say.
 	Owner   string `json:"owner,omitempty"`
 	OwnedBy string `json:"owned_by,omitempty"`
+	// Team is the team of the ownership section that owns it, and TeamHint
+	// the team that what refers to a resource of unclear owner points at.
+	Team     string `json:"team,omitempty"`
+	TeamHint string `json:"team_hint,omitempty"`
 	// Findings counts what the gate's scanners found about the resource;
 	// absent when nothing was.
 	Findings *resourceFindings `json:"findings,omitempty"`

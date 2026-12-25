@@ -29,11 +29,11 @@ environments:            # roots per environment (see Environments below)
     aws: { accounts: ["222222222222"] }
 ```
 
-A setting is named after its flag, without the leading dashes, as in `managed-state: backend` or `list-parallel: 8`. A key under `providers` replaces the same key under `settings` for that provider's command, and a flag on the command line replaces both. `discover` leaves `policy-fail-on` alone, which only the import has, so one file serves both. `drift --config` takes the settings under `settings` that mean the same for it, `engine`, `terraform-path`, `engine-timeout`, `engine-parallelism` and `catalogue`, and your own modules under `modules`, whose directories the checks of the code it edits leave to their owners, as the import's verification gate does.
+A setting is named after its flag, without the leading dashes, as in `managed-state: backend` or `list-parallel: 8`. A key under `providers` replaces the same key under `settings` for that provider's command, and a flag on the command line replaces both. `discover` leaves `policy-fail-on` and `policy-fail-on-unjudged` alone, which only the import has, so one file serves both. `drift --config` takes the settings under `settings` that mean the same for it, `engine`, `terraform-path`, `engine-timeout`, `engine-parallelism` and `catalogue`, and your own modules under `modules`, whose directories the checks of the code it edits leave to their owners, as the import's verification gate does.
 
 It leaves the rest to the import; one of its settings under `providers` is an error for drift, which checks every provider's roots with one. The keys under `providers`, and an environment's provider keys (see [Environments](#environments)), are the commands, `aws`, `azure` and `google`; any other, such as `azurerm`, is an error, and so is one of a provider the build leaves out, which names the build tag that adds it (see [Install](install.md#from-source)).
 
-A list gives a flag several values: comma-separated for `regions` and `services`, and one value per item for `id`, `tag`, `where`, `cfn-stack` and `cfn-ignore`, which the command line takes once per value, as in `id: ["vpc=vpc-1,vpc-2", subnet=subnet-1]` or, under `providers: { aws: ... }`, `cfn-stack: [app, network]`. `policy` takes directories of your own OPA policies, relative to the directory ArkWarden Import runs in, as `--policy` does, which conftest checks each generated root against (see [Your own policies](output.md#your-own-policies)), and, with `selection`, the entries of the selection file before anything is read, for which `policy-fail-on` (`failure`, `warning` or `never`) says when findings stop the import (see [Policy before import](usage.md#stopping-an-import-on-findings)); `arkwarden-import verify` takes them as `--policy` on its command line.
+A list gives a flag several values: comma-separated for `regions` and `services`, and one value per item for `id`, `tag`, `where`, `cfn-stack` and `cfn-ignore`, which the command line takes once per value, as in `id: ["vpc=vpc-1,vpc-2", subnet=subnet-1]` or, under `providers: { aws: ... }`, `cfn-stack: [app, network]`. `policy` takes directories of your own OPA policies, relative to the directory ArkWarden Import runs in, as `--policy` does, which conftest checks each generated root against (see [Your own policies](output.md#your-own-policies)), and, with `selection`, the entries of the selection file before anything is read, for which `policy-fail-on` (`failure`, `warning` or `never`) says when findings stop the import, and `policy-fail-on-unjudged: true` stops it for entries whose tags weren't read (see [Policy before import](usage.md#stopping-an-import-on-findings)); `arkwarden-import verify` takes them as `--policy` on its command line.
 
 `match` takes the directory of an existing Terraform repository, also relative to that directory, for the roots to match (see [Matching an existing repository](usage.md#matching-an-existing-repository)). The MCP server takes no `match`.
 
@@ -245,6 +245,52 @@ Each environment keeps the state its root had, in the region it is in, and the R
 Only an environment's regions that are named join a stack; the environments that are in the stack's own region need no entry. The setting takes no cloud call: it only decides which roots a stack merges. Without it nothing changes, and with `--merge-environments=false` it is ignored. A stack still takes one root of each environment: where dev has resources in `eu-west-2` too, its roots of `eu-west-1` and `eu-west-2` are both in the stack, which isn't merged, and the report says so; import fewer `--regions`.
 
 The file is checked when it is read. A region mapping fails for a provider command whose roots aren't laid out by region (only `aws` is), without `environments:`, for an environment the file doesn't have, a name that isn't a region such as `eu-west-2`, an environment's region that is the stack's own, and an environment's region in two stacks. It applies to `import` only; `verify` and `drift` read each merged root as it is, with the region its var files set.
+
+## Ownership: import only what is yours
+
+An account often holds resources of several teams. The `ownership` section says who owns what, so that each repository takes only its own:
+
+```yaml
+ownership:
+  ours: [payments]              # the teams whose resources this repository holds
+  unclear: ask                  # ask (default), include or exclude
+  teams:
+    - name: payments
+      match: [{ name: "pay-*" }]
+    - name: security
+      contact: "#security-platform"
+      match:
+        - { type: aws_iam_role, name: "sec-*" }
+        - { tags: { team: [security, secops] } }
+```
+
+Without the section, nothing changes. It costs no cloud request.
+
+**Whose a resource is.** `match` takes the same patterns as a [selection rule](usage.md#overriding-the-defaults): `type`, `id`, `name`, `owner` and `tags`, with `*` as a wildcard. Without a matching rule, an owner tag (one of `--owner-keys`) whose value is a team's name says so too. A rule wins over the owner tag. So a resource tagged `owner=security` that a `payments` rule matches is `payments`'.
+
+Rules match text exactly, case included. The owner tag's value matches a team's name whatever its case, as Google Cloud labels are lower case.
+
+A resource's owner is unclear if no team claims it, if several do, or if a team's rule is on tags that can't be read (Terraform's list resources return none).
+
+**Parts follow their resource.** A role's policies and attachments, a bucket's configuration, a function's permissions and its `/aws/lambda/` log group belong to whoever owns the role, bucket or function, whatever their own tags say. A team's rule that names such a part wins. The same goes for a part that has its resource's ID, such as a bucket's versioning. A part whose resource wasn't listed, as with a `--services` that leaves it out, has an unclear owner, whatever `unclear` says, and a listing narrowed or partial leaves the entry of another team's part as it is.
+
+**What happens to each resource.** What another tool or the cloud manages is left out first, as before.
+
+| Whose | Included | On the entry |
+| --- | --- | --- |
+| One of `ours` | yes | `team: payments` |
+| Another team's | no | `team: security`, reason `owned by another team: security` |
+| Unclear | only with `unclear: include` | reason `owner unclear: ...` |
+
+An unclear entry has `team_hint` when everything that refers to the resource is one team's, such as a role only that team's functions use. A hint never decides.
+
+A decision you make in the selection file always wins: an entry you change, an entry with a note, and a rule. Running `discover` again decides only what ownership decided before: an entry you include, or include and exclude again, stays as you left it, and `ours: true` marks the entries included because a team is one of `ours`. With `unclear: include`, an unclear entry still follows the file's exclude rules and `defaults.include`. Without the section, `discover` decides again what it left out for ownership. An entry written before you added the section, which includes another team's resource, is still imported; the run warns you, so run `discover` again.
+
+Another team's resource gets no import block, so it can't be changed or destroyed from your code. Where your code needs it, it reads it through a data source or a variable. `--with-dependencies` never adds it, nor a resource of unclear owner.
+
+An import with unclear resources doesn't fail: it says how many need a decision. If an earlier import already put a resource in a root and the section now gives it to another team, check the plan before you apply a regenerated root: take it out of the state with a `removed` block rather than destroy it.
+
+A team's name is 1 to 64 printable characters, with no space at either end. Keys the section doesn't have, and an `ours` that names no team, are errors. The MCP server's `drift` and `drift_accept` tools refuse the section.
 
 ## Behind a TLS-intercepting proxy
 

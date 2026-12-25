@@ -5,15 +5,19 @@ excluded number
 failures array of string omitempty
 included number
 listed number
+other_team number omitempty
 other_tool number
+owner_unclear number omitempty
 owners array of object omitempty
 owners[].cloud number
 owners[].cloudformation number
 owners[].excluded number
 owners[].included number
 owners[].listed number
+owners[].other_team number omitempty
 owners[].other_tool number
 owners[].owner string
+owners[].owner_unclear number omitempty
 owners[].terraform_state number
 owners[].terraform_tag number
 policy object omitempty
@@ -29,6 +33,7 @@ policy.findings[].resource string
 policy.findings[].rule string
 policy.findings[].stage string
 policy.selected number
+policy.unjudged number omitempty
 policy.warnings number
 schema_version number
 scopes array of object omitempty
@@ -37,7 +42,9 @@ scopes[].cloudformation number
 scopes[].excluded number
 scopes[].included number
 scopes[].listed number
+scopes[].other_team number omitempty
 scopes[].other_tool number
+scopes[].owner_unclear number omitempty
 scopes[].scope string
 scopes[].terraform_state number
 scopes[].terraform_tag number
@@ -49,10 +56,24 @@ tags[].excluded number
 tags[].included number
 tags[].key string
 tags[].listed number
+tags[].other_team number omitempty
 tags[].other_tool number
+tags[].owner_unclear number omitempty
 tags[].terraform_state number
 tags[].terraform_tag number
 tags[].value string
+teams array of object omitempty
+teams[].cloud number
+teams[].cloudformation number
+teams[].excluded number
+teams[].included number
+teams[].listed number
+teams[].other_team number omitempty
+teams[].other_tool number
+teams[].owner_unclear number omitempty
+teams[].team string
+teams[].terraform_state number
+teams[].terraform_tag number
 terraform_state number
 terraform_tag number
 types array of object
@@ -61,7 +82,9 @@ types[].cloudformation number
 types[].excluded number
 types[].included number
 types[].listed number
+types[].other_team number omitempty
 types[].other_tool number
+types[].owner_unclear number omitempty
 types[].terraform_state number
 types[].terraform_tag number
 types[].type string

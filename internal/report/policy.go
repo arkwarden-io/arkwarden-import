@@ -29,7 +29,10 @@ const (
 type ImportPolicy struct {
 	// FailOn is --policy-fail-on: failure, warning or never.
 	FailOn string `json:"fail_on"`
-	// Stopped says the findings reached FailOn, so that the import ended
+	// FailOnUnjudged is --policy-fail-on-unjudged.
+	FailOnUnjudged bool `json:"fail_on_unjudged,omitempty"`
+	// Stopped says the findings reached FailOn, or that there are Unjudged
+	// entries with FailOnUnjudged, so that the import ended
 	// with exit code 6 before it read anything from the cloud or
 	// generated anything.
 	Stopped bool `json:"stopped"`
@@ -44,17 +47,20 @@ type ImportPolicy struct {
 	Breaking int `json:"breaking"`
 	Failures int `json:"failures"`
 	Warnings int `json:"warnings"`
+	// Unjudged counts the selected entries whose tags weren't read (see
+	// DiscoveryPolicy).
+	Unjudged int `json:"unjudged,omitempty"`
 	// Findings are the findings on the selected entries, by resource (its
 	// scope, type and ID), rule and message.
 	Findings []DiscoveryPolicyFinding `json:"findings"`
 }
 
 // NewImportPolicy returns what d, the judgement of the selection file's
-// entries, means for an import with --policy-fail-on set to failOn, and
-// whether it stopped it.
-func NewImportPolicy(d DiscoveryPolicy, failOn string) *ImportPolicy {
+// entries, means for an import with --policy-fail-on set to failOn and
+// --policy-fail-on-unjudged to failOnUnjudged, and whether it stopped it.
+func NewImportPolicy(d DiscoveryPolicy, failOn string, failOnUnjudged bool) *ImportPolicy {
 	p := &ImportPolicy{
-		FailOn: failOn,
+		FailOn: failOn, FailOnUnjudged: failOnUnjudged, Unjudged: d.Unjudged,
 		Digest: d.Digest, Engine: d.Engine,
 		Selected: d.Selected, Breaking: d.Breaking, Failures: d.Failures, Warnings: d.Warnings,
 		Findings: d.Findings,
@@ -62,14 +68,14 @@ func NewImportPolicy(d DiscoveryPolicy, failOn string) *ImportPolicy {
 	if p.Findings == nil {
 		p.Findings = []DiscoveryPolicyFinding{}
 	}
-	p.Stopped = p.Reaches()
+	p.Stopped = p.Reaches() || (failOnUnjudged && p.Unjudged > 0)
 	return p
 }
 
 // Reaches reports whether the findings are at or above FailOn: a failure
 // for failure, any finding for warning, none for never. A resource the
 // policies say nothing about, such as one whose tags weren't read, has no
-// finding, so it never stops the import.
+// finding, so only --policy-fail-on-unjudged stops the import for it.
 func (p *ImportPolicy) Reaches() bool {
 	switch p.FailOn {
 	case PolicyFailOnFailure:
@@ -82,7 +88,7 @@ func (p *ImportPolicy) Reaches() bool {
 
 // Line is the summary of p in one line, as DiscoveryPolicy.Line says it.
 func (p *ImportPolicy) Line() string {
-	return DiscoveryPolicy{Selected: p.Selected, Breaking: p.Breaking, Failures: p.Failures, Warnings: p.Warnings}.Line()
+	return DiscoveryPolicy{Selected: p.Selected, Breaking: p.Breaking, Failures: p.Failures, Warnings: p.Warnings, Unjudged: p.Unjudged}.Line()
 }
 
 // policyMarkdown writes the section of what the policies said about the
@@ -96,6 +102,8 @@ func (r *Report) policyMarkdown(b *strings.Builder) {
 	b.WriteString("\n## Policy before import\n\n")
 	b.WriteString("Your policies (`--policy`, `package inventory`) judged the selection file's entries before anything was read from the cloud: they saw what the file says about each resource, not its attributes, which `Findings by resource` has once the roots are generated. ")
 	switch {
+	case p.Stopped && !p.Reaches():
+		b.WriteString("`--policy-fail-on-unjudged` stopped the import because the tags of selected resources weren't read, so nothing was read from the cloud or generated.\n\n")
 	case p.Stopped:
 		fmt.Fprintf(b, "`--policy-fail-on=%s` stopped the import on these findings, so nothing was read from the cloud or generated.\n\n", p.FailOn)
 	case p.FailOn == PolicyFailOnNever || p.FailOn == "":

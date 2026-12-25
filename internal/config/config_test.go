@@ -392,7 +392,7 @@ func TestApplyProviderSectionWinsOverSettings(t *testing.T) {
 // discover, under settings or a provider's section, while a typo still fails.
 func TestApplyLeavesImportOnlySettingsToDiscover(t *testing.T) {
 	t.Parallel()
-	content := "version: 1\nsettings:\n  policy-fail-on: failure\nproviders:\n  aws:\n    policy-fail-on: warning\n"
+	content := "version: 1\nsettings:\n  policy-fail-on: failure\n  policy-fail-on-unjudged: true\nproviders:\n  aws:\n    policy-fail-on: warning\n"
 	f, err := Load(write(t, content), testProfiles)
 	if err != nil {
 		t.Fatal(err)
@@ -403,6 +403,7 @@ func TestApplyLeavesImportOnlySettingsToDiscover(t *testing.T) {
 	}
 	imp, _, _, _, _ := flags()
 	failOn := imp.String("policy-fail-on", "never", "")
+	imp.Bool("policy-fail-on-unjudged", false, "")
 	if err := f.Apply(imp, "aws"); err != nil || *failOn != "warning" {
 		t.Errorf("import: %v, policy-fail-on=%s, want the provider's warning", err, *failOn)
 	}
@@ -413,5 +414,27 @@ func TestApplyLeavesImportOnlySettingsToDiscover(t *testing.T) {
 	discover, _, _, _, _ = flags()
 	if err := typo.Apply(discover, "aws"); err == nil || !strings.Contains(err.Error(), `"policy-fail-no"`) {
 		t.Errorf("a typo: got %v", err)
+	}
+}
+
+func TestLoadOwnership(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"ours: [a]\n  teams: [{name: a, match: [{name: 'a-*'}]}]": "",
+		"ours: [b]\n  teams: [{name: a}]":                         "isn't a team",
+		"ours: [a]\n  teams: [{name: a}]\n  unclaer: ask":         "unclaer",
+		"ours: [a]\n  teams: [{name: a, match: [{tag: {a: b}}]}]": "tag",
+	} {
+		path := filepath.Join(t.TempDir(), "arkwarden-import.yaml")
+		if err := os.WriteFile(path, []byte("version: 1\nownership:\n  "+text+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f, err := Load(path, nil)
+		switch {
+		case want == "" && (err != nil || f.Ownership == nil || f.Ownership.Teams[0].Match[0].Name[0] != "a-*"):
+			t.Errorf("%q: %v", text, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%q: got %v, want %q", text, err, want)
+		}
 	}
 }

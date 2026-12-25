@@ -40,6 +40,9 @@ func CheckBatch(n int) error {
 func (r *Report) Selection() *selection.File {
 	f := &selection.File{Version: selection.Version, Defaults: selection.Defaults{Include: false}, Naming: r.naming}
 	for _, x := range r.Ranking {
+		if x.undecided {
+			continue
+		}
 		f.Resources = append(f.Resources, selection.Resource{Type: x.Type, ID: x.ID, Scope: x.Scope, Include: true, Note: SelectionNote})
 	}
 	return f

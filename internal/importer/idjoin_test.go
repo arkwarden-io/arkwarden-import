@@ -55,7 +55,7 @@ func TestManagedStateFindsResourcesByEitherID(t *testing.T) {
 				listed := listing{resources: map[string][]harvest.Resource{"svc": {r}}}
 				sources := sourcesOf(t, listed, nil)
 				options := Options{ManagedState: []string{stateWith(t, tc.typ, state(r, id))}}
-				if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID); err != nil {
+				if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID, nil); err != nil {
 					t.Fatal(err)
 				}
 				if sources.Reason(r) == "" {
@@ -202,7 +202,7 @@ func TestManagedStateFindsResourcesByTheirStateAttributes(t *testing.T) {
 			listed := listing{resources: map[string][]harvest.Resource{"svc": {r}}}
 			sources := sourcesOf(t, listed, nil)
 			options := Options{ManagedState: []string{stateOf(t, tc.typ, tc.state)}}
-			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID); err != nil {
+			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID, nil); err != nil {
 				t.Fatal(err)
 			}
 			if sources.Reason(r) == "" {
@@ -232,7 +232,7 @@ func TestManagedStateDoesNotTakeAnotherResourceForIt(t *testing.T) {
 			listed := listing{resources: map[string][]harvest.Resource{"svc": {r}}}
 			sources := sourcesOf(t, listed, nil)
 			options := Options{ManagedState: []string{stateOf(t, tc.typ, other)}}
-			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID); err != nil {
+			if err := excludeManaged(t.Context(), NewRun(), options, listed.resources, sources, importID, nil); err != nil {
 				t.Fatal(err)
 			}
 			if reason := sources.Reason(r); reason != "" {

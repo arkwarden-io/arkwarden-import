@@ -20,6 +20,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/match"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/runstate"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 )
 
@@ -104,7 +105,7 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// stops before anything is listed, so that an earlier run's report in
 	// the output isn't taken for this one's (see Run.finish). --check and
 	// discover write none.
-	if !cmd.CheckOnly && !options.discovers() && !r.used {
+	if !cmd.CheckOnly && !options.discovers() && !options.PrintAccounts && !r.used {
 		r.options = options
 	}
 	judgeEntries, err := r.checkInputs(ctx, options)
@@ -118,6 +119,9 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	}
 	if cmd.CheckOnly {
 		return nil
+	}
+	if options.PrintAccounts {
+		return r.printAccounts(ctx, cmd)
 	}
 	// Before the scopes are planned, which resolves credentials, and before
 	// anything is listed or read: what the policies say of the selection
@@ -157,6 +161,54 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// Once every scope is imported: the environments of a stack may be in
 	// different accounts, subscriptions or projects.
 	return r.mergePhase().run(ctx)
+}
+
+// printAccounts prints to stdout the cloud accounts, subscriptions or
+// projects the command would read, one "<provider> <account>" a line, as
+// an ignore list names them, without listing anything or writing a file.
+func (r *Run) printAccounts(ctx context.Context, cmd Command) error {
+	options := cmd.Options
+	plan, err := cmd.Plan(r.withLimiter(ctx, options.RateLimit), options)
+	if err != nil {
+		return err
+	}
+	scopes := plan.Scopes
+	if scopes == nil {
+		scopes = []string{""}
+	}
+	var lines []string
+	for _, scope := range scopes {
+		calls := plan.Calls(scope)
+		if len(calls) == 0 {
+			continue
+		}
+		// The calls of a scope are of one account.
+		c := calls[0]
+		callCtx := runstate.NewContext(ctx, r.shared.runState(c.Options.RateLimit))
+		provider := c.Provider
+		if err := provider.Init(callCtx, c.Settings); err != nil {
+			return err
+		}
+		where, err := discoveryScope(callCtx, provider)
+		if err != nil {
+			return err
+		}
+		cloud, account := selection.CloudOfScope(where)
+		if account == "" {
+			return fmt.Errorf("%s: which account it reads can't be told", provider.Name())
+		}
+		if line := cloud + " " + account; !slices.Contains(lines, line) {
+			lines = append(lines, line)
+		}
+	}
+	// The run keeps no other option, so that finish writes no report.
+	r.options.Stdout = options.Stdout
+	for _, line := range lines {
+		if _, err := fmt.Fprintln(r.stdout(), line); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // requireEngine finds, or installs, the engine the import generates its
@@ -217,6 +269,9 @@ func (r *Run) checkInputs(ctx context.Context, options Options) (judgeEntries bo
 		if judgeEntries, err = verifyImportPolicies(ctx, options); err != nil {
 			return false, err
 		}
+	}
+	if err := r.loadIgnore(options.Ignore); err != nil {
+		return false, err
 	}
 	// A --selection file that doesn't load is rejected before anything is
 	// listed (discover writes it instead). The run keeps what it loaded,

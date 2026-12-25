@@ -41,6 +41,10 @@ Coverage is a share of what was listed, so it is only as good as the listing:
 
 "Unlisted types" is a count of the catalogue's types, including types no lister covers yet. A `complete` scope can have some: it means the listing did everything the provider can do, not that every kind of resource was found. An inventory saved by an earlier release does not record that narrowing, so one made with `--resource-group` or `--resource-explorer` reads as not narrowed: run `discover` again.
 
+### Other teams and unclear owners
+
+With an [`ownership` section](configuration.md#ownership-import-only-what-is-yours), two more counts appear when they aren't zero. `other_team` counts what other teams own, apart from what you left out, and outside the coverage. `owner_unclear` counts what nobody has claimed. Those stay in `unmanaged` and in the ranking, with `team_hint` where there is one, as someone still has to decide. `--out-selection` doesn't take an unclear resource your selection file leaves out.
+
 ## The ranking
 
 The ranking is of the unmanaged resources only. A resource's place comes from what its type is, from a table built into the tool (`internal/estate/tiers.txt`): every type in the built-in catalogue has a line, and a test fails if one is missing.

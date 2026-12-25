@@ -82,7 +82,7 @@ func TestMarkdownPolicyBeforeImport(t *testing.T) {
 			if name == "went on" {
 				dd = DiscoveryPolicy{Selected: 5}
 			}
-			r := &Report{Policy: NewImportPolicy(dd, tc.failOn)}
+			r := &Report{Policy: NewImportPolicy(dd, tc.failOn, false)}
 			got := r.Markdown()
 			if name == "went on" {
 				tc.want = []string{"No finding reached `--policy-fail-on=warning`", "none of 5 selected resources breaks policy"}
@@ -116,7 +116,7 @@ func TestImportPolicyReaches(t *testing.T) {
 		{DiscoveryPolicy{Selected: 2, Breaking: 1, Failures: 1}, "", false},
 		{DiscoveryPolicy{Selected: 2}, PolicyFailOnWarning, false},
 	} {
-		if got := NewImportPolicy(tc.d, tc.failOn).Stopped; got != tc.want {
+		if got := NewImportPolicy(tc.d, tc.failOn, false).Stopped; got != tc.want {
 			t.Errorf("%+v with %q: stopped %v, want %v", tc.d, tc.failOn, got, tc.want)
 		}
 	}

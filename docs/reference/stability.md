@@ -29,7 +29,7 @@ Within a minor release, a flag is neither removed, renamed nor given another typ
 | 3 | `import` with `--allow-partial`: something couldn't be imported, and the output has the rest |
 | 4 | `drift --detailed-exitcode` only: drift is left, a change the next apply reverts or that can't be assessed |
 | 5 | `drift --detailed-exitcode` only: a change it was told to accept failed verification, so its edit wasn't written (`rejected_by_plan` or `rejected_by_check` in `drift.json`) |
-| 6 | `import --policy-fail-on` only: a selected resource has a finding of the `--policy` rules at or above the level, so nothing was read from the cloud or generated (`policy.stopped` in `report.json`) |
+| 6 | `import` with `--policy-fail-on` or `--policy-fail-on-unjudged` only: a selected resource has a finding of the `--policy` rules at or above the level, or its tags weren't read, so nothing was read from the cloud or generated (`policy.stopped` in `report.json`) |
 | 130 | Interrupted (Ctrl-C, SIGINT) |
 | 130 | Interrupted (Ctrl-C, SIGINT), or standard input closed with `--stop-on-stdin-close` (see [Stopping a run](#stopping-a-run)) |
 | 143 | Terminated (SIGTERM) |

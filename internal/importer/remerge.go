@@ -490,6 +490,11 @@ func (s *stackMerge) recordPlans(result *envmerge.MergeResult) {
 func (s *stackMerge) conclude(ctx context.Context) error {
 	p, out, members := s.phase, s.out, s.members
 	fillMerge(&s.merge, s.result)
+	if s.result != nil {
+		for _, env := range s.result.Environments {
+			p.report.AddScanners(env.Gate)
+		}
+	}
 	merge := s.merge
 	if !merge.Merged && s.backup != nil {
 		if err := s.restorePrevious(); err != nil {

@@ -66,6 +66,8 @@ type Check struct {
 	// with the resource each is about, which Details list only up to a
 	// bound per scanner (see runScanners).
 	Findings []Finding `json:",omitempty"`
+	// Scanners are the scanners the scanners check ran, for CheckScanners.
+	Scanners []ScannerRun `json:",omitempty"`
 	// Changes are the changes a plan check found, for CheckPlan.
 	Changes []PlannedChange
 	// Reason is why the check did not run, set with Skipped, or with a

@@ -35,6 +35,25 @@ const (
 	// or its defaults. That is people's decision, which says nothing of what
 	// manages it.
 	OwnerSelection = "selection"
+	// OwnerTeam: the configuration file's ownership section says it is
+	// another team's.
+	OwnerTeam = "team"
+	// OwnerUnclear: that section doesn't say whose it is, so that someone
+	// has to decide.
+	OwnerUnclear = "unclear"
+)
+
+// The reasons ownership gives (see OwnerTeam and OwnerUnclear).
+const (
+	// TeamPrefix starts the reason of another team's resource, followed by
+	// the team's name.
+	TeamPrefix = "owned by another team: "
+	// UnclearPrefix starts the reason of a resource whose owner is unclear,
+	// followed by why.
+	UnclearPrefix = "owner unclear: "
+	// UnclearIncluded ends that reason where ownership.unclear includes
+	// the resource all the same.
+	UnclearIncluded = " (included by ownership.unclear: include)"
 )
 
 // The reasons a selection file gives for what it leaves out by people's
@@ -50,6 +69,11 @@ const (
 	ReasonSelectionTagsUnread = "excluded by a rule in the selection file on tags, which Terraform's list resources don't return: include its entry to import it"
 )
 
+// ReasonIgnored is why a resource on the ignore list (--ignore), which
+// ArkWarden Cloud keeps, is left out: people's decision, as the selection
+// file's.
+const ReasonIgnored = "ignored in ArkWarden Cloud"
+
 // byTagMarker is in the reason of an exclusion a resource's tags decide,
 // such as "managed by Pulumi (per its tag ManagedBy=pulumi; ...)".
 const byTagMarker = "per its tag "
@@ -62,6 +86,10 @@ func OwnerOf(reason string) string {
 	switch {
 	case reason == "":
 		return ""
+	case strings.HasPrefix(reason, TeamPrefix):
+		return OwnerTeam
+	case strings.HasPrefix(reason, UnclearPrefix):
+		return OwnerUnclear
 	case strings.HasPrefix(reason, TerraformPrefix):
 		if ByTag(reason) {
 			return OwnerTerraformTag
@@ -71,7 +99,7 @@ func OwnerOf(reason string) string {
 		return OwnerCloudFormation
 	case strings.HasPrefix(reason, OtherToolPrefix):
 		return OwnerOtherTool
-	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix), strings.HasPrefix(reason, OutsideAppPrefix):
+	case reason == ReasonSelectionEntry || reason == ReasonSelectionRule || reason == ReasonSelectionDefaults || reason == ReasonSelectionTagsUnread, strings.HasPrefix(reason, OutsideScopePrefix), strings.HasPrefix(reason, OutsideAppPrefix), strings.HasPrefix(reason, ReasonIgnored):
 		return OwnerSelection
 	}
 	return OwnerCloud
@@ -98,6 +126,9 @@ type Discovery struct {
 	// TagOwner), "" for those with no owner; omitted when no listed
 	// resource has one, as in the report.
 	Owners []DiscoveryOwner `json:"owners,omitempty"`
+	// Teams count by the team of the ownership section that owns the
+	// resources; omitted without the section.
+	Teams []DiscoveryTeam `json:"teams,omitempty"`
 	// Failures are what couldn't be listed, or listed only in part: the
 	// counts miss what they would have found.
 	Failures []string `json:"failures,omitempty"`
@@ -115,6 +146,7 @@ type Discovery struct {
 	byScope   map[string]*DiscoveryCount
 	byTag     map[[2]string]*DiscoveryCount
 	byOwner   map[string]*DiscoveryCount
+	byTeam    map[string]*DiscoveryCount
 	finished  bool
 }
 
@@ -129,6 +161,16 @@ type DiscoveryCount struct {
 	CloudFormation int `json:"cloudformation"`
 	OtherTool      int `json:"other_tool"`
 	Cloud          int `json:"cloud"`
+	// OtherTeam counts those left out as another team's, and OwnerUnclear
+	// those whose owner is unclear, included or not.
+	OtherTeam    int `json:"other_team,omitempty"`
+	OwnerUnclear int `json:"owner_unclear,omitempty"`
+}
+
+// DiscoveryTeam counts the listed resources of one team.
+type DiscoveryTeam struct {
+	Team string `json:"team"`
+	DiscoveryCount
 }
 
 // DiscoveryType counts the listed resources of one type.
@@ -163,8 +205,11 @@ type DiscoveryOwner struct {
 // includes if reason is "".
 func (c *DiscoveryCount) add(reason string) {
 	c.Listed++
-	if reason == "" {
+	if reason == "" || strings.HasSuffix(reason, UnclearIncluded) {
 		c.Included++
+		if reason != "" {
+			c.OwnerUnclear++
+		}
 		return
 	}
 	c.Excluded++
@@ -179,7 +224,19 @@ func (c *DiscoveryCount) add(reason string) {
 		c.OtherTool++
 	case OwnerCloud:
 		c.Cloud++
+	case OwnerTeam:
+		c.OtherTeam++
+	case OwnerUnclear:
+		c.OwnerUnclear++
 	}
+}
+
+// AddTeam counts a listed resource, added with Add, as team's.
+func (d *Discovery) AddTeam(team, reason string) {
+	if d.byTeam[team] == nil {
+		d.byTeam[team] = &DiscoveryCount{}
+	}
+	d.byTeam[team].add(reason)
 }
 
 // NewDiscovery returns an empty summary of the selection file at path,
@@ -201,6 +258,7 @@ func NewDiscovery(path string, tagKeys, ownerKeys []string) *Discovery {
 		byScope:       map[string]*DiscoveryCount{},
 		byTag:         map[[2]string]*DiscoveryCount{},
 		byOwner:       map[string]*DiscoveryCount{},
+		byTeam:        map[string]*DiscoveryCount{},
 	}
 }
 
@@ -264,6 +322,11 @@ func (d *Discovery) Finish() {
 	if len(d.Owners) == 1 && d.Owners[0].Owner == "" {
 		d.Owners = nil
 	}
+	d.Teams = nil
+	for team, c := range d.byTeam {
+		d.Teams = append(d.Teams, DiscoveryTeam{Team: team, DiscoveryCount: *c})
+	}
+	sort.Slice(d.Teams, func(i, j int) bool { return d.Teams[i].Team < d.Teams[j].Team })
 	sort.Strings(d.Failures)
 	d.finished = true
 }
@@ -342,6 +405,9 @@ type DiscoveryPolicy struct {
 	Breaking int `json:"breaking"`
 	Failures int `json:"failures"`
 	Warnings int `json:"warnings"`
+	// Unjudged counts the entries that include a resource whose tags
+	// weren't read, which a rule on tags skips.
+	Unjudged int `json:"unjudged,omitempty"`
 	// Findings are the findings on the selected entries, by resource (its
 	// scope, type and ID), rule and message.
 	Findings []DiscoveryPolicyFinding `json:"findings"`
@@ -359,6 +425,14 @@ type DiscoveryPolicyFinding struct {
 // Line is the summary of d in one line, such as "policy: 12 of 340
 // selected resources break policy (4 failure, 8 warning)".
 func (d DiscoveryPolicy) Line() string {
+	line := d.findingsLine()
+	if d.Unjudged > 0 {
+		line += fmt.Sprintf("; %d without tags read, which rules on tags don't judge", d.Unjudged)
+	}
+	return line
+}
+
+func (d DiscoveryPolicy) findingsLine() string {
 	if d.Error != "" {
 		return "policy: could not judge the selection file's entries: " + d.Error
 	}

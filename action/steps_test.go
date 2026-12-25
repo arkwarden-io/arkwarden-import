@@ -59,8 +59,10 @@ func runStep(t *testing.T, name string, binary string, reports map[string]string
 	}
 	// What Check the import wrote for the Import step: one argument a line,
 	// ended by a NUL.
-	if err := os.WriteFile(filepath.Join(dir, "arkwarden-import-import-args"), []byte("import\x00"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, command := range []string{"import", "discover"} {
+		if err := os.WriteFile(filepath.Join(dir, "arkwarden-import-"+command+"-args"), []byte(command+"\x00"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cmd := exec.CommandContext(t.Context(), "bash", "-eo", "pipefail", "-c", script)
 	cmd.Dir = dir

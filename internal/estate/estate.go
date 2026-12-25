@@ -87,6 +87,12 @@ type Counts struct {
 	// not unmanaged by neglect, so they are not counted. null where there is
 	// nothing to count.
 	CoveragePercent *float64 `json:"coverage_percent"`
+	// OtherTeam: the ownership section gives it to another team. Neither
+	// Excluded nor part of the coverage.
+	OtherTeam int `json:"other_team,omitempty"`
+	// OwnerUnclear: nobody has said whose it is. They are counted in
+	// Unmanaged too, and so in the coverage: someone still has to decide.
+	OwnerUnclear int `json:"owner_unclear,omitempty"`
 }
 
 // TierCounts count the unmanaged resources of each tier.
@@ -149,6 +155,13 @@ type Ranked struct {
 	// Reasons are codes, never text: tier:iam says the type is an access
 	// resource.
 	Reasons []string `json:"reasons"`
+	// Team owns it, and TeamHint is the team that what refers to a resource
+	// of unclear owner points at (see selection.Resource).
+	Team     string `json:"team,omitempty"`
+	TeamHint string `json:"team_hint,omitempty"`
+	// undecided is a resource of unclear owner the selection file leaves
+	// out, which Selection doesn't take.
+	undecided bool
 }
 
 // Report is the ranked view of what nothing manages.
@@ -173,7 +186,7 @@ type Report struct {
 // reason says (see report.OwnerOf), and an entry that has none but is
 // excluded was excluded by people.
 func ownerOf(e selection.Resource) string {
-	owner := report.OwnerOf(e.Reason)
+	owner := e.Owner()
 	if owner == "" && !e.Include {
 		return report.OwnerSelection
 	}
@@ -197,6 +210,11 @@ func (c *Counts) add(owner string) {
 		c.CloudManaged++
 	case report.OwnerSelection:
 		c.Excluded++
+	case report.OwnerTeam:
+		c.OtherTeam++
+	case report.OwnerUnclear:
+		c.OwnerUnclear++
+		c.Unmanaged++
 	default:
 		switch status, _ := report.StatusOf(owner); status {
 		case report.StatusManaged:
@@ -233,7 +251,7 @@ func Build(in *Input, opts Options) *Report {
 		owner := ownerOf(e)
 		s.add(owner)
 		r.Totals.add(owner)
-		if owner != "" {
+		if owner != "" && owner != report.OwnerUnclear {
 			continue
 		}
 		rating := Rate(e.Type)
@@ -243,6 +261,7 @@ func Build(in *Input, opts Options) *Report {
 		unmanaged = append(unmanaged, candidate{kind: rating.Kind, Ranked: Ranked{
 			Scope: e.Scope, Type: e.Type, ID: e.ID, Name: e.Name, Tier: rating.Tier,
 			Score: Score(Signals{Tier: rating.Tier}), Reasons: []string{rating.Reason()},
+			Team: e.Team, TeamHint: e.TeamHint, undecided: owner == report.OwnerUnclear && !e.Include,
 		}})
 	}
 	r.Totals.finish()

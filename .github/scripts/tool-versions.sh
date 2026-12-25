@@ -97,3 +97,22 @@ check "Terraform (held)" "$(pinned Dockerfile 's/^FROM hashicorp\/terraform:([0-
   github hashicorp/terraform Dockerfile
 check "setup-terraform (held)" "$(pinned .github/actions/setup-engines/action.yml 's/^.*uses: hashicorp\/setup-terraform@[0-9a-f]+ # (v[0-9][^ ]*)$/\1/p')" \
   github hashicorp/setup-terraform .github/actions/setup-engines/action.yml
+
+# The provider caps (internal/importer/provider_caps.json) wait for a
+# provider release built with a terraform-plugin-sdk newer than the last one
+# known to have the bug (sdk_affected_through). The row says to try the
+# newest release; it reads that release's go.mod and nothing else.
+while read -r source below affected; do
+  repo="${source%/*}/terraform-provider-${source#*/}"
+  where=internal/importer/provider_caps.json
+  if ! tag=$(latest github "$repo" 2>/dev/null) || [ -z "$tag" ] || [ "$tag" = null ] ||
+    ! mod=$(curl -sSfL --retry 3 "https://raw.githubusercontent.com/$repo/$tag/go.mod" 2>/dev/null) ||
+    ! sdk=$(grep -oE 'terraform-plugin-sdk/v2 v[0-9][^ ]*' <<< "$mod" | tail -n 1) || [ -z "$sdk" ]; then
+    echo "| $source cap (below $below) | SDK $affected | couldn't be looked up | \`$where\` |"
+    continue
+  fi
+  sdk=${sdk##* }
+  if [ "$sdk" != "$affected" ] && [ "$(printf '%s\n%s\n' "$affected" "$sdk" | sort -V | tail -n 1)" = "$sdk" ]; then
+    echo "| $source cap (below $below) | SDK $affected | SDK $sdk in $tag: the cap may be liftable, test it | \`$where\` |"
+  fi
+done < <(jq -r 'to_entries[] | "\(.key) \(.value.below) \(.value.sdk_affected_through)"' internal/importer/provider_caps.json)

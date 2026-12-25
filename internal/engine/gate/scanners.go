@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -98,6 +99,49 @@ type Scanner struct {
 	// configuration must mirror: their findings are reported, never fixed.
 	Blocking bool
 	Run      func(ctx context.Context, dir string) ([]Finding, error)
+	// Version says which release of the tool runs, "" if it won't say;
+	// nil for a scanner with none to say.
+	Version func() string
+}
+
+// ScannerRun is a scanner the gate ran on a directory: its name, and its
+// release where it says one.
+type ScannerRun struct {
+	Name    string
+	Version string `json:",omitempty"`
+}
+
+// releaseNumber is the first release number of a tool's --version output,
+// which each scanner prints before anything else it says.
+var releaseNumber = regexp.MustCompile(`\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?`)
+
+// toolVersions holds, by path, a sync.OnceValue of what versionOf returns,
+// so that each scanner is asked once, however many directories it checks.
+var toolVersions sync.Map
+
+// versionTimeout bounds asking a scanner for its release.
+const versionTimeout = time.Minute
+
+// versionOf returns the release of the scanner at path, "" if it doesn't
+// say.
+func versionOf(path string) func() string {
+	once, _ := toolVersions.LoadOrStore(path, sync.OnceValue(func() string {
+		// In a directory of its own, so that it reads no configuration
+		// file of the one arkwarden-import runs in.
+		dir, err := os.MkdirTemp("", "arkwarden-import-scanner-version-*")
+		if err != nil {
+			return ""
+		}
+		defer os.RemoveAll(dir)
+		ctx, cancel := context.WithTimeout(context.Background(), versionTimeout)
+		defer cancel()
+		out, err := runTool(ctx, dir, path, "--version")
+		if err != nil {
+			return ""
+		}
+		return releaseNumber.FindString(string(out))
+	}))
+	return once.(func() string)
 }
 
 // DefaultScanners returns the scanners installed on PATH: tflint (blocking),
@@ -108,7 +152,7 @@ type Scanner struct {
 func DefaultScanners(policies []string) []Scanner {
 	var scanners []Scanner
 	if path, err := exec.LookPath("tflint"); err == nil {
-		scanners = append(scanners, Scanner{Name: "tflint", Blocking: true, Run: func(ctx context.Context, dir string) ([]Finding, error) {
+		scanners = append(scanners, Scanner{Name: "tflint", Blocking: true, Version: versionOf(path), Run: func(ctx context.Context, dir string) ([]Finding, error) {
 			// A configuration of arkwarden-import's own, not the user's
 			// ~/.tflint.hcl, whose plugins would run and whose rules would
 			// change what fails the check: the bundled Terraform rules, at
@@ -126,7 +170,7 @@ func DefaultScanners(policies []string) []Scanner {
 		}})
 	}
 	if path, err := exec.LookPath("trivy"); err == nil {
-		scanners = append(scanners, Scanner{Name: "trivy", Run: func(ctx context.Context, dir string) ([]Finding, error) {
+		scanners = append(scanners, Scanner{Name: "trivy", Version: versionOf(path), Run: func(ctx context.Context, dir string) ([]Finding, error) {
 			// An empty configuration and ignore file of arkwarden-import's own,
 			// not the trivy.yaml and .trivyignore of the directory it
 			// scans, which it runs in: those could change what it checks,
@@ -144,7 +188,7 @@ func DefaultScanners(policies []string) []Scanner {
 		}})
 	}
 	if path, err := exec.LookPath("checkov"); err == nil {
-		scanners = append(scanners, Scanner{Name: "checkov", Run: func(ctx context.Context, dir string) ([]Finding, error) {
+		scanners = append(scanners, Scanner{Name: "checkov", Version: versionOf(path), Run: func(ctx context.Context, dir string) ([]Finding, error) {
 			// --skip-download: nothing goes to or comes from the Prisma
 			// Cloud platform, which an API key in the environment would
 			// otherwise upload the configuration to. Its secrets scan reads
@@ -194,7 +238,7 @@ const ConftestBinary = "conftest"
 // the network or read files (see deniedBuiltins), so that a policy can't
 // send the configuration anywhere, or read what conftest wasn't given.
 func conftestScanner(path string, policies []string) Scanner {
-	return Scanner{Name: ConftestBinary, Run: func(ctx context.Context, dir string) ([]Finding, error) {
+	return Scanner{Name: ConftestBinary, Version: versionOf(path), Run: func(ctx context.Context, dir string) ([]Finding, error) {
 		files, err := filepath.Glob(filepath.Join(dir, "*.tf"))
 		if err != nil || len(files) == 0 {
 			return nil, err
@@ -284,7 +328,8 @@ func runTool(ctx context.Context, dir, path string, args ...string) ([]byte, err
 	stderr := &cappedBuffer{limit: maxScanErrors, keepEnd: true}
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = dir
-	cmd.Env = scannerEnv(os.Environ())
+	// tflint otherwise asks GitHub for its newest release.
+	cmd.Env = append(scannerEnv(os.Environ()), "TFLINT_DISABLE_VERSION_CHECK=1")
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = scanWaitDelay
 	err := cmd.Run()
@@ -399,6 +444,7 @@ func runScanners(ctx context.Context, dir string, scanners []Scanner, slots *Sca
 	type result struct {
 		findings []Finding
 		err      error
+		version  string
 	}
 	if slots == nil {
 		slots = &ScannerSlots{}
@@ -416,6 +462,9 @@ func runScanners(ctx context.Context, dir string, scanners []Scanner, slots *Sca
 				return
 			}
 			results[i].findings, results[i].err = s.Run(ctx, dir)
+			if s.Version != nil {
+				results[i].version = s.Version()
+			}
 		})
 	}
 	wg.Wait()
@@ -426,6 +475,7 @@ func runScanners(ctx context.Context, dir string, scanners []Scanner, slots *Sca
 			check.Details = append(check.Details, fmt.Sprintf("%s couldn't run: %v", s.Name, err))
 			continue
 		}
+		check.Scanners = append(check.Scanners, ScannerRun{Name: s.Name, Version: results[i].version})
 		locateFindings(dir, findings)
 		redactFindings(findings)
 		for i := range findings {

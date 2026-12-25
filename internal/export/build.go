@@ -397,6 +397,10 @@ type entry struct {
 	// keys the import was told, and none for a resource only the saved
 	// inventories list (see ownedByOf).
 	ownedBy string
+	// team and teamHint are the ownership section's (see report.Resource).
+	team, teamHint string
+	// ours says the selection file has team as one of ownership.ours.
+	ours bool
 	// address and dir are where the import wrote the resource's
 	// configuration: its address and the directory of its root, relative
 	// to the output directory. Empty for a resource it didn't import.
@@ -445,11 +449,17 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 				e.ownedBy = res.Owner
 			}
 			e.outcome = importWritten
+			if e.team == "" && e.teamHint == "" {
+				e.team, e.teamHint = res.Team, res.TeamHint
+			}
 		}
 		for _, res := range d.LeftOut {
 			e := add(d.Scope, engine.AddressType(res.Address), res.ID, "")
 			if e.outcome == "" {
 				e.outcome = importLeftOut
+			}
+			if e.team == "" && e.teamHint == "" {
+				e.team, e.teamHint = res.Team, res.TeamHint
 			}
 			if e.ownedBy == "" {
 				e.ownedBy = res.Owner
@@ -464,10 +474,17 @@ func entries(r *report.Report, listed []listedResource) []*entry {
 		if e.outcome == "" {
 			e.outcome = importExcluded
 		}
+		if e.team == "" && e.teamHint == "" {
+			e.team, e.teamHint = x.Team, x.TeamHint
+		}
 	}
 	for _, l := range listed {
 		e := add(l.Scope, l.Type, l.ID, l.Owner)
 		e.name, e.tags = l.Name, l.Tags
+		if e.team == "" && e.teamHint == "" {
+			e.team, e.teamHint = l.Team, l.TeamHint
+		}
+		e.ours = e.ours || l.Ours && e.team == l.Team
 		if e.outcome == "" {
 			e.outcome = importNotImported
 		}
@@ -560,12 +577,14 @@ func buildInventory(r *report.Report, opts Options, runID string, now time.Time)
 			Region:      region,
 			Tags:        tags,
 			OwnedBy:     ownedByOf(e, tags),
+			Team:        e.team,
+			TeamHint:    e.teamHint,
 			Findings:    ofEntry(findings, e),
 		}
 		if e.name != "" && secret.CredentialFormat(e.name) == "" {
 			res.Name = red.hash(e.name)
 		}
-		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud {
+		if status != report.StatusUnmanaged || e.owner == report.OwnerCloud || e.owner == report.OwnerTeam || e.owner == report.OwnerUnclear {
 			res.Owner = e.owner
 		}
 		doc.Resources = append(doc.Resources, res)
