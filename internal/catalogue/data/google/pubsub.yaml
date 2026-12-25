@@ -15,6 +15,8 @@ types:
         attribute_prefixes: { asset.name: [container-analysis-] }
   google_pubsub_subscription:
     inventory: { type: pubsub.googleapis.com/Subscription }
+    # A state written by hand may name the subscription by its name alone.
+    state_id: "projects/{project}/subscriptions/{name|after_last:/}"
     skip:
       - reason: Eventarc creates it for a trigger, such as a 2nd gen function's, and deletes it with the trigger
         attribute_prefixes: { asset.name: [eventarc-] }

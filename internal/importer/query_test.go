@@ -4,12 +4,16 @@
 package importer
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -347,5 +351,166 @@ func TestLeaveOutQueryOverlap(t *testing.T) {
 	}
 	if len(resources["resource_graph"]) != 1 {
 		t.Error("the other service lost what it listed")
+	}
+}
+
+// planFromCloud is a scope whose accounts only the cloud knows.
+type planFromCloud struct{}
+
+func (planFromCloud) ScopesFromCloud() string { return "--organization" }
+
+// --check says how many list calls the query service makes: one for each
+// type named and each call that lists the service, over every scope. Where
+// only the cloud says which scopes there are, it asks nothing and says so.
+func TestCheckPrintsTheQueryListCalls(t *testing.T) {
+	t.Parallel()
+	options := Options{
+		Mode: ModeAll, Out: t.TempDir(), Format: FormatJSON,
+		Services: []string{"vpc", harvest.QueryService}, QueryTypes: []string{"fake_volume", "fake_disk", "fake_volume"},
+	}
+	withQuery, without := options, options
+	without.Services = []string{"vpc"}
+	plan := Plan{Scopes: []string{"a", "b"}, Calls: func(string) []Call {
+		return []Call{{Options: without}, {Options: withQuery}, {Options: withQuery}}
+	}}
+	check := func(options Options) string {
+		var out strings.Builder
+		options.Stdout = &out
+		err := NewRun().Import(t.Context(), Command{Options: options, Provider: &queryProvider{}, CheckOnly: true,
+			Plan: func(context.Context, Options) (Plan, error) {
+				if options.ProviderScope != nil {
+					t.Error("--check planned the scopes, which reads the cloud")
+				}
+				return plan, nil
+			}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	for want, got := range map[string]string{
+		`{"query":{"types":2,"scopes":4,"list_calls":8}}`:      check(options),
+		`{"query":{"types":2,"scopes_from":"--organization"}}`: check(func() Options { o := options; o.ProviderScope = planFromCloud{}; return o }()),
+	} {
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, []byte(got)); err != nil || compact.String() != want {
+			t.Errorf("got %q (%v), want %s", got, err, want)
+		}
+	}
+}
+
+// discover's JSON summary says how many list calls the query service made.
+func TestDiscoverSummaryHasTheQueryListCalls(t *testing.T) {
+	t.Parallel()
+	var out strings.Builder
+	options := Options{
+		Mode: ModeDiscover, Out: t.TempDir(), Format: FormatJSON, Stdout: &out,
+		Services: []string{harvest.QueryService}, QueryTypes: []string{"fake_volume"},
+	}
+	options.Selection = filepath.Join(options.Out, "selection.yaml")
+	steps := newFakeSteps()
+	cmd := Command{Options: options, Provider: &queryProvider{}, steps: steps.steps(),
+		Plan: func(context.Context, Options) (Plan, error) {
+			return oneScope(fakeCalls(options, "eu-west-1", "eu-west-2")), nil
+		}}
+	run := NewRun()
+	t.Cleanup(run.unlockOut)
+	if err := run.finish(run.Import(t.Context(), cmd)); err != nil {
+		t.Fatal(err)
+	}
+	var summary struct {
+		Query *report.QueryCost `json:"query"`
+	}
+	if err := json.Unmarshal([]byte(out.String()), &summary); err != nil {
+		t.Fatal(err)
+	}
+	if want := (report.QueryCost{Types: 1, Scopes: 2, ListCalls: 2}); summary.Query == nil || *summary.Query != want {
+		t.Errorf("query in the summary: %+v, want %+v", summary.Query, want)
+	}
+}
+
+// @catalogued names the types of the provider's preset that no service of
+// it lists, beside those the run names; the preset's are optional.
+func TestExpandCataloguedQueryTypes(t *testing.T) {
+	t.Parallel()
+	preset := catalogued["aws"].Types
+	if len(preset) < 2 {
+		t.Fatalf("the aws preset has %v", preset)
+	}
+	provider := &namedQueryProvider{name: "aws", listed: map[string]string{preset[0]: "vpc"}}
+	options := Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"aws_named", "@catalogued"}}
+	if err := expandQueryTypes(provider, &options); err != nil {
+		t.Fatal(err)
+	}
+	if want := append([]string{"aws_named"}, preset[1:]...); !slices.Equal(options.QueryTypes, want) {
+		t.Errorf("types %v, want %v", options.QueryTypes, want)
+	}
+	for _, typ := range options.QueryTypes {
+		if got, want := options.optionalQueryTypes[typ], typ != "aws_named"; got != want {
+			t.Errorf("%s optional %v, want %v", typ, got, want)
+		}
+	}
+
+	empty := Options{Services: []string{harvest.QueryService}, QueryTypes: []string{"@catalogued"}}
+	if err := checkOnly(&queryProvider{}, Options{Mode: ModeAll, Services: empty.Services, QueryTypes: empty.QueryTypes}); err == nil ||
+		!strings.Contains(err.Error(), "@catalogued has no types for fake") {
+		t.Errorf("a provider with no preset: %v", err)
+	}
+	if err := checkOnly(&queryProvider{}, Options{Mode: ModeAll, Services: []string{"vpc"}, QueryTypes: empty.QueryTypes}); err == nil ||
+		!strings.Contains(err.Error(), "add query to --services") {
+		t.Errorf("without the query service: %v", err)
+	}
+}
+
+// namedQueryProvider is a provider by another name, which lists listed.
+type namedQueryProvider struct {
+	queryProvider
+	name   string
+	listed map[string]string
+}
+
+func (p *namedQueryProvider) Name() string { return p.name }
+
+func (p *namedQueryProvider) Profile() harvest.Profile {
+	return harvest.Profile{ListedTypes: p.listed}
+}
+
+// queryTagsProvider reads the tags of the query results it has some for.
+type queryTagsProvider struct {
+	queryProvider
+	tags map[string]map[string]string
+}
+
+func (p *queryTagsProvider) Tags(context.Context, []harvest.Resource) (map[string]map[string]string, error) {
+	return p.tags, nil
+}
+
+// --tag applies to the query results whose tags the provider read, which
+// list resources don't return; those whose tags weren't read are kept, as
+// the filter can't tell.
+func TestTagFilterOnQueryResults(t *testing.T) {
+	t.Parallel()
+	volume := func(id string) harvest.Resource {
+		return harvest.RecordIdentity(map[string]string{"id": id}, id, "fake_volume", "fake")
+	}
+	prod, dev, unread := volume("prod"), volume("dev"), volume("unread")
+	provider := &queryTagsProvider{tags: map[string]map[string]string{
+		tagKey(prod): {"env": "prod"},
+		tagKey(dev):  {"env": "dev"},
+	}}
+	options := Options{
+		Out: t.TempDir(), Services: []string{harvest.QueryService}, QueryTypes: []string{"fake_volume"},
+		TagFilters: []string{"env=prod"},
+	}
+	c := callOf(options, "")
+	c.query = func(harvest.Provider, []harvest.Resource) harvest.Query {
+		return func(context.Context) ([]harvest.Resource, error) { return []harvest.Resource{prod, dev, unread}, nil }
+	}
+	listed, failures, err := listResources(t.Context(), provider, c, testSettings{"eu-west-2"})
+	if err != nil || len(failures) > 0 {
+		t.Fatalf("%v, %v", err, failures)
+	}
+	if got, want := listed.resources[harvest.QueryService], []harvest.Resource{prod, unread}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kept %+v, want %+v", got, want)
 	}
 }

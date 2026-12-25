@@ -284,7 +284,7 @@ type appListing struct {
 	nodes []selection.AppNode
 	at    []int
 	// unread are the types of resources listed by their identity, whose
-	// tags aren't read (see harvest.ListedByIdentity).
+	// tags aren't read (see harvest.TagsUnread).
 	unread map[string]bool
 }
 
@@ -342,7 +342,7 @@ func (r *Run) addDiscoveredIn(listed listing, defaults *selection.Sources, scope
 				r.app.join(app)
 				r.app.nodes = append(r.app.nodes, selection.AppNode{Node: selection.NodeOf(res, id), Tags: listed.tagsOf(res), Account: appAccount(scope)})
 				r.app.at = append(r.app.at, len(r.listed)-1)
-				if harvest.ListedByIdentity(res) {
+				if harvest.TagsUnread(res, listed.tagsOf(res)) {
 					if r.app.unread == nil {
 						r.app.unread = map[string]bool{}
 					}
@@ -383,7 +383,7 @@ func (r *Run) scopeToApp() {
 }
 
 // unreadTagsWarning is the warning that the tag seeds of --app can't match the
-// resources listed by their identity, which have no tags to read: what
+// resources listed by their identity whose tags weren't read: what
 // refers to such a resource is still the application's, but the resource
 // itself is only if an ID seed or what it refers to brings it in.
 func (r *Run) unreadTagsWarning() string {
@@ -404,7 +404,7 @@ func (r *Run) unreadTagsWarning() string {
 		return ""
 	}
 	slices.Sort(types)
-	return fmt.Sprintf("--app %s can't match the resources of these types, which Terraform's list resources return without tags: %s; name them by ID or ARN, or through what refers to them", strings.Join(tags, ", "), strings.Join(types, ", "))
+	return fmt.Sprintf("--app %s can't match the resources of these types, whose tags weren't read: %s; name them by ID or ARN, or through what refers to them", strings.Join(tags, ", "), strings.Join(types, ", "))
 }
 
 // unknownSeeds fails a discover whose --app seeds named no listed
@@ -623,6 +623,7 @@ func (r *Run) summary() *report.Discovery {
 		d.Failures = append(d.Failures, err.Error())
 	}
 	d.Policy = r.policy
+	d.Query = r.queryCost
 	d.Finish()
 	return d
 }

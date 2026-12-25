@@ -1002,3 +1002,22 @@ func TestMergeDropsThePolicyHeaderWhenAnEntryIsAddedOrDropped(t *testing.T) {
 		}
 	})
 }
+
+// What the query service listed with its tags read is judged by them, as
+// any other resource is.
+func TestRulesOnTagsReadOfQueryResults(t *testing.T) {
+	t.Parallel()
+	f, err := Load(write(t, byTag))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Resource{Type: "aws_flow_log", ID: "id=fl-1", Service: harvest.QueryService, Include: true, Tags: map[string]string{"other": "x"}}
+	if r.TagsUnread() {
+		t.Error("its tags are read")
+	}
+	f = &File{Version: Version, Defaults: f.Defaults, Rules: f.Rules}
+	f.Merge([]Resource{r}, nil)
+	if got := f.Resources[0]; !got.Include {
+		t.Errorf("got %+v, want it included: no rule's tags match", got)
+	}
+}

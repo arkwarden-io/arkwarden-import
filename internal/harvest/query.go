@@ -39,8 +39,8 @@ var errNoQuery = errors.New("this command can't list through Terraform's list re
 
 // QueryLister is the lister of QueryService: it lists with the Query its
 // context carries (see WithQuery), and applies the --where filters to what
-// that returns. Its resources have no tags, so --tag filters, which the
-// listers that read tags apply, pass them all.
+// that returns. Its resources have no tags yet, so the importer applies
+// --tag to them once it has read what tags it can (see KeepsTags).
 type QueryLister struct{}
 
 // List lists with the context's Query, keeping what it returned when it
@@ -102,9 +102,37 @@ type ProviderWithQueryScope interface {
 }
 
 // ListedByIdentity reports whether r was listed by its identity, through
-// Terraform's list resources (see RecordIdentity), which return no tags:
-// what tags decide, such as a selection file's rules on tags or the
-// environment tags, can't be told for it.
+// Terraform's list resources (see RecordIdentity), which return no tags.
 func ListedByIdentity(r Resource) bool {
 	return r.Observed != nil && r.Observed.Identity != nil
+}
+
+// TagsUnread reports whether what tags decide, such as a selection file's
+// rules on tags or the environment tags, can't be told for r, whose tags
+// are those the run has: it was listed by its identity and the provider
+// found none for it (see ProviderWithTags), which doesn't say it has none.
+func TagsUnread(r Resource, tags map[string]string) bool {
+	return ListedByIdentity(r) && len(tags) == 0
+}
+
+// KeepsTags reports whether r, whose tags are tags, passes the --tag
+// filters among filters, for a resource whose lister couldn't apply them
+// (see QueryLister). One whose tags aren't read passes: they can't tell.
+func KeepsTags(filters []Filter, r Resource, tags map[string]string) bool {
+	if TagsUnread(r, tags) {
+		return true
+	}
+	attributes := make(map[string]string, len(tags))
+	for k, v := range tags {
+		attributes[tagPathPrefix+k] = v
+	}
+	observed := *r.Observed
+	observed.Attributes = attributes
+	r.Observed = &observed
+	for i := range filters {
+		if f := &filters[i]; strings.HasPrefix(f.Path, tagPathPrefix) && !f.Keeps(r) {
+			return false
+		}
+	}
+	return true
 }

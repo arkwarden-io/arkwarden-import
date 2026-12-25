@@ -95,6 +95,8 @@ type discoverState struct {
 	// policy is what the policies said about the selection file discover
 	// wrote, when it ran with --policy (see judgeListed).
 	policy *report.DiscoveryPolicy
+	// queryCost is what discover's query service costs, nil without it.
+	queryCost *report.QueryCost
 	// covered are the services discover listed, by scope and service (see
 	// coverKey), and filtered is whether it listed with --id, --tag or
 	// --where: the selection file drops only the entries of what discover

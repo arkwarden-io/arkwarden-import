@@ -102,6 +102,18 @@ func (s *awsScope) StackScoped() bool {
 	return len(s.stacks) > 0
 }
 
+// ScopesFromCloud names the flag whose accounts or regions only the cloud
+// knows (see harvest.CloudPlannedScope).
+func (s *awsScope) ScopesFromCloud() string {
+	switch {
+	case s.organization:
+		return "--organization"
+	case len(s.stacks) > 0:
+		return "--cfn-stack"
+	}
+	return ""
+}
+
 // ListsInPart says --resource-explorer leaves services out of the listing
 // (see harvest.PartialListingScope).
 func (s *awsScope) ListsInPart() string {

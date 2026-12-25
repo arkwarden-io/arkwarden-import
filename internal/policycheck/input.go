@@ -68,7 +68,7 @@ func inputOf(r selection.Resource) Input {
 	}
 	unread := []string{}
 	// The query service lists through list resources, which return no
-	// tags: an empty set is unknown there.
+	// tags: unless the provider read some, an empty set is unknown there.
 	if r.TagsUnread() {
 		unread = append(unread, "tags")
 	}

@@ -16,7 +16,7 @@ import (
 
 // ownedItem is a listed resource as the ownership section sees it.
 func ownedItem(res harvest.Resource, id, scope string, tags map[string]string) selection.OwnedItem {
-	item := selection.OwnedItem{Node: selection.NodeOf(res, id), Scope: scope, Name: res.RawName, Tags: tags, TagsUnread: harvest.ListedByIdentity(res)}
+	item := selection.OwnedItem{Node: selection.NodeOf(res, id), Scope: scope, Name: res.RawName, Tags: tags, TagsUnread: harvest.TagsUnread(res, tags)}
 	if res.Observed != nil {
 		item.Attributes = res.Observed.Attributes
 	}

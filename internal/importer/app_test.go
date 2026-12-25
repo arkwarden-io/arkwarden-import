@@ -449,7 +449,7 @@ func TestUnreadTagsWarning(t *testing.T) {
 		app  []string
 		want string
 	}{
-		{[]string{"tag:app=shop"}, "tag:app=shop can't match the resources of these types, which Terraform's list resources return without tags: aws_s3_bucket"},
+		{[]string{"tag:app=shop"}, "tag:app=shop can't match the resources of these types, whose tags weren't read: aws_s3_bucket"},
 		{[]string{"i-1", "tag:app"}, "tag:app can't match"},
 		{[]string{"i-1"}, ""},
 	} {

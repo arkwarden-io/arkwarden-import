@@ -575,7 +575,10 @@ func (r *Run) place(ctx context.Context, provider harvest.Provider, c *callConte
 	if len(layout.envNames) > 0 {
 		envOf = configuredEnvOf(r.environments, layout.envNames, resources.byService, listed.tags, resources.parents, c.importID)
 	}
-	r.warnUnreadEnvTags(provider, layout, options.DefaultEnv, resources.byService[harvest.QueryService])
+	untagged := slices.DeleteFunc(slices.Clone(resources.byService[harvest.QueryService]), func(res harvest.Resource) bool {
+		return !harvest.TagsUnread(res, listed.tagsOf(res))
+	})
+	r.warnUnreadEnvTags(provider, layout, options.DefaultEnv, untagged)
 	dirOf := layoutDirs(layout.root, options.Out, providerDir(provider), envOf)
 	p := &placement{}
 	if len(layout.envNames) > 0 {

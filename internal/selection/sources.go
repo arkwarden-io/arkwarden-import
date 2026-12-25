@@ -184,7 +184,7 @@ func (s *Sources) decide(f *File, scope, id string, l Listed) Decision {
 	}
 	typ := l.Address.Type
 	reason := s.Reason(l.Resource)
-	unread := harvest.ListedByIdentity(l.Resource)
+	unread := harvest.TagsUnread(l.Resource, l.Tags)
 	listedEntry := f != nil && f.hasIn(scope, typ, id)
 	// An entry an ignore list left out is decided again once the list no
 	// longer names it, and one a root has stays in it.

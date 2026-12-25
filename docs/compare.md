@@ -33,7 +33,7 @@ Several tools turn infrastructure that already exists into Terraform. This page 
 
 - **Other kinds of provider.** Terraformer covered Kubernetes, OpenStack, IBM Cloud and many SaaS services such as Datadog, Okta and Cloudflare. ArkWarden Import covers AWS, Azure and Google Cloud only.
 - **VMware vSphere.** terracognita reads six vSphere types. ArkWarden Import has no vSphere support.
-- **A handful of resources in Terraform or HCP Terraform.** `terraform query`, or HCP Terraform's Search & Import, is first-party and needs nothing else installed. See [ArkWarden Import and Terraform's own import](index.md#arkwarden-import-and-terraforms-own-import).
+- **A handful of resources in Terraform or HCP Terraform.** `terraform query`, or HCP Terraform's Search & Import, is first-party and needs nothing else installed. ArkWarden Import also uses it as one of its sources, for types it has no lister for (see [Listing through Terraform](usage.md#listing-through-terraform)). See [ArkWarden Import and Terraform's own import](index.md#arkwarden-import-and-terraforms-own-import).
 - **One Azure resource group, with a terminal picker.** aztfexport lets you rename and retype each resource as you go, and it is maintained by Microsoft. ArkWarden Import takes decisions from a selection file, and tidies and checks what it writes.
 - **CloudFormation, CDK or Pulumi output.** Former2 writes those as well as Terraform.
 - **Kubernetes-style YAML of Google Cloud.** `gcloud` bulk-export writes Config Connector resources.

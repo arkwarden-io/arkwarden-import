@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -224,5 +225,54 @@ func TestProviderUsesTheImportsCatalogue(t *testing.T) {
 		map[string]string{"subnet_id": "subnet-1", "route_table_id": "rtb-1"})
 	if id, ok := importID(p.catalogue(), association); id != "rtbassoc-1" || !ok {
 		t.Errorf("an overlay's import ID: got %q, %v", id, ok)
+	}
+}
+
+// What the query service listed takes its tags by the ARN its identity
+// holds, or by the one name in it and its type's arn entry, from the same
+// pages of the Tagging API as the rest: no call is made for a resource.
+func TestTagsOfQueryResultsAskNothingPerResource(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	ctx := useFakeAPI(t, func(call apiCall) string {
+		if call.Op != "GetResources" {
+			return recordUnexpected(t, call)
+		}
+		calls++
+		if !strings.Contains(call.Body, `"ResourceTypeFilters":["ec2","elasticloadbalancing"]`) {
+			t.Errorf("call %s", call.Body)
+		}
+		return `{"ResourceTagMappingList":[
+			{"ResourceARN":"arn:aws:ec2:eu-west-2:123456789012:vpc-flow-log/fl-1","Tags":[{"Key":"env","Value":"prod"}]},
+			{"ResourceARN":"arn:aws:elasticloadbalancing:eu-west-2:123456789012:targetgroup/web/abc","Tags":[{"Key":"env","Value":"dev"}]}]}`
+	})
+	query := func(typ string, identity map[string]string) harvest.Resource {
+		identity["account_id"], identity["region"] = "123456789012", "eu-west-2"
+		return harvest.RecordIdentity(identity, "n", typ, "aws")
+	}
+	flow := query("aws_flow_log", map[string]string{"id": "fl-1"})
+	group := query("aws_lb_target_group", map[string]string{"target_group_arn": "arn:aws:elasticloadbalancing:eu-west-2:123456789012:targetgroup/web/abc"})
+	resources := []harvest.Resource{flow, group}
+	for i := range 50 {
+		resources = append(resources, query("aws_flow_log", map[string]string{"id": fmt.Sprintf("fl-none-%d", i)}))
+	}
+	// Two names say neither which resource is meant.
+	two := query("aws_flow_log", map[string]string{"id": "fl-1", "name": "other"})
+	resources = append(resources, two)
+
+	p := &Provider{region: "eu-west-2"}
+	tags, err := p.Tags(ctx, resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]string{
+		"aws_flow_log " + flow.Observed.ID:         {"env": "prod"},
+		"aws_lb_target_group " + group.Observed.ID: {"env": "dev"},
+	}
+	if !reflect.DeepEqual(tags, want) {
+		t.Errorf("tags %v, want %v", tags, want)
+	}
+	if calls != 1 {
+		t.Errorf("%d calls for %d resources, want one page", calls, len(resources))
 	}
 }

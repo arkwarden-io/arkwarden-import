@@ -77,6 +77,15 @@ func (g azureGroup) ScopeGroup() string {
 	return string(g)
 }
 
+// ScopesFromCloud names --management-group, whose subscriptions only the
+// cloud knows (see harvest.CloudPlannedScope).
+func (s *azureScopes) ScopesFromCloud() string {
+	if s.managementGroup != "" {
+		return "--management-group"
+	}
+	return ""
+}
+
 // groups returns the resource groups of --resource-group, each once: Azure
 // names them whatever the case, so the first spelling stands for a group
 // named again in another.

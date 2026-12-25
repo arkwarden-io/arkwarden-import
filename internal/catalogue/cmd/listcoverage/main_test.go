@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
 )
 
 func TestParseSchemas(t *testing.T) {
@@ -266,5 +268,53 @@ func TestWriteMarkdown(t *testing.T) {
 				t.Errorf("writeMarkdown() =\n%s\nwant\n%s", b.String(), tt.want)
 			}
 		})
+	}
+}
+
+// The preset is the list resources no service lists, that need no argument,
+// that the catalogue knows as resources of their own and that no listed
+// type writes itself. testdata/preset.golden.json is what the aws catalogue
+// makes of the schema below.
+func TestGoldenPreset(t *testing.T) {
+	cat, err := catalogue.Builtin("aws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Schema{
+		ListResources: []string{
+			"aws_flow_log", "aws_iam_openid_connect_provider", "aws_iam_role", "aws_not_in_the_catalogue",
+			"aws_s3_bucket_policy", "aws_secretsmanager_secret_policy", "aws_sqs_queue_policy",
+		},
+		ListWithRequiredArgs: []string{"aws_s3_bucket_policy"},
+	}
+	known := Known{Listed: map[string]bool{"aws_iam_role": true, "aws_secretsmanager_secret": true, "aws_sqs_queue": true}}
+	got := filepath.Join(t.TempDir(), "preset.json")
+	presets := map[string]Preset{"aws": {Version: "6.73.0", Types: presetTypes(s, known, cat)}}
+	if err := writePresets(got, presets); err != nil {
+		t.Fatal(err)
+	}
+	have, err := os.ReadFile(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden := filepath.Join("testdata", "preset.golden.json")
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(have) != string(want) {
+		t.Errorf("preset:\n%s\nwant %s:\n%s", have, golden, want)
+	}
+
+	if err := checkPresets(golden, presets); err != nil {
+		t.Errorf("current file: %v", err)
+	}
+	newer := map[string]Preset{"aws": {Version: "6.73.9", Types: presets["aws"].Types}}
+	if err := checkPresets(golden, newer); err != nil {
+		t.Errorf("a newer release with the same types: %v", err)
+	}
+	stale := map[string]Preset{"aws": {Version: "6.74.0", Types: []string{"aws_flow_log"}}}
+	if err := checkPresets(golden, stale); err == nil || !strings.Contains(err.Error(), "out of date for aws 6.74.0") {
+		t.Errorf("stale file: %v", err)
 	}
 }

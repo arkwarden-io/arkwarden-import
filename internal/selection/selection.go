@@ -203,10 +203,10 @@ type Resource struct {
 }
 
 // TagsUnread reports whether r's tags aren't read: the query service
-// lists through Terraform's list resources, which return none (see
-// harvest.ListedByIdentity).
+// lists through Terraform's list resources, which return none, and the
+// provider found none for it (see harvest.TagsUnread).
 func (r Resource) TagsUnread() bool {
-	return r.Service == harvest.QueryService
+	return r.Service == harvest.QueryService && len(r.Tags) == 0
 }
 
 // Decision is whether to import a resource, and why not.

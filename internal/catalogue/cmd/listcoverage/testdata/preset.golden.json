@@ -1,0 +1,9 @@
+{
+  "aws": {
+    "version": "6.73.0",
+    "types": [
+      "aws_flow_log",
+      "aws_iam_openid_connect_provider"
+    ]
+  }
+}
