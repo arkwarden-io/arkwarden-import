@@ -2,13 +2,13 @@
 
 The clean-plan rate is the share of the resources ArkWarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
 
-The figures below come from the sandbox runs of 5 to 24 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
+The figures below come from the sandbox runs of 5 to 25 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
 
 | Cloud | Provider | Records | Clean / imported | Left out |
 |---|---|---|---|---|
 | AWS | hashicorp/aws 6.73.0 | 14 | 1937 / 1937 (100%) | 2 |
 | Azure | hashicorp/azurerm 5.15.0 | 15 | 1131 / 1132 (99.9%) | 1 |
-| Google Cloud | hashicorp/google 8.12.0 | 9 | 1016 / 1017 (99.9%) | 0 |
+| Google Cloud | hashicorp/google 8.12.0 | 10 | 1159 / 1160 (99.9%) | 0 |
 
 A resource imported by several runs counts once in each.
 
@@ -73,6 +73,7 @@ Each row is the `clean-plan-rate.json` record a run uploaded, as it was uploaded
 
 | Date | Commit | Cloud (estate) | Engine | Provider | Clean / imported | Left out | Run |
 |---|---|---|---|---|---|---|---|
+| 2026-12-25 | `720af0c4` | Google Cloud (main) | OpenTofu 1.13.12 | 8.12.0 | 143 / 143 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51743515715) |
 | 2026-12-24 | `20438586` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51678713001) |
 | 2026-12-24 | `66f60bb2` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667456474) |
 | 2026-12-24 | `66f60bb2` | Azure (main) | OpenTofu 1.13.12 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667460108) |
