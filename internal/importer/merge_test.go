@@ -48,6 +48,18 @@ func TestMergeRefusal(t *testing.T) {
 	if reason := mergeRefusal(out, stack, []mergeMember{dev, prod, other}, false); !strings.Contains(reason, "prod has 2 roots") {
 		t.Errorf("two roots of prod: %q", reason)
 	}
+	// Two regions of dev in one stack, which only stack_regions does: the
+	// reason says what to change. Two accounts in one region don't.
+	west := mergeMember{env: "dev", region: "eu-west-1", dir: filepath.Join(out, "envs", "dev", "aws", "111111111111", "eu-west-1")}
+	home := dev
+	home.region = "eu-west-2"
+	if reason := mergeRefusal(out, stack, []mergeMember{home, west, prod}, false); !strings.Contains(reason, "stack_regions puts dev's eu-west-1 and eu-west-2 in one stack: take dev out of stack_regions") || !strings.Contains(reason, "--regions") {
+		t.Errorf("two regions of dev: %q", reason)
+	}
+	west.region = "eu-west-2"
+	if reason := mergeRefusal(out, stack, []mergeMember{home, west, prod}, false); strings.Contains(reason, "stack_regions") {
+		t.Errorf("two roots of dev in one region: %q", reason)
+	}
 	nested := mergeMember{env: "prod", dir: filepath.Join(stack, "prod")}
 	if reason := mergeRefusal(out, stack, []mergeMember{dev, nested}, false); !strings.Contains(reason, "in the merged root's directory") {
 		t.Errorf("a root in the merged root's directory: %q", reason)
