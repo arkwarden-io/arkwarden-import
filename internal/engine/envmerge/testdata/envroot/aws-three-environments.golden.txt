@@ -33,6 +33,7 @@ Once every environment has been applied, delete `imports.tf` and each `vars/<env
 ## Secrets
 
 Set `db_instance_password`, `shop_prd_api_key` for each environment from your secret store, or with `TF_VAR_<name>`, never in a var file. arkwarden-import never writes secret values into the configuration.
+`db_instance_password` is for stage and prod only.
 -- imports.tf --
 # Each environment imports its resources on its first apply, with their IDs
 # from vars/<env>/imports.tfvars. Delete this file, and those, after it.

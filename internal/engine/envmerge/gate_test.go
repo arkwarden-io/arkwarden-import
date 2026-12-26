@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -1087,5 +1088,84 @@ func TestMergeRootsScannersDontSeeLaterSecrets(t *testing.T) {
 	}
 	if result.Passed() || !strings.Contains(result.Reason, gate.CheckSecrets) {
 		t.Errorf("merged with prod's secret in its files: %s", result.Reason)
+	}
+}
+
+// parameterFake is a mergeFake whose plans give each of values, by
+// address, a placeholder in place of the sensitive value it imports.
+type parameterFake struct {
+	*mergeFake
+	values map[string]string
+}
+
+func (f parameterFake) ShowPlanFile(ctx context.Context, path string, opts ...tfexec.ShowOption) (*tfjson.Plan, error) {
+	p, err := f.mergeFake.ShowPlanFile(ctx, path, opts...)
+	if err != nil {
+		return p, err
+	}
+	for _, rc := range p.ResourceChanges {
+		if value, ok := f.values[rc.Address]; ok {
+			rc.Change.Actions = tfjson.Actions{tfjson.ActionUpdate}
+			rc.Change.Before = map[string]interface{}{"value": value}
+			rc.Change.BeforeSensitive = map[string]interface{}{"value": true}
+			rc.Change.After = map[string]interface{}{"value": "placeholder"}
+			rc.Change.AfterSensitive = map[string]interface{}{"value": true}
+		}
+	}
+	return p, nil
+}
+
+// The merged root shares a resource whose sensitive literal differs: each
+// environment's plan changes only that argument, from its placeholder, and
+// no file of the merged root, nor the result, holds either value.
+func TestMergeRootsSensitiveLiteral(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "aws", "eu-west-2")
+	var overrides []string
+	roots := mergeRoots(t, dir, nil, &overrides)
+	secrets := map[string]string{"dev": "s3cr3t-of-dev-one", "prod": "s3cr3t-of-prod-two"}
+	for i, token := range []string{"dev", "prd"} {
+		env := roots[i].Env
+		for name, content := range map[string]string{
+			"ssm.tf": "resource \"aws_ssm_parameter\" \"url\" {\n  name  = \"/shop/" + token + "/url\"\n  type  = \"String\"\n  value = \"" + secrets[env] + "\"\n}\n",
+			rootfile.ImportsFileName: readFile(t, roots[i].Dir, rootfile.ImportsFileName) +
+				"\nimport {\n  to = aws_ssm_parameter.url\n  id = \"/shop/" + token + "/url\"\n}\n",
+		} {
+			if err := os.WriteFile(filepath.Join(roots[i].Dir, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fake := &mergeFake{env: env, dir: dir, overrides: &overrides}
+		roots[i].Terraform = func(string) (tfrun.Terraform, error) {
+			return parameterFake{mergeFake: fake, values: map[string]string{"aws_ssm_parameter.url": secrets[env]}}, nil
+		}
+	}
+
+	result, err := MergeRoots(context.Background(), dir, roots, MergeOptions{Profile: mergeProfiles["aws"], Gate: testGate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Reason != "" || len(result.Residue) != 0 {
+		t.Fatalf("not merged as one resource: %q, residue %v", result.Reason, result.Residue)
+	}
+	if !slices.Contains(result.Variables, "url_value") {
+		t.Errorf("variables %v", result.Variables)
+	}
+	written := fmt.Sprintf("%+v", *result)
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		written += string(content)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range secrets {
+		if strings.Contains(written, value) {
+			t.Errorf("the merge wrote %s", value)
+		}
 	}
 }

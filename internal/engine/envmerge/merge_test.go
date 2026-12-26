@@ -503,27 +503,109 @@ func TestMergeStackSecrets(t *testing.T) {
 	}
 }
 
+// sensitiveLiterals are the values of sensitiveLiteralRoots's parameters
+// that differ between the environments, or that one alone sets.
+var sensitiveLiterals = []string{"one.example.com", "two.example.com", "dev-only.example.com"}
+
+// sensitiveLiteralRoots are a dev and a prod root of parameters, whose
+// values the provider marks sensitive: url differs, shared is the same
+// and optional is set in dev only.
+func sensitiveLiteralRoots(t *testing.T) []envRoot {
+	t.Helper()
+	root := func(env, token, account, url, optional string) envRoot {
+		var generated strings.Builder
+		ids, files := map[string]string{}, map[string]string{}
+		for _, p := range [][2]string{{"url", url}, {"shared", "https://same.example.com"}, {"optional", optional}} {
+			name, value := p[0], p[1]
+			fmt.Fprintf(&generated, "resource \"aws_ssm_parameter\" %q {\n  name = \"/shop/%s/%s\"\n  type = \"String\"\n", name, token, name)
+			if value != "" {
+				fmt.Fprintf(&generated, "  value = %q\n", value)
+			}
+			generated.WriteString("}\n")
+			ids["aws_ssm_parameter."+name] = "/shop/" + token + "/" + name
+			files["aws_ssm_parameter."+name] = "ssm.tf"
+		}
+		return awsEnvRoot(t, env, []string{token}, account, generated.String(), ids, files, map[string]string{"Environment": token}, "")
+	}
+	return []envRoot{
+		root("dev", "dev", "111111111111", "https://one.example.com", "https://dev-only.example.com"),
+		root("prod", "prd", "222222222222", "https://two.example.com", ""),
+	}
+}
+
+// A sensitive argument whose literal value differs, or that only some
+// environments set, reads a sensitive variable that no var file sets; one
+// with the same value everywhere stays as the roots have it.
 func TestMergeStackSensitiveLiteral(t *testing.T) {
-	m := mergeDevProd(t, `resource "aws_ssm_parameter" "url" {
-  name  = "/shop/dev/url"
-  type  = "String"
-  value = "https://one.example.com"
-}
-`, `resource "aws_ssm_parameter" "url" {
-  name  = "/shop/prd/url"
-  type  = "String"
-  value = "https://two.example.com"
-}
-`, map[string]string{"aws_ssm_parameter.url": "/shop/dev/url"}, map[string]string{"aws_ssm_parameter.url": "/shop/prd/url"})
-	for _, address := range []string{"aws_ssm_parameter.url_dev", "aws_ssm_parameter.url_prod"} {
-		if r := resourceAt(t, m, address); r.residue != "its sensitive value differs between the environments" || r.deploy == nil {
-			t.Errorf("%s: residue %q, deploy %v", address, r.residue, r.deploy)
+	roots := sensitiveLiteralRoots(t)
+	m := mergeStack("aws", mergeProfiles["aws"], roots, rootSchemas)
+	url := resourceAt(t, m, "aws_ssm_parameter.url")
+	if a := attributeOf(t, url, "value"); flatExpr(a.value) != "var.url_value" {
+		t.Errorf("value = %s", flatExpr(a.value))
+	}
+	if v := variableNamed(t, m, "url_value"); !v.sensitive || v.hasDefault || len(v.values) != 2 {
+		t.Errorf("url's variable: sensitive %t, default %t, set by %d; want sensitive, without a default, set by both", v.sensitive, v.hasDefault, len(v.values))
+	}
+	if a := attributeOf(t, resourceAt(t, m, "aws_ssm_parameter.shared"), "value"); flatExpr(a.value) != `"https://same.example.com"` {
+		t.Errorf("shared value = %s", flatExpr(a.value))
+	}
+	v := variableNamed(t, m, "optional_value")
+	if _, dev := v.values[0]; !v.sensitive || !v.hasDefault || v.defaultValue != nil || len(v.values) != 1 || !dev {
+		t.Errorf("optional's variable: sensitive %t, default %t, values %v; want sensitive, null by default, set by dev", v.sensitive, v.hasDefault, v.values)
+	}
+	for e := range m.envs {
+		for name, value := range tfvarsOf(m, e) {
+			if strings.HasSuffix(name, "_value") {
+				t.Errorf("%s tfvars set %s = %s", m.envs[e], name, value)
+			}
 		}
 	}
-	for _, v := range m.variables {
-		if v.sensitive {
-			t.Errorf("variable %s for a literal", v.name)
+
+	files, err := mergedRootFiles(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range files {
+		for _, secret := range sensitiveLiterals {
+			if strings.Contains(string(content), secret) {
+				t.Errorf("%s holds %s:\n%s", name, secret, content)
+			}
 		}
+	}
+	readme := string(files["README.md"])
+	for _, want := range []string{"Set `optional_value`, `url_value` for each environment", "`optional_value` is for dev only.\n"} {
+		if !strings.Contains(readme, want) {
+			t.Errorf("README.md lacks %q:\n%s", want, readme)
+		}
+	}
+}
+
+// A sensitive argument of a block the environments have different numbers
+// of would reach their var files, so the resource stays each one's own.
+func TestMergeStackSensitiveDynamicBlock(t *testing.T) {
+	schemas := &tfjson.ProviderSchemas{Schemas: map[string]*tfjson.ProviderSchema{
+		"registry.terraform.io/hashicorp/aws": {ResourceSchemas: map[string]*tfjson.Schema{
+			"aws_lambda_function": {Block: &tfjson.SchemaBlock{
+				Attributes: stringAttributes("function_name", "handler", "runtime"),
+				NestedBlocks: map[string]*tfjson.SchemaBlockType{"environment": {Block: &tfjson.SchemaBlock{
+					Attributes: map[string]*tfjson.SchemaAttribute{"token": {AttributeType: cty.String, Sensitive: true}},
+				}}},
+			}},
+		}},
+	}}
+	root := func(env, extra string) envRoot {
+		return testEnvRoot(t, env, nil, env, "resource \"aws_lambda_function\" \"api\" {\n  function_name = \"api\"\n  handler       = \"index.handler\"\n  runtime       = \"nodejs22.x\"\n"+extra+"}\n", map[string]string{"aws_lambda_function.api": "api"})
+	}
+	m := mergeStack("aws", mergeProfiles["aws"], []envRoot{root("dev", ""), root("prod", "  environment {\n    token = \"hunter2\"\n  }\n")}, schemas)
+	for _, v := range m.variables {
+		for _, value := range v.values {
+			if strings.Contains(string(value.Bytes()), "hunter2") {
+				t.Errorf("variable %s holds the token", v.name)
+			}
+		}
+	}
+	if r := resourceAt(t, m, "aws_lambda_function.api_prod"); !strings.Contains(r.residue, "hold a sensitive token") {
+		t.Errorf("residue %q", r.residue)
 	}
 }
 

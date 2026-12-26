@@ -50,10 +50,11 @@ func (b *bodyMerger) refuse(reason string) {
 // dynamic blocks. It returns why the bodies don't merge where they
 // don't: more than half of the arguments differ; a value that differs
 // reads anything but variables, which only secrets do, and those become
-// sensitive variables; a sensitive argument's literal value differs; or
-// a dynamic block would hold blocks or references. A reference to a
-// resource some environments lack is kept where it is set if every
-// environment that has that resource sets it, and no other does.
+// sensitive variables, as do the differing values of an argument the
+// provider marks sensitive, which no var file sets; or a dynamic block
+// would hold blocks or references. A reference to a resource some
+// environments lack is kept where it is set if every environment that
+// has that resource sets it, and no other does.
 func (m *stackMerge) mergeBody(r *stackResource) (*mergedBody, string) {
 	var in []envBody
 	for e, member := range r.members {
@@ -160,11 +161,10 @@ func (b *bodyMerger) attribute(in []envBody, path []string, prefix, name string)
 	case other:
 		b.refuse(fmt.Sprintf("its %s reads different values in different environments", at))
 		return nil
-	case !variables && b.m.sensitive(b.r.resourceType, schemaPath):
-		b.refuse(fmt.Sprintf("its sensitive %s differs between the environments", at))
-		return nil
 	}
-	if !variables && present == len(in) {
+	// Neither the code nor a var file holds the value of a secret.
+	isSecret := variables || b.m.sensitive(b.r.resourceType, schemaPath)
+	if !isSecret && present == len(in) {
 		if value, ok := b.m.envCondition(in, original); ok {
 			return &mergedAttribute{name: name, kind: conditionValue, value: value}
 		}
@@ -175,11 +175,14 @@ func (b *bodyMerger) attribute(in []envBody, path []string, prefix, name string)
 		what:         at + " of " + b.r.resourceType + "." + b.r.label,
 		ty:           tfrun.AttributeTypeOrAny(b.m.schemas, b.r.resourceType, schemaPath),
 		values:       map[int]hclwrite.Tokens{},
-		sensitive:    variables,
+		sensitive:    isSecret,
+	}
+	if isSecret {
+		v.secretOf, v.attribute = b.r, at
 	}
 	for i, x := range in {
 		switch {
-		case !variables && original[i] != nil:
+		case !isSecret && original[i] != nil:
 			// A var file, or the variable's default, holds no function
 			// calls, such as the jsonencode of a policy.
 			literal, ok := literalTokens(original[i])
@@ -188,7 +191,7 @@ func (b *bodyMerger) attribute(in []envBody, path []string, prefix, name string)
 				return nil
 			}
 			v.values[x.env] = literal
-		case !variables:
+		case !isSecret:
 			v.values[x.env] = original[i]
 		case original[i] != nil:
 			// A secret: set, but not known.
@@ -326,6 +329,11 @@ func (b *bodyMerger) dynamic(in []envBody, path []string, prefix, typ string) *m
 			}
 			for name, attr := range blk.Body().Attributes() {
 				names[name] = true
+				if b.m.sensitive(b.r.resourceType, append(slices.Clone(schemaPath), name)) {
+					// The block's variable is one the var files set.
+					b.refuse(fmt.Sprintf("its %s blocks differ between the environments and hold a sensitive %s", at, name))
+					return nil
+				}
 				if res, vars, other := exprReads(attr.Expr().BuildTokens(nil)); res || vars || other {
 					b.refuse(fmt.Sprintf("its %s blocks differ between the environments and read values", at))
 					return nil

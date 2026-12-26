@@ -174,7 +174,11 @@ type envVariable struct {
 	// nil for each environment that sets it.
 	values map[int]hclwrite.Tokens
 	// sensitive marks a secret: no environment's tfvars sets it.
-	sensitive    bool
+	sensitive bool
+	// secretOf is the resource whose argument, attribute, reads a secret
+	// variable, such as block.password; nil for any other variable.
+	secretOf     *stackResource
+	attribute    string
 	hasDefault   bool
 	defaultValue hclwrite.Tokens // nil for null
 }

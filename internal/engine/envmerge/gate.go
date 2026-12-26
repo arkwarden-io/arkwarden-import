@@ -607,8 +607,9 @@ func (g *mergeGate) addresses(m *stackMerge, env int) map[string]string {
 }
 
 // secretsIn returns the secrets of environment env's root at their
-// addresses in the merged root, whose arguments its plan may change: they
-// have placeholder values.
+// addresses in the merged root, and the arguments of the merged root that
+// read a secret variable env sets, whose arguments its plan may change:
+// they have placeholder values.
 func (g *mergeGate) secretsIn(m *stackMerge, env int) []secret.Variable {
 	var out []secret.Variable
 	for _, s := range g.roots[env].Secrets {
@@ -617,6 +618,11 @@ func (g *mergeGate) secretsIn(m *stackMerge, env int) []secret.Variable {
 			continue
 		}
 		out = append(out, secret.Variable{Variable: s.Variable, Address: addressText(member.stack.instance()), Attribute: s.Attribute})
+	}
+	for _, v := range m.variables {
+		if _, ok := v.values[env]; ok && v.secretOf != nil {
+			out = append(out, secret.Variable{Variable: v.name, Address: addressText(v.secretOf.instance()), Attribute: v.attribute})
+		}
 	}
 	return out
 }
