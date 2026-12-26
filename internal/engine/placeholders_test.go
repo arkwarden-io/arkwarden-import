@@ -57,3 +57,22 @@ resource "aws_lambda_function" "image" {
 		t.Error("set them again")
 	}
 }
+
+// OpenTofu can write "" for the image of a zip function: it names no code
+// either, and an empty image_uri beside the placeholder would be a second
+// alternative of the three.
+func TestSetPlaceholdersEmptyAlternative(t *testing.T) {
+	t.Parallel()
+	got, changed := annotated(t, `resource "aws_lambda_function" "zip" {
+  filename      = null
+  function_name = "orders"
+  image_uri     = ""
+}
+`, func(f *hclfile.File) bool { return setPlaceholders(f, lambdaPlaceholder) })
+	if !changed || !strings.Contains(got, `"lambda/orders.zip"`) || !strings.Contains(got, "ignore_changes") {
+		t.Errorf("want the placeholder, got:\n%s", got)
+	}
+	if strings.Contains(got, "image_uri") {
+		t.Errorf("the empty image_uri stayed:\n%s", got)
+	}
+}

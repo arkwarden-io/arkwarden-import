@@ -41,10 +41,17 @@ func setPlaceholders(f *hclfile.File, placeholders map[string]Placeholder) bool 
 	return changed
 }
 
-// isSet reports whether body sets argument name to something but null.
+// isSet reports whether body sets argument name to something but null or
+// "", which is how the provider may report an argument that isn't set.
 func isSet(body *hclwrite.Body, name string) bool {
 	attr := body.GetAttribute(name)
-	return attr != nil && !isNullExpr(attr.Expr().BuildTokens(nil))
+	return attr != nil && !isNullExpr(attr.Expr().BuildTokens(nil)) && !isEmptyString(body, name)
+}
+
+// isEmptyString reports whether body sets argument name to "".
+func isEmptyString(body *hclwrite.Body, name string) bool {
+	v, ok := literalStringAttr(body, name)
+	return ok && v == ""
 }
 
 func isNullExpr(tokens hclwrite.Tokens) bool {
@@ -52,8 +59,14 @@ func isNullExpr(tokens hclwrite.Tokens) bool {
 }
 
 // setPlaceholder sets p's arguments in body, a resource called label, and
-// adds its ignore_changes to the resource's lifecycle block.
+// adds its ignore_changes to the resource's lifecycle block. An
+// alternative set to "" goes: the provider would count it as set too.
 func setPlaceholder(body *hclwrite.Body, label string, p Placeholder) {
+	for _, name := range p.OneOf {
+		if isEmptyString(body, name) {
+			body.RemoveAttribute(name)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(p.Set)) {
 		value := placeholderField.ReplaceAllStringFunc(p.Set[name], func(field string) string {
 			if v, ok := literalStringAttr(body, field[1:len(field)-1]); ok {
