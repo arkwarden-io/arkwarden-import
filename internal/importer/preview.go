@@ -140,6 +140,8 @@ func adoptPreview(out, dir, fp string) (*engine.Result, error) {
 	if err != nil || onDisk.checkpointed || len(onDisk.names) > 0 || len(onDisk.foreign) > 0 {
 		return nil, err
 	}
+	// Every import writes its own backend, or has none.
+	delete(root.files, BackendFileName)
 	for name := range root.files {
 		if exists, err := fileExists(filepath.Join(dir, name)); err != nil || exists {
 			if exists {

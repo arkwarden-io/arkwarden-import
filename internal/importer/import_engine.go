@@ -124,7 +124,9 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		}
 	}
 	// Once all of the root is written.
-	if err == nil && c.options.previewOf != "" && (d.mode == rootFresh || d.mode == rootRegenerated) {
+	// A root an earlier preview sealed is sealed again where the backend
+	// was just written into it.
+	if err == nil && c.options.previewOf != "" && (d.mode == rootFresh || d.mode == rootRegenerated || d.mode == rootResumed && run.backend != nil) {
 		if sealErr := sealPreviewRoot(c.options.previewOf, dir); sealErr != nil {
 			logging.Warnf("%s: the preview's root can't be sealed, so --resume generates it again: %v", dir, sealErr)
 		}

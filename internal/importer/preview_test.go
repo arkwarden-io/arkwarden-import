@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
@@ -26,6 +27,8 @@ import (
 type previewRun struct {
 	options Options
 	engine  *fakeEngine
+	// backend is the configuration file's, nil without one.
+	backend *config.Backend
 }
 
 func newPreviewRun(t *testing.T) *previewRun {
@@ -82,7 +85,7 @@ func (p *previewRun) do(t *testing.T, set func(*Options)) error {
 		return result, os.WriteFile(filepath.Join(module, "main.tf"), []byte("# module\n"), 0o644)
 	}
 	run := NewRun()
-	run.tools = tools
+	run.tools, run.backend = tools, p.backend
 	t.Cleanup(run.unlockOut)
 	cmd := Command{Options: options, Provider: &previewProvider{}, Plan: func(_ context.Context, o Options) (Plan, error) {
 		return oneScope([]Call{{Provider: &previewProvider{}, Options: o, Settings: harvest.ProviderSettings(nil)}}), nil
@@ -220,6 +223,33 @@ func TestPolicyPreviewIsReusedOnlyUnchangedAndOnResume(t *testing.T) {
 				t.Errorf("generated %v, want the root again", p.engine.generated)
 			}
 		})
+	}
+}
+
+// The backend is written after a root is sealed, and every import writes its
+// own: a preview's backend.tf neither breaks the seal nor reaches an import
+// that has none.
+func TestPolicyPreviewKeepsItsBackendToItself(t *testing.T) {
+	p := newPreviewRun(t)
+	preview := func(o *Options) { o.PolicyPreview = true }
+	if err := p.do(t, preview); err != nil {
+		t.Fatal(err)
+	}
+	// A backend added since, which the preview's kept root gets.
+	p.backend = &config.Backend{S3: &config.S3{Bucket: "acme-state", Region: "eu-west-2"}}
+	if err := p.do(t, preview); err != nil {
+		t.Fatal(err)
+	}
+	// And taken out again.
+	p.backend = nil
+	if err := p.do(t, func(o *Options) { o.Resume = true }); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.engine.generated) != 1 {
+		t.Errorf("generated %v, want the preview's root taken over", p.engine.generated)
+	}
+	if _, err := os.Stat(filepath.Join(p.options.Out, "aws", "ec2", BackendFileName)); !os.IsNotExist(err) {
+		t.Errorf("the import has no backend, but the root has the preview's %s: %v", BackendFileName, err)
 	}
 }
 
