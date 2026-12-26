@@ -16,7 +16,7 @@ set -euo pipefail
 
 # markdownlint-cli2 reads the rules MegaLinter's markdownlint-cli does
 # (.markdownlint.yaml).
-MARKDOWNLINT_CLI2_VERSION=0.24.2
+MARKDOWNLINT_CLI2_VERSION=0.25.0
 # goimports puts this module's imports in a group of their own, after the
 # third-party ones.
 LOCAL_PREFIX=github.com/arkwarden-io/arkwarden-import
