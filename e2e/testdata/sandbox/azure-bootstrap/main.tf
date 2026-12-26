@@ -65,8 +65,7 @@ resource "azurerm_resource_group" "identities" {
 }
 
 # The estate's resource group, which the test imports with
-# --resource-group. Its tags are part of what the import must keep, which
-# the emulator can't show: floci-az drops resource groups' tags.
+# --resource-group. Its tags are part of what the import must keep.
 resource "azurerm_resource_group" "estate" {
   name     = var.estate_resource_group
   location = var.location
