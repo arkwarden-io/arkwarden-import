@@ -51,8 +51,7 @@ const azureEnvironmentsRoot = "azure/arkwarden-import-e2e-envs"
 // maps to environments by subscription: the roots of the two environments
 // merge into one root they share, with the subscription a variable of
 // each environment, which plans as each environment with no changes.
-// floci-az keeps no resource group tags, and has no Resource Graph to read
-// tags with, so environments are told apart by subscription only.
+// The environments are told apart by subscription only.
 //
 // The merged root then goes through the chain TestAWSEnvironments takes.
 // Each environment applies it into its workspace. From a fresh checkout
@@ -110,8 +109,6 @@ func TestAzureEnvironments(t *testing.T) {
 			"--services=network_security_group,resource_group",
 			"--out=" + out,
 			"--all",
-			// The tags, which only Resource Graph reads, fail (see
-			// azureEmulatorFailure).
 			"--allow-partial",
 		}, more...))
 		if err := root.ExecuteContext(ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
@@ -125,7 +122,7 @@ func TestAzureEnvironments(t *testing.T) {
 	out := t.TempDir()
 	importInto(out)
 	coverage := coverageOf(t, out)
-	checkCoverage(t, "the import", coverage, azureEmulatorFailure)
+	checkCoverage(t, "the import", coverage, nil)
 	checkMerged(t, out, coverage, azureEnvironmentsRoot, "dev", "prod")
 	dir := filepath.Join(out, filepath.FromSlash(azureEnvironmentsRoot))
 	imported := checkMergedPlans(ctx, t, dir, execPath, plugins, credentials, "dev", "prod")
@@ -167,7 +164,7 @@ func TestAzureEnvironments(t *testing.T) {
 	fixture.apply(ctx, t, vars...)
 	importInto(out, "--incremental", "--managed-state="+filepath.Join(dir, "terraform.tfstate.d"))
 	coverage = coverageOf(t, out)
-	checkCoverage(t, "--incremental from a fresh checkout", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--incremental from a fresh checkout", coverage, nil)
 	merge := checkMerged(t, out, coverage, azureEnvironmentsRoot, "dev", "prod")
 	if len(merge.Unplanned) != 0 {
 		t.Errorf("--incremental from a fresh checkout: unplanned %v", merge.Unplanned)
@@ -287,7 +284,7 @@ func TestAzureEnvironments(t *testing.T) {
 	fixture.apply(ctx, t, vars...)
 	importInto(out, "--regenerate")
 	coverage = coverageOf(t, out)
-	checkCoverage(t, "--regenerate", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--regenerate", coverage, nil)
 	checkMerged(t, out, coverage, azureEnvironmentsRoot, "dev", "prod")
 	if !slices.ContainsFunc(coverage.Moved, func(m report.Move) bool {
 		return m.FromRoot == azureEnvironmentsRoot && strings.HasSuffix(strings.ToLower(m.ID), "/shop-prd-api") && m.From != m.To
@@ -316,7 +313,7 @@ func TestAzureEnvironments(t *testing.T) {
 	addresses := resourceAddresses(t, dir)
 	importInto(out, "--regenerate")
 	coverage = coverageOf(t, out)
-	checkCoverage(t, "--regenerate with nothing new", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--regenerate with nothing new", coverage, nil)
 	checkMerged(t, out, coverage, azureEnvironmentsRoot, "dev", "prod")
 	if len(coverage.Moved) != 0 || len(coverage.Departed) != 0 {
 		t.Errorf("--regenerate with nothing new: moved %+v, departed %+v, want none", coverage.Moved, coverage.Departed)

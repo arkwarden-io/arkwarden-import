@@ -63,8 +63,6 @@ func TestAzureManagementGroup(t *testing.T) {
 		"--management-group=e2e-group", "--resource-group=" + azureResourceGroup, "--services=" + strings.Join(azureServices, ","),
 	})
 	logged := logDuring(func() {
-		// The tags, which only Resource Graph reads, fail on the emulator
-		// (see azureEmulatorFailure): --allow-partial.
 		if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
 			t.Errorf("arkwarden-import discover azure --management-group: %v", err)
 		}

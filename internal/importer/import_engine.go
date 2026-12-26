@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,18 +88,27 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	case rootRefused:
 		err = d.reason
 	case rootResumed:
-		logging.Infof("%s: %s is unchanged since it was generated (--resume)", c.provider.Name(), dir)
+		if result, err = c.keptResult(dir, d.result); err != nil {
+			return err
+		}
 		if run.lock == nil {
 			run.lock, _ = os.ReadFile(filepath.Join(rootSource(out, dir), tfrun.LockFileName))
 		}
-		result = d.result
 	case rootIncremental:
 		return c.addTo(ctx, dir, fp, d, dirOpts)
 	case rootFresh, rootRegenerated:
+		// Read before the root's checkpoint and files go.
+		var edited []string
+		if d.mode == rootRegenerated {
+			edited = c.editedFiles(dir)
+		}
 		result, err = c.generateRoot(ctx, dir, fp, d, dirOpts, roots, untemplated)
 		var stop fatalError
 		if errors.As(err, &stop) {
 			return stop.error
+		}
+		if len(edited) > 0 && result != nil {
+			result.Warnings = append(result.Warnings, "generated again over what changed since the import before (--regenerate): "+strings.Join(edited, ", "))
 		}
 	}
 	c.handovers.record(dir, result, err)
@@ -120,6 +130,47 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		}
 	}
 	return nil
+}
+
+// keptResult returns the result of the root in dir, which --resume keeps
+// as it is: recorded, with a warning naming the files that have changed
+// since the import that generated it, if any have, as its checks didn't
+// see them.
+func (c *listedCall) keptResult(dir string, recorded *engine.Result) (*engine.Result, error) {
+	changed, err := changedSince(c.options.Out, dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(changed) == 0 {
+		logging.Infof("%s: %s is unchanged since it was generated (--resume)", c.provider.Name(), dir)
+		return recorded, nil
+	}
+	logging.Infof("%s: %s is kept as it is, though it changed since it was generated (--resume)", c.provider.Name(), dir)
+	kept := *recorded
+	kept.Warnings = append(slices.Clip(kept.Warnings), changedWarning(changed))
+	return &kept, nil
+}
+
+// editedFiles returns the files an earlier import generated in the root in
+// dir that have changed since, or are gone, and logs them, as generating
+// it again writes over them.
+func (c *listedCall) editedFiles(dir string) []string {
+	cp, err := rootCheckpoints.read(c.options.Out, dir)
+	if err != nil || cp == nil {
+		// Nothing says what it generated.
+		return nil
+	}
+	changed, err := changedSince(c.options.Out, dir)
+	if err != nil {
+		logging.Warnf("%s: can't tell what changed since it was generated: %v", dir, err)
+		return nil
+	}
+	// A file the user added stays.
+	changed = slices.DeleteFunc(changed, func(name string) bool { _, ok := cp.Generated[name]; return !ok })
+	if len(changed) > 0 {
+		logging.Warnf("%s: generating it again overwrites what changed since it was generated (--regenerate): %s", dir, strings.Join(changed, ", "))
+	}
+	return changed
 }
 
 // terraformRun returns how the call runs the engine binary, with the
@@ -150,7 +201,13 @@ func (c *listedCall) addTo(ctx context.Context, dir, fp string, d rootDecision, 
 		return ctx.Err()
 	}
 	if err == nil && holds != nil {
-		if err := saveCheckpoint(out, dir, fp, holds); err != nil {
+		save := saveCheckpoint
+		if addedResult == nil {
+			// Nothing was added or checked, so what changed since the root
+			// was generated still has.
+			save = saveHeld
+		}
+		if err := save(out, dir, fp, holds); err != nil {
 			return err
 		}
 	}

@@ -32,7 +32,7 @@ arkwarden-import discover google --services='*' --projects=my-project --regions=
 
 `--pick=false` skips the terminal picker. If part of the estate is already under Terraform, add `--managed-state` with that state (state files, a directory, `s3://`, `gs://`, an Azure blob URL, `tfc://<organization>/<workspace>`, or `backend`), so nothing is imported twice.
 
-For a resource type no service lists, ArkWarden Import can list it through Terraform's own list resources: `--services=query --query-types=aws_flow_log` (the `query_types` parameter over MCP), with Terraform 1.14 or later, not OpenTofu. `discover` and `--check` say how many list calls that makes. Their tags are read on AWS only, where the Tagging API knows the resource; where tags aren't read, tag rules and `--env-tags` can't decide them.
+For a resource type no service lists, ArkWarden Import can list it through Terraform's own list resources: `--services=query --query-types=aws_flow_log` (the `query_types` parameter over MCP), with Terraform 1.14 or later, not OpenTofu. `discover` and `--check` say how many list calls that makes. Their tags are read on AWS and Azure only, where the Tagging API or Resource Graph knows the resource; where tags aren't read, tag rules and `--env-tags` can't decide them.
 
 ### 2. Review the selection with the user
 

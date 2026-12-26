@@ -292,16 +292,21 @@ func (p *mergePhase) keepGone(stack string, prev *mergeCheckpoint, members []mer
 			continue
 		}
 		var kept []rootfile.Import
-		for _, address := range slices.Sorted(maps.Keys(blocks)) {
-			b := blocks[address]
-			if err := appendFile(filepath.Join(m.dir, b.File), b.Text); err != nil {
-				return "", err
+		if err := editRoot(out, m.dir, func() error {
+			for _, address := range slices.Sorted(maps.Keys(blocks)) {
+				b := blocks[address]
+				if err := appendFile(filepath.Join(m.dir, b.File), b.Text); err != nil {
+					return err
+				}
+				if err := appendFile(filepath.Join(m.dir, rootfile.ImportsFileName), b.Import); err != nil {
+					return err
+				}
+				typ := engine.AddressType(b.Address)
+				kept = append(kept, rootfile.Import{Type: typ, Name: strings.TrimPrefix(b.Address, typ+"."), ID: gone[address]})
 			}
-			if err := appendFile(filepath.Join(m.dir, rootfile.ImportsFileName), b.Import); err != nil {
-				return "", err
-			}
-			typ := engine.AddressType(b.Address)
-			kept = append(kept, rootfile.Import{Type: typ, Name: strings.TrimPrefix(b.Address, typ+"."), ID: gone[address]})
+			return nil
+		}); err != nil {
+			return "", err
 		}
 		members[i].result = m.result.WithKept(kept)
 		p.report.AddNotInCloud(relativePath(out, m.dir), m.scope, kept)

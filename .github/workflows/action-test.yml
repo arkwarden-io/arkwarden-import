@@ -642,8 +642,8 @@ jobs:
 
   # The action with Azure, on floci-az: testdata/azure, the Azure e2e
   # tests' resources, imported from its resource group, which the
-  # configuration file names. floci-az has no Resource Graph, which reads
-  # tags, so the import is partial (exit code 3) or complete.
+  # configuration file names, by the services that list through Resource
+  # Manager.
   azure:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
@@ -708,13 +708,12 @@ jobs:
           EXIT_CODE: ${{ steps.arkwarden-import.outputs.exit-code }}
           REPORT: ${{ steps.arkwarden-import.outputs.report }}
         run: |
-          [[ "$EXIT_CODE" == 0 || "$EXIT_CODE" == 3 ]]
+          test "$EXIT_CODE" = 0
           test -f "$REPORT"
           imports=$(find "$RUNNER_TEMP/out" -name imports.tf -not -path '*/.terraform/*' -exec cat {} +)
           grep -q "azurerm_virtual_network" <<< "$imports"
           grep -q "azurerm_network_security_group" <<< "$imports"
-          # Nothing failed but the tags floci-az can't list.
-          jq -e '.totals.failed == 0 and .totals.left_out == 0 and all(.failures[]?; startswith("tags:"))' "$RUNNER_TEMP/out/_reports/report.json"
+          jq -e '.totals.failed == 0 and .totals.left_out == 0 and (.failures // []) == []' "$RUNNER_TEMP/out/_reports/report.json"
       - name: floci-az logs
         if: failure()
         run: docker compose -f e2e/compose.yaml --profile azure logs floci-az

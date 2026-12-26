@@ -46,7 +46,7 @@ func TestAzureRoundTrip(t *testing.T) {
 	out := importAzure(t, e, "", "--all")
 
 	coverage := coverageOf(t, out)
-	checkCoverage(t, "--all", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--all", coverage, nil)
 
 	imported := map[string]int{}
 	// One root, for the subscription and the resource group.
@@ -163,8 +163,8 @@ func seedAzure(t *testing.T) azureEstate {
 // azureScope are the flags that say what the Azure tests list: the
 // resource group testdata/azure creates, as floci-az lists network
 // resources by resource group only, and the services that list it through
-// Resource Manager, as floci-az has no Resource Graph, which --services=*
-// uses.
+// Resource Manager: --services=* also lists management locks, which
+// floci-az doesn't have.
 func azureScope() []string {
 	return []string{"--resource-group=" + azureResourceGroup, "--services=" + strings.Join(azureServices, ",")}
 }
@@ -201,18 +201,10 @@ func discoverAzure(t *testing.T, e azureEstate, out string) string {
 	path := filepath.Join(t.TempDir(), "selection.yaml")
 	root := cli.NewCmdRoot()
 	root.SetArgs(append([]string{"discover", "azure", "--pick=false", "--out=" + out, "--selection=" + path, "--allow-partial"}, azureScope()...))
-	// The tags, which only Resource Graph reads, fail (see
-	// azureEmulatorFailure).
 	if err := root.ExecuteContext(e.ctx); importer.ExitCode(err) != report.ExitOK && importer.ExitCode(err) != report.ExitPartial {
 		t.Fatalf("arkwarden-import discover azure: %v", err)
 	}
 	return path
-}
-
-// azureEmulatorFailure reports whether an import's failure is floci-az's:
-// it has no Resource Graph, so the tags can't be read.
-func azureEmulatorFailure(failure string) bool {
-	return strings.HasPrefix(failure, "tags:") && strings.Contains(failure, "Resource Graph")
 }
 
 // checkAzureTags checks the tags the fixture's resources share became
@@ -224,9 +216,9 @@ func checkAzureTags(t *testing.T, dir string) {
 		t.Errorf("%s doesn't have the shared tags:\n%s", rootfile.LocalsFileName, locals)
 	}
 	generated := configuration(t, dir)
-	// The virtual network, network security group, public IP and network
-	// interface: floci-az doesn't keep a resource group's tags.
-	if strings.Count(generated, "= local.tags\n") < 4 {
+	// The resource group, virtual network, network security group, public
+	// IP and network interface.
+	if strings.Count(generated, "= local.tags\n") < 5 {
 		t.Errorf("the resources don't refer to local.tags:\n%s", generated)
 	}
 	if !strings.Contains(strings.Join(strings.Fields(generated), " "), `tags = merge(local.tags, { role = "ci" })`) {

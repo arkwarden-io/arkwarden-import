@@ -4,11 +4,14 @@
 package importer
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -16,6 +19,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
@@ -33,8 +37,8 @@ const (
 	// didn't finish, or with --incremental if it has no resources (see
 	// claimRoot).
 	rootRegenerated
-	// rootResumed is as its checkpoint records, unchanged since it was
-	// generated (--resume).
+	// rootResumed is kept as it is, with the result its checkpoint records
+	// (--resume).
 	rootResumed
 	// rootIncremental is added to (--incremental, see addToRoot).
 	rootIncremental
@@ -76,8 +80,8 @@ func (r rootRefusal) Unwrap() error { return r.error }
 // decideRoot decides, once, what the call does with the root in dir, from
 // fingerprint fp, by the run's mode and what earlier imports left on
 // disk. A root the call's handovers leave as it was is refused (see
-// handovers.refusal); with --resume, one unchanged since its checkpoint
-// is resumed (see resumed); with --incremental, one with resources is
+// handovers.refusal); with --resume, one generated from fp whose files are
+// there (see resumed); with --incremental, one with resources is
 // added to, unless its import didn't finish: with --resume, it is
 // generated again, and without, refused, as what it has was never
 // checked, and may be only part of it. Any other is generated, afresh or
@@ -285,6 +289,10 @@ const CheckpointDir = ".arkwarden-import"
 type checkpoint struct {
 	Fingerprint string         `json:"fingerprint"`
 	Result      *engine.Result `json:"result"`
+	// Generated are the digests of the root's .tf files as the import left
+	// them, by name, so that --resume can say which have changed since (see
+	// changedSince).
+	Generated map[string]string `json:"generated,omitempty"`
 	// Seal marks a root a policy preview generated (see sealPreviewRoot).
 	Seal string `json:"seal,omitempty"`
 	// Pending are, while a run generates a root an earlier import
@@ -451,7 +459,178 @@ func resumed(out, dir, fp string) (*engine.Result, error) {
 
 // saveCheckpoint records that dir was generated from fp, with result.
 func saveCheckpoint(out, dir, fp string, result *engine.Result) error {
-	return rootCheckpoints.write(out, dir, checkpoint{Fingerprint: fp, Result: result})
+	c := checkpoint{Fingerprint: fp, Result: result}
+	if result != nil {
+		var err error
+		if c.Generated, err = digestConfiguration(dir); err != nil {
+			return err
+		}
+	}
+	return rootCheckpoints.write(out, dir, c)
+}
+
+// saveHeld records what dir holds, result, from fp, keeping the digests of
+// its files as the checkpoint has them.
+func saveHeld(out, dir, fp string, result *engine.Result) error {
+	c := checkpoint{Fingerprint: fp, Result: result}
+	// An unreadable checkpoint has no digests to keep.
+	if s, err := rootCheckpoints.stored(out, dir); err == nil && s != nil && s.err == nil {
+		c.Generated = s.c.Generated
+	}
+	return rootCheckpoints.write(out, dir, c)
+}
+
+// changedWarning says that the root changed names, which were kept and
+// not checked.
+func changedWarning(names []string) string {
+	return fmt.Sprintf("changed since the import that generated it: %s. The root was kept as it is, and the checks reported here didn't see these changes: run terraform plan on it", strings.Join(names, ", "))
+}
+
+// editGenerated runs edit, which changes the configuration in dir, and
+// records in recorded, the digests of its files, what it changed of the
+// files that were as recorded: the tool's own edits aren't a person's.
+func editGenerated(dir string, digest digester, recorded map[string]string, edit func() error) error {
+	before, err := digest(dir)
+	if err != nil {
+		return err
+	}
+	if err := edit(); err != nil {
+		return err
+	}
+	after, err := digest(dir)
+	if err != nil || recorded == nil {
+		return err
+	}
+	for name, sum := range after {
+		if sum != before[name] && before[name] == recorded[name] {
+			recorded[name] = sum
+		}
+	}
+	for name, sum := range before {
+		if _, ok := after[name]; !ok && sum == recorded[name] {
+			delete(recorded, name)
+		}
+	}
+	return nil
+}
+
+// editRoot is editGenerated of the root in dir, under out, recorded in its
+// checkpoint, if it has one.
+func editRoot(out, dir string, edit func() error) error {
+	c, err := rootCheckpoints.read(out, dir)
+	if err != nil || c == nil {
+		// Nothing is recorded of it, and an unreadable checkpoint says
+		// nothing.
+		return edit()
+	}
+	if err := editGenerated(dir, digestConfiguration, c.Generated, edit); err != nil {
+		return err
+	}
+	return rootCheckpoints.write(out, dir, *c)
+}
+
+// digester returns the digests of the files of a root in dir, by path in
+// it with forward slashes.
+type digester func(dir string) (map[string]string, error)
+
+// digestMergedRoot is digestConfiguration of a root environments share,
+// whose values are in vars/<env>/*.tfvars too.
+func digestMergedRoot(dir string) (map[string]string, error) {
+	digests, err := digestConfiguration(dir)
+	if err != nil {
+		return nil, err
+	}
+	envs, err := os.ReadDir(filepath.Join(dir, hclfile.VarsDir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return digests, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, env := range envs {
+		if !env.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(dir, hclfile.VarsDir, env.Name()))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".tfvars" {
+				continue
+			}
+			content, err := os.ReadFile(filepath.Join(dir, hclfile.VarsDir, env.Name(), f.Name())) //nolint:gosec // G304: a var file of the user's own root
+			if err != nil {
+				return nil, err
+			}
+			sum := sha256.Sum256(content)
+			digests[path.Join(hclfile.VarsDir, env.Name(), f.Name())] = hex.EncodeToString(sum[:])
+		}
+	}
+	return digests, nil
+}
+
+// digestConfiguration returns the digests of the .tf files of dir, by name,
+// but for the backend's, which every import writes again.
+func digestConfiguration(dir string) (map[string]string, error) {
+	names, err := tfFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	digests := map[string]string{}
+	for _, name := range names {
+		if name == BackendFileName {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256(content)
+		digests[name] = hex.EncodeToString(sum[:])
+	}
+	return digests, nil
+}
+
+// changedSince returns what of the configuration of the root in dir, under
+// out, was changed, added or removed since its checkpoint recorded it,
+// sorted. imports.tf and moves.tf may be removed: the root's README says to
+// delete them once it is applied. It isn't a seal: whoever can write the
+// output can write the checkpoint too.
+func changedSince(out, dir string) ([]string, error) {
+	c, err := rootCheckpoints.read(out, dir)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return changedFiles(rootSource(out, dir), dir, digestConfiguration, c.Generated)
+}
+
+// changedFiles is changedSince of the files in files, the root in dir's,
+// against recorded, their digests; none are told where nothing is recorded.
+func changedFiles(files, dir string, digest digester, recorded map[string]string) ([]string, error) {
+	if recorded == nil {
+		return nil, nil
+	}
+	now, err := digest(files)
+	if err != nil {
+		return nil, err
+	}
+	// What Terraform reads there that no import writes, such as .tofu files.
+	changed, err := foreignContent(files, dir)
+	if err != nil {
+		return nil, err
+	}
+	for name, sum := range now {
+		if recorded[name] != sum {
+			changed = append(changed, name)
+		}
+	}
+	for name := range recorded {
+		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName && path.Base(name) != hclfile.ImportVarsFileName {
+			changed = append(changed, name)
+		}
+	}
+	return slices.Compact(slices.Sorted(slices.Values(changed))), nil
 }
 
 // checkpointResult returns the result the checkpoint of dir records, from

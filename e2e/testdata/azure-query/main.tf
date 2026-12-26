@@ -1,7 +1,7 @@
 # The resources the query service's end-to-end test creates in floci-az:
-# an application security group, a type no lister lists, which the query
+# application security groups, a type no lister lists, which the query
 # service lists through Terraform's list resources, in a resource group of
-# its own. The provider reaches the emulator through the ARM_* variables
+# their own. Their tier tags differ, for a tag rule to decide between them. The provider reaches the emulator through the ARM_* variables
 # the test sets.
 
 terraform {
@@ -26,4 +26,12 @@ resource "azurerm_application_security_group" "web" {
   name                = "arkwarden-import-e2e-query-web"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
+  tags                = { tier = "web" }
+}
+
+resource "azurerm_application_security_group" "db" {
+  name                = "arkwarden-import-e2e-query-db"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  tags                = { tier = "db" }
 }

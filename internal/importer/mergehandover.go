@@ -15,6 +15,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
@@ -548,6 +549,10 @@ func (p *mergePhase) writeVacated(stack string, c *mergeCheckpoint, removals []r
 			return "", err
 		}
 	}
+	edited, err := mergedEdits(stack, c)
+	if err != nil {
+		return "", err
+	}
 	backup, err := backupTree(stack)
 	if err != nil {
 		return "", err
@@ -560,7 +565,12 @@ func (p *mergePhase) writeVacated(stack string, c *mergeCheckpoint, removals []r
 		}
 		return backup.restore()
 	}
-	left, check, err := p.tools.vacateMerged(stack, files, append(removals, stillRemoved(kept, nil, removals)...))
+	var left []string
+	var check gate.Check
+	err = editGenerated(stack, digestMergedRoot, c.Generated, func() (err error) {
+		left, check, err = p.tools.vacateMerged(stack, files, append(removals, stillRemoved(kept, nil, removals)...))
+		return err
+	})
 	if err != nil {
 		return err.Error(), restore()
 	}
@@ -568,6 +578,9 @@ func (p *mergePhase) writeVacated(stack string, c *mergeCheckpoint, removals []r
 		return "the removed blocks fail the moves check: " + strings.Join(check.Details, "; "), restore()
 	}
 	c.Files, c.Imports = left, nil
+	if len(edited) > 0 {
+		p.warnOverwritten(relativePath(p.out, stack), edited)
+	}
 	return "", mergeCheckpoints.write(p.out, stack, *c)
 }
 

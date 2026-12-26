@@ -120,7 +120,10 @@ func (c *callRecorder) forgetGone(dir string, previous, added *engine.Result, go
 	var forgotten []rootfile.Import
 	if removeGone && len(gone) > 0 {
 		var err error
-		if forgotten, gone, err = incremental.Forget(dir, gone); err != nil {
+		if err = editRoot(c.run.options.Out, dir, func() (err error) {
+			forgotten, gone, err = incremental.Forget(dir, gone)
+			return err
+		}); err != nil {
 			return nil, err
 		}
 		c.recordForgotten(dir, forgotten)

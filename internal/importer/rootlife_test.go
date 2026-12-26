@@ -263,3 +263,25 @@ func TestCheckpointIsPrivate(t *testing.T) {
 		t.Errorf("the checkpoint's mode is %o, want 600", mode)
 	}
 }
+
+// The tool's own edits to a generated root aren't told as changes, but what
+// a person changed stays told, in a file the tool edits too.
+func TestEditRootTellsToolEditsFromOthers(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	dir := filepath.Join(out, "aws", "sqs")
+	writeFiles(t, out, map[string]string{"aws/sqs/main.tf": "a\n", "aws/sqs/edited.tf": "b\n"})
+	if err := saveCheckpoint(out, dir, "fp", &engine.Result{}); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, out, map[string]string{"aws/sqs/edited.tf": "mine\n"})
+	err := editRoot(out, dir, func() error {
+		writeFiles(t, out, map[string]string{"aws/sqs/main.tf": "tool\n", "aws/sqs/edited.tf": "tool\n", "aws/sqs/moves.tf": "tool\n"})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := changedSince(out, dir); err != nil || !slices.Equal(got, []string{"edited.tf"}) {
+		t.Errorf("changed %v, %v, want edited.tf alone", got, err)
+	}
+}
