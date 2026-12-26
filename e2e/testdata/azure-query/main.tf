@@ -35,3 +35,31 @@ resource "azurerm_application_security_group" "db" {
   resource_group_name = azurerm_resource_group.main.name
   tags                = { tier = "db" }
 }
+
+# Of types a lister lists too, for the test to compare what it finds with
+# what Terraform's list resources return.
+resource "azurerm_virtual_network" "main" {
+  name                = "arkwarden-import-e2e-query-vnet"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  address_space       = ["10.20.0.0/16"]
+}
+
+resource "azurerm_network_security_group" "main" {
+  name                = "arkwarden-import-e2e-query-nsg"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+}
+
+resource "azurerm_public_ip" "main" {
+  name                = "arkwarden-import-e2e-query-ip"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  allocation_method   = "Static"
+}
+
+resource "azurerm_user_assigned_identity" "main" {
+  name                = "arkwarden-import-e2e-query-identity"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+}

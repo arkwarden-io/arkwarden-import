@@ -260,6 +260,32 @@ func TestListRefuses(t *testing.T) {
 	}
 }
 
+// An argument the list resource requires and the scope gives, such as the
+// resource group of Azure's virtual networks with --resource-group, is set
+// in its list block; without the scope's value the type is refused.
+func TestRequiredArgumentsOfTheScope(t *testing.T) {
+	t.Parallel()
+	lists := map[string]*tfjson.Schema{"azurerm_virtual_network": {Block: &tfjson.SchemaBlock{Attributes: map[string]*tfjson.SchemaAttribute{
+		"resource_group_name": {AttributeType: cty.String, Required: true},
+	}}}}
+	req := request(t, "azurerm_virtual_network")
+	req.Optional = map[string]bool{"azurerm_virtual_network": true}
+	if types := listable(req, lists); len(types) != 1 {
+		t.Errorf("left out a type the scope has the arguments of: %v", types)
+	}
+	blocks, err := listBlocks(req, lists)
+	if err != nil || !strings.Contains(string(blocks), `resource_group_name = "rg"`) {
+		t.Errorf("got %v:\n%s", err, blocks)
+	}
+	req.Config = nil
+	if types := listable(req, lists); len(types) != 0 {
+		t.Errorf("kept %v, which has no value for its argument", types)
+	}
+	if _, err := listBlocks(req, lists); err == nil || !strings.Contains(err.Error(), "azurerm_virtual_network (resource_group_name)") {
+		t.Errorf("got %v", err)
+	}
+}
+
 // The binary a run lists with is Terraform, at the first release with
 // terraform query.
 func TestBinary(t *testing.T) {

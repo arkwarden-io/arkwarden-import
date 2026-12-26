@@ -140,6 +140,22 @@ func TestImportStopsBeforeAnyReadWhenThePoliciesFail(t *testing.T) {
 	}
 }
 
+// An entry the ignore list leaves out isn't taken in, so what the policies
+// say of it stops nothing.
+func TestImportGateSkipsIgnoredEntries(t *testing.T) {
+	core := owned
+	core.Scope, core.Type = "aws/111111111111/eu-west-2", "aws_vpc"
+	scratch := ownerless
+	scratch.Scope = core.Scope
+	g := newGateRun(t, withPolicies(t, &ownerEngine{}), core, scratch)
+	g.options.PolicyFailOn = report.PolicyFailOnFailure
+	g.options.Ignore = ignoreList(t, "aws_vpc scratch")
+
+	if err := g.do(t); err != nil {
+		t.Fatalf("got %v (exit %d), want the import to go on", err, ExitCode(err))
+	}
+}
+
 // --policy-fail-on=failure takes the deny rules alone, warning the warn
 // rules too; never, and the default, list the findings and import.
 func TestImportGateLevels(t *testing.T) {

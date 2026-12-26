@@ -23,3 +23,19 @@ resource "google_project_service" "pubsub" {
   service            = "pubsub.googleapis.com"
   disable_on_destroy = false
 }
+
+# Of types a lister lists too, for the test to compare what it finds with
+# what Terraform's list resources return.
+resource "google_pubsub_topic" "query" {
+  name = "arkwarden-import-e2e-query"
+}
+
+resource "google_service_account" "query" {
+  account_id = "ih-e2e-query"
+}
+
+resource "google_storage_bucket" "query" {
+  name                        = "arkwarden-import-e2e-query"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}

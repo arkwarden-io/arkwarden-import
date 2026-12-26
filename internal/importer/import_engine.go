@@ -124,7 +124,9 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		}
 	}
 	// Once all of the root is written.
-	if err == nil && c.options.previewOf != "" && (d.mode == rootFresh || d.mode == rootRegenerated) {
+	// A root an earlier preview sealed is sealed again where the backend
+	// was just written into it.
+	if err == nil && c.options.previewOf != "" && (d.mode == rootFresh || d.mode == rootRegenerated || d.mode == rootResumed && run.backend != nil) {
 		if sealErr := sealPreviewRoot(c.options.previewOf, dir); sealErr != nil {
 			logging.Warnf("%s: the preview's root can't be sealed, so --resume generates it again: %v", dir, sealErr)
 		}
@@ -196,16 +198,24 @@ func (c *listedCall) addTo(ctx context.Context, dir, fp string, d rootDecision, 
 	if err != nil {
 		return err
 	}
-	added, addedResult, holds, err := c.addToRoot(ctx, dir, c.byDir[dir], dirOpts, tr, c.removeGone(dir, d))
+	// What the checkpoint recorded before: what a person has changed since
+	// stays named after the add, which --regenerate writes over.
+	before, readErr := rootCheckpoints.read(out, dir)
+	recorded := readErr == nil && before != nil && before.Generated != nil
+	var added []rootfile.Import
+	var addedResult, holds *engine.Result
+	err = editRoot(out, dir, func() (err error) {
+		added, addedResult, holds, err = c.addToRoot(ctx, dir, c.byDir[dir], dirOpts, tr, c.removeGone(dir, d))
+		return err
+	})
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err == nil && holds != nil {
-		save := saveCheckpoint
-		if addedResult == nil {
-			// Nothing was added or checked, so what changed since the root
-			// was generated still has.
-			save = saveHeld
+		save := saveHeld
+		if addedResult != nil && !recorded {
+			// A root no checkpoint has the files of, checked as it is now.
+			save = saveCheckpoint
 		}
 		if err := save(out, dir, fp, holds); err != nil {
 			return err

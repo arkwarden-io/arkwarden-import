@@ -482,6 +482,30 @@ func TestListCallRegenerateNamesHandEdits(t *testing.T) {
 	}
 }
 
+// What a person changed is still named after --incremental added to the
+// root: --regenerate writes over it.
+func TestListCallIncrementalKeepsHandEditsNamed(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	options := pathOptions(out, &fakeEngine{}, "alpha")
+	options.Layout = "{out}/{provider}/all/"
+	importPath(t, options)
+	// With a resource, which --incremental adds beside.
+	writeFile(t, filepath.Join(out, "fake", "all", rootfile.GeneratedFileName), "resource \"fake_thing\" \"alpha\" {} # edited\n")
+
+	options = pathOptions(out, &fakeEngine{}, "alpha", "beta")
+	options.Layout, options.Roots = "{out}/{provider}/all/", RootsIncremental
+	if run := importPath(t, options); len(run.failures) != 0 {
+		t.Fatalf("failures %v", run.failures)
+	}
+
+	options.Roots = RootsRegenerate
+	run := importPath(t, options)
+	d := run.report.Directories
+	if len(d) != 1 || len(d[0].Warnings) != 1 || !strings.HasSuffix(d[0].Warnings[0], "(--regenerate): generated.tf") {
+		t.Fatalf("directories %+v, want a warning naming generated.tf alone", d)
+	}
+}
+
 // An import into roots an earlier import generated is refused without
 // --regenerate or --incremental. --regenerate generates them again, but
 // for a root whose resources get other addresses, which is left as it

@@ -155,7 +155,7 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	// anything is listed or read: what the policies say of the selection
 	// is all they can say without the cloud.
 	if judgeEntries {
-		if err := r.judgeBeforeImport(ctx, options); err != nil {
+		if err := r.judgeBeforeImport(ctx, options, cmd.Provider.Profile().Traits.CaseInsensitiveIDs); err != nil {
 			return err
 		}
 	}

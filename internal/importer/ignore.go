@@ -36,6 +36,26 @@ func (r *Run) loadIgnore(path string) error {
 	return nil
 }
 
+// dropIgnored removes from f the entries the ignore list leaves out, as far
+// as the file alone says.
+func (r *Run) dropIgnored(f *selection.File, foldCase []string) {
+	if r.ignore == nil {
+		return
+	}
+	items := make([]selection.OwnedItem, len(f.Resources))
+	for i, e := range f.Resources {
+		items[i] = selection.OwnedItem{Node: selection.Node{Type: e.Type, IDs: []string{e.ID}}, Scope: e.Scope}
+	}
+	ignored := r.ignore.Of(items, foldCase)
+	kept := f.Resources[:0]
+	for i, e := range f.Resources {
+		if !ignored[i] {
+			kept = append(kept, e)
+		}
+	}
+	f.Resources = kept
+}
+
 // heldByRoots returns a func that says which root of --out has a resource,
 // "" for none.
 func (r *Run) heldByRoots(options Options) (func(typ, id string) string, error) {

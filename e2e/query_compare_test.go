@@ -1,13 +1,14 @@
 // Copyright 2026 Gabriel Ignat
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//go:build e2e && (!minimal || aws)
+//go:build e2e
 
 package e2e
 
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,72 +16,65 @@ import (
 	"testing"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli"
-	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
 	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
 )
 
-// comparedTypes are types a lister lists that floci answers Terraform's list
-// resources of too, by the service that lists each.
-var comparedTypes = map[string]string{
-	"aws_cloudwatch_log_group": "logs",
-	"aws_iam_role":             "iam",
-	"aws_vpc":                  "vpc",
+// queryComparison is what reportListersAgainstQuery compares on one
+// emulator.
+type queryComparison struct {
+	emulator string
+	// types are types a lister lists that Terraform has list resources of
+	// too, by the service that lists each.
+	types map[string]string
+	// command and scope are the provider's command and the flags that say
+	// where its listers list.
+	command string
+	scope   []string
+	// request lists through Terraform's list resources in the same scope:
+	// its provider block, name and scope, without the types.
+	request tfquery.Request
 }
 
-// reportListersAgainstQuery lists comparedTypes in the query test's account
-// with their listers and through Terraform's list resources, and writes what
-// each found that the other didn't to the job summary, to show gaps in the
-// listers. It only reports: it fails nothing, since the difference may be
-// the emulator's. It takes the calls a second time, which no user run does.
-func reportListersAgainstQuery(ctx context.Context, t *testing.T, execPath, plugins, profile string) {
+// reportListersAgainstQuery lists c's types with their listers and through
+// Terraform's list resources, and writes what each found that the other
+// didn't to the job summary, to show gaps in the listers. It only reports:
+// it fails nothing, since the difference may be the emulator's. It takes
+// the calls a second time, which no user run does.
+func reportListersAgainstQuery(ctx context.Context, t *testing.T, execPath, plugins string, c queryComparison) {
 	t.Helper()
-	types := slices.Sorted(func(yield func(string) bool) {
-		for typ := range comparedTypes {
-			if !yield(typ) {
-				return
-			}
-		}
-	})
+	types := slices.Sorted(maps.Keys(c.types))
 	var services []string
 	for _, typ := range types {
-		services = append(services, comparedTypes[typ])
+		services = append(services, c.types[typ])
 	}
+	slices.Sort(services)
+	services = slices.Compact(services)
 
-	// Without --regions, a call lists the global services, such as IAM, with
-	// the regional ones of its region.
-	t.Setenv("AWS_REGION", queryRegion)
-	t.Setenv("AWS_DEFAULT_REGION", queryRegion)
 	file := filepath.Join(t.TempDir(), "selection.yaml")
 	root := cli.NewCmdRoot()
-	root.SetArgs([]string{"discover", "aws", "--pick=false", "--out=" + t.TempDir(), "--selection=" + file,
-		"--services=" + strings.Join(services, ","), "--profile=" + profile})
+	root.SetArgs(slices.Concat([]string{"discover", c.command, "--pick=false", "--out=" + t.TempDir(), "--selection=" + file,
+		"--services=" + strings.Join(services, ",")}, c.scope))
+	title := fmt.Sprintf("### Listers against terraform query (%s)\n\n", c.emulator)
 	if err := root.ExecuteContext(ctx); err != nil {
-		writeSummary(t, fmt.Sprintf("Listers against terraform query: not compared, discover failed: %v\n", err))
+		writeSummary(t, title+fmt.Sprintf("Not compared, discover failed: %v\n", err))
 		return
 	}
 	listed, err := selection.Load(file)
 	if err != nil {
-		writeSummary(t, fmt.Sprintf("Listers against terraform query: not compared: %v\n", err))
+		writeSummary(t, title+fmt.Sprintf("Not compared: %v\n", err))
 		return
 	}
-	queried, err := tfquery.List(ctx, tfquery.Request{
-		ExecPath:       execPath,
-		PluginCacheDir: plugins,
-		Parent:         t.TempDir(),
-		Provider: rootfile.Provider{
-			Name: "aws", Source: "hashicorp/aws", Version: "6.75.0",
-			Config: map[string]interface{}{"region": queryRegion, "skip_credentials_validation": true},
-		},
-		ProviderName: "aws",
-		Types:        types,
-	})
+	req := c.request
+	req.ExecPath, req.PluginCacheDir, req.Parent, req.Types = execPath, plugins, t.TempDir(), types
+	queried, err := tfquery.List(ctx, req)
+	summary := &strings.Builder{}
+	summary.WriteString(title)
 	if err != nil {
-		writeSummary(t, fmt.Sprintf("Listers against terraform query: the query was partial or failed: %v\n", err))
+		fmt.Fprintf(summary, "The query was partial or failed: %v\n\n", err)
 	}
 
-	summary := &strings.Builder{}
-	summary.WriteString("### Listers against terraform query (floci)\n\n| Type | Lister | Query | Only the lister | Only the query |\n|---|---:|---:|---|---|\n")
+	summary.WriteString("| Type | Lister | Query | Only the lister | Only the query |\n|---|---:|---:|---|---|\n")
 	for _, typ := range types {
 		var ids []string
 		for _, r := range listed.Resources {
@@ -95,14 +89,7 @@ func reportListersAgainstQuery(ctx context.Context, t *testing.T, execPath, plug
 				continue
 			}
 			found++
-			i := slices.IndexFunc(ids, func(id string) bool {
-				for k, v := range r.Observed.Identity {
-					if k != "account_id" && k != "region" && v == id {
-						return true
-					}
-				}
-				return false
-			})
+			i := slices.IndexFunc(ids, func(id string) bool { return sameResource(id, r.Observed.Identity) })
 			if i < 0 {
 				onlyQuery = append(onlyQuery, r.Observed.ID)
 			} else {
@@ -113,6 +100,30 @@ func reportListersAgainstQuery(ctx context.Context, t *testing.T, execPath, plug
 		fmt.Fprintf(summary, "| `%s` | %d | %d | %s | %s |\n", typ, len(ids), found, strings.Join(onlyLister, "<br>"), strings.Join(onlyQuery, "<br>"))
 	}
 	writeSummary(t, summary.String())
+}
+
+// sameResource reports whether identity, which Terraform listed, is of the
+// resource a lister recorded as id: one of its attributes is the whole ID,
+// or all are segments of it, whatever their case, as Azure's ARM IDs and
+// Google's resource names hold them. The attributes that say where the
+// resource is, which most IDs don't repeat, are left out.
+func sameResource(id string, identity map[string]string) bool {
+	segments := strings.Split(strings.ToLower(id), "/")
+	named, inID := 0, 0
+	for k, v := range identity {
+		switch k {
+		case "account_id", "region", "project", "subscription_id":
+			continue
+		}
+		if strings.EqualFold(v, id) {
+			return true
+		}
+		named++
+		if slices.Contains(segments, strings.ToLower(v)) {
+			inID++
+		}
+	}
+	return named > 0 && named == inID
 }
 
 // writeSummary logs text, and adds it to the job summary where there is one.

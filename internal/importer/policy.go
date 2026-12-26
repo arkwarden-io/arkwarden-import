@@ -283,10 +283,16 @@ func verifyImportPolicies(ctx context.Context, options Options) (judge bool, err
 // about, such as one whose tags weren't read, never stops it. The selection
 // file is only read: the judgement goes into the report. A gated import
 // judges again once it has listed (see judgeDecided).
-func (r *Run) judgeBeforeImport(ctx context.Context, options Options) error {
+func (r *Run) judgeBeforeImport(ctx context.Context, options Options, foldCase []string) error {
 	f, err := selection.Load(options.Selection)
 	if err != nil {
 		return fmt.Errorf("--selection: %w", err)
+	}
+	// A gated import judges again what it takes in, so what the ignore list
+	// keeps out doesn't stop it here; what a root has stays in, and is
+	// judged then.
+	if options.gated() {
+		r.dropIgnored(f, foldCase)
 	}
 	return r.judge(ctx, options, f, false)
 }
