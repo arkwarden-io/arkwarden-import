@@ -50,7 +50,7 @@ func TestAzureSelection(t *testing.T) {
 
 	out := importAzure(t, e, "", "--selection="+edited)
 	coverage := coverageOf(t, out)
-	checkCoverage(t, "--selection", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--selection", coverage, nil)
 	checkImportsSelected(t, f, coverage)
 	if !excludedIn(coverage, "azurerm_public_ip", f.Resources[ip].ID) {
 		t.Errorf("--selection: the public IP the selection file excludes isn't reported left out: %+v", coverage.Excluded)
@@ -92,7 +92,7 @@ func TestAzureReuseInventory(t *testing.T) {
 		t.Errorf("--reuse-inventory didn't take the resources from the saved inventory; the log:\n%s", logged)
 	}
 	coverage := coverageOf(t, out)
-	checkCoverage(t, "--reuse-inventory", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--reuse-inventory", coverage, nil)
 	checkImportsSelected(t, f, coverage)
 	for _, dir := range generatedDirs(t, out) {
 		checkNoChanges(e.ctx, t, dir, e.execPath, e.plugins, nil)
@@ -122,7 +122,7 @@ func TestAzureIncremental(t *testing.T) {
 	after := outputFiles(t, out)
 	checkAddedTo(t, out, azureRoot(out), "azurerm_network_security_group", "arkwarden-import-e2e-added", before, after)
 	coverage := coverageOf(t, out)
-	checkCoverage(t, "--incremental", coverage, azureEmulatorFailure)
+	checkCoverage(t, "--incremental", coverage, nil)
 	if !slices.ContainsFunc(coverage.Excluded, func(x report.Excluded) bool { return x.Owner == report.OwnerTerraformRoot }) {
 		t.Errorf("--incremental: nothing is reported as in a root already: %+v", coverage.Excluded)
 	}

@@ -9,20 +9,40 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
+	"github.com/arkwarden-io/arkwarden-import/internal/report"
+	"github.com/arkwarden-io/arkwarden-import/internal/selection"
+	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
 )
 
 // queryResourceGroup is the resource group testdata/azure-query creates
 // its resources in, which no other test uses.
 const queryResourceGroup = "arkwarden-import-e2e-query"
 
-// TestAzureQuery creates an application security group in floci-az
-// (testdata/azure-query) and takes it through the query service, which
+// queryTagRules includes the application security groups tagged tier=web
+// and excludes those tagged tier=db. Neither rule names a resource, so
+// only their tags, which Terraform's list resources don't return, decide.
+const queryTagRules = `version: 1
+defaults:
+  include: false
+rules:
+  - include: { type: azurerm_application_security_group, tags: { tier: web } }
+  - exclude: { type: azurerm_application_security_group, tags: { tier: db } }
+resources: []
+`
+
+// TestAzureQuery creates two application security groups in floci-az
+// (testdata/azure-query) and takes one through the query service, which
 // lists it through Terraform's list resources (see checkQueryRoundTrip).
-// floci-az lists network resources by resource group only, so the
-// service lists the group --resource-group names, which its list blocks
-// then name.
+// It then imports by queryTagRules, with the tags the service reads from
+// Resource Graph, and lists the groups with resource_graph. floci-az lists
+// network resources by resource group only, so the query service lists the
+// group --resource-group names, which its list blocks then name.
 func TestAzureQuery(t *testing.T) {
 	host := os.Getenv(azureMetadataHostEnv)
 	if host == "" {
@@ -44,12 +64,78 @@ func TestAzureQuery(t *testing.T) {
 	plugins := pluginCacheDir(cache)
 	seed(ctx, t, "azure-query", execPath, plugins)
 
+	scope := []string{"--resource-group=" + queryResourceGroup}
 	checkQueryRoundTrip(ctx, t, queryRoundTrip{
 		command:  "azure",
-		scope:    []string{"--resource-group=" + queryResourceGroup},
+		scope:    scope,
 		typ:      "azurerm_application_security_group",
 		identity: map[string]string{"resource_group_name": queryResourceGroup, "name": "arkwarden-import-e2e-query-web"},
 		file:     "network.tf",
 		plugins:  plugins,
 	})
+	checkQueryTagRules(ctx, t, scope, plugins)
+	checkResourceGraphListing(ctx, t, scope)
+}
+
+// checkQueryTagRules imports the query service's application security
+// groups by queryTagRules: the web one alone, the db one left out by the
+// exclude rule. With their tags unread, both would be left out as such.
+func checkQueryTagRules(ctx context.Context, t *testing.T, scope []string, plugins string) {
+	t.Helper()
+	execPath, err := tfquery.Binary().Find(ctx, "", filepath.Join(plugins, "terraform"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := filepath.Join(t.TempDir(), "selection.yaml")
+	if err := os.WriteFile(rules, []byte(queryTagRules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	root := cli.NewCmdRoot()
+	root.SetArgs(append([]string{
+		"import", "azure", "--engine=terraform", "--terraform-path=" + execPath, "--out=" + out, "--selection=" + rules,
+		"--services=" + harvest.QueryService, "--query-types=azurerm_application_security_group",
+	}, scope...))
+	if err := root.ExecuteContext(ctx); err != nil {
+		t.Fatalf("import azure by tag rules: %v", err)
+	}
+	coverage := coverageOf(t, out)
+	var imported []string
+	for _, d := range coverage.Directories {
+		for _, r := range d.Imported {
+			imported = append(imported, r.ID)
+		}
+	}
+	if len(imported) != 1 || !strings.Contains(imported[0], "arkwarden-import-e2e-query-web") {
+		t.Errorf("tag rules imported %v, want the web group alone", imported)
+	}
+	if len(coverage.Excluded) != 1 || !strings.Contains(coverage.Excluded[0].ID, "arkwarden-import-e2e-query-db") ||
+		coverage.Excluded[0].Reason != report.ReasonSelectionRule {
+		t.Errorf("tag rules left out %+v, want the db group, by the exclude rule", coverage.Excluded)
+	}
+}
+
+// checkResourceGraphListing checks that resource_graph lists the
+// application security groups, with their tags, on floci-az.
+func checkResourceGraphListing(ctx context.Context, t *testing.T, scope []string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "selection.yaml")
+	root := cli.NewCmdRoot()
+	root.SetArgs(append([]string{"discover", "azure", "--pick=false", "--out=" + t.TempDir(), "--selection=" + path, "--services=resource_graph"}, scope...))
+	if err := root.ExecuteContext(ctx); err != nil {
+		t.Fatalf("discover azure --services=resource_graph: %v", err)
+	}
+	f, err := selection.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiers := map[string]bool{}
+	for _, r := range f.Resources {
+		if r.Type == "azurerm_application_security_group" {
+			tiers[r.Tags["tier"]] = true
+		}
+	}
+	if !tiers["web"] || !tiers["db"] {
+		t.Errorf("resource_graph lists %+v, want both application security groups with their tier tags", f.Resources)
+	}
 }

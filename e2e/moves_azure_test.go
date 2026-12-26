@@ -48,8 +48,7 @@ func TestAzureRegenerateMoves(t *testing.T) {
 			// problem; the checks on report.json still fail the test.
 			"--allow-partial",
 		},
-		out:             out,
-		emulatorFailure: azureEmulatorFailure,
+		out: out,
 		change: func(t *testing.T) {
 			fixture.apply(e.ctx, t, tfexec.Var("handed_env=prod"))
 		},

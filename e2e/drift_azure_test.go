@@ -22,13 +22,12 @@ import (
 // nothing.
 //
 // The tags several resources share aren't changed all at once here, as
-// the AWS test does: floci-az doesn't keep the resource group's tags, so
-// the group can't change with the others. The test changes the estate
-// the other Azure tests import, so CI runs it on a runner of its own.
+// the AWS test does. The test changes the estate the other Azure tests
+// import, so CI runs it on a runner of its own.
 func TestAzureDrift(t *testing.T) {
 	e := seedAzure(t)
 	out := importAzure(t, e, "", "--all")
-	checkCoverage(t, "the import", coverageOf(t, out), azureEmulatorFailure)
+	checkCoverage(t, "the import", coverageOf(t, out), nil)
 	dirs := applyGenerated(e.ctx, t, out, e.execPath, e.plugins)
 	drift := driftRun{ctx: e.ctx, engineName: e.engineName, execPath: e.execPath, out: out}
 
