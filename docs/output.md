@@ -375,7 +375,7 @@ After `terraform apply`, `arkwarden-import drift [output-directory]` shows what 
 
 ### Your own policies
 
-To judge the selection file's entries instead, before anything is imported, see [Policy before import](usage.md#policy-before-import).
+To judge the selection file's entries instead, before anything is imported, see [Policy before import](usage.md#policy-before-import). To run the rules below before anything is written to the output, see [Preview the generated configuration](usage.md#preview-the-generated-configuration).
 
 `--policy <dir>` checks each root against your organisation's own rules, written as [OPA](https://www.openpolicyagent.org/) policies in Rego, with [conftest](https://www.conftest.dev/), as part of G5. `import` and `verify` take it, and the configuration file as `policy` (see [Configuration](configuration.md)); repeat it, or separate directories with commas, for several. conftest must be on `PATH`: with `--policy` and no conftest, the command fails before it starts, rather than skip a check you asked for.
 

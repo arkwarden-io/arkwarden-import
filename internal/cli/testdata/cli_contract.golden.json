@@ -281,6 +281,13 @@
         "persistent": true
       },
       {
+        "name": "policy-preview",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "policy-style",
         "type": "string",
         "default": "jsonencode",
@@ -644,6 +651,13 @@
       },
       {
         "name": "policy-fail-on-unjudged",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "policy-preview",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",
@@ -2590,6 +2604,13 @@
         "persistent": true
       },
       {
+        "name": "policy-preview",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "print-accounts",
         "type": "bool",
         "default": "false",
@@ -2976,6 +2997,13 @@
         "persistent": true
       },
       {
+        "name": "policy-preview",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "policy-style",
         "type": "string",
         "default": "jsonencode",
@@ -3339,6 +3367,13 @@
         "persistent": true
       },
       {
+        "name": "policy-preview",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
         "name": "print-accounts",
         "type": "bool",
         "default": "false",
@@ -3684,6 +3719,13 @@
       },
       {
         "name": "policy-fail-on-unjudged",
+        "type": "bool",
+        "default": "false",
+        "no_opt_default": "true",
+        "persistent": true
+      },
+      {
+        "name": "policy-preview",
         "type": "bool",
         "default": "false",
         "no_opt_default": "true",

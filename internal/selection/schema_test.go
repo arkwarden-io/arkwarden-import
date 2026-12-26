@@ -155,7 +155,7 @@ func TestSelectionSchemaRejectsWhatLoadRejects(t *testing.T) {
 		"policy inputs not sha256":     "version: 1\npolicy:\n  digest: sha256:" + strings.Repeat("a", 64) + "\n  inputs: abc\n  engine: conftest\n",
 		"finding without a message":    "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, stage: inventory }\n",
 		"finding of another level":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: fail, message: m, stage: inventory }\n",
-		"finding of another stage":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: generated }\n",
+		"finding of another stage":     "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: listed }\n",
 		"finding field":                "version: 1\nresources:\n  - type: aws_vpc\n    id: a\n    include: true\n    policy:\n      - { rule: r, level: deny, message: m, stage: inventory, fix: x }\n",
 	} {
 		if err := validateYAML(t, schema, content); err == nil {

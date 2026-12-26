@@ -91,8 +91,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	if err := c.handovers.refusal(dir); err != nil {
 		return rootDecision{}.refused(err), nil //nolint:nilerr // the refusal is the decision, not an error of the call
 	}
+	if options.previewOf != "" {
+		return previewRoot(options.previewOf, dir, fp)
+	}
 	if options.Resume {
 		result, err := resumed(out, dir, fp)
+		if err == nil && result == nil {
+			result, err = adoptPreview(out, dir, fp)
+		}
 		if err != nil {
 			return rootDecision{}, err
 		}
@@ -279,6 +285,8 @@ const CheckpointDir = ".arkwarden-import"
 type checkpoint struct {
 	Fingerprint string         `json:"fingerprint"`
 	Result      *engine.Result `json:"result"`
+	// Seal marks a root a policy preview generated (see sealPreviewRoot).
+	Seal string `json:"seal,omitempty"`
 	// Pending are, while a run generates a root an earlier import
 	// generated again, where that import's resources were (see
 	// indexedRoot.previous), and PendingFiles the files its configuration

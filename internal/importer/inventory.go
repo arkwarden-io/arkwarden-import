@@ -287,6 +287,10 @@ func sameFilter(a, b []string) bool {
 func listResources(ctx context.Context, provider harvest.Provider, c *callContext, settings harvest.ProviderSettings) (listing, []error, error) {
 	options, scope := c.options, c.scope
 	path := inventoryPath(options.Out, provider.Name(), settings)
+	if options.previewOf != "" {
+		// Discover saved it in the output directory the user named.
+		path = inventoryPath(options.previewOf, provider.Name(), settings)
+	}
 	if options.ReuseInventory && !options.discovers() {
 		inv, err := loadInventory(path, c.services, options.filterArgs(), queryTypesOf(options))
 		if err != nil {

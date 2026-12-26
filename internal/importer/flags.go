@@ -67,6 +67,9 @@ func checkImportOptions(options Options) error {
 	if err := checkPolicyExclude(options.PolicyExclude, options.Policies); err != nil {
 		return err
 	}
+	if err := checkPolicyPreview(options); err != nil {
+		return err
+	}
 	return checkFilters(options)
 }
 

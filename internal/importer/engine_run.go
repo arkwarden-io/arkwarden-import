@@ -433,7 +433,7 @@ func (r *Run) finish(err error) error {
 	if writeErr := r.writeReportSwept(); writeErr != nil {
 		return couldNotRun(err, writeErr)
 	}
-	logging.Infof("imported %d of %d resources; report in %s", r.report.Totals.Imported, r.report.Totals.Discovered, filepath.Join(r.options.Out, report.Dir, "report.md"))
+	logging.Infof(r.options.importedVerb()+" %d of %d resources; report in %s", r.report.Totals.Imported, r.report.Totals.Discovered, filepath.Join(r.options.Out, report.Dir, "report.md"))
 	if n := r.report.Totals.OwnerUnclear; n > 0 {
 		logging.Infof("%d resources need an owner decision, so they were left out: report.json lists them under excluded, with owner unclear", n)
 	}
@@ -444,6 +444,14 @@ func (r *Run) finish(err error) error {
 		}
 	}
 	return err
+}
+
+// importedVerb says, in finish's last line, what the run did with resources.
+func (o Options) importedVerb() string {
+	if o.previewOf != "" {
+		return "policy preview: generated configuration for"
+	}
+	return "imported"
 }
 
 // stdout is where --format json prints: the command's output, os.Stdout if
