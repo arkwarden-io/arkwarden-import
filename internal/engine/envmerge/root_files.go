@@ -229,8 +229,26 @@ func (w *rootWriter) readme() []byte {
 	if len(secrets) > 0 {
 		sort.Strings(secrets)
 		fmt.Fprintf(&b, "\n## Secrets\n\nSet %s for each environment from your secret store, or with `TF_VAR_<name>`, never in a var file. arkwarden-import never writes secret values into the configuration.\n", strings.Join(secrets, ", "))
+		b.WriteString(w.partialSecrets())
 	}
 	return []byte(b.String())
+}
+
+// partialSecrets names, for the README, the environments of each secret
+// variable that only some of them set.
+func (w *rootWriter) partialSecrets() string {
+	var b strings.Builder
+	for _, v := range w.variables() {
+		if !v.sensitive || len(v.values) == len(w.m.envs) {
+			continue
+		}
+		var envs []string
+		for _, e := range slices.Sorted(maps.Keys(v.values)) {
+			envs = append(envs, w.m.envs[e])
+		}
+		fmt.Fprintf(&b, "`%s` is for %s only.\n", v.name, strings.Join(envs, " and "))
+	}
+	return b.String()
 }
 
 // title is the README's title: the stack's provider and region, or the
