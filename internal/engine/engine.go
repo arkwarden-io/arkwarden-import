@@ -218,6 +218,9 @@ func (g *generation) runStages(ctx context.Context, restoreAccess func() error, 
 	if err := g.secretVariables(ctx); err != nil {
 		return err
 	}
+	if err := g.restoreNestedIDs(ctx); err != nil {
+		return err
+	}
 	g.counting.Step(stepTidy)
 	if err := g.tidy(ctx); err != nil {
 		return err
@@ -260,7 +263,10 @@ type generation struct {
 	// are still the same then.
 	last    *shownPlan
 	planned map[string][]byte
-	result  *Result
+	// imported is the plan secretVariables read the imported objects from,
+	// if it made one of its own, for restoreNestedIDs to read them too.
+	imported *tfjson.Plan
+	result   *Result
 	// rejected is the configuration of the resources left out, for
 	// rejected.tf.
 	rejected bytes.Buffer
@@ -554,6 +560,7 @@ func (g *generation) secretVariables(ctx context.Context) error {
 			}
 			p, _, _, err := tfrun.ShowPlan(ctx, g.tf, vars)
 			imported = p
+			g.imported = p
 			return p, err
 		}
 	}

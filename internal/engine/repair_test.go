@@ -400,3 +400,55 @@ func TestRepairUsesTheErrorsOfThePlan(t *testing.T) {
 		})
 	}
 }
+
+// Two arguments of a nested block that conflict are named by their path:
+// the later goes, as at the top level. AWS reports a launch template's id
+// and its name, and the provider lets only one be set, so an Auto Scaling
+// group or an EKS node group with one was left out of the root.
+func TestRemoveRejectedNestedConflicts(t *testing.T) {
+	t.Parallel()
+	const both = "`launch_template.0.id,launch_template.0.name`"
+	for name, messages := range map[string][2]string{
+		"conflicts": {`"launch_template.0.id": conflicts with launch_template.0.name`, `"launch_template.0.name": conflicts with launch_template.0.id`},
+		"one of": {
+			`"launch_template.0.id": only one of ` + both + ` can be specified, but ` + both + ` were specified.`,
+			`"launch_template.0.name": only one of ` + both + ` can be specified, but ` + both + ` were specified.`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), rootfile.GeneratedFileName)
+			if err := os.WriteFile(path, []byte(`resource "aws_eks_node_group" "a" {
+  launch_template {
+    id      = "lt-1"
+    name    = "web"
+    version = "1"
+  }
+}
+`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			changed, err := rewrite(path, func(f *hclwrite.File, syntax *hclsyntax.Body) bool {
+				return removeRejected(f, syntax, rootfile.GeneratedFileName, []tfjson.Diagnostic{
+					errorAt(3, "Conflict", messages[0]), errorAt(4, "Conflict", messages[1]),
+				})
+			})
+			if err != nil || !changed {
+				t.Fatalf("got %v, %v", changed, err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := `resource "aws_eks_node_group" "a" {
+  launch_template {
+    id      = "lt-1"
+    version = "1"
+  }
+}
+`; string(got) != want {
+				t.Errorf("got:\n%s", got)
+			}
+		})
+	}
+}
