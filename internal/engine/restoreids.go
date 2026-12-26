@@ -20,6 +20,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
@@ -44,6 +45,9 @@ type nestedID struct {
 // provider lets only one of it and another argument be set, such as a
 // launch template's name, repair keeps the same one (see removeRejected).
 // If the configuration isn't valid with them, it stays as it was.
+//
+// It comes after secretVariables: before, a root with a secret Terraform
+// withheld, such as an SSM parameter's value, doesn't plan or validate.
 func (g *generation) restoreNestedIDs(ctx context.Context) error {
 	tofu, err := lockedByTofu(g.dir)
 	if err != nil || !tofu {
@@ -67,15 +71,24 @@ func (g *generation) restoreNestedIDs(ctx context.Context) error {
 	if !lacksNestedID(f, schemas) {
 		return nil
 	}
-	if g.last == nil {
-		if err := g.replan(ctx); err != nil {
+	// What an import reads doesn't depend on the configuration: the last
+	// plan without errors shows it, whatever changed since.
+	var imported *tfjson.Plan
+	if g.last != nil {
+		imported = g.last.plan
+	} else {
+		vars := append(secret.Placeholders(g.result.Secrets), g.r.Secrets.Options()...)
+		p, _, diags, err := tfrun.ShowPlan(ctx, g.tf, vars)
+		if err != nil {
 			return err
 		}
-		if g.last == nil {
+		if p == nil {
+			logging.Warnf("%s: leaving out the ids OpenTofu left out of nested blocks, as the plan that reads them failed: %s", g.dir, secret.Redact(tfrun.DiagnosticsError(diags).Error(), g.literal))
 			return nil
 		}
+		imported = p
 	}
-	src := withNestedIDs(f, schemas, g.last.plan)
+	src := withNestedIDs(f, schemas, imported)
 	if bytes.Equal(src, before) {
 		return nil
 	}

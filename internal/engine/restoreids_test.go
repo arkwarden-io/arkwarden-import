@@ -11,6 +11,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/run"
 )
 
 // nestedIDSchemas has a launch template block and a notification's queues,
@@ -80,7 +81,12 @@ func restored(t *testing.T, registry string, plan *tfjson.Plan, opts Options, va
 	writeConfig(t, dir, rootfile.GeneratedFileName, nestedIDConfig)
 	writeConfig(t, dir, ".terraform.lock.hcl", "provider \""+registry+"/hashicorp/aws\" {\n  version = \"6.73.0\"\n}\n")
 	tf := &fakeTerraform{dir: dir, schemas: nestedIDSchemas(), validations: validations}
-	g := &generation{tf: tf, dir: dir, generated: dir + "/" + rootfile.GeneratedFileName, opts: opts, last: &shownPlan{plan: plan}}
+	g := &generation{tf: tf, dir: dir, generated: dir + "/" + rootfile.GeneratedFileName, opts: opts, r: &run.Run{}, result: &Result{}}
+	if plan != nil {
+		tf.shown = plan
+	} else {
+		tf.plans = []fakePlan{{diags: []tfjson.Diagnostic{errorAt(1, "No", "plan")}}}
+	}
 	if err := g.restoreNestedIDs(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +147,7 @@ func TestRestoreNestedIDsLeavesAlone(t *testing.T) {
 		"Terraform's roots":             {registry: "registry.terraform.io", plan: nestedIDPlan(), noCalls: true},
 		"objects that aren't the block": {registry: "registry.opentofu.org", plan: other},
 		"ids the catalogue leaves out":  {registry: "registry.opentofu.org", plan: nestedIDPlan(), opts: Options{Omit: map[string][]string{"*": {"*.id"}}}},
+		"a root that doesn't plan":      {registry: "registry.opentofu.org"},
 		"ids that aren't valid":         {registry: "registry.opentofu.org", plan: nestedIDPlan(), validations: []*tfjson.ValidateOutput{invalid, invalid}},
 	} {
 		t.Run(name, func(t *testing.T) {
