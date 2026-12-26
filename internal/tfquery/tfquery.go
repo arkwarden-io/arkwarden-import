@@ -219,7 +219,7 @@ func listSchemas(schemas *tfjson.ProviderSchemas, source string) (map[string]*tf
 // Limit, through the provider block of the working directory, and with the
 // arguments of req.Config the type's list resource takes. It fails,
 // naming them, for the types the provider has no list resource for, and
-// those whose list resource requires arguments.
+// those whose list resource requires arguments req.Config doesn't have.
 func listBlocks(req Request, lists map[string]*tfjson.Schema) ([]byte, error) {
 	var missing, needs []string
 	for _, typ := range req.Types {
@@ -228,7 +228,7 @@ func listBlocks(req Request, lists map[string]*tfjson.Schema) ([]byte, error) {
 			missing = append(missing, typ)
 			continue
 		}
-		if required := requiredArguments(s); len(required) > 0 {
+		if required := requiredArguments(s, req.Config); len(required) > 0 {
 			needs = append(needs, fmt.Sprintf("%s (%s)", typ, strings.Join(required, ", ")))
 		}
 	}
@@ -276,7 +276,7 @@ func listBlocks(req Request, lists map[string]*tfjson.Schema) ([]byte, error) {
 func listable(req Request, lists map[string]*tfjson.Schema) []string {
 	var types []string
 	for _, typ := range req.Types {
-		if s, ok := lists[typ]; req.Optional[typ] && (!ok || len(requiredArguments(s)) > 0) {
+		if s, ok := lists[typ]; req.Optional[typ] && (!ok || len(requiredArguments(s, req.Config)) > 0) {
 			logging.Infof("%s: query: leaving out %s: %s can't list it", req.ProviderName, typ, req.Provider.Source)
 			continue
 		}
@@ -290,15 +290,15 @@ func listable(req Request, lists map[string]*tfjson.Schema) []string {
 const label = "all"
 
 // requiredArguments returns the arguments a list resource's config
-// requires, sorted: in its attributes, and its nested blocks of at least
-// one item.
-func requiredArguments(s *tfjson.Schema) []string {
+// requires that config has no value for, sorted: in its attributes, and
+// its nested blocks of at least one item.
+func requiredArguments(s *tfjson.Schema, config map[string]string) []string {
 	if s == nil || s.Block == nil {
 		return nil
 	}
 	var required []string
 	for name, a := range s.Block.Attributes {
-		if a != nil && a.Required {
+		if _, given := config[name]; a != nil && a.Required && !given {
 			required = append(required, name)
 		}
 	}
