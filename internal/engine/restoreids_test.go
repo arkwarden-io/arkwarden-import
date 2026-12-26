@@ -162,3 +162,31 @@ func TestRestoreNestedIDsLeavesAlone(t *testing.T) {
 		})
 	}
 }
+
+// A plan an earlier step made is read again rather than planning anew.
+func TestRestoreNestedIDsReusesPlan(t *testing.T) {
+	t.Parallel()
+	for name, set := range map[string]func(g *generation){
+		"the last plan":          func(g *generation) { g.last = &shownPlan{plan: nestedIDPlan()} },
+		"the secrets step's own": func(g *generation) { g.imported = nestedIDPlan() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, rootfile.GeneratedFileName, nestedIDConfig)
+			writeConfig(t, dir, ".terraform.lock.hcl", `provider "registry.opentofu.org/hashicorp/aws" {}`)
+			tf := &fakeTerraform{dir: dir, schemas: nestedIDSchemas()}
+			g := &generation{tf: tf, dir: dir, generated: dir + "/" + rootfile.GeneratedFileName, r: &run.Run{}, result: &Result{}}
+			set(g)
+			if err := g.restoreNestedIDs(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, dir, rootfile.GeneratedFileName); !strings.Contains(got, `"lt-1"`) {
+				t.Errorf("no id:\n%s", got)
+			}
+			if calls := strings.Join(tf.calls, ","); strings.Contains(calls, "plan") {
+				t.Errorf("planned again: %s", calls)
+			}
+		})
+	}
+}

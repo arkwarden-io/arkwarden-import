@@ -71,12 +71,13 @@ func (g *generation) restoreNestedIDs(ctx context.Context) error {
 	if !lacksNestedID(f, schemas) {
 		return nil
 	}
-	// What an import reads doesn't depend on the configuration: the last
+	// What an import reads doesn't depend on the configuration: an earlier
 	// plan without errors shows it, whatever changed since.
-	var imported *tfjson.Plan
+	imported := g.imported
 	if g.last != nil {
 		imported = g.last.plan
-	} else {
+	}
+	if imported == nil {
 		vars := append(secret.Placeholders(g.result.Secrets), g.r.Secrets.Options()...)
 		p, _, diags, err := tfrun.ShowPlan(ctx, g.tf, vars)
 		if err != nil {
