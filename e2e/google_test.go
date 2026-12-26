@@ -324,6 +324,8 @@ func assetSearch(t *testing.T, endpoint string, state []*tfjson.StateResource) *
 			res["assetType"], res["name"] = "logging.googleapis.com/LogSink", "//logging.googleapis.com/projects/"+googleProject+"/sinks/"+v["name"].(string)
 		case "google_project_iam_member", "google_cloud_run_v2_service_iam_member":
 			continue // a binding in an IAM policy, not a resource
+		case "google_project_service":
+			continue // no lister asks for it: the query service lists it
 		default:
 			t.Fatalf("assetSearch: no asset type for %s", r.Type)
 		}
