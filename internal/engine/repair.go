@@ -102,8 +102,9 @@ type attribute struct {
 
 // conflictPartners finds the other arguments an argument conflicts with:
 // "conflicts with availability_zone" or "only one of `subnet_mapping,subnets`
-// can be specified".
-var conflictPartners = regexp.MustCompile("conflicts with ([A-Za-z0-9_]+)|only one of `([A-Za-z0-9_,]+)` can be specified")
+// can be specified", and those of a nested block by their path, such as
+// launch_template.0.name.
+var conflictPartners = regexp.MustCompile("conflicts with ([A-Za-z0-9_.]+)|only one of `([A-Za-z0-9_,.]+)` can be specified")
 
 // missingArgument finds the path of a required argument a nested block
 // lacks: The argument "target_failover.0.on_unhealthy" is required.
@@ -118,7 +119,8 @@ var missingArgument = regexp.MustCompile(`The argument "([A-Za-z0-9_.]+)" is req
 //     a 0 outside an allowed range or a false that requires other arguments;
 //   - it removes one of two conflicting arguments, both of which Terraform
 //     generated from the same remote value: the later attribute of a pair
-//     (availability_zone_id after availability_zone), or an attribute that
+//     (availability_zone_id after availability_zone), in a nested block too
+//     (a launch_template's name after its id), or an attribute that
 //     conflicts with a nested block (subnets with subnet_mapping blocks);
 //   - it turns "" into null inside a rejected attribute that holds objects,
 //     such as a network ACL's ingress rules, where Terraform writes "" for
@@ -255,12 +257,16 @@ func conflicts(attrs []*attribute, a *attribute, message string, removed map[*at
 		if m[2] != "" {
 			partners = strings.Split(m[2], ",")
 		}
-		for _, name := range partners {
+		for _, path := range partners {
+			name, nested := partnerIn(a.parent, path)
 			if name == a.name {
 				continue
 			}
 			if partner := sibling(attrs, a, name); partner != nil && !removed[partner] && partner.rng.Start.Line < a.rng.Start.Line {
 				return true
+			}
+			if nested {
+				continue
 			}
 			for _, b := range a.block.Blocks {
 				if b.Type == name {
@@ -270,6 +276,19 @@ func conflicts(attrs []*attribute, a *attribute, message string, removed map[*at
 		}
 	}
 	return false
+}
+
+// partnerIn returns what path, an argument a message names, is called to
+// an attribute in a block of type parent, and whether path is one of such
+// a block's own arguments (launch_template.0.name in launch_template, by
+// its last name). Any other goes by its first name, which is the block it
+// is in, if any.
+func partnerIn(parent, path string) (name string, nested bool) {
+	parts := strings.Split(strings.TrimRight(path, "."), ".")
+	if n := len(parts); n >= 3 && parts[n-3] == parent {
+		return parts[n-1], true
+	}
+	return parts[0], false
 }
 
 // emptyStringsToNull replaces every "" in attribute name's expression with

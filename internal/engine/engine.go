@@ -218,6 +218,9 @@ func (g *generation) runStages(ctx context.Context, restoreAccess func() error, 
 	if err := g.secretVariables(ctx); err != nil {
 		return err
 	}
+	if err := g.restoreNestedIDs(ctx); err != nil {
+		return err
+	}
 	g.counting.Step(stepTidy)
 	if err := g.tidy(ctx); err != nil {
 		return err
