@@ -294,6 +294,10 @@ func TestVPCLeavesModuleDefaults(t *testing.T) {
 
 func TestVPCDeclines(t *testing.T) {
 	for name, tc := range map[string]struct{ from, to, reason string }{
+		"an address from your own pool": {
+			`public_ipv4_pool     = "amazon"`, `public_ipv4_pool = "ipv4pool-ec2-0a1b2c3d4e5f60718"`,
+			"the module can't set aws_eip.nat.public_ipv4_pool",
+		},
 		"no name": {
 			`tags                             = { Name = "shop", Team = "net" }`, `tags = { Team = "net" }`,
 			"aws_vpc.main has no Name tag",

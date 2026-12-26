@@ -146,9 +146,11 @@ func vpcNAT(call *Call, vpc Resource, i int, nat, eip *vpcPart, name string) err
 			return Declinef("%s isn't for use in a VPC", eip.Address())
 		}
 	}
-	// Computed: the address's pool, and the gateway's network interface,
+	// Computed: the address's border group, and the gateway's network interface,
 	// which AWS attaches it to.
-	eip.r.Ignore("network_border_group", "public_ipv4_pool", "network_interface")
+	eip.r.Ignore("network_border_group", "network_interface")
+	// An address from another pool is one the module can't ask for.
+	eip.r.IgnoreDefault("public_ipv4_pool", cty.StringVal("amazon"))
 	// OpenTofu writes "" for these computed arguments where Terraform
 	// leaves them out: the address is on no instance, from no IPAM pool.
 	eip.r.IgnoreDefault("instance", cty.StringVal(""))
