@@ -11,6 +11,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/tfquery"
 )
 
 // queryAccount is the account testdata/aws-query creates its resources in,
@@ -66,5 +69,25 @@ func TestAWSQuery(t *testing.T) {
 		file:     "flow_log.tf",
 		plugins:  plugins,
 	})
-	reportListersAgainstQuery(ctx, t, execPath, plugins, queryProfile)
+	// Without --regions, a call lists the global services, such as IAM, with
+	// the regional ones of its region.
+	t.Setenv("AWS_REGION", queryRegion)
+	t.Setenv("AWS_DEFAULT_REGION", queryRegion)
+	reportListersAgainstQuery(ctx, t, execPath, plugins, queryComparison{
+		emulator: "floci",
+		types: map[string]string{
+			"aws_cloudwatch_log_group": "logs",
+			"aws_iam_role":             "iam",
+			"aws_vpc":                  "vpc",
+		},
+		command: "aws",
+		scope:   []string{"--profile=" + queryProfile},
+		request: tfquery.Request{
+			Provider: rootfile.Provider{
+				Name: "aws", Source: "hashicorp/aws", Version: "6.75.0",
+				Config: map[string]interface{}{"region": queryRegion, "skip_credentials_validation": true},
+			},
+			ProviderName: "aws",
+		},
+	})
 }

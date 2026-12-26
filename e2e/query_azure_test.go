@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/cli"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
 	"github.com/arkwarden-io/arkwarden-import/internal/selection"
@@ -42,7 +43,9 @@ resources: []
 // It then imports by queryTagRules, with the tags the service reads from
 // Resource Graph, and lists the groups with resource_graph. floci-az lists
 // network resources by resource group only, so the query service lists the
-// group --resource-group names, which its list blocks then name.
+// group --resource-group names, which its list blocks then name. Last, it
+// reports how listers and list resources differ (see
+// reportListersAgainstQuery).
 func TestAzureQuery(t *testing.T) {
 	host := os.Getenv(azureMetadataHostEnv)
 	if host == "" {
@@ -75,6 +78,34 @@ func TestAzureQuery(t *testing.T) {
 	})
 	checkQueryTagRules(ctx, t, scope, plugins)
 	checkResourceGraphListing(ctx, t, scope)
+	queryPath, err := tfquery.Binary().Find(ctx, "", filepath.Join(plugins, "terraform"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportListersAgainstQuery(ctx, t, queryPath, plugins, queryComparison{
+		emulator: "floci-az",
+		types: map[string]string{
+			"azurerm_network_security_group": "network_security_group",
+			"azurerm_public_ip":              "public_ip",
+			"azurerm_user_assigned_identity": "managed_identity",
+			"azurerm_virtual_network":        "resource_graph",
+		},
+		command: "azure",
+		scope:   scope,
+		request: tfquery.Request{
+			Provider: rootfile.Provider{
+				Name: "azurerm", Source: "hashicorp/azurerm", Version: "5.15.0",
+				Config: map[string]interface{}{"features": map[string]interface{}{}},
+			},
+			ProviderName: "azure",
+			// The list blocks of the types floci-az lists by resource
+			// group only name the group, as with --resource-group.
+			Config: map[string]string{"resource_group_name": queryResourceGroup},
+			InScope: func(identity map[string]string) bool {
+				return strings.EqualFold(identity["resource_group_name"], queryResourceGroup)
+			},
+		},
+	})
 }
 
 // checkQueryTagRules imports the query service's application security
