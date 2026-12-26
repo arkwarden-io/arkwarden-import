@@ -4,6 +4,8 @@ ArkWarden Import generates Terraform configuration for infrastructure that alrea
 
 [Quickstart](quickstart.md){ .md-button .md-button--primary } [Install](install.md){ .md-button }
 
+ArkWarden Import is free and open source. [ArkWarden Cloud](https://arkwarden.io/docs/import?utm_source=import-docs&utm_campaign=import) can start its runs and keep their results.
+
 ## What you get
 
 - **Roots that plan with no changes.** Every change ArkWarden Import makes to the generated configuration is kept only if a new plan shows no extra changes, and every root goes through the verification gate, eight checks: format, validate, a zero-change plan, the output standard, scanners (those installed on `PATH`; with none, that check is skipped), secrets, determinism and moved blocks.

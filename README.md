@@ -20,7 +20,7 @@ The output is a set of *roots*. A root is one directory of Terraform files with 
 
 Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; ArkWarden Import is for whole accounts, subscriptions and projects (see [ArkWarden Import and Terraform's own import](docs/index.md#arkwarden-import-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
 
-Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [arkwarden-io.github.io/arkwarden-import](https://arkwarden-io.github.io/arkwarden-import/).
+Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [arkwarden-io.github.io/arkwarden-import](https://arkwarden-io.github.io/arkwarden-import/). The [guide on arkwarden.io](https://arkwarden.io/docs/import?utm_source=github-readme&utm_campaign=import) shows how to run it from ArkWarden Cloud, and the [product page](https://arkwarden.io/products/import?utm_source=github-readme&utm_campaign=import) says what it does.
 
 ## Documentation
 
