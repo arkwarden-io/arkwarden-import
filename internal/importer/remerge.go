@@ -145,6 +145,9 @@ type stackMerge struct {
 	// planMergedHandovers), and incomplete the handovers it can't finish.
 	removed    []rootfile.Removal
 	incomplete []report.IncompleteHandover
+	// overwritten are the files changed since the stack merged that
+	// --regenerate writes over.
+	overwritten []string
 }
 
 // memberEnvironments returns the environments of members, in their
@@ -266,7 +269,56 @@ func (s *stackMerge) settled() (done bool, err error) {
 		s.keepUnchanged()
 		return true, nil
 	}
-	return false, nil
+	return s.edited()
+}
+
+// edited looks for what changed in the merged root since it was merged
+// that merging it again would write over. With --regenerate, which asks
+// for that, it goes on, to name them once it has. Otherwise the merged
+// root stays as it was, and it returns done: kept and reported where
+// there is nothing new to merge, else as a failure of the run.
+func (s *stackMerge) edited() (done bool, err error) {
+	p, prev := s.phase, s.prev
+	if prev == nil || !prev.Merge.Merged {
+		return false, nil
+	}
+	edited, err := mergedEdits(s.stack, prev)
+	if err != nil || len(edited) == 0 {
+		return false, err
+	}
+	if p.regenerate {
+		s.overwritten = edited
+		return false, nil
+	}
+	added := slices.ContainsFunc(s.members, func(m mergeMember) bool { return len(m.isolated) > 0 })
+	if len(s.joining) == 0 && !added && (p.incremental || prev.Fingerprint == s.fp) {
+		s.keepUnchanged()
+		return true, nil
+	}
+	return true, p.keepMerged(s.stack, prev, s.members, fmt.Sprintf("changed since it was merged: %s. Merging it again would overwrite that, so it stays as it was, and what is new waits in the roots set aside under %s: pass --regenerate to merge it again, which overwrites those files", strings.Join(edited, ", "), filepath.ToSlash(filepath.Join(CheckpointDir, premergeDirName))))
+}
+
+// warnOverwritten warns that --regenerate wrote over names, files of the
+// merged root at path changed since it was merged.
+func (p *mergePhase) warnOverwritten(path string, names []string) {
+	w := fmt.Sprintf("%s: overwrote what changed since it was merged (--regenerate): %s", path, strings.Join(names, ", "))
+	logging.Warnf("%s", w)
+	p.report.AddWarning(w)
+}
+
+// writtenOver returns the files the merge wrote over that the merged root
+// had and no earlier merge wrote: the user's own.
+func (s *stackMerge) writtenOver() []string {
+	if s.backup == nil {
+		return nil
+	}
+	var names []string
+	for _, name := range s.result.Files {
+		if _, had := s.backup.files[filepath.FromSlash(name)]; had && !slices.Contains(s.prev.Files, name) && (strings.HasSuffix(name, ".tf") || strings.HasSuffix(name, ".tfvars")) {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // keepUnchanged records that the stack keeps what it merged before, as
@@ -442,6 +494,13 @@ func (s *stackMerge) handOver() error {
 	if result.Reason != "" || prev == nil || !prev.Merge.Merged {
 		return nil
 	}
+	if names := s.writtenOver(); len(names) > 0 {
+		if !s.phase.regenerate {
+			result.Reason = fmt.Sprintf("it would overwrite %s, which no merge wrote: rename or remove what you added, or pass --regenerate to overwrite it", strings.Join(names, ", "))
+			return clearMerged(s.stack, result.Files)
+		}
+		s.overwritten = append(s.overwritten, names...)
+	}
 	if gone := leftOutOfMerge(prev.Imports, s.imports); s.adopted && len(gone) > 0 {
 		// The roots generated afresh have only what this run lists.
 		result.Reason = "merging it again from what this run lists would leave out what the merged root has that this run doesn't list, but can't tell is no longer in the cloud (not listed in full with these services, filters and layout, or in another root): " + strings.Join(gone, "; ")
@@ -544,7 +603,7 @@ func (s *stackMerge) conclude(ctx context.Context) error {
 	c := mergeCheckpoint{Fingerprint: s.fp, Members: checkpointMembers(out, members), Merge: merge, Files: s.result.Files, Imports: s.imports}
 	if merge.Merged {
 		var err error
-		if c.Generated, err = digestConfiguration(s.stack); err != nil {
+		if c.Generated, err = digestMergedRoot(s.stack); err != nil {
 			return err
 		}
 	}
@@ -553,5 +612,15 @@ func (s *stackMerge) conclude(ctx context.Context) error {
 	}
 	// What the merged root had doesn't come back over the one written.
 	s.backup = nil
+	switch {
+	case !merge.Merged:
+	case len(s.overwritten) > 0:
+		p.warnOverwritten(merge.Path, s.overwritten)
+	case s.adopted:
+		// Nothing records what the merge before wrote.
+		w := merge.Path + ": merged again from its files, with no record of what was changed by hand since it was last merged, and any such changes were overwritten: review the diff"
+		logging.Warnf("%s", w)
+		p.report.AddWarning(w)
+	}
 	return nil
 }

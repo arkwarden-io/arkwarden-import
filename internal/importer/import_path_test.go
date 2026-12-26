@@ -51,6 +51,8 @@ func (rootsService) List(_ context.Context, s harvest.Settings) ([]harvest.Resou
 // environments merge as mergeReason says.
 type fakeEngine struct {
 	mu sync.Mutex
+	// mergedFiles are the files a merge writes; main.tf alone if nil.
+	mergedFiles []string
 	// generated are the roots generated, in order, and opts the engine
 	// options each was generated with, by directory.
 	generated []string
@@ -207,13 +209,25 @@ func (f *fakeEngine) tools() *callTools {
 				return result, nil
 			}
 			result.Files = []string{"main.tf"}
+			if f.mergedFiles != nil {
+				result.Files = f.mergedFiles
+			}
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return nil, err
 			}
 			for _, r := range roots {
 				result.Environments = append(result.Environments, envmerge.MergedEnvironment{Env: r.Env})
 			}
-			return result, os.WriteFile(filepath.Join(dir, "main.tf"), []byte("# merged\n"), 0o644)
+			for _, name := range result.Files {
+				path := filepath.Join(dir, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					return nil, err
+				}
+				if err := os.WriteFile(path, []byte("# merged\n"), 0o644); err != nil {
+					return nil, err
+				}
+			}
+			return result, nil
 		},
 		readme: func(dir string, _ *engine.Result) error {
 			f.mu.Lock()
@@ -447,6 +461,24 @@ func TestListCallResumeReportsChangedRoots(t *testing.T) {
 		if len(d) != 2 || len(d[0].Warnings) != 1 || !strings.Contains(d[0].Warnings[0], want) || len(d[1].Warnings) != 0 {
 			t.Fatalf("directories %+v, want alpha's alone to name %s", d, want)
 		}
+	}
+}
+
+// --regenerate generates a root changed by hand again, and names what it
+// overwrote, but not the files the user added, which stay.
+func TestListCallRegenerateNamesHandEdits(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	importPath(t, pathOptions(out, &fakeEngine{}, "alpha"))
+	alpha := filepath.Join(out, "fake", "alpha")
+	writeFile(t, filepath.Join(alpha, rootfile.GeneratedFileName), "# edited\n")
+	writeFile(t, filepath.Join(alpha, "mine.tf"), "# added\n")
+
+	options := pathOptions(out, &fakeEngine{}, "alpha")
+	options.Roots = RootsRegenerate
+	run := importPath(t, options)
+	d := run.report.Directories
+	if len(d) != 1 || len(d[0].Warnings) != 1 || !strings.HasSuffix(d[0].Warnings[0], "(--regenerate): generated.tf") {
+		t.Fatalf("directories %+v, want a warning naming generated.tf alone", d)
 	}
 }
 

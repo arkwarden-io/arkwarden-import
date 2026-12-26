@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
@@ -487,15 +489,15 @@ func changedWarning(names []string) string {
 // editGenerated runs edit, which changes the configuration in dir, and
 // records in recorded, the digests of its files, what it changed of the
 // files that were as recorded: the tool's own edits aren't a person's.
-func editGenerated(dir string, recorded map[string]string, edit func() error) error {
-	before, err := digestConfiguration(dir)
+func editGenerated(dir string, digest digester, recorded map[string]string, edit func() error) error {
+	before, err := digest(dir)
 	if err != nil {
 		return err
 	}
 	if err := edit(); err != nil {
 		return err
 	}
-	after, err := digestConfiguration(dir)
+	after, err := digest(dir)
 	if err != nil || recorded == nil {
 		return err
 	}
@@ -521,10 +523,51 @@ func editRoot(out, dir string, edit func() error) error {
 		// nothing.
 		return edit()
 	}
-	if err := editGenerated(dir, c.Generated, edit); err != nil {
+	if err := editGenerated(dir, digestConfiguration, c.Generated, edit); err != nil {
 		return err
 	}
 	return rootCheckpoints.write(out, dir, *c)
+}
+
+// digester returns the digests of the files of a root in dir, by path in
+// it with forward slashes.
+type digester func(dir string) (map[string]string, error)
+
+// digestMergedRoot is digestConfiguration of a root environments share,
+// whose values are in vars/<env>/*.tfvars too.
+func digestMergedRoot(dir string) (map[string]string, error) {
+	digests, err := digestConfiguration(dir)
+	if err != nil {
+		return nil, err
+	}
+	envs, err := os.ReadDir(filepath.Join(dir, hclfile.VarsDir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return digests, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, env := range envs {
+		if !env.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(dir, hclfile.VarsDir, env.Name()))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".tfvars" {
+				continue
+			}
+			content, err := os.ReadFile(filepath.Join(dir, hclfile.VarsDir, env.Name(), f.Name())) //nolint:gosec // G304: a var file of the user's own root
+			if err != nil {
+				return nil, err
+			}
+			sum := sha256.Sum256(content)
+			digests[path.Join(hclfile.VarsDir, env.Name(), f.Name())] = hex.EncodeToString(sum[:])
+		}
+	}
+	return digests, nil
 }
 
 // digestConfiguration returns the digests of the .tf files of dir, by name,
@@ -559,16 +602,16 @@ func changedSince(out, dir string) ([]string, error) {
 	if err != nil || c == nil {
 		return nil, err
 	}
-	return changedFiles(rootSource(out, dir), dir, c.Generated)
+	return changedFiles(rootSource(out, dir), dir, digestConfiguration, c.Generated)
 }
 
 // changedFiles is changedSince of the files in files, the root in dir's,
 // against recorded, their digests; none are told where nothing is recorded.
-func changedFiles(files, dir string, recorded map[string]string) ([]string, error) {
+func changedFiles(files, dir string, digest digester, recorded map[string]string) ([]string, error) {
 	if recorded == nil {
 		return nil, nil
 	}
-	now, err := digestConfiguration(files)
+	now, err := digest(files)
 	if err != nil {
 		return nil, err
 	}
@@ -583,7 +626,7 @@ func changedFiles(files, dir string, recorded map[string]string) ([]string, erro
 		}
 	}
 	for name := range recorded {
-		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName {
+		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName && path.Base(name) != hclfile.ImportVarsFileName {
 			changed = append(changed, name)
 		}
 	}

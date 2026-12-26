@@ -424,7 +424,7 @@ func (p *mergePhase) warnMergedChanged(path string) {
 	c, err := mergeCheckpoints.read(p.out, stack)
 	var changed []string
 	if err == nil && c != nil {
-		changed, err = changedFiles(stack, stack, c.Generated)
+		changed, err = changedFiles(stack, stack, digestMergedRoot, c.Generated)
 	}
 	switch {
 	case err != nil:
@@ -434,6 +434,19 @@ func (p *mergePhase) warnMergedChanged(path string) {
 		logging.Warnf("%s", w)
 		p.report.AddWarning(w)
 	}
+}
+
+// mergedEdits returns the files the merge that wrote the merged root in
+// stack recorded in c that have changed since, or are gone: merging it
+// again writes over them.
+func mergedEdits(stack string, c *mergeCheckpoint) ([]string, error) {
+	changed, err := changedFiles(stack, stack, digestMergedRoot, c.Generated)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(changed, func(name string) bool {
+		return name != rootfile.MovesFileName && !slices.Contains(c.Files, name)
+	}), nil
 }
 
 // premergeDirName holds, under the output's checkpoints, the roots of
@@ -541,8 +554,8 @@ type mergeCheckpoint struct {
 	// Imports are, by environment, the import IDs of its resources by
 	// their addresses in the merged root.
 	Imports map[string]map[string]string `json:"imports,omitempty"`
-	// Generated are the digests of the merged root's .tf files (see
-	// checkpoint.Generated).
+	// Generated are the digests of the merged root's .tf and .tfvars files
+	// (see digestMergedRoot), as checkpoint.Generated.
 	Generated map[string]string `json:"generated,omitempty"`
 }
 

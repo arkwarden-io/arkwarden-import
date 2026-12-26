@@ -97,10 +97,18 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	case rootIncremental:
 		return c.addTo(ctx, dir, fp, d, dirOpts)
 	case rootFresh, rootRegenerated:
+		// Read before the root's checkpoint and files go.
+		var edited []string
+		if d.mode == rootRegenerated {
+			edited = c.editedFiles(dir)
+		}
 		result, err = c.generateRoot(ctx, dir, fp, d, dirOpts, roots, untemplated)
 		var stop fatalError
 		if errors.As(err, &stop) {
 			return stop.error
+		}
+		if len(edited) > 0 && result != nil {
+			result.Warnings = append(result.Warnings, "generated again over what changed since the import before (--regenerate): "+strings.Join(edited, ", "))
 		}
 	}
 	c.handovers.record(dir, result, err)
@@ -141,6 +149,28 @@ func (c *listedCall) keptResult(dir string, recorded *engine.Result) (*engine.Re
 	kept := *recorded
 	kept.Warnings = append(slices.Clip(kept.Warnings), changedWarning(changed))
 	return &kept, nil
+}
+
+// editedFiles returns the files an earlier import generated in the root in
+// dir that have changed since, or are gone, and logs them, as generating
+// it again writes over them.
+func (c *listedCall) editedFiles(dir string) []string {
+	cp, err := rootCheckpoints.read(c.options.Out, dir)
+	if err != nil || cp == nil {
+		// Nothing says what it generated.
+		return nil
+	}
+	changed, err := changedSince(c.options.Out, dir)
+	if err != nil {
+		logging.Warnf("%s: can't tell what changed since it was generated: %v", dir, err)
+		return nil
+	}
+	// A file the user added stays.
+	changed = slices.DeleteFunc(changed, func(name string) bool { _, ok := cp.Generated[name]; return !ok })
+	if len(changed) > 0 {
+		logging.Warnf("%s: generating it again overwrites what changed since it was generated (--regenerate): %s", dir, strings.Join(changed, ", "))
+	}
+	return changed
 }
 
 // terraformRun returns how the call runs the engine binary, with the
