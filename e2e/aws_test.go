@@ -219,7 +219,6 @@ func TestAWSRoundTrip(t *testing.T) {
 	if !readsDefaultGroup {
 		t.Errorf("no root reads the default security group through %s", rootfile.DataFileName)
 	}
-	// The Auto Scaling group becomes a call of the autoscaling module.
 	// Each bucket becomes a call of the curated S3 module, the role shaped
 	// like the iam-role module a call of it, the VPC built like the vpc
 	// module a call of it, and the two other roles, of the same shape,
@@ -239,7 +238,7 @@ func TestAWSRoundTrip(t *testing.T) {
 			calls[m.Source]++
 		}
 	}
-	for source, want := range map[string]int{adapters.S3Bucket().Source: 3, adapters.IAMRole().Source: 1, adapters.VPC().Source: 1, adapters.AutoscalingGroup().Source: 1, queueModule(t): 1} {
+	for source, want := range map[string]int{adapters.S3Bucket().Source: 3, adapters.IAMRole().Source: 1, adapters.VPC().Source: 1, queueModule(t): 1} {
 		if calls[source] < want {
 			t.Errorf("%d calls of %s, want %d or more; modules:", calls[source], source, want)
 			for _, d := range coverage.Directories {

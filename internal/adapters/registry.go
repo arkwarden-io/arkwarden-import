@@ -28,8 +28,12 @@ type Registry struct {
 // builtin has the curated adapters of each family, in the order the engine
 // tries them. It is the definitions only, which nothing changes: Builtin
 // copies them into each registry it returns.
+//
+// The DynamoDB table, EC2 instance and Auto Scaling group adapters are not in
+// it: they were never tested against the real cloud. Add them to "aws" once
+// they are.
 var builtin = map[string][]Adapter{
-	"aws":    {awsS3Bucket, awsIAMRole, awsVPC, awsSecurityGroup, awsDynamoDBTable, awsEC2Instance, awsAutoscalingGroup},
+	"aws":    {awsS3Bucket, awsIAMRole, awsVPC, awsSecurityGroup},
 	"azure":  {azureUserAssignedIdentity, azureRedisCache, azureServiceBusNamespace},
 	"google": {googleNetwork, googleStorageBucket, googleServiceAccount, googleProjectIAM, googleKMS, googleCloudRun},
 }
