@@ -48,7 +48,6 @@ var notDataRead = map[string]string{
 	"ssm:GetDocument":                                         "an SSM document's content is configuration, which aws_ssm_document imports",
 	"imagebuilder:GetImage":                                   "an image's configuration",
 	"amplifygen3:GetFile":                                     "an app's source file",
-	"aws-external-anthropic:GetFile":                          "a file's metadata",
 	"tax:GetDocument":                                         "a tax registration's document",
 	"internetmonitor:GetQueryResults":                         "network measurements, not customer data",
 	"lookoutmetrics:GetSampleData":                            "a sample of a detector's source data",
