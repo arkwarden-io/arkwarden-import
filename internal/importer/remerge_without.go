@@ -185,6 +185,15 @@ func (p *mergePhase) keepMerged(stack string, prev *mergeCheckpoint, members []m
 			}
 		}
 	}
+	var waits []string
+	for _, m := range members {
+		for _, address := range waiting(prev, m) {
+			waits = append(waits, m.env+": "+address)
+		}
+	}
+	if len(waits) > 0 {
+		why += ". Waiting to be merged: " + strings.Join(waits, ", ")
+	}
 	p.warnMergedIncomplete(stack, members, why)
 	kept := prev.Merge
 	kept.Unchanged = true

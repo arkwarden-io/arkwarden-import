@@ -195,6 +195,7 @@ Roots that pin different release lines of one provider, as when a module holds o
 The roots a stack merged are kept under `<out>/.arkwarden-import/premerge/`, and `<out>/.arkwarden-import/merge/` records each merge, so that later runs go on from there:
 
 - `--resume` keeps a merged root whose environments' roots are unchanged. It doesn't generate a merged environment's root again: where its resources or options have changed, the run fails and names the root; pass `--incremental` to add what is new, or `--regenerate` to generate it again.
+- Where a merge is refused, what an incremental import added waits in the kept roots. Every later `--incremental` run tries to merge it again, and fails naming it until the merge succeeds.
 - A merged root changed by hand, including its `vars/<env>/backend.hcl` files and `README.md`, or by `drift --accept`, is merged again only with `--regenerate`, which overwrites the changes and names the files (see [Choosing what to import](usage.md#choosing-what-to-import)).
 - `--incremental` adds what is new to each environment's kept root, then merges again, with what is new its environment's residue, so that what the merged root has keeps its addresses; where it wouldn't, the merged root is left as it was, and the run fails, naming what waits.
 

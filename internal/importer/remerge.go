@@ -256,12 +256,24 @@ func (s *stackMerge) settled() (done bool, err error) {
 		return false, err
 	}
 	prev := s.prev
-	if prev != nil && prev.Fingerprint == s.fp && keptAsMerged(s.stack, prev, members) && !plannable(prev, members) {
+	// What an earlier incremental import added, which this one finds in the
+	// root, waits still where the merged root doesn't import it.
+	if p.incremental && prev != nil && prev.Merge.Merged {
+		for i, m := range members {
+			for _, address := range waiting(prev, m) {
+				if !slices.Contains(m.isolated, address) {
+					members[i].isolated = append(members[i].isolated, address)
+				}
+			}
+		}
+	}
+	added := slices.ContainsFunc(members, func(m mergeMember) bool { return len(m.isolated) > 0 })
+	if prev != nil && prev.Fingerprint == s.fp && !added && keptAsMerged(s.stack, prev, members) && !plannable(prev, members) {
 		logging.Infof("%s is unchanged since it was merged", s.merge.Path)
 		s.keepUnchanged()
 		return true, nil
 	}
-	if p.incremental && prev != nil && prev.Merge.Merged && keptAsMerged(s.stack, prev, members) && !plannable(prev, members) && !slices.ContainsFunc(members, func(m mergeMember) bool { return len(m.isolated) > 0 }) {
+	if p.incremental && prev != nil && prev.Merge.Merged && keptAsMerged(s.stack, prev, members) && !plannable(prev, members) && !added {
 		// An incremental import added nothing to the roots set aside,
 		// which are as they were when the stack merged, though what it
 		// listed has changed, such as resources gone from the cloud,
@@ -271,6 +283,16 @@ func (s *stackMerge) settled() (done bool, err error) {
 		return true, nil
 	}
 	return s.edited()
+}
+
+// waiting returns, by their addresses in m's root, what it holds that the
+// merged root of prev, its stack's merge checkpoint, doesn't import.
+func waiting(prev *mergeCheckpoint, m mergeMember) []string {
+	ids, ok := prev.Imports[m.env]
+	if !ok || m.result == nil {
+		return nil
+	}
+	return newSinceMerge(m.result, ids)
 }
 
 // edited looks for what changed in the merged root since it was merged
