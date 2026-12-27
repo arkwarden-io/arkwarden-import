@@ -221,6 +221,11 @@ func TestStopOnStdinCloseEndsTheProcess(t *testing.T) {
 			stdin.Close()
 			done := make(chan error, 1)
 			go func() { <-waited; done <- c.Wait() }()
+			// Long for the process to stop on a busy machine, short to see that it doesn't.
+			wait := time.Second
+			if tc.stop {
+				wait = 30 * time.Second
+			}
 			select {
 			case err := <-done:
 				var exitErr *exec.ExitError
@@ -230,7 +235,7 @@ func TestStopOnStdinCloseEndsTheProcess(t *testing.T) {
 				if !errors.As(err, &exitErr) || exitErr.ExitCode() != report.ExitInterrupted {
 					t.Errorf("process ended with %v, want exit code %d", err, report.ExitInterrupted)
 				}
-			case <-time.After(time.Second):
+			case <-time.After(wait):
 				if tc.stop {
 					_ = c.Process.Kill()
 					t.Fatal("the process did not stop when standard input closed")
