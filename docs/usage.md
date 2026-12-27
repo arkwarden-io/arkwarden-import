@@ -354,8 +354,8 @@ The roots looked at are those the run adds to and the ones it lists a resource f
 Each gone resource is reported at its address in the merged root, as the environment's (`environment` in `report.json`). With nothing new, the merged root stays as it is, as a plan of it would fail to import what is gone. Where the run adds something new to the merged root, the merge keeps what is gone as it was (its block, its import block and the environment's import ID), and plans each environment without importing what it no longer has, which the plan may create again. What the merged root has keeps its addresses. See [Merging environments](configuration.md#merging-environments).
 
 ```sh
-arkwarden-import discover aws --regions=eu-west-2 --selection=selection.yaml   # marks what is new
-arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
+arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml   # marks what is new
+arkwarden-import aws --config=arkwarden-import.yaml --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
 ```
 
 ## Policy before import
@@ -442,6 +442,8 @@ The gate judges the entries of the selection file that include a resource, with 
 `discover` and `policy` only report, so they have no `--policy-fail-on` flag. A `policy-fail-on` setting in a configuration file shared with `discover`, as the Action passes one file to both, is left alone by `discover`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
 
 ### Preview the generated configuration
+
+Policy preview is experimental: it may change or be removed in any release (see [Stability](reference/stability.md#experimental-features-and-unstable-formats)).
 
 `import --selection <file> --policy <dir> --policy-preview` runs rules about attributes before anything is written to `--out`. It imports the selection as any import does, with the same calls to the cloud, but into `<out>/.arkwarden-import/preview`, and writes what the policies find onto the entries of the selection file, with `stage: generated`. Review the file, set `include: false` on what you don't want, and import with `--resume`:
 

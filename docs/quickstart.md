@@ -273,7 +273,7 @@ If the root has a `variables.tf`, it has secret variables. Set them before plann
 
 What you want to see is only `will be imported`, ending in `N to import, 0 to add, 0 to change, 0 to destroy`. The root's README can list a few exceptions: updates to arguments the provider keeps only in state. If the plan shows anything to add, change or destroy that the README does not explain, stop and read the root's README. Do not apply.
 
-When the plan is right, apply it. It records the resources in the state and changes nothing in the cloud:
+When the plan is right, apply it. It records the resources in the state and changes no value in the cloud. On Google Cloud, the provider also updates each labelled resource to the labels it already has, so apply with credentials that may update those resources, not the read-only role (see [Applying the roots](output.md#applying-the-roots)):
 
 ```sh
 terraform apply
@@ -281,9 +281,11 @@ terraform apply
 
 The last line, from the test run, is `Apply complete! Resources: 9 imported, 0 added, 0 changed, 0 destroyed.` A plan after it says `No changes.`
 
+If you want ArkWarden Import to check the root again, after your own edits for example, run `arkwarden-import verify` now, before the next step.
+
 Then delete `imports.tf`: the resources are in the state. If you leave it, nothing breaks, because Terraform ignores an import block for an address that is already in state. Deleting it keeps the root tidy, and changes how a later `--incremental` import learns what the root has (see step 5). [Applying the roots](output.md#applying-the-roots) covers secrets, resources already in another state, and `rejected.hcl`. On Windows, see [PowerShell equivalents](windows.md).
 
-To check the roots again after you edit them, run `arkwarden-import verify`.
+Once `imports.tf` is gone, `verify` fails for the root: it plans without the state, so it plans to create every resource. That says nothing about your cloud. Check an applied root with `terraform plan`, or with [`arkwarden-import drift`](drift.md).
 
 ## 5. Keep it up to date
 

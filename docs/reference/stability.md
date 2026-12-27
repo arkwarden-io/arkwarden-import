@@ -13,6 +13,13 @@ ArkWarden Import is at version 0.x: the promises below hold within a minor relea
 | [JSON documents](#json-documents) | Versioned, with a JSON Schema for each, which only gains keys within a version | the schemas and their tests |
 | [The version contract](#the-version-contract) | `arkwarden-import version --format json` says which contract the binary speaks | tested |
 
+## Experimental features and unstable formats
+
+The promises above don't cover what is experimental. It may change or be removed in any release, without raising the minor version or `contract`:
+
+- a feature or flag the docs or its help call experimental, such as [policy preview](../usage.md#policy-before-import) (`--policy-preview`) and `--imports-in-modules`;
+- the documents `arkwarden-import export` writes: their formats are not stable yet.
+
 ## Commands and flags
 
 The commands, their flags (name, shorthand, type, default, whether it is required, whether it is persistent) and the number of arguments each takes are in the [command-line reference](cli.md). A golden file, `internal/cli/testdata/cli_contract.golden.json`, records all of it, and a test fails when a command or flag changes without it. A release publishes the file as `contract.json`, so that a wrapper can generate its options from the contract of the binary it runs.

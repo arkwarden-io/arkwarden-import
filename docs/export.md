@@ -1,5 +1,7 @@
 # Export
 
+The export formats are not stable yet: they may change in any release (see [Stability](reference/stability.md#experimental-features-and-unstable-formats)).
+
 `arkwarden-import export` writes the metadata of an import into a file you can hand to a hosted control plane, or keep. It is opt-in and local: it reads the output directory of an import, uploads nothing and makes no network calls. What you do with the file is up to you.
 
 ```sh

@@ -14,7 +14,7 @@ ArkWarden Import runs Terraform or OpenTofu to generate configuration. It finds 
 A release has one build for each cloud: `aws`, `azure` and `google`. Each has only its own cloud's SDK, so it is a third to a quarter of the size of a build with all three, and its `arkwarden-import` command is the same in all of them. The other clouds' commands are missing: in an `aws` build, `arkwarden-import azure` fails with `unknown command "azure"`, and `discover azure --services=resource_graph` fails with `unknown flag: --services`. `arkwarden-import --help` lists the clouds your build has. Pick the cloud you import. Each [release](https://github.com/arkwarden-io/arkwarden-import/releases) has archives for each, for Linux, macOS and Windows on amd64 and arm64. It also has one checksum file, signed with [cosign](https://github.com/sigstore/cosign) from the release workflow (keyless, no long-lived key), SBOMs and build provenance. To verify a download, check the checksum file's signature, then the archive's checksum:
 
 ```sh
-VERSION=0.1.0
+VERSION=0.1.3
 ARCHIVE="arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz"
 SUMS="arkwarden-import_${VERSION}_SHA256SUMS"
 # The commit the release's tag names. The release workflow runs from main, so
@@ -36,25 +36,11 @@ grep -F " ${ARCHIVE}" "$SUMS" | sha256sum --check -
 
 The archives' build provenance is attested on GitHub; with the [GitHub CLI](https://cli.github.com/), `gh attestation verify "arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz" --repo arkwarden-io/arkwarden-import` checks it. The images' build provenance is attested too, in the registry beside each image: `gh attestation verify "oci://ghcr.io/arkwarden-io/arkwarden-import:v${VERSION}-aws" --repo arkwarden-io/arkwarden-import` checks it.
 
-Each archive is named after the release, the cloud, the system and the architecture, such as `arkwarden-import_0.1.0_aws_linux_amd64.tar.gz` or `arkwarden-import_0.1.0_azure_windows_amd64.zip`, and holds the `arkwarden-import` binary (`arkwarden-import.exe` on Windows) with the licence and the README. Extract it into a directory on your `PATH`. On Windows, which the install script doesn't cover, the zip, the container image and Go are the ways to install. [PowerShell equivalents](windows.md) shows how to unzip it and put it on `PATH`.
+Each archive is named after the release, the cloud, the system and the architecture, such as `arkwarden-import_0.1.3_aws_linux_amd64.tar.gz` or `arkwarden-import_0.1.3_azure_windows_amd64.zip`, and holds the `arkwarden-import` binary (`arkwarden-import.exe` on Windows) with the licence and the README. Extract it into a directory on your `PATH`. On Windows, which the install script doesn't cover, the zip, the container image and Go are the ways to install. [PowerShell equivalents](windows.md) shows how to unzip it and put it on `PATH`.
 
 ## Container image
 
 One image for each cloud, `ghcr.io/arkwarden-io/arkwarden-import:<version>-<cloud>`, such as `v0.1.3-aws`, `v0.1.3-azure` or `v0.1.3-google` (linux/amd64 and linux/arm64, signed with cosign). Each includes pinned Terraform and OpenTofu binaries, and git for registry modules. The entry point is `arkwarden-import`, so the command starts with the provider (`aws`, `azure` or `google`):
-
-```sh
-docker run --rm -v "$PWD:/work" -v "$HOME/.aws:/home/git/.aws:ro" -e AWS_PROFILE \
-  ghcr.io/arkwarden-io/arkwarden-import:latest-aws aws --all --services=vpc --regions=eu-west-2
-```
-
-### The container user
-
-The image runs as a non-root user, uid 65532, in `/work`, with `HOME=/home/git`. That causes two problems on Linux when you bind-mount host directories:
-
-- `/work` is your directory, owned by you, so uid 65532 cannot write to it. The run stops at once with `mkdir infrastructure: permission denied`.
-- The files in `~/.aws` are usually mode 600 and owned by you, so uid 65532 cannot read them.
-
-Run the container as your own user instead, and give it a writable `HOME` and cache. The credentials file then mounts under that `HOME`:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -62,6 +48,13 @@ docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" -v "$HOME/.aws:/tmp/home/.aws:ro" -e AWS_PROFILE \
   ghcr.io/arkwarden-io/arkwarden-import:latest-aws aws --all --services=vpc --regions=eu-west-2
 ```
+
+### The container user
+
+The image runs as a non-root user, uid 65532, in `/work`, with `HOME=/home/git`. So the command above runs it as your own user, with a writable `HOME` and cache, and mounts the credentials under that `HOME`. Without that, a Linux bind mount fails:
+
+- `/work` is your directory, owned by you, so uid 65532 cannot write to it. The run stops at once with `mkdir infrastructure: permission denied`.
+- The files in `~/.aws` are usually mode 600 and owned by you, so uid 65532 cannot read them.
 
 What was checked, and what was not: the `permission denied` above, and the fix, were run on an image built from the same base, user, `HOME` and entry point as this one, with a Linux bind mount owned by uid 1000. The credentials file was read from `/tmp/home/.aws` that way. The published image itself was not run, so the Terraform and OpenTofu steps inside it are untested with `--user`. The cache is in `/tmp`, so each run downloads the providers again; mount a host directory on `/tmp/cache` to keep them.
 
