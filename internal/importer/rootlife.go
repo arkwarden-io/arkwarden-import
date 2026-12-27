@@ -90,7 +90,7 @@ func (r rootRefusal) Unwrap() error { return r.error }
 // checked, and may be only part of it. Any other is generated, afresh or
 // again, but for one that would hand over what roots generated before it
 // didn't import (see handovers.refuseUnreceived), one its stack's merge
-// set aside, which may be in use, without --regenerate or --resume, and
+// set aside, which may be in use, without --regenerate, and
 // one an earlier import's files or checkpoint refuse (see
 // rootOnDisk.refusal). It returns an error only if the call can't go on.
 func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
@@ -169,7 +169,7 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	if err := c.handovers.refuseUnreceived(dir); err != nil {
 		return d.refused(err), nil
 	}
-	if set && options.Roots != RootsRegenerate && !options.Resume {
+	if set && options.Roots != RootsRegenerate {
 		return d.refused(fmt.Errorf("%s was merged into the root its stack's environments share, which may be in use: pass --regenerate to generate both again, or --incremental to add what is new", dir)), nil
 	}
 	return d.generated(out, dir, files, options.Resume, options.Roots != RootsFresh), nil
