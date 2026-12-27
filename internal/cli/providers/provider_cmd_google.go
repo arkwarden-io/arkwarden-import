@@ -32,6 +32,7 @@ func init() {
 		},
 		newProvider: func() harvest.Provider { return &google.Provider{} },
 		stores:      func(s *managed.Stores) { s.GCS = gcs.New },
+		stateLookup: gcsStateLookup,
 		short:       "Generate Terraform configuration for the resources of Google Cloud projects",
 		long: "List the resources of the services --services names in Google Cloud projects,\n" +
 			"region by region, and generate their Terraform configuration with import\n" +

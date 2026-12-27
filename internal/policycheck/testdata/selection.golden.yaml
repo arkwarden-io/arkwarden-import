@@ -27,6 +27,9 @@
 # added with new: true, decided by the rules and defaults. Review them, then
 # remove the mark.
 #
+# Comments you add to this file are not kept when it is written again: use an
+# entry's note: field, which is.
+#
 version: 1
 policy:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

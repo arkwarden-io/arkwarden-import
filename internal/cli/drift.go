@@ -27,51 +27,12 @@ import (
 var driftSettings = []string{"engine", "terraform-path", "engine-timeout", "engine-parallelism", "catalogue"}
 
 func newDriftCmd() *cobra.Command {
-	options := importer.DriftOptions{Provider: providers.New, Names: providers.Names(), Backends: providers.Backends()}
+	options := importer.DriftOptions{Provider: providers.New, Names: providers.Names(), Backends: providers.Backends(), StateLookups: providers.StateLookups()}
 	var configFile string
 	cmd := &cobra.Command{
-		Use:   "drift [output-directory]",
-		Short: "Find what changed in the cloud since the generated roots were applied",
-		Long: "Check every root an import generated (default directory: " + report.DefaultOut + ")\n" +
-			"for what changed in the cloud since it was applied. Each root is initialised\n" +
-			"with its backend and its state pulled; a private copy is then refreshed once,\n" +
-			"and planned again with the code, to tell the changes the next apply would\n" +
-			"revert from those the code absorbs. Nothing is written to the state, and\n" +
-			"plans don't lock it, so read access to it is enough. " + sentence.List(options.Backends, "and") + "\n" +
-			"backends, HCP Terraform and Terraform Enterprise (a cloud block, or the\n" +
-			"remote backend; TF_WORKSPACE selects a workspace named by tags or a prefix)\n" +
-			"and local state are supported; other backends are refused. A root\n" +
-			"environments share is checked once per environment --environment names, or\n" +
-			"every one with --environment all, which\n" +
-			"roots of more than one environment need, with its backend settings,\n" +
-			"vars/<env>/backend.hcl, or without a backend its workspace's local state, and\n" +
-			"its var files; as they share its code, an accepted change is written into\n" +
-			"vars/<env>/terraform.tfvars where a variable sets the value, else needs a\n" +
-			"hand edit.\n\n" +
-			"Each root whose account, subscription or project an environment of --config\n" +
-			"gives an identity is read with it, as the import read it; its state is read\n" +
-			"with the run's own credentials. A root whose environments all have one needs\n" +
-			"no --environment.\n\n" +
-			"Without --accept, --rules or --decisions, the code isn't changed either. With\n" +
-			"them, the cloud's values of the changes they accept are written into the code,\n" +
-			"once the plan of the edited copy, without refreshing again, shows each accepted\n" +
-			"resource taking them and nothing else changing; the others are kept, and the\n" +
-			"next apply puts them back. Secrets are never written.\n\n" +
-			"--config takes the import's configuration file: its settings drift has, engine,\n" +
-			"terraform-path, engine-timeout, engine-parallelism and catalogue, apply where the command line\n" +
-			"doesn't give them, and the rest are left to the import. Its own modules in\n" +
-			"directories are left to their owners by the checks of the edited code, as by\n" +
-			"the import's.\n\n" +
-			"--write-decisions writes a decisions file, drift.yaml in the output directory,\n" +
-			"the --decisions file, or the file --write-decisions=<file> names, with an entry\n" +
-			"per change to accept or keep; edit it, and apply it with --decisions. A file\n" +
-			"--decisions doesn't name isn't applied. Its entries decide over its rules and\n" +
-			"defaults, and --accept and --keep decide over the file. An entry decided for\n" +
-			"other values, as the cloud changed again since, isn't applied.\n\n" +
-			"The report goes into _reports/drift.json and _reports/drift.md. Exit code 0\n" +
-			"means every root was checked, 2 that one couldn't be; with\n" +
-			"--detailed-exitcode, 4 means drift is left, and 5 that an accepted change\n" +
-			"failed verification.",
+		Use:          "drift [output-directory]",
+		Short:        "Find what changed in the cloud since the generated roots were applied",
+		Long:         driftHelp(options.Backends),
 		Args:         cobra.MaximumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -123,6 +84,57 @@ func newDriftCmd() *cobra.Command {
 	cmd.Flags().StringVar(&options.RootsDigest, "roots-digest", "", "run only if the files Terraform reads under the output directory still have this digest, as the MCP server checked them")
 	_ = cmd.Flags().MarkHidden("roots-digest")
 	return cmd
+}
+
+// driftHelp is what drift --help says, with the backends it reads.
+func driftHelp(backends []string) string {
+	return "Check every root an import generated (default directory: " + report.DefaultOut + ")\n" +
+		"for what changed in the cloud since it was applied. Each root is initialised\n" +
+		"with its backend and its state pulled; a private copy is then refreshed once,\n" +
+		"and planned again with the code, to tell the changes the next apply would\n" +
+		"revert from those the code absorbs. Drift writes no state and its plans don't\n" +
+		"lock it. Terraform's gcs and azurerm backends create a missing state when\n" +
+		"opened, so drift looks for it first and, where there is none, leaves the root\n" +
+		"alone. One limit: a cloud block or remote backend whose workspace doesn't\n" +
+		"exist gets it created by terraform init, so run drift on applied roots.\n" +
+		"Reading the state needs read access to it, and for azurerm without\n" +
+		"use_azuread_auth, an access key or a SAS token, leave to list the account's\n" +
+		"keys, as the backend does.\n\n" +
+		sentence.List(backends, "and") + "\n" +
+		"backends, HCP Terraform and Terraform Enterprise (a cloud block, or the\n" +
+		"remote backend; TF_WORKSPACE selects a workspace named by tags or a prefix)\n" +
+		"and local state are supported; other backends are refused. A root\n" +
+		"environments share is checked once per environment --environment names, or\n" +
+		"every one with --environment all, which\n" +
+		"roots of more than one environment need, with its backend settings,\n" +
+		"vars/<env>/backend.hcl, or without a backend its workspace's local state, and\n" +
+		"its var files; as they share its code, an accepted change is written into\n" +
+		"vars/<env>/terraform.tfvars where a variable sets the value, else needs a\n" +
+		"hand edit.\n\n" +
+		"Each root whose account, subscription or project an environment of --config\n" +
+		"gives an identity is read with it, as the import read it; its state is read\n" +
+		"with the run's own credentials. A root whose environments all have one needs\n" +
+		"no --environment.\n\n" +
+		"Without --accept, --rules or --decisions, the code isn't changed either. With\n" +
+		"them, the cloud's values of the changes they accept are written into the code,\n" +
+		"once the plan of the edited copy, without refreshing again, shows each accepted\n" +
+		"resource taking them and nothing else changing; the others are kept, and the\n" +
+		"next apply puts them back. Secrets are never written.\n\n" +
+		"--config takes the import's configuration file: its settings drift has, engine,\n" +
+		"terraform-path, engine-timeout, engine-parallelism and catalogue, apply where the command line\n" +
+		"doesn't give them, and the rest are left to the import. Its own modules in\n" +
+		"directories are left to their owners by the checks of the edited code, as by\n" +
+		"the import's.\n\n" +
+		"--write-decisions writes a decisions file, drift.yaml in the output directory,\n" +
+		"the --decisions file, or the file --write-decisions=<file> names, with an entry\n" +
+		"per change to accept or keep; edit it, and apply it with --decisions. A file\n" +
+		"--decisions doesn't name isn't applied. Its entries decide over its rules and\n" +
+		"defaults, and --accept and --keep decide over the file. An entry decided for\n" +
+		"other values, as the cloud changed again since, isn't applied.\n\n" +
+		"The report goes into _reports/drift.json and _reports/drift.md. Exit code 0\n" +
+		"means every root was checked, 2 that one couldn't be; with\n" +
+		"--detailed-exitcode, 4 means drift is left, and 5 that an accepted change\n" +
+		"failed verification."
 }
 
 // driftRules is the value of --accept or --keep: both add to one list, in

@@ -203,11 +203,11 @@ arkwarden-import aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection
   --managed-state=./existing-roots
 ```
 
-A run that fails part way, such as on one region, can be run again with `--resume`: roots generated from the same resources and options since then are kept as they are, with their results, also once applied, with `imports.tf` and `moves.tf` deleted, and the roots it didn't finish are generated again from scratch. A kept root whose `.tf` files were changed, added or removed since (deleting `imports.tf` and `moves.tf` doesn't count) is still kept, and the report names those files, as its checks didn't see the changes. The same goes for a root environments share that an import keeps. A shared root changed by hand since it was merged, in its `.tf` or `.tfvars` files, is never merged again over the changes, with `--resume`, `--incremental` or an import of another environment: where there is nothing new to merge it is kept and the files are named, else it stays as it was and the run fails, naming them. The same happens where merging again would write over a file of yours. Checkpoints go into `<out>/.arkwarden-import`, which `.gitignore` excludes.
+A run that fails part way, such as on one region, can be run again with `--resume`: roots generated from the same resources and options since then are kept as they are, with their results, also once applied, with `imports.tf` and `moves.tf` deleted, and the roots it didn't finish are generated again from scratch. A kept root whose `.tf` files, `README.md` or `rejected.hcl` were changed, added or removed since (deleting `imports.tf`, `moves.tf`, `README.md` and `rejected.hcl` doesn't count) is still kept, and the report names those files, as its checks didn't see the changes. A `backend.tf` you changed stays as it is, also with `--incremental`: delete it and run again with `--resume` to have the configuration file's backend written. With `--incremental`, a `README.md` you changed stays as it is too, and the report says that it doesn't list what was added: delete it to have the next import that changes the root write it again. The same goes for a root environments share that an import keeps. A shared root changed by hand since it was merged, in its `.tf`, `.tfvars` or `vars/<env>/backend.hcl` files, its `README.md` or its `rejected.hcl`, is never merged again over the changes, with `--resume`, `--incremental` or an import of another environment: where there is nothing new to merge it is kept and the files are named, else it stays as it was and the run fails, naming them. The same happens where merging again would write over a file of yours. Checkpoints go into `<out>/.arkwarden-import`, which `.gitignore` excludes. A root whose checkpoint can't be read, such as one with a git conflict in it, is refused by `--resume`: restore the checkpoint, or pass `--regenerate`.
 
 A root an earlier import finished may be in use, so an import into it is refused, with `--resume` too and once its `imports.tf` is deleted, naming `--regenerate` and `--incremental`; only a root of which no `.tf` file is left is generated again without them. A root directory that already holds `.tf` files no checkpoint says an import wrote, such as an unrelated root, is refused rather than overwritten. So is one with `.tf.json`, `.tofu` or `.tofu.json` files or a `terraform.d` directory, which Terraform and OpenTofu read, and an import never writes, and the import runs Terraform there. And `--resume` and `--regenerate` only remove files from roots a checkpoint says an import wrote.
 
-`--regenerate` generates again, from scratch, the roots that earlier imports wrote into `--out`. Use it after upgrading ArkWarden Import or when you want other options. With `--resume` too, roots generated from the same resources and options are kept. It overwrites what you changed in the files it generates, shared roots included, and the log and report name the files changed since they were generated. A shared root merged again in an output without `.arkwarden-import/`, as in a fresh checkout, has no record of your changes: the report says so, and you review the diff.
+`--regenerate` generates again, from scratch, the roots that earlier imports wrote into `--out`. Use it after upgrading ArkWarden Import or when you want other options. With `--resume` too, roots generated from the same resources and options are kept. It overwrites what you changed in the files it generates, shared roots included, and the log and report name the files changed since they were generated. A `backend.tf` that no import wrote is kept. Where it generates again a root that a merge set aside, it can't keep files you added there: the report names them, and copies are in `<out>/.arkwarden-import/replaced/`. A shared root merged again in an output without `.arkwarden-import/`, as in a fresh checkout, has no record of your changes: the report says so, and you review the diff.
 
 ### What it does
 
@@ -279,7 +279,7 @@ Once the roots are in use, `--incremental` adds what is new to them instead, wit
 - **Files.** Each new resource goes after the blocks of the file of its type, such as `network.tf` for a subnet, which keeps the blocks it has as they are, or into a new file of that name. One that has no such file goes into a file of its own, `generated_2.tf`, then `generated_3.tf` and so on.
 - **Other blocks.** Its import blocks, variables, locals and data sources are added after the root's own, and nothing new takes a name the root uses.
 - **References.** New resources refer to the resources the root has, such as `vpc_id = aws_vpc.main.id`.
-- **Tags.** They don't repeat the tags the root's provider already applies. Those without one of them use the provider's second configuration, without `default_tags`, which the root gets if it has none.
+- **Tags.** Where the root's `default_tags` (or `default_labels`) are literal values, written there or in a local, new resources don't repeat them. Those without one of them use the provider's second configuration, without `default_tags`, which the root gets if it has none. Where they aren't literals, such as `merge(local.tags, var.extra)`, new resources keep the tags they have in the cloud, and the plan check is skipped (see [How it checks](#how-it-checks)).
 - **Modules.** Clusters of new resources can become curated module calls, but they aren't moved into generated local modules.
 
 ### How it knows what a root has
@@ -288,6 +288,14 @@ A root's resources are found from its import blocks and from the checkpoint of t
 
 A resource another root of the output imports, by its checkpoint, is left out too, as `already in another root of the output`, with that root's path. Each resource goes into one root only. So a root an earlier import generated keeps what it has even where an import now puts it in another root, such as a Google Cloud subnetwork in its region's root, which imports now put in the global root with its network. `--regenerate` hands them over with removed blocks only when it generates both roots.
 
+### Resources an earlier import left out
+
+`--incremental` doesn't try again what an earlier import left out in `rejected.hcl`, as your edits in that file would be at stake. Each run reports it as left out, with the error Terraform gave then, and exits with an error (with `--allow-partial`, with the exit code for a partial import) until you do one of these:
+
+- fix its blocks in `rejected.hcl` and move them into the root: its `import` block into `imports.tf`, its resource into the configuration;
+- leave it out with your selection file;
+- generate the root again with `--regenerate`, which tries it again and overwrites your edits to the root's files.
+
 ### Roots it refuses to add to
 
 A root whose import didn't finish isn't added to: it has no checkpoint of a result or, without a checkpoint, a `generated.tf` but no README. It is reported as failed, and `--resume` generates it again first.
@@ -295,6 +303,8 @@ A root whose import didn't finish isn't added to: it has no checkpoint of a resu
 ### How it checks
 
 The new resources are generated and planned in a directory of their own first, because planning the root itself would need its state. In the root, the other checks run on the files as merged.
+
+That plan uses the provider configuration ArkWarden Import generates, with the root's default tags where they are literals. Where the root configures a provider otherwise, such as with `ignore_tags`, a variable, or default tags that aren't literals, the plan doesn't show what planning the root would do: the report shows the plan check (G3) as skipped for that root, naming the file and the arguments that differ, never as passed. The import doesn't fail for it, so run `terraform plan` in that root before you apply it. How you sign in (`assume_role`, `profile`, `allowed_account_ids`) may differ.
 
 A rule for roots in use: running a newer ArkWarden Import never upgrades them. `--incremental` generates what it adds with the provider releases the root's own lock file, `.terraform.lock.hcl`, pins, whatever release the new ArkWarden Import would pick for a new root, and keeps the lock file as it is; `arkwarden-import verify` and `arkwarden-import drift` plan the root with its lock file too, and read the catalogue's entries for the provider release it pins. To move a root to a newer provider, upgrade it yourself (`terraform init -upgrade`, then plan), or generate it again with `--regenerate`, whose `moved` blocks follow resources to new addresses.
 
@@ -344,8 +354,8 @@ The roots looked at are those the run adds to and the ones it lists a resource f
 Each gone resource is reported at its address in the merged root, as the environment's (`environment` in `report.json`). With nothing new, the merged root stays as it is, as a plan of it would fail to import what is gone. Where the run adds something new to the merged root, the merge keeps what is gone as it was (its block, its import block and the environment's import ID), and plans each environment without importing what it no longer has, which the plan may create again. What the merged root has keeps its addresses. See [Merging environments](configuration.md#merging-environments).
 
 ```sh
-arkwarden-import discover aws --regions=eu-west-2 --selection=selection.yaml   # marks what is new
-arkwarden-import aws --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
+arkwarden-import discover aws --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml   # marks what is new
+arkwarden-import aws --config=arkwarden-import.yaml --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml --incremental --managed-state=backend
 ```
 
 ## Policy before import
@@ -432,6 +442,8 @@ The gate judges the entries of the selection file that include a resource, with 
 `discover` and `policy` only report, so they have no `--policy-fail-on` flag. A `policy-fail-on` setting in a configuration file shared with `discover`, as the Action passes one file to both, is left alone by `discover`. Over MCP the import tool takes no policy directories: its confirmation says what the selection file records of the policies' last judgement, as recorded in the file and not verified, and that this import neither checks nor stops on it.
 
 ### Preview the generated configuration
+
+Policy preview is experimental: it may change or be removed in any release (see [Stability](reference/stability.md#experimental-features-and-unstable-formats)).
 
 `import --selection <file> --policy <dir> --policy-preview` runs rules about attributes before anything is written to `--out`. It imports the selection as any import does, with the same calls to the cloud, but into `<out>/.arkwarden-import/preview`, and writes what the policies find onto the entries of the selection file, with `stage: generated`. Review the file, set `include: false` on what you don't want, and import with `--resume`:
 

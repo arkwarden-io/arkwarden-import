@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // Values holds the values of the secret variables arkwarden-import
@@ -184,7 +185,8 @@ func Literals(f *hclfile.File) []string {
 func KnownValues(secrets []Variable) []string {
 	var values []string
 	for _, s := range secrets {
-		if len(s.value) >= minSecretLength {
+		// A short or common one is kept out by its place alone.
+		if secretdetect.Searchable(s.value) {
 			values = append(values, s.value)
 		}
 	}

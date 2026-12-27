@@ -126,7 +126,7 @@
 75	""
 76	""
 77	""
-78	""
+78	"secret in a URL query"
 79	"Azure SAS token"
 80	"password in a URL"
 81	""
@@ -180,78 +180,79 @@
 129	""
 130	""
 ## reason
-0	"looks like a Azure SAS token"
-1	"looks like a password in a URL"
-2	"looks like a random key or token"
-3	"looks like a credential in an Authorization header"
-4	"looks like a GitHub token"
-5	"looks like a GitHub fine-grained token"
-6	"looks like a GitLab token"
-7	"looks like a API key"
-8	"looks like a Stripe secret key"
-9	"looks like a Stripe restricted key"
-:	"looks like a Slack token"
-;	"looks like a SendGrid key"
-<	"looks like a npm token"
-=	"looks like a Google API key"
->	"looks like a JSON Web Token"
-?	"looks like a private key"
-@	"looks like a Slack webhook"
-A	"looks like a Discord webhook"
-B	"looks like a Microsoft Teams webhook"
-C	"looks like a Zapier webhook"
-D	"looks like a password in a connection string"
-E	"looks like a Azure storage key"
-F	"looks like a Azure shared access key"
-G	"its name says it is a secret"
-0	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-1	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-2	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-3	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-4	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-5	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-6	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-7	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-8	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-9	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-10	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-11	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-12	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-13	-------------------------------01------22----333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-14	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-15	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-16	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-17	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-18	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-19	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-20	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-21	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-22	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-23	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-24	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-25	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-26	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-27	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-28	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-29	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-30	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-31	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-32	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-33	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-34	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-35	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-36	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-37	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-38	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-39	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-40	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-41	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-42	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-43	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-44	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-45	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-46	--------GGGGGGGGGGG-G---------G01-GGGGGGGGGGG333GGG4567789:;<=>??@ABC-DGEF0GG--GGGG	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
-47	-------------------------------01-22222222---333---4567789:;<=>??@ABC-D-EF0--------	-------------------------------01------------333---4567789:;<=>??@ABC-D-EF0--------
+0	"looks like a secret in a URL query"
+1	"looks like a Azure SAS token"
+2	"looks like a password in a URL"
+3	"looks like a random key or token"
+4	"looks like a credential in an Authorization header"
+5	"looks like a GitHub token"
+6	"looks like a GitHub fine-grained token"
+7	"looks like a GitLab token"
+8	"looks like a API key"
+9	"looks like a Stripe secret key"
+:	"looks like a Stripe restricted key"
+;	"looks like a Slack token"
+<	"looks like a SendGrid key"
+=	"looks like a npm token"
+>	"looks like a Google API key"
+?	"looks like a JSON Web Token"
+@	"looks like a private key"
+A	"looks like a Slack webhook"
+B	"looks like a Discord webhook"
+C	"looks like a Microsoft Teams webhook"
+D	"looks like a Zapier webhook"
+E	"looks like a password in a connection string"
+F	"looks like a Azure storage key"
+G	"looks like a Azure shared access key"
+H	"its name says it is a secret"
+0	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+1	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+2	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+3	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+4	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+5	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+6	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+7	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+8	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+9	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+10	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+11	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+12	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+13	------------------------------012------33----444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+14	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+15	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+16	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+17	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+18	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+19	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+20	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+21	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+22	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+23	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+24	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+25	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+26	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+27	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+28	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+29	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+30	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+31	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+32	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+33	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+34	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+35	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+36	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+37	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+38	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+39	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+40	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+41	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+42	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+43	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+44	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+45	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+46	-HH----HHHHHHHHHHHHHH---------012-HHHHHHHHHHH444HHH567889:;<=>?@@ABCD-EHFG1HHHHHHHH	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
+47	------------------------------012-33333333---444---567889:;<=>?@@ABCD-E-FG1--------	------------------------------012------------444---567889:;<=>?@@ABCD-E-FG1--------
 ## infile
 0	""
 1	""
@@ -337,7 +338,7 @@ G	"its name says it is a secret"
 81	""
 82	""
 ## looks
-0	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+0	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 1	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 2	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 3	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
@@ -345,43 +346,43 @@ G	"its name says it is a secret"
 5	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 6	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 7	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-8	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-9	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+8	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+9	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 10	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-11	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-12	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-13	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnyynnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-14	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-15	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+11	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+12	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+13	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnyynnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+14	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+15	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 16	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-17	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-18	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-19	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-20	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-21	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+17	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+18	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+19	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+20	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+21	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 22	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 23	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 24	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-25	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+25	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 26	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 27	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 28	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-29	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-30	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-31	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-32	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-33	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-34	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+29	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+30	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+31	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+32	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+33	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+34	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 35	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 36	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 37	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 38	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-39	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-40	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-41	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
-42	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+39	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+40	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyynnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+41	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+42	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 43	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-44	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
+44	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnyyynnnyyyyyyyyyyyyyyyyyynynyyynnnnnnnn
 45	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 46	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 47	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy

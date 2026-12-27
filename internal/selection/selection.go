@@ -535,6 +535,9 @@ const header = `# arkwarden-import selection file: which listed resources to imp
 # added with new: true, decided by the rules and defaults. Review them, then
 # remove the mark.
 #
+# Comments you add to this file are not kept when it is written again: use an
+# entry's note: field, which is.
+#
 `
 
 // Save writes the file with its resources in a stable order.

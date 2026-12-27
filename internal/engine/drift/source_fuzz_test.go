@@ -102,6 +102,7 @@ func FuzzDriftReportsNoSecrets(f *testing.F) {
 	f.Add("SECRET_ARN", "arn:aws:secretsmanager:eu-west-1:123456789012:secret:db")
 	f.Add("kubernetes.io/"+"token", "RED"+"ACTED") // joined so a secret scanner sees no key/value literal
 	f.Add("ключ", "token")
+	f.Add("token", "x")                    // the value beside it in settings
 	f.Add("0000\xa1000token", "00\x9e000") // JSON shows both invalid bytes as U+FFFD, so the key holds the value
 	f.Fuzz(func(t *testing.T, key, value string) {
 		quotedKey, err := json.Marshal(key)
@@ -120,12 +121,13 @@ func FuzzDriftReportsNoSecrets(f *testing.F) {
 			// What a report shows besides the value mustn't hold it, as it
 			// is or as JSON has it: the key, the redaction and the JSON
 			// document with both in place of the value, whose structure
-			// can spell a short value (`:"0000` in "name":"0000token").
+			// can spell a short value (`:"0000` in "name":"0000token"), and the
+			// "x" beside it in settings.
 			redactedDoc, err := json.Marshal(map[string]any{key: secret.Redacted, "pairs": []any{map[string]any{"name": key, "value": secret.Redacted}}})
 			if err != nil {
 				continue
 			}
-			if shown := key + string(quotedKey) + secret.Redacted + ` #1 keyed {"name":"value":"pairs":[]}` + string(redactedDoc); strings.Contains(shown, v) || strings.Contains(shown, escaped) {
+			if shown := key + string(quotedKey) + secret.Redacted + ` #1 x keyed {"name":"value":"pairs":[]}` + string(redactedDoc); strings.Contains(shown, v) || strings.Contains(shown, escaped) {
 				continue
 			}
 			pairs := []any{map[string]any{"name": key, "value": v}}

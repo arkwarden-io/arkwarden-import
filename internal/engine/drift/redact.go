@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	tfjson "github.com/hashicorp/terraform-json"
@@ -91,6 +92,10 @@ func forEachChange(plans []*tfjson.Plan, visit func(*tfjson.Change)) {
 // in a JSON document too, and a map key in a credential format.
 func collectDriftSecrets(v any, key string, named bool, out map[string]bool) {
 	switch v := v.(type) {
+	case float64, json.Number:
+		if n := numberText(v); named && secret.IsName(key) && driftSecret(key, n) {
+			out[n] = true
+		}
 	case string:
 		if !named {
 			key = ""
@@ -112,6 +117,15 @@ func collectDriftSecrets(v any, key string, named bool, out map[string]bool) {
 			collectDriftSecrets(sub, key, named, out)
 		}
 	}
+}
+
+// numberText is a number of a decoded state or plan, a float64 or a
+// json.Number, as text quotes it.
+func numberText(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return fmt.Sprint(v)
 }
 
 // redactDriftValue returns v, which goes by key (see entryKey), as a
@@ -172,6 +186,10 @@ func redactNamed(v any, key string, named bool, forms []string) any {
 			out[i] = redactNamed(sub, key, named, forms)
 		}
 		return out
+	case float64, json.Number:
+		if named && secret.IsName(key) && driftSecret(key, numberText(v)) {
+			return secret.Redacted
+		}
 	}
 	return v
 }

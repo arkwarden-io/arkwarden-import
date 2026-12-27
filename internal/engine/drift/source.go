@@ -175,6 +175,14 @@ func newDriftEditor(refresh, code *tfjson.Plan, rules Rules) *driftEditor {
 	return e
 }
 
+// hide adds values to those no edit may write and no reason may quote.
+func (e *driftEditor) hide(values []string) {
+	forms := secret.TextForms(values)
+	e.sensitive = append(e.sensitive, values...)
+	e.forms = append(e.forms, forms...)
+	e.secretForms = append(e.secretForms, forms...)
+}
+
 // rootStateValues returns the attribute values of the managed resources
 // of the root module of state, by address.
 func rootStateValues(state *tfjson.State) map[string]map[string]any {

@@ -130,7 +130,7 @@ func TestLiteralSecretsInTagsByKeyName(t *testing.T) {
   tags = {
     secret      = "true"
     password    = "none"
-    token       = "abc"
+    token       = "no"
     api_key     = "arn:aws:secretsmanager:eu-west-1:111111111111:secret:db-AbCdEf"
     credentials = "@Microsoft.KeyVault(SecretUri=https://kv.vault.azure.net/secrets/db/)"
     client_secret = "/prod/db/client"

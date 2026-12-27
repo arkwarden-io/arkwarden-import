@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/managed"
@@ -61,6 +62,10 @@ type definition struct {
 	// with (see managedStores). The store links the cloud's SDK, as the
 	// provider does, so only a build with the provider has it.
 	stores func(stores *managed.Stores)
+	// stateLookup looks for the state of the provider's backend (see
+	// harvest.Profile.Backend), where that backend creates a missing one
+	// (see drift.Options.StateLookups).
+	stateLookup drift.StateLookup
 	// identitySettings returns settings, the Init settings of a call that
 	// covers scope, with the identity the configuration file's
 	// environment says scope is read with (see harvest.Scope.Identity) in
@@ -160,6 +165,9 @@ func define(d definition) {
 	}
 	if d.stores != nil {
 		d.stores(&compiledStores)
+	}
+	if d.stateLookup != nil {
+		compiledStateLookups[d.newProvider().Profile().Backend.Type] = d.stateLookup
 	}
 }
 
@@ -282,7 +290,7 @@ func BaseFlags(flags *pflag.FlagSet, options *importer.Options, sampleRes, sampl
 	flags.BoolVar(&options.WithDependencies, "with-dependencies", false, "also import the resources the selection leaves out that the resources it keeps refer to, as far as the listing says (the VPC of a subnet, the resource group and virtual network of an Azure subnet), and those they refer to in turn, instead of reading them through data sources; adds no request to the cloud, and leaves out what another state or tool manages, what an exclude rule or an excluded entry names and what was not listed (see "+DocsURL+"usage/#choosing-what-to-import)")
 	if options.Mode != importer.ModeDiscover {
 		flags.StringVar(&options.PolicyFailOn, "policy-fail-on", report.PolicyFailOnNever, "with --selection and --policy, stop before anything is generated, and for a finding on the entries of the file before anything is read from the cloud, with exit code 6, when a selected resource has a finding of the --policy rules in package inventory at this level or above: failure (a deny rule), warning (a warn rule too) or never, which lists the findings and goes on; a resource the policies say nothing of, such as one whose tags weren't read, never stops it unless --policy-fail-on-unjudged is set (see "+DocsURL+"usage/#policy-before-import)")
-		flags.BoolVar(&options.PolicyPreview, "policy-preview", false, "with --selection and --policy, generate the configuration in a scratch directory under <out>/.arkwarden-import instead of in --out, run the policies on it, and write what they find onto the entries of the selection file, with stage generated, so that resources can be left out before anything is written to --out; the same command without --policy-preview and with --resume then reuses the generated roots (see "+DocsURL+"usage/#preview-the-generated-configuration)")
+		flags.BoolVar(&options.PolicyPreview, "policy-preview", false, "experimental: with --selection and --policy, generate the configuration in a scratch directory under <out>/.arkwarden-import instead of in --out, run the policies on it, and write what they find onto the entries of the selection file, with stage generated, so that resources can be left out before anything is written to --out; the same command without --policy-preview and with --resume then reuses the generated roots (see "+DocsURL+"usage/#preview-the-generated-configuration)")
 		flags.BoolVar(&options.PolicyFailOnUnjudged, "policy-fail-on-unjudged", false, "with --selection and --policy, stop before anything is generated, and for a finding on the entries of the file before anything is read from the cloud, with exit code 6, when a selected resource's tags weren't read, so that rules on tags couldn't judge it (see "+DocsURL+"usage/#policy-before-import)")
 	}
 	if options.Mode == importer.ModeDiscover {

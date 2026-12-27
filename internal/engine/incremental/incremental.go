@@ -30,6 +30,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // HasConfiguration reports whether dir holds a root with resources or
@@ -49,6 +50,26 @@ func HasConfiguration(dir string) (bool, error) {
 	return false, nil
 }
 
+// ResourceAddresses returns the addresses of the resource blocks of the
+// root in dir.
+func ResourceAddresses(dir string) (map[string]bool, error) {
+	files, err := hclfile.ConfigFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	return resourceAddresses(files), nil
+}
+
+func resourceAddresses(files []*hclfile.File) map[string]bool {
+	addresses := map[string]bool{}
+	for _, f := range files {
+		for r := range f.ResourceSyntax() {
+			addresses[r.Address] = true
+		}
+	}
+	return addresses
+}
+
 // Existing returns the resources the root in dir already has, by type and
 // import ID: those its import blocks import, and those previous, the
 // result of the import that generated it, imported or left out. Each has
@@ -59,12 +80,7 @@ func Existing(dir string, previous *run.Result) (map[run.External]string, error)
 	if err != nil {
 		return nil, err
 	}
-	resources := map[string]bool{}
-	for _, f := range files {
-		for r := range f.ResourceSyntax() {
-			resources[r.Address] = true
-		}
-	}
+	resources := resourceAddresses(files)
 	existing := map[run.External]string{}
 	add := func(typ, id, address string) {
 		if !resources[address] {
@@ -179,7 +195,8 @@ type Engine struct {
 // in root then refer to them, and references to the others read them.
 // Then it adds the result to root (see merge), where it runs the
 // verification gate with rootTF: the plan check is staging's, as root's
-// plan needs its state. Should running it fail, or its secrets check, root
+// plan needs its state, and is skipped where root configures a provider
+// other than staging does (see providerDifferences). Should running it fail, or its secrets check, root
 // is left as it was.
 //
 // Staging may hold the lock file to generate with, such as root's: Add
@@ -189,20 +206,9 @@ type Engine struct {
 func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, root string, imports []rootfile.Import, opts run.Options, existing map[run.External]string) (*run.Result, error) {
 	rootTF = tfrun.WithTimeout(rootTF, opts.CommandTimeout)
 	run.WarnLargeRoot(root, len(imports)+len(existing))
-	lock, err := os.ReadFile(filepath.Join(staging, tfrun.LockFileName))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	lock, err := emptyStaging(staging)
+	if err != nil {
 		return nil, err
-	}
-	if err := os.RemoveAll(staging); err != nil {
-		return nil, err
-	}
-	if lock != nil {
-		if err := os.MkdirAll(staging, 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644); err != nil {
-			return nil, err
-		}
 	}
 	ws, err := run.OpenWorkspace(root)
 	if err != nil {
@@ -220,6 +226,11 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 	if err != nil {
 		return nil, err
 	}
+	planned, err := hclfile.ConfigFiles(staging)
+	if err != nil {
+		return nil, err
+	}
+	differences := providerDifferences(files, planned)
 	// What follows changes root: undo it on failure, so that root stays as
 	// it was and a rerun adds the resources again. The snapshot of its
 	// workspace has every configuration file; the files besides them that
@@ -259,7 +270,12 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 	// found, its secrets check fails and its scanners don't run either.
 	secrets := staged.Named(gate.CheckSecrets)
 	policy := e.FullGate(opts)
-	policy.Plan = func() (gate.Check, []string, error) { return staged.Named(gate.CheckPlan), nil, nil }
+	plan := staged.Named(gate.CheckPlan)
+	if plan.Passed && len(differences) > 0 {
+		plan = planNotRun(differences)
+		logging.Warnf("%s: %s: %s", root, plan.Name, plan.Details[0])
+	}
+	policy.Plan = func() (gate.Check, []string, error) { return plan, nil, nil }
 	policy.Withheld = &secrets
 	checks, _, err := policy.Run(ctx, rootTF, root)
 	if err != nil {
@@ -277,6 +293,34 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 		return nil, err
 	}
 	return result, nil
+}
+
+// emptyStaging removes everything in staging but its lock file, whose
+// content it returns, or nil without one.
+func emptyStaging(staging string) ([]byte, error) {
+	lock, err := os.ReadFile(filepath.Join(staging, tfrun.LockFileName))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := os.RemoveAll(staging); err != nil {
+		return nil, err
+	}
+	if lock == nil {
+		return nil, nil
+	}
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return nil, err
+	}
+	return lock, os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644)
+}
+
+// planNotRun is the plan check of a root whose provider configuration
+// isn't the one its new resources were planned with (see
+// providerDifferences).
+func planNotRun(differences []string) gate.Check {
+	return gate.Check{Name: gate.CheckPlan, Passed: true, Skipped: true, Reason: gate.ReasonNotRun, Details: []string{
+		"not run for this root: the new resources were planned with the configuration ArkWarden Import generates, which is not the root's (" + strings.Join(differences, "; ") + "), so that plan doesn't stand for the root; run terraform plan in the root before you apply it",
+	}}
 }
 
 // adding is Add's run with opts, of resources to add to a root whose

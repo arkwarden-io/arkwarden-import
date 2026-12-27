@@ -58,6 +58,7 @@ import (
 	"github.com/zclconf/go-cty/cty/convert"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // Stack is a CloudFormation stack whose template Apply carries into a root.
@@ -365,6 +366,9 @@ func (s *stackRun) variable(name string) (*variable, string) {
 		return nil, "the template has no such parameter"
 	case p.NoEcho:
 		return nil, "the parameter is NoEcho, so CloudFormation doesn't give its value"
+	// An SSM parameter's value is the parameter's name, not the secret.
+	case secretdetect.IsName(name) && !strings.HasPrefix(p.Type, "AWS::SSM::Parameter::Value<"):
+		return nil, "the parameter's name says it is a secret, so arkwarden-import writes its value into no variable default (make it NoEcho in the template, or add the variable yourself)"
 	}
 	live, ok := s.st.Parameters[name]
 	if !ok {

@@ -16,6 +16,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
@@ -578,6 +579,8 @@ func (p *mergePhase) writeVacated(stack string, c *mergeCheckpoint, removals []r
 		return "the removed blocks fail the moves check: " + strings.Join(check.Details, "; "), restore()
 	}
 	c.Files, c.Imports = left, nil
+	// Vacating keeps each environment's backend settings as they are.
+	edited = slices.DeleteFunc(edited, hclfile.IsBackendConfig)
 	if len(edited) > 0 {
 		p.warnOverwritten(relativePath(p.out, stack), edited)
 	}

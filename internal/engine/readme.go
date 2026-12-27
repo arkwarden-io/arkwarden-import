@@ -126,15 +126,24 @@ func planStep(n int, result *Result, removes bool) string {
 // applyStepText is the text of the README step that applies, which says in
 // what order to apply the roots that hand resources over.
 func applyStepText(result *Result) string {
+	step := "Run `terraform apply` to record the resources in state"
 	switch {
 	case len(result.Removed) > 0 && len(result.Arrived) > 0:
-		return "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports come from, and before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
+		step += ", after applying the roots the resources it imports come from, and before applying the roots those it removes go to (see Moves)"
 	case len(result.Removed) > 0:
-		return "Run `terraform apply` to record the resources in state, before applying the roots those it removes go to (see Moves). It changes nothing in the cloud."
+		step += ", before applying the roots those it removes go to (see Moves)"
 	case len(result.Arrived) > 0:
-		return "Run `terraform apply` to record the resources in state, after applying the roots the resources it imports from other roots come from (see Moves). It changes nothing in the cloud."
+		step += ", after applying the roots the resources it imports from other roots come from (see Moves)"
 	}
-	return "Run `terraform apply` to record the resources in state. It changes nothing in the cloud."
+	// Only the Google provider has terraform_labels, and its update of them
+	// calls the API, unlike other updates of arguments kept in state.
+	plan := result.Gate.Named(gate.CheckPlan)
+	if plan.Passed && slices.ContainsFunc(plan.Details, func(d string) bool {
+		return strings.Contains(d, gate.StateOnlyChange) && strings.Contains(d, "terraform_labels")
+	}) {
+		return step + ". It changes no value in the cloud, but the Google provider updates each resource whose labels the plan updates to the labels it already has, so apply with credentials that may update those resources, such as your deployment identity."
+	}
+	return step + ". It changes nothing in the cloud."
 }
 
 // readmeClosingSections is what follows the README's next steps: the left

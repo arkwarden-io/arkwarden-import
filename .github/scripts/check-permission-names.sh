@@ -22,7 +22,7 @@
 set -euo pipefail
 
 # ReadOnlyAccess's default version when the AWS list was last checked.
-readonlyaccess_version=v190
+readonlyaccess_version=v193
 
 # Actions the AWS list denies that the service reference doesn't define
 # (yet): logs:GetLogObject is the action of the GetLogObject API, which

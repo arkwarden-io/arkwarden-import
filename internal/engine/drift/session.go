@@ -63,6 +63,9 @@ func openDriftSession(dir, staging string, opts Options) (*driftSession, error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := hiddenBackend(dir); err != nil {
+		return nil, err
+	}
 	backend, err := rootBackend(files, opts.Backends)
 	if err != nil {
 		return nil, err
@@ -103,6 +106,11 @@ func (s *driftSession) stage(ctx context.Context, tf tfrun.DriftTerraform) (bool
 
 // pullAndStage is stage, with the root's lock held.
 func (s *driftSession) pullAndStage(ctx context.Context, tf tfrun.DriftTerraform) (bool, error) {
+	if lookup := s.opts.StateLookups[s.backend]; lookup != nil {
+		if exists, err := s.stateExists(ctx, lookup); err != nil || !exists {
+			return false, err
+		}
+	}
 	state, err := pullDriftState(ctx, tf, s.dir, s.backend, s.env, s.workspace)
 	if err != nil || !stateHasResources(state) {
 		return false, err

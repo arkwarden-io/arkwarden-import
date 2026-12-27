@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
@@ -35,8 +36,9 @@ type foundSecret struct {
 	key       string // the name it goes by: a map key, the name of a name/value pair, or an attribute
 	value     string
 	reason    string
-	literal   *hclsyntax.TemplateExpr // the string it is in
-	whole     bool                    // it is the whole string; else a value of the JSON document the string holds
+	literal   hclsyntax.Expression // the string, or the number, it is in
+	whole     bool                 // it is the whole literal; else a value of the JSON document the string holds
+	number    bool                 // it is a number
 	// outer and outerKey are the path and key of the string, for a value
 	// inside its JSON document.
 	outer, outerKey string
@@ -142,6 +144,14 @@ func secretsInPolicy(expr hclsyntax.Expression, path, key string, freeForm, tags
 	case *hclsyntax.FunctionCallExpr:
 		if e.Name == "jsonencode" && len(e.Args) == 1 {
 			return secretsInPolicy(e.Args[0], path, key, true, tags, condition)
+		}
+	case *hclsyntax.LiteralValueExpr:
+		// A number, as a document written with jsonencode holds it.
+		if freeForm && e.Val.Type() == cty.Number && !e.Val.IsNull() && IsName(key) && !condition {
+			value := e.Val.AsBigFloat().Text('f', -1)
+			if reason := Reason(key, value, true); reason != "" {
+				return []foundSecret{{attribute: path, key: key, value: value, reason: reason, literal: e, whole: true, number: true}}
+			}
 		}
 	case *hclsyntax.ParenthesesExpr:
 		return secretsInPolicy(e.Expression, path, key, freeForm, tags, condition)
@@ -293,6 +303,8 @@ func (w *jsonSecretWalk) add(at, name, v, reason string) {
 // "Value", or "name" and "value").
 func (w *jsonSecretWalk) walkTags(v any, at, name string) {
 	switch v := v.(type) {
+	case json.Number:
+		w.walkNumber(v, at, name)
 	case string:
 		if reason := Reason(name, v, IsName(name)); reason != "" {
 			w.add(at, name, v, reason)
@@ -344,10 +356,25 @@ func (w *jsonSecretWalk) walk(v any, at, name string, condition bool) {
 		if reason != "" {
 			w.add(at, name, v, reason)
 		}
+	case json.Number:
+		if !condition {
+			w.walkNumber(v, at, name)
+		}
 	case map[string]any:
 		w.walkObject(v, at, condition)
 	case []any:
 		w.walkList(v, at, name, condition)
+	}
+}
+
+// walkNumber records a number under a name that says it is a secret, such
+// as {"db_password": 84629137}.
+func (w *jsonSecretWalk) walkNumber(v json.Number, at, name string) {
+	if !IsName(name) {
+		return
+	}
+	if reason := Reason(name, v.String(), true); reason != "" {
+		w.add(at, name, v.String(), reason)
 	}
 }
 
@@ -503,7 +530,7 @@ func scriptSecret(value string) string {
 		for _, re := range scriptAssignment {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
 				key, v := m[1], strings.Trim(m[2], `"'`)
-				if IsName(key) && scriptValue(m[2]) && Reason(key, v, true) != "" {
+				if IsName(key) && !prose(line, m[0], m[2]) && scriptValue(m[2]) && Reason(key, v, true) != "" {
 					return "the script sets " + key + ", whose name says it is a secret"
 				}
 			}
@@ -512,9 +539,43 @@ func scriptSecret(value string) string {
 	return ""
 }
 
+// prose reports whether a short value that match, an assignment in line,
+// gives is a word of a sentence, as in "token = see the vault": written
+// with spaces around "=", which no shell takes, and followed by more words.
+// A quoted value isn't one, nor is what export, set or $env: assign, or
+// what a comment or a separator follows.
+func prose(line, match, written string) bool {
+	if secretdetect.Searchable(strings.Trim(written, `"'`)) || !strings.Contains(match, " =") && !strings.Contains(match, "= ") {
+		return false
+	}
+	if strings.HasPrefix(written, `"`) || strings.HasPrefix(written, "'") || assignsVariable.MatchString(line) {
+		return false
+	}
+	_, rest, _ := strings.Cut(line, match)
+	if !strings.HasPrefix(rest, " ") {
+		return false
+	}
+	rest = strings.TrimSpace(rest)
+	return rest != "" && !strings.ContainsRune("#;&|", rune(rest[0]))
+}
+
+// assignsVariable finds a line that sets a variable of a shell.
+var assignsVariable = regexp.MustCompile(`(?i)^\s*(export\s|set\s|\$env:)`)
+
 // flagPattern finds an entry of a command array that is a flag with its
 // value in the entry after it: --password, -client-secret.
 var flagPattern = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9-]*)$`)
+
+// optionPattern finds an entry that is an option of its own, as options are
+// written: --words, with its value or without, or a one-letter -x. A value
+// such as --Abc123 or -Xy9 isn't one.
+var optionPattern = regexp.MustCompile(`^(--[a-z]+(-[a-z]+)*(=.*)?|-[A-Za-z])$`)
+
+// takesNoValue reports whether flag is one that stands alone, such as
+// password-stdin or no-password.
+func takesNoValue(flag string) bool {
+	return strings.HasSuffix(flag, "-stdin") || strings.HasPrefix(flag, "no-")
+}
 
 // splitSecret says whether entry i of a command array (args, command,
 // entrypoint) is the value of a flag whose name says it is a secret, which
@@ -533,10 +594,9 @@ func splitSecret(entries []string, i int) (key, reason string) {
 		return "", ""
 	}
 	key = m[1]
-	if !IsName(key) {
-		return "", ""
-	}
-	if !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
+	// A flag without a value, such as --password-stdin, has something else
+	// after it, and one whose value is left out has the next option there.
+	if !IsName(key) || takesNoValue(key) || optionPattern.MatchString(entries[i]) || !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
 		return "", ""
 	}
 	return key, "the command gives " + entries[i-1] + ", whose name says it is a secret, a value of its own"
@@ -552,7 +612,9 @@ func splitSecret(entries []string, i int) (key, reason string) {
 func scriptValue(v string) bool {
 	literal := len(v) > 1 && v[0] == '\'' && v[len(v)-1] == '\''
 	v = strings.Trim(v, `"'`)
-	if v == "" {
+	switch v {
+	case "", "|", "|-", ">", ">-", "{", "[":
+		// Nothing, or where a YAML or JSON value starts.
 		return false
 	}
 	switch {

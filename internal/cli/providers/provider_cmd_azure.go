@@ -31,6 +31,7 @@ func init() {
 		},
 		newProvider: func() harvest.Provider { return &azure.Provider{} },
 		stores:      func(s *managed.Stores) { s.AzureBlob = azblob.New },
+		stateLookup: azurermStateLookup,
 		short:       "Generate Terraform configuration for the resources of Azure subscriptions",
 		long: "List the resources of the services --services names in an Azure subscription,\n" +
 			"or in some of its resource groups with --resource-group, and generate their\n" +

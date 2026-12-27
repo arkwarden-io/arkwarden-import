@@ -27,7 +27,12 @@ import (
 
 // canaries are made-up secrets, built at run time so that no source file
 // holds one whole.
-type canaries struct{ password, ghp, hex40, jwt string }
+// short is a password under MinSecretLength, and slash one with a "/" that
+// a URL holds.
+type canaries struct{ password, ghp, hex40, jwt, short, slash string }
+
+// url is the connection URL that holds slash.
+func (c canaries) url() string { return "postgres://app:" + c.slash + "@db.example.com/app" }
 
 func newCanaries(t *testing.T) canaries {
 	t.Helper()
@@ -43,10 +48,13 @@ func newCanaries(t *testing.T) canaries {
 		ghp:      "gh" + "p_" + random(18),
 		hex40:    random(20),
 		jwt:      "ey" + "JhbGciOiJIUzI1NiJ9." + "ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0." + random(16),
+		// The "!" keeps it from being part of any digest in the output.
+		short: "q!" + random(2)[:3],
+		slash: "CANARY/" + random(8),
 	}
 }
 
-func (c canaries) all() []string { return []string{c.password, c.ghp, c.jwt} }
+func (c canaries) all() []string { return []string{c.password, c.ghp, c.jwt, c.short, c.slash} }
 
 // awsCanaryServices are the services that list what testdata/aws-canary creates.
 var awsCanaryServices = "lambda,ec2_instance,ecs,iam,s3,ssm"
@@ -87,7 +95,7 @@ func TestAWSCanarySweep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedVars := "lambda_zip = \"" + zipPath + "\"\ncanary_password = \"" + c.password + "\"\ncanary_ghp = \"" + c.ghp + "\"\ncanary_tag_hex = \"" + c.hex40 + "\"\ncanary_jwt = \"" + c.jwt + "\"\n"
+	seedVars := "lambda_zip = \"" + zipPath + "\"\ncanary_password = \"" + c.password + "\"\ncanary_ghp = \"" + c.ghp + "\"\ncanary_tag_hex = \"" + c.hex40 + "\"\ncanary_jwt = \"" + c.jwt + "\"\ncanary_short = \"" + c.short + "\"\ncanary_url = \"" + c.url() + "\"\n"
 	for name, content := range map[string]string{"main.tf": string(mainTF), "canary.auto.tfvars": seedVars} {
 		if err := os.WriteFile(filepath.Join(seedDir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
@@ -138,14 +146,14 @@ func TestAWSCanarySweep(t *testing.T) {
 	for name, text := range streams {
 		for _, secret := range c.all() {
 			if strings.Contains(text, secret) {
-				t.Errorf("%s holds a canary (%d chars of %q...)", name, len(secret), secret[:6])
+				t.Errorf("%s holds a canary (%d chars, %.6q...)", name, len(secret), secret)
 			}
 		}
 	}
 	// Tags: the hex under `note`: the documented limit ; report where it is.
 	for _, secret := range c.all() {
 		if hits := treeHits(t, out, secret); len(hits) > 0 {
-			t.Errorf("canary %q... is in %v", secret[:6], hits)
+			t.Errorf("canary %.6q... is in %v", secret, hits)
 		}
 	}
 	if hits := treeHits(t, out, c.hex40); len(hits) > 0 {
@@ -320,7 +328,7 @@ func TestAWSCanarySweep(t *testing.T) {
 			t.Errorf("verify's output holds a canary")
 		}
 	}
-	if hits := treeHits(t, out, c.password, c.ghp, c.jwt); len(hits) > 0 && !onlyTfvars(hits) {
+	if hits := treeHits(t, out, c.all()...); len(hits) > 0 && !onlyTfvars(hits) {
 		t.Errorf("after verify a canary is in %v", hits)
 	}
 	if err := os.WriteFile(vTfvars, []byte(saved), 0o600); err != nil {
@@ -370,6 +378,10 @@ func canaryFor(name string, c canaries) (string, bool) {
 		return c.ghp, true
 	case strings.Contains(name, "description"):
 		return c.jwt, true
+	case strings.Contains(name, "database_url"):
+		return c.url(), true
+	case strings.Contains(name, "admin_password"):
+		return c.short, true
 	case strings.Contains(name, "user_data"):
 		// the whole script moves into the variable
 		return "#!/bin/bash\nexport DB_PASSWORD='" + c.password + "'\nexport APP_MODE=production\n", true

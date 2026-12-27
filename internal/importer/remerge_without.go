@@ -146,7 +146,7 @@ func (p *mergePhase) mergeWithout(ctx context.Context, stack string, prev *merge
 	for _, m := range apart {
 		premerge := premergeDir(out, m.dir)
 		if m.premerged {
-			if err := copyRoot(premerge, m.dir); err != nil {
+			if err := restoreRoot(premerge, m.dir); err != nil {
 				return err
 			}
 		}
@@ -184,6 +184,15 @@ func (p *mergePhase) keepMerged(stack string, prev *mergeCheckpoint, members []m
 				return err
 			}
 		}
+	}
+	var waits []string
+	for _, m := range members {
+		for _, address := range waiting(prev, m) {
+			waits = append(waits, m.env+": "+address)
+		}
+	}
+	if len(waits) > 0 {
+		why += ". Waiting to be merged: " + strings.Join(waits, ", ")
 	}
 	p.warnMergedIncomplete(stack, members, why)
 	kept := prev.Merge

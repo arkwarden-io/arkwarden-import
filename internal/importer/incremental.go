@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -33,7 +34,10 @@ import (
 // removeGone, it makes the root forget what is gone (see
 // incremental.Forget), once what is new is added. Neither
 // result is set if nothing is new, but for what the root holds where it
-// forgot what was gone. On an error, the resources returned
+// forgot what was gone. What an earlier import left out of the root and
+// the root still lacks (see stillLeftOut) is in the Rejected of the
+// result of what it added, which is set for that alone too; the
+// checkpoint's doesn't gain it again. On an error, the resources returned
 // are those the error failed: every one of imports until it knows which
 // are new.
 func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []rootfile.Import, opts engine.Options, tr terraformRun, removeGone bool) ([]rootfile.Import, *engine.Result, *engine.Result, error) {
@@ -55,9 +59,20 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 		return imports, nil, nil, fmt.Errorf("%s has configuration, but neither its import blocks nor a checkpoint of the import that generated it say which resources it has: pass --managed-state with its state, so that the import leaves them out", dir)
 	}
 	owned := previouslyOwned(previous, opts)
+	rejected, err := stillLeftOut(dir, previous)
+	if err != nil {
+		return imports, nil, nil, err
+	}
 	var added []rootfile.Import
+	var left []engine.Rejection
+	var leftImports []rootfile.Import
 	for _, imp := range imports {
 		key := engine.ResourceKey(imp.Type, imp.ID)
+		if rej, ok := rejected[key]; ok {
+			left = append(left, rej)
+			leftImports = append(leftImports, imp)
+			continue
+		}
 		if _, ok := existing[key]; ok {
 			r.report.Exclude(c.scope, imp.Type, imp.ID, report.InRoot())
 			continue
@@ -68,45 +83,112 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 		}
 		added = append(added, imp)
 	}
+	// An error fails what was left out too, so that nothing goes without
+	// an outcome.
+	failed := slices.Concat(added, leftImports)
 	if len(added) == 0 {
 		logging.Infof("%s: nothing new to add (--incremental)", dir)
 		holds, err := c.forgetGone(dir, previous, nil, gone, removeGone)
-		return nil, nil, holds, err
+		if err != nil {
+			return failed, nil, nil, err
+		}
+		return nil, withLeftOut(nil, left), holds, nil
 	}
 	logging.Infof("adding %d new resources to %s (--incremental)", len(added), dir)
 	staging := stagingDir(out, dir)
 	tf, err := tr.in(staging)
 	if err != nil {
-		return added, nil, nil, err
+		return failed, nil, nil, err
 	}
-	// The same provider versions as the root.
-	lock := r.lock
-	if content, err := os.ReadFile(filepath.Join(dir, tfrun.LockFileName)); err == nil {
-		lock = content
-	}
-	if lock != nil {
-		if err := os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644); err != nil {
-			return added, nil, nil, err
-		}
+	if err := c.lockStaging(staging, dir); err != nil {
+		return failed, nil, nil, err
 	}
 	rootTF, err := tr.in(dir)
 	if err != nil {
-		return added, nil, nil, err
+		return failed, nil, nil, err
 	}
 	result, err := r.tools.add(ctx, tf, rootTF, staging, dir, added, opts, existing)
 	if err != nil {
 		// What staging generated may hold secrets in the clear: Add removes
 		// it only once it is done.
-		return added, nil, nil, errors.Join(err, os.RemoveAll(staging))
+		return failed, nil, nil, errors.Join(err, os.RemoveAll(staging))
 	}
 	if r.lock == nil {
 		r.lock, _ = os.ReadFile(filepath.Join(dir, tfrun.LockFileName))
 	}
 	holds, err := c.forgetGone(dir, previous, result, gone, removeGone)
 	if err != nil {
-		return added, nil, nil, err
+		return failed, nil, nil, err
 	}
-	return added, result, holds, nil
+	return added, withLeftOut(result, left), holds, nil
+}
+
+// lockStaging gives staging the provider versions of the root in dir, else
+// those the run's other roots have.
+func (c *callRecorder) lockStaging(staging, dir string) error {
+	lock := c.run.lock
+	if content, err := os.ReadFile(filepath.Join(dir, tfrun.LockFileName)); err == nil {
+		lock = content
+	}
+	if lock == nil {
+		return nil
+	}
+	return os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644)
+}
+
+// stillLeftOut returns, by type and import ID, what the import that
+// generated the root in dir, or one that added to it, left out as
+// Terraform rejected it, and the root still lacks: no import block of the
+// root imports it, and no other resource's block is at its address, as
+// one the user moved back is once its import block is deleted.
+// --incremental doesn't try these again: rejected.hcl, where their blocks
+// are, may hold the user's edits.
+func stillLeftOut(dir string, previous *engine.Result) (map[engine.External]engine.Rejection, error) {
+	if previous == nil || len(previous.Rejected) == 0 {
+		return nil, nil
+	}
+	imported, err := incremental.Existing(dir, nil)
+	if err != nil {
+		return nil, err
+	}
+	blocks, err := incremental.ResourceAddresses(dir)
+	if err != nil {
+		return nil, err
+	}
+	taken := map[string]bool{}
+	for _, address := range imported {
+		taken[address] = true
+	}
+	for _, imp := range previous.Imported {
+		taken[imp.Type+"."+imp.Name] = true
+	}
+	left := map[engine.External]engine.Rejection{}
+	for _, rej := range previous.Rejected {
+		key := engine.ResourceKey(engine.AddressType(rej.Address), rej.ID)
+		_, importedNow := imported[key]
+		if importedNow || blocks[rej.Address] && !taken[rej.Address] {
+			continue
+		}
+		rej.Errors = append([]string{fmt.Sprintf("an earlier import left it out, and --incremental doesn't try it again: fix its blocks in %s and move them into the root, leave it out with your selection file, or generate the root again with --regenerate, which overwrites your edits", rootfile.RejectedFileName)}, rej.Errors...)
+		left[key] = rej
+	}
+	return left, nil
+}
+
+// withLeftOut returns added, the result of what was added to a root, if
+// any, with left, what an earlier import left out of it, as rejected too,
+// for the report; added itself if left is empty.
+func withLeftOut(added *engine.Result, left []engine.Rejection) *engine.Result {
+	if len(left) == 0 {
+		return added
+	}
+	result := &engine.Result{}
+	if added != nil {
+		clone := *added
+		result = &clone
+	}
+	result.Rejected = append(slices.Clip(result.Rejected), left...)
+	return result
 }
 
 // forgetGone returns what the root in dir holds, as previous, the result
@@ -145,6 +227,16 @@ func (c *callRecorder) forgetGone(dir string, previous, added *engine.Result, go
 	if added == nil && len(forgotten) == 0 {
 		// Nothing changed in the root.
 		return nil, nil
+	}
+	edited, err := editedReadme(c.run.options.Out, dir)
+	if err != nil {
+		return nil, err
+	}
+	if edited {
+		w := fmt.Sprintf("%s was changed since the import wrote it: kept as it is, so it doesn't say what this import changed. Delete it, and the next import that changes the root writes it again", filepath.Join(dir, rootfile.ReadmeFileName))
+		logging.Warnf("%s", w)
+		c.run.report.AddWarning(w)
+		return holds, nil
 	}
 	return holds, c.run.tools.writeReadme(dir, holds)
 }

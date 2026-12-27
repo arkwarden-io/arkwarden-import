@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -461,32 +462,131 @@ func premergeDir(out, dir string) string {
 	return filepath.Join(out, CheckpointDir, premergeDirName, filepath.FromSlash(relativePath(out, dir)))
 }
 
-// copyRoot copies the files directly in the root at from, but Terraform's
-// working directory and local state (see tfrun.LocalStateFile), into
-// to, which it empties first of all but its own local state and working
-// directory: the state stays where Terraform keeps it, in both, as a root
-// restored from its copy may have been applied before it was set aside.
-func copyRoot(from, to string) error {
+// copyRoot copies the files directly in the root at from (see rootFileNames),
+// but those of skip, into to, a set-aside copy, which it empties first of
+// all but its own local state and working directory: the state stays where
+// Terraform keeps it, in both, as a root restored from its copy may have
+// been applied before it was set aside.
+func copyRoot(from, to string, skip ...string) error {
 	if err := emptyRoot(to); err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(from)
+	return copyRootFiles(from, to, skip...)
+}
+
+// restoreRoot brings the root set aside at from back into to, its own
+// directory, where it removes nothing: what is there is the user's, and
+// one of those in the way of a file of the root fails it (see inTheWay).
+func restoreRoot(from, to string) error {
+	blocking, err := inTheWay(from, to)
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if !e.Type().IsRegular() || tfrun.LocalStateFile(e.Name()) {
+	if len(blocking) > 0 {
+		return restoreRefusal(to, blocking)
+	}
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		return err
+	}
+	return copyRootFiles(from, to)
+}
+
+// copyRootFiles writes into to the files of the root at from, but those of skip.
+func copyRootFiles(from, to string, skip ...string) error {
+	names, err := rootFileNames(from)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if slices.Contains(skip, name) {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(from, e.Name()))
+		content, err := os.ReadFile(filepath.Join(from, name))
 		if err != nil {
 			return err
 		}
-		if err := fsutil.WriteFile(filepath.Join(to, e.Name()), content, 0o644); err != nil {
+		if err := fsutil.WriteFile(filepath.Join(to, name), content, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// rootFileNames returns the names of the files directly in dir, a root's,
+// but local state (see tfrun.LocalStateFile).
+func rootFileNames(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && !tfrun.LocalStateFile(e.Name()) {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
+
+// userFiles returns the files in dir, the directory of a root set aside at
+// from, that the root doesn't have: the user's, as setting it aside removed
+// what the import wrote there.
+func userFiles(from, dir string) ([]string, error) {
+	names, err := rootFileNames(dir)
+	// Setting a root aside removes its directory where that leaves it empty.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	wrote, err := rootFileNames(from)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return slices.Contains(wrote, name) }), nil
+}
+
+// inTheWay returns what in dir bringing back the root set aside at from
+// would write over: anything at the name of one of its files that doesn't
+// hold the same.
+func inTheWay(from, dir string) ([]string, error) {
+	names, err := rootFileNames(from)
+	if err != nil {
+		return nil, err
+	}
+	var blocking []string
+	for _, name := range names {
+		path := filepath.Join(dir, name)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode().IsRegular() {
+			now, err := os.ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
+			had, err := os.ReadFile(filepath.Join(from, name))
+			if err != nil {
+				return nil, err
+			}
+			if bytes.Equal(now, had) {
+				continue
+			}
+		}
+		blocking = append(blocking, name)
+	}
+	return blocking, nil
+}
+
+// restoreRefusal is why the root set aside isn't brought back into dir,
+// where names are in the way.
+func restoreRefusal(dir string, names []string) error {
+	return fmt.Errorf("%s holds %s, which bringing the merged root's environment back there would overwrite: move what you added elsewhere, then run again", dir, strings.Join(names, ", "))
 }
 
 // emptyRoot creates the directory dir, or removes everything in it but
@@ -512,10 +612,11 @@ func emptyRoot(dir string) error {
 }
 
 // removeRoot removes the root in dir, which its stack's merged root takes
-// the place of: the files directly in it, but its local state, which
+// the place of: the files directly in it, but those of keep, the user's,
+// and its local state, which
 // stays where Terraform keeps it, and Terraform's working directory, then
 // dir and the directories above it, up to out, that hold nothing else.
-func removeRoot(out, dir string) error {
+func removeRoot(out, dir string, keep ...string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -526,7 +627,7 @@ func removeRoot(out, dir string) error {
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
 		switch {
-		case e.Type().IsRegular() && !tfrun.LocalStateFile(e.Name()):
+		case e.Type().IsRegular() && !tfrun.LocalStateFile(e.Name()) && !slices.Contains(keep, e.Name()):
 			if err := os.Remove(path); err != nil {
 				return err
 			}

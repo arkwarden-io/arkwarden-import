@@ -15,12 +15,12 @@ The output is a set of *roots*. A root is one directory of Terraform files with 
     - A tidying step is kept only if a new plan still shows no changes.
     - Each root then goes through eight checks, the "verification gate": format, validate, a plan with no changes, the output standard, scanners (tflint, trivy and checkov, whichever are installed: none installed, and that check is skipped), secrets, determinism and moved blocks.
     - A report says what was imported, what was left out, and why.
-- **Read-only:** it never changes your cloud or your state. To test its own work, it applies an import-only plan to a private state file in a temporary directory, then deletes that file. [Permission templates](docs/permissions.md) give each cloud a least-privilege read-only role.
+- **Read-only:** it never changes your cloud resources or your state, with [one exception for HCP Terraform workspaces](docs/drift.md#backends-that-write-when-opened) in `drift`. To test its own work, it applies an import-only plan to a private state file in a temporary directory, then deletes that file. [Permission templates](docs/permissions.md) give each cloud a least-privilege read-only role.
 - **AWS, Azure and Google Cloud**, with Terraform or OpenTofu, from the command line, a [GitHub Action](action/README.md), [GitLab CI or Azure Pipelines](docs/ci.md), or an [AI agent over MCP](docs/mcp.md).
 
 Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; ArkWarden Import is for whole accounts, subscriptions and projects (see [ArkWarden Import and Terraform's own import](docs/index.md#arkwarden-import-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
 
-Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [arkwarden-io.github.io/arkwarden-import](https://arkwarden-io.github.io/arkwarden-import/).
+Licensed under [AGPL-3.0-only](LICENSE). The documentation is also published at [arkwarden-io.github.io/arkwarden-import](https://arkwarden-io.github.io/arkwarden-import/). The [guide on arkwarden.io](https://arkwarden.io/docs/import?utm_source=github-readme&utm_campaign=import) shows how to run it from ArkWarden Cloud, and the [product page](https://arkwarden.io/products/import?utm_source=github-readme&utm_campaign=import) says what it does.
 
 ## Documentation
 
@@ -116,12 +116,14 @@ ArkWarden Import writes configuration and no state. Each root holds the generate
 cd infrastructure/aws/123456789012/eu-west-2
 terraform init    # the backend in backend.tf, or local state without one
 terraform plan    # imports every resource, changes nothing
-terraform apply   # writes the resources into the state, changes nothing in the cloud
+terraform apply   # writes the resources into the state, changes no value in the cloud
 rm imports.tf     # the resources are in the state
 ```
 
+On Google Cloud, the provider also updates each labelled resource to the labels it already has, so apply with credentials that may update those resources, not the read-only role (see [Applying the roots](docs/output.md#applying-the-roots)).
+
 - **State:** a `backend` (`s3`, `azurerm` or `gcs`) in the [configuration file](docs/configuration.md) gives each root a `backend.tf` with a state key of its own, and `arkwarden-import bootstrap --config <file>` writes a root that creates the storage. Without one, each root keeps local state in `terraform.tfstate`.
-- **Secrets:** ArkWarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them. The one limit is tags and labels: a secret pasted as the value of a tag whose name doesn't say it is one (`note`, `token_type`) and that isn't in a credential format stays in the code, so look at your tags before you commit (see [Secrets](docs/output.md#secrets)).
+- **Secrets:** ArkWarden Import never writes a secret value. Each secret becomes a `sensitive` variable in `variables.tf`, without a default: set it before planning, from your secret store or with `TF_VAR_<name>`. The root's README lists them. Where the name says it is a password or another secret, even a short or common value such as `admin` counts. The limit: a secret that isn't in a credential format, under a name that doesn't say it is one (a tag named `note` or `token_type`), can stay in the code, so look at your tags before you commit (see [Secrets](docs/output.md#secrets)).
 - **Resources another state manages:** import with `--managed-state` pointing at that state, and they are left out, so no resource ends up in two states.
 - **`rejected.hcl`:** what Terraform couldn't import, with its errors. Terraform doesn't load it: fix a resource and move its blocks back, or leave it out (see [Provider errors](docs/provider-errors.md)).
 
@@ -196,7 +198,7 @@ See [Options that go together](docs/usage.md#options-that-go-together) for the f
 4.  It tidies the generated configuration: references between resources, shared tags and identifiers as locals, secrets as variables, and clusters of resources as module calls. Each change is kept only if a new plan shows no extra changes.
 5.  It runs the verification gate (eight checks) on every root and writes a report.
 
-ArkWarden Import reads the cloud and writes files. It never changes your cloud or your state. To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards. No provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
+ArkWarden Import reads the cloud and writes files. It never changes your cloud resources or your state, except that `drift` can [create a missing HCP Terraform workspace](docs/drift.md#backends-that-write-when-opened). To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards. No provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
 
 ## Supported providers
 

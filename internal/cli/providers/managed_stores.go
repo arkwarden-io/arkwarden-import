@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
 	"github.com/arkwarden-io/arkwarden-import/internal/managed"
 	"github.com/arkwarden-io/arkwarden-import/pkg/tfstate/stores/hcp"
 )
@@ -15,6 +16,14 @@ import (
 // provider's definition sets the store of the backend its cloud keeps state
 // in (see definition.stores), which links that cloud's SDK.
 var compiledStores managed.Stores
+
+// compiledStateLookups are the state lookups of the providers compiled in,
+// by backend type.
+var compiledStateLookups = map[string]drift.StateLookup{}
+
+// StateLookups returns how drift looks for the state of the backends that
+// create a missing one.
+func StateLookups() map[string]drift.StateLookup { return compiledStateLookups }
 
 // managedStores returns the stores the provider commands read
 // --managed-state with: compiled, those of the providers compiled in (see

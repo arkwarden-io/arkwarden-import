@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
@@ -71,6 +72,36 @@ func redactFindings(findings []Finding) {
 		f := &findings[i]
 		for _, s := range []*string{&f.Rule, &f.Severity, &f.Location, &f.Message, &f.Resource, &f.Scanner} {
 			*s = redactSecrets(*s)
+		}
+	}
+}
+
+// HideValues replaces forms, secret values as text quotes them (see
+// secret.TextForms), in every text of checks, in place: what a plan or a
+// validation says can quote a value a provider rejects.
+func HideValues(checks Gate, forms []string) {
+	hide := func(texts ...*string) {
+		for _, s := range texts {
+			*s = secret.RedactText(*s, forms)
+		}
+	}
+	all := func(texts []string) {
+		for i := range texts {
+			hide(&texts[i])
+		}
+	}
+	for i := range checks {
+		c := &checks[i]
+		all(c.Details)
+		for j := range c.Findings {
+			f := &c.Findings[j]
+			hide(&f.Rule, &f.Severity, &f.Location, &f.Message, &f.Resource, &f.Scanner)
+		}
+		for j := range c.Changes {
+			p := &c.Changes[j]
+			hide(&p.Address)
+			all(p.Actions)
+			all(p.Attributes)
 		}
 	}
 }

@@ -10,7 +10,7 @@ When Terraform can't import a resource, or can't generate configuration it accep
 - **`report.json`** and **`report.md`**, in `_reports/`: under `left_out` of the root, and as a line of `failures`, `<root>: <address> left out (see rejected.hcl): ...` (see [Reading report.json](troubleshooting.md#reading-reportjson)).
 - **The log**, on stderr, as the import runs. Add `--verbose` for more, and `TF_LOG=debug` for the provider's own log.
 
-The import exits 1, or 3 with `--allow-partial`, when anything is left out.
+The import exits 1, or 3 with `--allow-partial`, when anything is left out. A later `--incremental` doesn't try these again, and reports them as left out (see [Resources an earlier import left out](usage.md#resources-an-earlier-import-left-out)).
 
 ### Reading an entry
 

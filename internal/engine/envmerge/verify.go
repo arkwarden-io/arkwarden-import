@@ -35,13 +35,20 @@ func VerifyMerged(ctx context.Context, newTF gate.NewRunner, root, env string, o
 		return nil, err
 	}
 	defer remove()
+	// What a sensitive variable is set to stays out of every check and
+	// error (see secret.InputValues).
+	_, varFiles, err := tfrun.VarFileOptions(dir, hclfile.ExistingVarFiles(dir, env))
+	if err != nil {
+		return nil, err
+	}
+	forms := secret.TextForms(secret.InputValues(dir, varFiles...))
 	tf, err := newTF(dir)
 	if err != nil {
 		return nil, err
 	}
 	tf = tfrun.WithTimeout(tf, opts.CommandTimeout)
 	if err := tfrun.Init(ctx, tf, tfexec.Backend(false)); err != nil {
-		return nil, fmt.Errorf("terraform init: %w", err)
+		return nil, secret.RedactError(fmt.Errorf("terraform init: %w", err), forms)
 	}
 	vars, _, err := tfrun.VarFileOptions(dir, hclfile.ExistingVarFiles(dir, env))
 	if err != nil {
@@ -66,5 +73,6 @@ func VerifyMerged(ctx context.Context, newTF gate.NewRunner, root, env string, o
 		return check, secret.InPlan(p), nil
 	}
 	checks, _, err := policy.Run(ctx, tf, dir)
-	return checks, err
+	gate.HideValues(checks, forms)
+	return checks, secret.RedactError(err, forms)
 }

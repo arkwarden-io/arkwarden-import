@@ -275,3 +275,33 @@ func TestTemplateTextStaysInComments(t *testing.T) {
 		}
 	}
 }
+
+// A parameter whose name says it is a secret becomes no variable, NoEcho or
+// not: its value would be the variable's default.
+func TestSecretNamedParameterHasNoDefault(t *testing.T) {
+	const template = `{
+  "Parameters": {"ApiToken": {"Type": "String"}},
+  "Resources": {"Topic": {"Type": "AWS::SNS::Topic", "Properties": {"DisplayName": {"Ref": "ApiToken"}}}},
+  "Outputs": {"Token": {"Value": {"Ref": "ApiToken"}}}
+}`
+	dir := t.TempDir()
+	root := filepath.Join(dir, "sns.tf")
+	if err := os.WriteFile(root, []byte("resource \"aws_sns_topic\" \"events\" {\n  display_name = \"hunter2\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stack := Stack{Name: "app", Template: template, Parameters: map[string]string{"ApiToken": "hunter2"}, Addresses: map[string][]string{"Topic": {"aws_sns_topic.events"}}}
+	warnings, err := Apply(dir, []Stack{stack}, cfn.DefaultMapper())
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, FileName("app")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(src), "hunter2") || strings.Contains(string(src), `variable "`) {
+		t.Errorf("the secret parameter has a variable:\n%s", src)
+	}
+	if all := strings.Join(warnings, "\n") + string(src); !strings.Contains(all, "name says it is a secret") {
+		t.Errorf("nothing says why: %s", all)
+	}
+}

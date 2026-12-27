@@ -30,16 +30,20 @@ func Verify(ctx context.Context, newTF gate.NewRunner, dir string, opts Options)
 		return nil, err
 	}
 	defer remove()
+	// What a sensitive variable is set to stays out of every check and
+	// error (see secret.InputValues).
+	forms := secret.TextForms(secret.InputValues(copied))
 	tf, err := newTF(copied)
 	if err != nil {
 		return nil, err
 	}
 	tf = tfrun.WithTimeout(tf, opts.CommandTimeout)
 	if err := tfrun.Init(ctx, tf, tfexec.Backend(false)); err != nil {
-		return nil, fmt.Errorf("terraform init: %w", err)
+		return nil, secret.RedactError(fmt.Errorf("terraform init: %w", err), forms)
 	}
 	checks, _, err := runGate(ctx, tf, copied, nil, opts, nil)
-	return checks, err
+	gate.HideValues(checks, forms)
+	return checks, secret.RedactError(err, forms)
 }
 
 // runGate runs the import gate on the directory as Generate leaves it:

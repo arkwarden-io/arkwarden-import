@@ -22,7 +22,7 @@ func TestReasonURLQuerySecret(t *testing.T) {
 		{"CALLBACK_URL", "https://x.example/cb?api%5Fkey=abcDEF123456", true},
 		{"DATABASE_URL", "postgres://db.internal/app?user=app&sslmode=require", false},
 		{"CALLBACK_URL", "https://x.example/cb?next=https://y.example/home&page=2", false},
-		{"CALLBACK_URL", "https://x.example/cb?secret_name=prod-db&token=abc", false},
+		{"CALLBACK_URL", "https://x.example/cb?secret_name=prod-db&token=0", false},
 		{"CALLBACK_URL", "https://x.example/cb?password={{resolve:secretsmanager:db:SecretString:password}}", false},
 		{"CALLBACK_URL", "https://x.example/cb?password=", false},
 	}

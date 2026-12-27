@@ -59,9 +59,15 @@ type rootDecision struct {
 	// first, to add to it as it was, then sets it aside again, for the
 	// merge phase to merge its stack again (see mergePhase.run).
 	premerged, restore bool
+	// theirs are the files the user put in the directory of a restored
+	// root, which stay there when it is set aside again.
+	theirs []string
 	// onDisk is what an earlier import left of a root generated again,
 	// for claimRoot.
 	onDisk rootOnDisk
+	// backend is the backend.tf of a root generated again that stays as it
+	// is (see keptBackend).
+	backend []byte
 }
 
 // refused returns d, refused for reason.
@@ -87,7 +93,7 @@ func (r rootRefusal) Unwrap() error { return r.error }
 // checked, and may be only part of it. Any other is generated, afresh or
 // again, but for one that would hand over what roots generated before it
 // didn't import (see handovers.refuseUnreceived), one its stack's merge
-// set aside, which may be in use, without --regenerate or --resume, and
+// set aside, which may be in use, without --regenerate, and
 // one an earlier import's files or checkpoint refuse (see
 // rootOnDisk.refusal). It returns an error only if the call can't go on.
 func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
@@ -119,6 +125,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	files := dir
 	if d.restore {
 		files = premergeDir(out, dir)
+		blocking, err := inTheWay(files, dir)
+		if err != nil {
+			return rootDecision{}, err
+		}
+		if len(blocking) > 0 {
+			d.restore = false
+			return d.refused(restoreRefusal(dir, blocking)), nil
+		}
 	}
 	if options.Roots == RootsIncremental {
 		has, err := incremental.HasConfiguration(files)
@@ -166,8 +180,19 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	if err := c.handovers.refuseUnreceived(dir); err != nil {
 		return d.refused(err), nil
 	}
-	if set && options.Roots != RootsRegenerate && !options.Resume {
+	if set && options.Roots != RootsRegenerate {
 		return d.refused(fmt.Errorf("%s was merged into the root its stack's environments share, which may be in use: pass --regenerate to generate both again, or --incremental to add what is new", dir)), nil
+	}
+	if options.Roots == RootsIncremental {
+		// A root with no resources, as all were rejected: the user may be
+		// repairing them, which only a checkpoint it can read tells.
+		changed, err := changedSince(out, dir)
+		if err != nil {
+			return d.refused(fmt.Errorf("can't tell what changed in %s since an import wrote it: %w; restore its checkpoint, or pass --regenerate, which overwrites what you changed", dir, err)), nil
+		}
+		if slices.Contains(changed, rootfile.RejectedFileName) {
+			return d.refused(fmt.Errorf("%s was changed since the import wrote it, and its root has no resources to add to: move the blocks you repaired into the root, or pass --regenerate, which overwrites the file", filepath.Join(dir, rootfile.RejectedFileName))), nil
+		}
 	}
 	return d.generated(out, dir, files, options.Resume, options.Roots != RootsFresh), nil
 }
@@ -207,6 +232,8 @@ type rootOnDisk struct {
 	// didn't finish.
 	c        checkpoint
 	readable bool
+	// path is where the checkpoint is.
+	path string
 }
 
 // foreignContent returns what Terraform reads in files or dir, a root's
@@ -246,7 +273,7 @@ func inspectRoot(out, dir, files string) (rootOnDisk, error) {
 	if err != nil || stored == nil {
 		return e, err
 	}
-	e.checkpointed, e.content = true, stored.content
+	e.checkpointed, e.content, e.path = true, stored.content, rootCheckpoints.path(out, dir)
 	if e.readable = stored.err == nil; e.readable {
 		e.c = stored.c
 	}
@@ -268,6 +295,11 @@ func (e rootOnDisk) refusal(dir string, resume, regenerate bool) error {
 			return fmt.Errorf("%s already holds %s, which no import by arkwarden-import wrote: use an empty output directory, or --incremental to add to a root an import generated", dir, strings.Join(e.names, ", "))
 		}
 		return nil
+	}
+	// Without its checkpoint, a finished root can't be told from one to
+	// finish, nor hand edits from what the import wrote.
+	if !e.readable && len(e.names) > 0 && !regenerate {
+		return fmt.Errorf("the checkpoint %s can't be read, so what an earlier import generated in %s can't be told from what was changed since: restore the checkpoint, such as by resolving a git conflict in it, or pass --regenerate to generate the root again over its files", e.path, dir)
 	}
 	finished := e.c.Result != nil
 	if len(e.names) > 0 && !regenerate && (finished || !resume) {
@@ -305,6 +337,9 @@ type checkpoint struct {
 	// PendingMoves are the moved blocks the root's moves.tf had then,
 	// which the run removed with the rest.
 	PendingMoves []rootfile.Move `json:"pending_moves,omitempty"`
+	// PendingBackend is the backend.tf the run keeps (see keptBackend),
+	// which is out of the root while it is generated.
+	PendingBackend []byte `json:"pending_backend,omitempty"`
 	// PendingRemoved are the removed blocks it had then.
 	PendingRemoved []rootfile.Removal `json:"pending_removed,omitempty"`
 }
@@ -534,7 +569,8 @@ func editRoot(out, dir string, edit func() error) error {
 type digester func(dir string) (map[string]string, error)
 
 // digestMergedRoot is digestConfiguration of a root environments share,
-// whose values are in vars/<env>/*.tfvars too.
+// whose values are in vars/<env>/*.tfvars and backend settings in
+// vars/<env>/backend.hcl too.
 func digestMergedRoot(dir string) (map[string]string, error) {
 	digests, err := digestConfiguration(dir)
 	if err != nil {
@@ -556,7 +592,7 @@ func digestMergedRoot(dir string) (map[string]string, error) {
 			return nil, err
 		}
 		for _, f := range files {
-			if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".tfvars" {
+			if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".tfvars" && f.Name() != hclfile.BackendConfigFileName {
 				continue
 			}
 			content, err := os.ReadFile(filepath.Join(dir, hclfile.VarsDir, env.Name(), f.Name())) //nolint:gosec // G304: a var file of the user's own root
@@ -571,31 +607,37 @@ func digestMergedRoot(dir string) (map[string]string, error) {
 }
 
 // digestConfiguration returns the digests of the .tf files of dir, by name,
-// but for the backend's, which every import writes again.
+// and of its README and rejected.hcl, if it has them.
 func digestConfiguration(dir string) (map[string]string, error) {
 	names, err := tfFiles(dir)
 	if err != nil {
 		return nil, err
 	}
 	digests := map[string]string{}
-	for _, name := range names {
-		if name == BackendFileName {
+	for _, name := range append(names, rootfile.ReadmeFileName, rootfile.RejectedFileName) {
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			return nil, err
 		}
-		sum := sha256.Sum256(content)
-		digests[name] = hex.EncodeToString(sum[:])
+		digests[name] = digest(content)
 	}
 	return digests, nil
+}
+
+// digest returns the digest of a file's content, as checkpoints record it.
+func digest(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
 }
 
 // changedSince returns what of the configuration of the root in dir, under
 // out, was changed, added or removed since its checkpoint recorded it,
 // sorted. imports.tf and moves.tf may be removed: the root's README says to
-// delete them once it is applied. It isn't a seal: whoever can write the
+// delete them once it is applied. So may the README and rejected.hcl, which
+// Terraform doesn't read. It isn't a seal: whoever can write the
 // output can write the checkpoint too.
 func changedSince(out, dir string) ([]string, error) {
 	c, err := rootCheckpoints.read(out, dir)
@@ -626,7 +668,7 @@ func changedFiles(files, dir string, digest digester, recorded map[string]string
 		}
 	}
 	for name := range recorded {
-		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName && path.Base(name) != hclfile.ImportVarsFileName {
+		if _, ok := now[name]; !ok && name != rootfile.ImportsFileName && name != rootfile.MovesFileName && path.Base(name) != hclfile.ImportVarsFileName && name != rootfile.ReadmeFileName && name != rootfile.RejectedFileName {
 			changed = append(changed, name)
 		}
 	}
@@ -649,19 +691,7 @@ func checkpointResult(out, dir string) (*engine.Result, error) {
 // out says the configuration was split into, and the files --incremental
 // added (see engine.AddedFiles), which the checkpoint names too.
 func clearGenerated(out, dir string) error {
-	names := append(engine.GeneratedFiles(), BackendFileName)
-	if s, err := rootCheckpoints.stored(out, dir); err == nil && s != nil && s.err == nil {
-		listed := s.c.PendingFiles
-		if s.c.Result != nil {
-			listed = append(slices.Clip(listed), s.c.Result.Files...)
-		}
-		for _, name := range listed {
-			if generatedName(name) {
-				names = append(names, name)
-			}
-		}
-	}
-	for _, name := range names {
+	for _, name := range clearedNames(out, dir) {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -676,6 +706,23 @@ func clearGenerated(out, dir string) error {
 		}
 	}
 	return nil
+}
+
+// clearedNames are the files clearGenerated removes from dir by name.
+func clearedNames(out, dir string) []string {
+	names := append(engine.GeneratedFiles(), BackendFileName)
+	if s, err := rootCheckpoints.stored(out, dir); err == nil && s != nil && s.err == nil {
+		listed := s.c.PendingFiles
+		if s.c.Result != nil {
+			listed = append(slices.Clip(listed), s.c.Result.Files...)
+		}
+		for _, name := range listed {
+			if generatedName(name) {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 // unfinishedRoot reports whether dir is what an import that didn't finish

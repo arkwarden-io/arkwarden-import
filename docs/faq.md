@@ -2,7 +2,7 @@
 
 ## Does it change my cloud?
 
-No. It reads the cloud and writes files. `terraform apply` on a generated root records the resources in your state and changes nothing in the cloud. To check its own work, ArkWarden Import applies an import-only plan to a private state file in a temporary directory, then deletes it.
+No. It reads the cloud and writes files. `terraform apply` on a generated root records the resources in your state and changes no value in the cloud (on Google Cloud, the provider sends an update of each labelled resource to the labels it already has: see [Applying the roots](output.md#applying-the-roots)). To check its own work, ArkWarden Import applies an import-only plan to a private state file in a temporary directory, then deletes it.
 
 ## Does it need Terraform installed?
 

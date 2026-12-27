@@ -9,7 +9,7 @@ arkwarden-import drift [output-directory] --write-decisions
 arkwarden-import drift [output-directory] --decisions infrastructure/drift.yaml
 ```
 
-It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the state or the cloud. Without `--accept` or `--decisions`, it doesn't change the code either.
+It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the cloud, and writes no state, with one limit: on a `cloud` block or `remote` backend whose workspace doesn't exist, `terraform init` creates it (see [Backends that write when opened](#backends-that-write-when-opened)). Without `--accept` or `--decisions`, it doesn't change the code either.
 
 ## How it works
 
@@ -45,6 +45,8 @@ A resource deleted in the cloud is reported once, as `deleted`. Some changes are
 Resources the root's import blocks import, but that the state doesn't have yet, are listed as not applied: they aren't checked.
 
 The report goes into `<out>/_reports/drift.json` and `<out>/_reports/drift.md`, apart from the import's report (see [Output](output.md#report)). `drift.md` lists the changes accepted into the code (with the file and line), those kept, which the next apply reverts, those that need a hand edit, the secrets and those not assessable, then those absorbed. The edits of the changes that were rejected by the plan or a check are kept as diffs of the root's files in `<out>/_reports/drift-rejected.diff`, under a line for each change with the reason, so that you can see what the edit was and why it failed; the file is there only when a run rejected one. Values the provider marks sensitive, values that look like credentials, and values whose key names a secret, as import judges a key (see [Secrets](output.md#secrets)), are shown as `(sensitive value)`, in a map or a JSON document such as a container definition too. The report gives the file and line where the root's code sets the attribute, as best it can tell. For a resource in a module call (`module_call`), that is the call's argument the module gets it from, and `source.module_path` says how the module reads it, such as `../../../modules/s3_bucket_0a1b2c3d/main.tf:4 var.tags` (see [Resources in module calls](#resources-in-module-calls)).
+
+Drift also takes the values of the root's `sensitive` variables (their defaults, `TF_VAR_<name>`, `terraform.tfvars` and `*.auto.tfvars` files, and an environment's var files) out of every error, report and log, as `(sensitive value)`, since a provider that rejects a value can quote it. A value of fewer than 6 characters, or a common word such as `default`, isn't searched for in that text, because replacing it would damage unrelated output. A value quoted on one line although it has several, such as a key, is found too. Every `.tf`, `.tofu`, `.tf.json` and override file is read for `sensitive`; where one can't be read, every variable's value is taken for sensitive.
 
 `drift.json` has a `schema` field, `arkwarden-import/drift/v1`, and a JSON Schema ([`drift-v1.schema.json`](https://github.com/arkwarden-io/arkwarden-import/blob/main/schemas/drift-v1.schema.json), no fields beyond the ones it lists) describes it. It holds values, so it stays with you: what a control plane may receive of it is the [drift summary](export.md#the-drift-summary) of `arkwarden-import export`, which has counts and, if you allow them, addresses, and never values.
 
@@ -231,7 +233,7 @@ With `--decisions`, it writes into that file after applying it. The changes are 
 Drift needs what your own `terraform plan` needs:
 
 - The read-only role the import uses, to refresh the resources. With `--config`, each environment's [own identity](configuration.md#verify-and-drift) reads its roots, and the state is still read with the run's own credentials.
-- Read access to the state: for S3, `s3:GetObject` on the state's key and `s3:ListBucket` on the bucket; for GCS, `storage.objects.get`; for azurerm, read access to the state's blob.
+- Read access to the state: for S3, `s3:GetObject` on the state's key and `s3:ListBucket` on the bucket; for GCS, `storage.objects.get` and `storage.objects.list` on the bucket; for azurerm, read access to the state's blob and listing its container, as **Storage Blob Data Reader** on the container gives, or, without `use_azuread_auth`, an access key or a SAS token, the permission to list the storage account's keys, which the backend needs then.
 
 Drift never takes the state's lock: `terraform state pull` takes none, and every plan of the private copy runs with `-lock=false`, on its local state. Taking the lock needs write access, and drift never writes the state. The catch: a pull while someone else is applying reads the state as that apply last saved it, partway through, and drift then reports as drift what the apply is changing. Taking the lock wouldn't keep that apply out either: Terraform holds a lock only while the command that took it runs, not from the pull to the last plan, so drift has no flag for it. Keep drift and your applies apart instead, such as by running them in one CI concurrency group, and run drift again after an apply that overlapped it.
 
@@ -244,6 +246,27 @@ Set the root's secret variables with `TF_VAR_` environment variables or an `.aut
 ## Backends
 
 S3, GCS and azurerm backends, HCP Terraform and Terraform Enterprise (a `cloud` block, or the `remote` backend) and local state are supported; a build with only some providers (see [Install](install.md)) supports the backends of their clouds alone, and reads `cloud` and `remote` in every build. Other backends, such as `http`, are refused with an error, before Terraform runs.
+
+### Backends that write when opened
+
+Terraform's and OpenTofu's `gcs` and `azurerm` backends write an empty state where the state is missing, as soon as they are opened, which `terraform init` does already. So for such a root drift first looks for the state, only reading, and where there is none reports the root as not applied without running Terraform on it:
+
+- **gcs**: the object `<prefix>/<workspace>.tfstate`, found by listing the bucket (`storage.objects.list`), with the `GOOGLE_` variables for credentials, impersonation and the endpoint.
+- **azurerm**: the blob `<key>`, or `<key>env:<workspace>` for a workspace other than `default`, found by listing the container. An empty blob counts as missing, as the backend writes over it. It reads with what the backend would use: the access key or SAS token (`access_key`, `sas_token`, or the `ARM_` variables), else, with `use_azuread_auth`, your identity, else the account's key, listed from Resource Manager as the backend lists it. It signs in with a client secret or certificate, OpenID Connect (including Azure DevOps and AKS workload identity), a managed identity or the Azure CLI's login.
+
+Drift reads the settings as Terraform does: the backend block, the environment's `vars/<env>/backend.hcl`, the workspace selected in `.terraform/environment` and the variables above. Every setting must be written as a literal. Where drift can't tell for certain where the state is, or can't read the bucket or container, it refuses the root, says why and names the setting. It also refuses a root whose override, `.tofu` or `.tf.json` file declares a backend or a `cloud` block: move it to `backend.tf`.
+
+For an `azurerm` backend, drift refuses:
+
+| Setting | What to do |
+|---|---|
+| `metadata_host` (or `ARM_METADATA_HOSTNAME`, `ARM_METADATA_HOST`) | Use `environment` `public`, `usgovernment` or `china`; other clouds, such as Azure Stack, can't be checked |
+| `msi_endpoint` (or `ARM_MSI_ENDPOINT`), where a managed identity would sign in | Give an access key or a SAS token, in `ARM_ACCESS_KEY` or `ARM_SAS_TOKEN` |
+| No `subscription_id` or `ARM_SUBSCRIPTION_ID`, where the account's key or endpoint is looked up | Set one: drift doesn't take the Azure CLI's default subscription |
+| No `resource_group_name`, where the account's key or endpoint is looked up | Set it, or give an access key or a SAS token, or set `use_azuread_auth` (the endpoint lookup of `lookup_blob_endpoint` needs it in any case) |
+| A `key` starting with `/`, or a setting drift doesn't know | Name the blob without the `/`; for another setting, check the root with `terraform plan` |
+
+A `cloud` block or `remote` backend is the one limit: drift doesn't look for the workspace first, so `terraform init` creates one that doesn't exist (below). Run drift on such roots only once they are applied. The `s3` backend writes nothing as drift opens it.
 
 ### HCP Terraform and Terraform Enterprise
 

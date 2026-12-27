@@ -54,6 +54,11 @@ func TestReadmeFileExpectsStateOnlyUpdates(t *testing.T) {
 	if !strings.Contains(got, "with no changes but the updates the checks below list") || strings.Contains(got, "with no changes.\n") {
 		t.Errorf("got:\n%s", got)
 	}
+	// Recording Google Cloud labels updates the resources, which needs more
+	// than read access.
+	if !strings.Contains(got, "apply with credentials that may update those resources") || strings.Contains(got, "It changes nothing in the cloud.") {
+		t.Errorf("got:\n%s", got)
+	}
 }
 
 // What an incremental import found gone is listed by address and import

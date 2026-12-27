@@ -200,6 +200,9 @@ func TestDiscoverPullRequestBody(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed: %v\n%s", err, log)
 		}
+		if !strings.HasPrefix(body, "> Commits pushed to this branch are overwritten at the next run") {
+			t.Errorf("the body doesn't start with the warning:\n%s", body)
+		}
 		for _, want := range []string{
 			"| Scope | Included | Excluded | New |",
 			"| aws/111111111111/eu-west-2 | 2 | 1 | 1 |",

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -40,15 +41,76 @@ func plainValue(value string) bool {
 	return err == nil
 }
 
-// noSecret reports whether value holds no secret, whatever it goes by: too
-// short to be one, a setting, an ARN, a reference to a secret kept
-// elsewhere (Key Vault, Secrets Manager, Secret Manager), a path, or a URL
-// without credentials.
+// noSecret reports whether value holds no secret under a name that says
+// nothing: too short to be one, a setting, or a reference (see reference).
 func noSecret(value string) bool {
 	v := strings.TrimSpace(value)
-	switch {
-	case len(v) < MinSecretLength, plainWords[strings.ToLower(v)]:
+	return len(v) < MinSecretLength || plainWords[strings.ToLower(v)] || reference(v)
+}
+
+// settingWords are the values that are settings even under a name that says
+// it is a secret: switches, and the words for no value. "default" isn't
+// one, as a password may be it.
+var settingWords = map[string]bool{
+	"true": true, "false": true, "yes": true, "no": true, "on": true, "off": true, "enabled": true, "disabled": true,
+	"required": true, "optional": true, "none": true, "null": true, "nil": true, "undefined": true,
+}
+
+// A number is a setting where its key says so: by the word it starts with,
+// as in MAX_TOKENS or REQUIRE_PASSWORD, or the one it ends with, as in
+// PASSWORD_MIN_LEN or PasswordReusePrevention. The same word elsewhere, as
+// in DB_PASSWORD_MAX_PROD, says nothing about the number.
+var (
+	quantityFirstWords = map[string]bool{
+		"MAX": true, "MIN": true, "MAXIMUM": true, "MINIMUM": true, "NUM": true, "NUMBER": true,
+		"REQUIRE": true, "REQUIRES": true, "USE": true, "USES": true, "ENABLE": true, "ALLOW": true,
+	}
+	quantityLastWords = map[string]bool{
+		"LEN": true, "TOKENS": true, "MS": true, "PREVENTION": true, "RETRY": true, "THRESHOLD": true, "ROUNDS": true,
+		"ITERATIONS": true, "ATTEMPTS": true, "HISTORY": true, "EXPIRE": true, "COST": true, "DAYS": true,
+		"AGE": true, "TTL": true,
+	}
+)
+
+// maxSettingDigits is how long a number may be and still be a setting under
+// a key that says password, secret or PIN.
+const maxSettingDigits = 3
+
+// quantity reports whether key says value, a number, is a setting.
+func quantity(key, value string) bool {
+	words := keyWords(key)
+	if len(words) == 0 || !quantityFirstWords[words[0]] && !quantityLastWords[words[len(words)-1]] {
+		return false
+	}
+	joined := strings.Join(words, "")
+	password := strings.Contains(joined, "PASSWORD") || strings.Contains(joined, "PASSWD") ||
+		strings.Contains(joined, "PASSPHRASE") || strings.Contains(joined, "SECRET") ||
+		slices.ContainsFunc(words, func(w string) bool { return w == "PIN" || w == "PWD" || w == "PASS" })
+	return !password || len(strings.TrimLeft(value, "+-")) <= maxSettingDigits
+}
+
+var numberPattern = regexp.MustCompile(`^[-+]?[0-9]*\.?[0-9]+$`)
+
+// namedSetting reports whether value, under key, a name that says it is a
+// secret, is clearly not one: empty, a switch or a word for no value, a
+// number that is a setting (0, 1, or one whose key says it counts or limits
+// something, see quantity), or a reference.
+func namedSetting(key, value string) bool {
+	v := strings.TrimSpace(value)
+	if v == "" || settingWords[strings.ToLower(v)] || reference(v) {
 		return true
+	}
+	if !numberPattern.MatchString(v) {
+		return false
+	}
+	return v == "0" || v == "1" || quantity(key, v)
+}
+
+// reference reports whether v points at something rather than holding it:
+// an ARN, a reference to a secret kept elsewhere (Key Vault, Secrets
+// Manager, Secret Manager), a path, or a URL without credentials.
+func reference(v string) bool {
+	switch {
 	case strings.HasPrefix(v, "arn:"), strings.HasPrefix(v, "@Microsoft.KeyVault("), strings.HasPrefix(v, "{{resolve:"):
 		return true
 	case strings.HasPrefix(v, "projects/") && strings.Contains(v, "/secrets/"):
