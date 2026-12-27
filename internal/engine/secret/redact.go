@@ -18,6 +18,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // Redacted is what a secret value is replaced with in text arkwarden-import
@@ -105,6 +106,9 @@ func TextForms(values []string) []string {
 		}
 	}
 	for _, v := range values {
+		if !secretdetect.Searchable(v) {
+			continue
+		}
 		add(v)
 		if b, err := json.Marshal(v); err == nil {
 			add(string(b[1 : len(b)-1]))

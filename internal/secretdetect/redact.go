@@ -126,7 +126,7 @@ func matchSpans(s string) [][2]int {
 	if AWSKeyPair(s) {
 		spans = append(spans, awsSecretKeys(s)...)
 	}
-	return spans
+	return append(spans, connectionPasswordSpans(s)...)
 }
 
 // allSpans returns the spans of text that hold a credential, read two ways:
@@ -248,6 +248,9 @@ func Found(text string) []string {
 		}
 		if AWSKeyPair(s) {
 			set["AWS access key pair"] = true
+		}
+		if len(connectionPasswordSpans(s)) > 0 {
+			set["password in a connection string"] = true
 		}
 	}
 	read(text)

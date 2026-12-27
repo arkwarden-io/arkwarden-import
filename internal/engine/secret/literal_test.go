@@ -282,7 +282,7 @@ func TestSecretReason(t *testing.T) {
 		{"AWS_ACCESS_KEY_ID", "AKIA" + "EXAMPLE" + "EXAMPLE12", true, false},
 		{"PASSWORD_MIN_LENGTH", "12", true, false},
 		{"TOKEN_ENABLED", "true", true, false},
-		{"SECRET", "abc", true, false},
+		{"SECRET", "abc", true, true},
 		{"SOURCE_HASH", secret, true, false},
 		{"IMAGE_TAG", secret[:40], true, false},
 		{"TENANT", "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", true, false},

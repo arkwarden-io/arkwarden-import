@@ -107,14 +107,14 @@ func CollectSensitive(value, mask any, out map[string]bool) {
 	}
 }
 
-// minSecretLength leaves out values too short to tell apart from other
-// text, such as "true".
+// minSecretLength is the shortest value looked for in text (see
+// secretdetect.Searchable).
 const minSecretLength = secretdetect.MinSecretLength
 
 func addStrings(value any, out map[string]bool) {
 	switch v := value.(type) {
 	case string:
-		if len(v) >= minSecretLength {
+		if secretdetect.Searchable(v) {
 			out[v] = true
 		}
 	case map[string]any:

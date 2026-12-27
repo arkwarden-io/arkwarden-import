@@ -17,6 +17,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/secretdetect"
 )
 
 // awsAccessKeyIDTag finds a tag key that is an AWS access key ID.
@@ -109,13 +110,19 @@ func (m *literalMover) moveResource(address string, body *hclsyntax.Body) {
 	found := secretsInBody(body, "")
 	// Group what is inside JSON strings by string: each string is
 	// either edited in place or moved whole.
-	var order []*hclsyntax.TemplateExpr
-	inJSON := map[*hclsyntax.TemplateExpr][]foundSecret{}
+	var order []hclsyntax.Expression
+	inJSON := map[hclsyntax.Expression][]foundSecret{}
 	for _, f := range found {
 		if f.whole {
 			v := m.name(address, f.key)
-			m.edits = append(m.edits, edit{f.literal.SrcRange.Start.Byte, f.literal.SrcRange.End.Byte, keepNewline(m.src, f.literal.SrcRange, "var."+v)})
-			m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: cty.String})
+			rng := f.literal.Range()
+			m.edits = append(m.edits, edit{rng.Start.Byte, rng.End.Byte, keepNewline(m.src, rng, "var."+v)})
+			// A number stays one, so that the plan stays the same.
+			ty := cty.String
+			if f.number {
+				ty = cty.Number
+			}
+			m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: f.attribute, key: f.key, value: f.value, Type: ty})
 			continue
 		}
 		if _, ok := inJSON[f.literal]; !ok {
@@ -131,13 +138,14 @@ func (m *literalMover) moveResource(address string, body *hclsyntax.Body) {
 // moveJSONString moves the secrets found in the JSON document of the string
 // literal: edited in the string where every value can be, otherwise the
 // whole string moves into one variable.
-func (m *literalMover) moveJSONString(address string, literal *hclsyntax.TemplateExpr, found []foundSecret) {
-	start, end := literal.SrcRange.Start.Byte, literal.SrcRange.End.Byte
+func (m *literalMover) moveJSONString(address string, literal hclsyntax.Expression, found []foundSecret) {
+	rng := literal.Range()
+	start, end := rng.Start.Byte, rng.End.Byte
 	text := string(m.src[start:end])
 	if !editableInPlace(text, found) {
 		whole := found[0]
 		v := m.name(address, whole.outerKey)
-		m.edits = append(m.edits, edit{start, end, keepNewline(m.src, literal.SrcRange, "var."+v)})
+		m.edits = append(m.edits, edit{start, end, keepNewline(m.src, rng, "var."+v)})
 		m.secrets = append(m.secrets, Variable{Variable: v, Address: address, Attribute: whole.outer, key: whole.outerKey, value: hclfile.StringLiteral(literal), Type: cty.String})
 		return
 	}
@@ -172,6 +180,17 @@ func editableInPlace(text string, found []foundSecret) bool {
 		// Unicode line separators.
 		inPlace = !strings.ContainsAny(f.value, "\"\\$%<>&\u2028\u2029") && !strings.ContainsFunc(f.value, unicode.IsControl) &&
 			strings.Contains(text, `\"`+f.value+`\"`)
+		// Every occurrence is replaced: a short or common value only
+		// where each is one of the secrets, by its place.
+		if inPlace && !secretdetect.Searchable(f.value) {
+			places := 0
+			for _, other := range found {
+				if other.value == f.value {
+					places++
+				}
+			}
+			inPlace = strings.Count(text, `\"`+f.value+`\"`) == places
+		}
 	}
 	return inPlace
 }

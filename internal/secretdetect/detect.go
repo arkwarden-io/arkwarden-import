@@ -17,8 +17,18 @@ import (
 )
 
 // MinSecretLength is the shortest value that can be told apart from other
-// text: a shorter one, such as "true", is left out of what is looked for.
+// text: a shorter one, such as "true", is not looked for in free text (see
+// Searchable). A value under a name that says it is a secret is one however
+// short it is (see Reason).
 const MinSecretLength = 6
+
+// Searchable reports whether value can be looked for in any text, and
+// replaced there, without damaging what only looks like it: it is at least
+// MinSecretLength long and not a common word such as "default". A secret
+// that isn't is redacted by its place alone.
+func Searchable(value string) bool {
+	return len(value) >= MinSecretLength && !plainWords[strings.ToLower(value)]
+}
 
 // PlainValue reports whether value is plainly not a secret: one that holds
 // none (see noSecret), a number, or text with spaces.
@@ -51,7 +61,10 @@ var credentialPatterns = []credentialPattern{
 	credential("Stripe secret key", `\bsk_live_[0-9A-Za-z]{20,}\b`),
 	wholeValueCredential("Zapier webhook", `https://hooks\.zapier\.com/hooks/catch/[0-9]+/[A-Za-z0-9]+`),
 	credential("npm token", `\bnpm_[A-Za-z0-9]{36}\b`),
-	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"]*:[^/\s@"]+@`),
+	// A password may hold a "/", which only a lenient program takes: what is
+	// before it then mustn't be digits alone, which is a port before a path
+	// (https://host:8443/a@b), nor a "${...}" or "{...}" template of one.
+	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"\[]*:(?:[^/\s@"]+|(?:[0-9]*(?:[^0-9/\s@"?#{$\[\]]|\$[^{/\s@"])[^/\s@"?#]*)?/[^\s@"]*)@`),
 	valueCredential("password in a connection string", `(?im)(^|;)\s*(password|pwd)\s*=\s*[^;\s]+`),
 	valueCredential("password in a connection string", `(?im)(^|[,\s])(password|pwd|pass)=[^\s;,$'"<({][^\s;,]*`),
 	credential("private key", `-----BEGIN [A-Z ]*PRIVATE KEY-----`),
@@ -100,13 +113,41 @@ func FileCredentials(content string) []string {
 	return names
 }
 
+// connectionPasswords find the password of a connection string inside
+// other text, such as an error message: after or before another of its
+// settings, so that a "password = ..." line of a configuration isn't one.
+// The first group is the password.
+var connectionPasswords = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\b(?:server|host|data source|database|initial catalog|user id|uid)\s*=[^;"'\n]*;(?:[^;="'\n]*=[^;"'\n]*;)*?\s*(?:password|pwd)\s*=\s*(?:([^;\s"'$<{(,][^;"'\n]*);|([^;\s"'$<{(,][^;\s"',]*))`),
+	regexp.MustCompile(`(?i)\b(?:password|pwd)\s*=\s*([^;\s"'$<{(][^;\s"']*);\s*(?:server|host|data source|database|initial catalog|user id|uid)\s*=`),
+	regexp.MustCompile(`(?i)\b(?:host|hostaddr|dbname|user)=[^\s;"']+(?:\s+[a-z_]+=[^\s;"']+)*?\s+password=(?:([^;\s"'$<{(,][^;"'\n]*);|([^;\s"'$<{(,][^;\s"',]*))`),
+	regexp.MustCompile(`(?i):[0-9]{2,5}(?:,[a-z]+=[^,\s"']*)*,password=(?:([^;\s"'$<{(,][^;"'\n]*);|([^;\s"'$<{(,][^;\s"',]*))`),
+}
+
+// connectionPasswordSpans returns the spans of the passwords
+// connectionPasswords find in s.
+func connectionPasswordSpans(s string) [][2]int {
+	var spans [][2]int
+	for _, re := range connectionPasswords {
+		for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+			for i := 2; i+1 < len(m); i += 2 {
+				if m[i] >= 0 {
+					spans = append(spans, [2]int{m[i], m[i+1]})
+				}
+			}
+		}
+	}
+	return spans
+}
+
 // Reason says why value, going by key, is a secret, or returns "".
 // Credential formats (see CredentialFormat) are secrets anywhere. A value
 // whose key names a secret (see IsName), or that looks random
 // enough to be one (see highEntropy), is a secret only where freeForm says
 // the key is a name someone chose. A value whose key names a secret is one
-// unless it holds no secret at all (see noSecret): spaces and digits don't
-// make it plain, as a passphrase or a PIN has them. Any other value must
+// unless it is clearly a setting or a reference (see namedSetting): neither
+// its length, nor spaces or digits make it plain, as a short password, a
+// passphrase or a PIN has them. Any other value must
 // also not be plainly something else (see plainValue). An IAM policy
 // statement's Sid is its ID, however random it looks, such as the
 // AWSLogDeliveryWrite<digits> AWS gives a flow log's bucket (see policySid);
@@ -119,7 +160,7 @@ func Reason(key, value string, freeForm bool) string {
 		return ""
 	}
 	if IsName(key) {
-		if noSecret(value) {
+		if namedSetting(key, value) {
 			return ""
 		}
 		return "its name says it is a secret"
@@ -189,7 +230,8 @@ func CredentialFormat(value string) string {
 
 // queryCredential reports whether value is a URL or a connection string
 // whose query sets a parameter that names a secret (see IsName), such as
-// password, pwd or access_token, to a value that holds one (see noSecret).
+// password, pwd or access_token, to a value that holds one (see
+// namedSetting).
 func queryCredential(value string) bool {
 	scheme, query, ok := strings.Cut(value, "?")
 	if !ok || !strings.Contains(scheme, "://") {
@@ -206,7 +248,7 @@ func queryCredential(value string) bool {
 		if err != nil {
 			val = v
 		}
-		if IsName(key) && !noSecret(val) {
+		if IsName(key) && !namedSetting(key, val) {
 			return true
 		}
 	}

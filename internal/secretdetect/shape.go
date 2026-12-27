@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -40,15 +41,52 @@ func plainValue(value string) bool {
 	return err == nil
 }
 
-// noSecret reports whether value holds no secret, whatever it goes by: too
-// short to be one, a setting, an ARN, a reference to a secret kept
-// elsewhere (Key Vault, Secrets Manager, Secret Manager), a path, or a URL
-// without credentials.
+// noSecret reports whether value holds no secret under a name that says
+// nothing: too short to be one, a setting, or a reference (see reference).
 func noSecret(value string) bool {
 	v := strings.TrimSpace(value)
-	switch {
-	case len(v) < MinSecretLength, plainWords[strings.ToLower(v)]:
+	return len(v) < MinSecretLength || plainWords[strings.ToLower(v)] || reference(v)
+}
+
+// settingWords are the values that are settings even under a name that says
+// it is a secret: switches, and the words for no value. "default" isn't
+// one, as a password may be it.
+var settingWords = map[string]bool{
+	"true": true, "false": true, "yes": true, "no": true, "on": true, "off": true, "enabled": true, "disabled": true,
+	"required": true, "optional": true, "none": true, "null": true, "nil": true, "undefined": true,
+}
+
+// quantityWords are in the keys of numbers that set something up, such as
+// MAX_TOKENS or PasswordReusePrevention, rather than hold a secret.
+var quantityWords = map[string]bool{
+	"MAX": true, "MIN": true, "MAXIMUM": true, "MINIMUM": true, "NUM": true, "NUMBER": true, "TOKENS": true, "LEN": true,
+	"REQUIRE": true, "REQUIRES": true, "USE": true, "USES": true, "ENABLE": true, "ALLOW": true, "PREVENTION": true,
+	"RETRY": true, "THRESHOLD": true, "ROUNDS": true, "ITERATIONS": true, "ATTEMPTS": true, "HISTORY": true,
+	"EXPIRE": true, "COST": true, "DAYS": true, "AGE": true, "TTL": true, "MS": true,
+}
+
+var numberPattern = regexp.MustCompile(`^[-+]?[0-9]*\.?[0-9]+$`)
+
+// namedSetting reports whether value, under key, a name that says it is a
+// secret, is clearly not one: empty, a switch or a word for no value, a
+// number that is a setting (0, 1, or one whose key says it counts or limits
+// something), or a reference.
+func namedSetting(key, value string) bool {
+	v := strings.TrimSpace(value)
+	if v == "" || settingWords[strings.ToLower(v)] || reference(v) {
 		return true
+	}
+	if !numberPattern.MatchString(v) {
+		return false
+	}
+	return v == "0" || v == "1" || slices.ContainsFunc(keyWords(key), func(w string) bool { return quantityWords[w] })
+}
+
+// reference reports whether v points at something rather than holding it:
+// an ARN, a reference to a secret kept elsewhere (Key Vault, Secrets
+// Manager, Secret Manager), a path, or a URL without credentials.
+func reference(v string) bool {
+	switch {
 	case strings.HasPrefix(v, "arn:"), strings.HasPrefix(v, "@Microsoft.KeyVault("), strings.HasPrefix(v, "{{resolve:"):
 		return true
 	case strings.HasPrefix(v, "projects/") && strings.Contains(v, "/secrets/"):

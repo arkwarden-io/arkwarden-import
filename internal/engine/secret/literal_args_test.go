@@ -96,7 +96,7 @@ func TestLiteralSecretsSplitAcrossCommandEntries(t *testing.T) {
   template {
     template {
       containers {
-        args = ["--password", "none", "--token", "abc", "--secret", "/run/secrets/db", "--client-secret", "arn:aws:secretsmanager:eu-west-1:111111111111:secret:db-AbCdEf"]
+        args = ["--password", "none", "--token", "0", "--secret", "/run/secrets/db", "--client-secret", "arn:aws:secretsmanager:eu-west-1:111111111111:secret:db-AbCdEf"]
       }
     }
   }
