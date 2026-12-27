@@ -193,3 +193,61 @@ func TestRegenerateNamesAddedFilesOfAMergedRoot(t *testing.T) {
 		}
 	}
 }
+
+// A root whose every resource was rejected has nothing to add to, so
+// --incremental generates it again, but not over an edited rejected.hcl.
+func TestIncrementalKeepsEditedRejectedOfRootWithoutResources(t *testing.T) {
+	const mine = "# half repaired\n"
+	for _, edited := range []bool{true, false} {
+		out := filepath.Join(t.TempDir(), "out")
+		extra := []string{rootfile.RejectedFileName}
+		options := pathOptions(out, &fakeEngine{extra: extra}, "alpha")
+		options.Layout = "{out}/{provider}/all/"
+		importPath(t, options)
+		path := filepath.Join(out, "fake", "all", rootfile.RejectedFileName)
+		if edited {
+			writeFile(t, path, mine)
+		}
+
+		options.engine, options.Roots = &fakeEngine{extra: extra}, RootsIncremental
+		run := importPath(t, options)
+
+		if !edited {
+			if len(run.failures) != 0 {
+				t.Errorf("unedited: failures %v", run.failures)
+			}
+			continue
+		}
+		if content, err := os.ReadFile(path); err != nil || string(content) != mine {
+			t.Errorf("content %q, %v, want the edit kept", content, err)
+		}
+		if got := errorText(run.failures); !strings.Contains(got, rootfile.RejectedFileName) || !strings.Contains(got, "--regenerate") {
+			t.Errorf("failures %q, want one that names the file and what to do", got)
+		}
+	}
+}
+
+// Where the checkpoint can't be read, nothing says whether rejected.hcl was
+// edited, so --incremental leaves the root as it is.
+func TestIncrementalRefusesUnreadableCheckpointOfRootWithoutResources(t *testing.T) {
+	const mine = "# half repaired\n"
+	out := filepath.Join(t.TempDir(), "out")
+	extra := []string{rootfile.RejectedFileName}
+	options := pathOptions(out, &fakeEngine{extra: extra}, "alpha")
+	options.Layout = "{out}/{provider}/all/"
+	importPath(t, options)
+	dir := filepath.Join(out, "fake", "all")
+	path := filepath.Join(dir, rootfile.RejectedFileName)
+	writeFile(t, path, mine)
+	writeFile(t, rootCheckpoints.path(out, dir), "<<<<<<< HEAD\n")
+
+	options.engine, options.Roots = &fakeEngine{extra: extra}, RootsIncremental
+	run := importPath(t, options)
+
+	if content, err := os.ReadFile(path); err != nil || string(content) != mine {
+		t.Errorf("content %q, %v, want the edit kept", content, err)
+	}
+	if got := errorText(run.failures); !strings.Contains(got, "--regenerate") {
+		t.Errorf("failures %q, want one that says what to do", got)
+	}
+}

@@ -183,6 +183,17 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	if set && options.Roots != RootsRegenerate {
 		return d.refused(fmt.Errorf("%s was merged into the root its stack's environments share, which may be in use: pass --regenerate to generate both again, or --incremental to add what is new", dir)), nil
 	}
+	if options.Roots == RootsIncremental {
+		// A root with no resources, as all were rejected: the user may be
+		// repairing them, which only a checkpoint it can read tells.
+		changed, err := changedSince(out, dir)
+		if err != nil {
+			return d.refused(fmt.Errorf("can't tell what changed in %s since an import wrote it: %w; restore its checkpoint, or pass --regenerate, which overwrites what you changed", dir, err)), nil
+		}
+		if slices.Contains(changed, rootfile.RejectedFileName) {
+			return d.refused(fmt.Errorf("%s was changed since the import wrote it, and its root has no resources to add to: move the blocks you repaired into the root, or pass --regenerate, which overwrites the file", filepath.Join(dir, rootfile.RejectedFileName))), nil
+		}
+	}
 	return d.generated(out, dir, files, options.Resume, options.Roots != RootsFresh), nil
 }
 
