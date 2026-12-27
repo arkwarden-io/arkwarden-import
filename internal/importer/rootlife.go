@@ -59,6 +59,9 @@ type rootDecision struct {
 	// first, to add to it as it was, then sets it aside again, for the
 	// merge phase to merge its stack again (see mergePhase.run).
 	premerged, restore bool
+	// theirs are the files the user put in the directory of a restored
+	// root, which stay there when it is set aside again.
+	theirs []string
 	// onDisk is what an earlier import left of a root generated again,
 	// for claimRoot.
 	onDisk rootOnDisk
@@ -122,6 +125,14 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	files := dir
 	if d.restore {
 		files = premergeDir(out, dir)
+		blocking, err := inTheWay(files, dir)
+		if err != nil {
+			return rootDecision{}, err
+		}
+		if len(blocking) > 0 {
+			d.restore = false
+			return d.refused(restoreRefusal(dir, blocking)), nil
+		}
 	}
 	if options.Roots == RootsIncremental {
 		has, err := incremental.HasConfiguration(files)

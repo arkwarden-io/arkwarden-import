@@ -78,7 +78,11 @@ func (c *listedCall) generate(ctx context.Context, roots map[string][]rootfile.I
 func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecision, dirOpts engine.Options, roots map[string][]rootfile.Import, untemplated bool) error {
 	run, out := c.run, c.options.Out
 	if d.restore {
-		if err := copyRoot(premergeDir(out, dir), dir); err != nil {
+		var err error
+		if d.theirs, err = userFiles(premergeDir(out, dir), dir); err != nil {
+			return err
+		}
+		if err := restoreRoot(premergeDir(out, dir), dir); err != nil {
 			return err
 		}
 	}
@@ -256,7 +260,7 @@ func (c *listedCall) addTo(ctx context.Context, dir, fp string, d rootDecision, 
 		}
 	}
 	if d.premerged {
-		if setErr := setAside(out, dir); setErr != nil {
+		if setErr := setAside(out, dir, d.theirs...); setErr != nil {
 			return setErr
 		}
 		if err == nil {

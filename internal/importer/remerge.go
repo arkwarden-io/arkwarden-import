@@ -25,12 +25,13 @@ import (
 )
 
 // setAside moves the root in dir, under out, to where its stack's merge
-// sets it aside (see premergeDir), as it is now.
-func setAside(out, dir string) error {
-	if err := copyRoot(dir, premergeDir(out, dir)); err != nil {
+// sets it aside (see premergeDir), as it is now, but for keep, the user's
+// files, which stay where they are.
+func setAside(out, dir string, keep ...string) error {
+	if err := copyRoot(dir, premergeDir(out, dir), keep...); err != nil {
 		return err
 	}
-	return removeRoot(out, dir)
+	return removeRoot(out, dir, keep...)
 }
 
 // recordAdded records, for the merge phase, the root in dir, which its
@@ -610,6 +611,11 @@ func (s *stackMerge) conclude(ctx context.Context) error {
 			recordIncomplete(p.report, i)
 		}
 		for _, m := range members {
+			// The directory of a root set aside before holds only what the
+			// user put there.
+			if m.premerged {
+				continue
+			}
 			if err := removeRoot(out, m.dir); err != nil {
 				return err
 			}

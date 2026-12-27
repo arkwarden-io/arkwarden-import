@@ -146,7 +146,7 @@ func (p *mergePhase) mergeWithout(ctx context.Context, stack string, prev *merge
 	for _, m := range apart {
 		premerge := premergeDir(out, m.dir)
 		if m.premerged {
-			if err := copyRoot(premerge, m.dir); err != nil {
+			if err := restoreRoot(premerge, m.dir); err != nil {
 				return err
 			}
 		}
