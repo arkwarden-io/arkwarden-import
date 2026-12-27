@@ -251,7 +251,7 @@ func claimRoot(x *outputIndex, dir, fp string, d rootDecision, s *shared) (*clai
 	}
 	// Before anything is removed: the files to remove are the earlier
 	// result's, which this checkpoint replaces.
-	started := checkpoint{Fingerprint: fp, Pending: claimed.previous, PendingFiles: c.PendingFiles, PendingMoves: claimed.moved, PendingRemoved: claimed.removed}
+	started := checkpoint{Fingerprint: fp, Pending: claimed.previous, PendingFiles: c.PendingFiles, PendingMoves: claimed.moved, PendingRemoved: claimed.removed, PendingBackend: d.backend}
 	if c.Result != nil {
 		started.PendingFiles = c.Result.Files
 	}

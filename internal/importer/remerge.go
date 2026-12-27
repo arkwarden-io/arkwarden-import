@@ -16,6 +16,7 @@ import (
 
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
@@ -314,7 +315,7 @@ func (s *stackMerge) writtenOver() []string {
 	}
 	var names []string
 	for _, name := range s.result.Files {
-		if _, had := s.backup.files[filepath.FromSlash(name)]; had && !slices.Contains(s.prev.Files, name) && (strings.HasSuffix(name, ".tf") || strings.HasSuffix(name, ".tfvars")) {
+		if _, had := s.backup.files[filepath.FromSlash(name)]; had && !slices.Contains(s.prev.Files, name) && (strings.HasSuffix(name, ".tf") || strings.HasSuffix(name, ".tfvars") || hclfile.IsBackendConfig(name)) {
 			names = append(names, name)
 		}
 	}

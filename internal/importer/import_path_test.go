@@ -16,6 +16,7 @@ import (
 
 	goversion "github.com/hashicorp/go-version"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/config"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/envmerge"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
@@ -53,6 +54,8 @@ type fakeEngine struct {
 	mu sync.Mutex
 	// mergedFiles are the files a merge writes; main.tf alone if nil.
 	mergedFiles []string
+	// extra are further files each generated root has.
+	extra []string
 	// generated are the roots generated, in order, and opts the engine
 	// options each was generated with, by directory.
 	generated []string
@@ -121,6 +124,11 @@ func (f *fakeEngine) tools() *callTools {
 				return nil, err
 			}
 			for _, name := range []string{rootfile.ImportsFileName, rootfile.VersionsFileName, rootfile.GeneratedFileName} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("# fake\n"), 0o644); err != nil {
+					return nil, err
+				}
+			}
+			for _, name := range f.extra {
 				if err := os.WriteFile(filepath.Join(dir, name), []byte("# fake\n"), 0o644); err != nil {
 					return nil, err
 				}
@@ -259,7 +267,8 @@ func (f *fakeEngine) tools() *callTools {
 // pathImport is an import through engine, with the options it is given.
 type pathImport struct {
 	Options
-	engine *fakeEngine
+	engine  *fakeEngine
+	backend *config.Backend
 }
 
 // pathOptions are the options of an import of services, one root each,
@@ -282,6 +291,7 @@ func pathOptions(out string, f *fakeEngine, services ...string) pathImport {
 func (p pathImport) run() *Run {
 	run := NewRun()
 	run.tools = p.engine.tools()
+	run.backend = p.backend
 	return run
 }
 

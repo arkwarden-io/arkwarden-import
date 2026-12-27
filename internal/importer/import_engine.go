@@ -98,9 +98,17 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		return c.addTo(ctx, dir, fp, d, dirOpts)
 	case rootFresh, rootRegenerated:
 		// Read before the root's checkpoint and files go.
-		var edited []string
+		var edited, added []string
 		if d.mode == rootRegenerated {
-			edited = c.editedFiles(dir)
+			if d.backend, err = keptBackend(out, dir, c.options.Roots == RootsRegenerate); err != nil {
+				return err
+			}
+			edited = c.editedFiles(dir, d.backend != nil)
+			if d.premerged && !d.restore {
+				if added, err = saveAddedFiles(out, dir); err != nil {
+					return err
+				}
+			}
 		}
 		result, err = c.generateRoot(ctx, dir, fp, d, dirOpts, roots, untemplated)
 		var stop fatalError
@@ -110,18 +118,28 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		if len(edited) > 0 && result != nil {
 			result.Warnings = append(result.Warnings, "generated again over what changed since the import before (--regenerate): "+strings.Join(edited, ", "))
 		}
+		if len(added) > 0 && result != nil {
+			result.Warnings = append(result.Warnings, addedWarning(out, dir, added))
+		}
+	}
+	if err == nil && run.backend != nil {
+		// After the checks, which run on a local working directory: the
+		// import never needs access to the state backend.
+		warning, err := writeBackend(out, dir, run.backend.File(relativePath(out, dir)))
+		if err != nil {
+			return err
+		}
+		if warning != "" {
+			// The result may be the one the checkpoint recorded.
+			kept := *result
+			kept.Warnings = append(slices.Clip(kept.Warnings), warning)
+			result = &kept
+		}
 	}
 	c.handovers.record(dir, result, err)
 	c.addDirectory(dir, c.byDir[dir], result, err)
 	if err == nil {
 		c.recordMember(dir, fp, result, dirOpts)
-	}
-	if err == nil && run.backend != nil {
-		// After the checks, which run on a local working directory: the
-		// import never needs access to the state backend.
-		if err := fsutil.WriteFile(filepath.Join(rootSource(out, dir), BackendFileName), run.backend.File(relativePath(out, dir)), 0o644); err != nil {
-			return err
-		}
 	}
 	// Once all of the root is written.
 	// A root an earlier preview sealed is sealed again where the backend
@@ -153,10 +171,11 @@ func (c *listedCall) keptResult(dir string, recorded *engine.Result) (*engine.Re
 	return &kept, nil
 }
 
-// editedFiles returns the files an earlier import generated in the root in
-// dir that have changed since, or are gone, and logs them, as generating
-// it again writes over them.
-func (c *listedCall) editedFiles(dir string) []string {
+// editedFiles returns the files of the root in dir that generating it
+// again writes over or removes, of those changed since an earlier import
+// generated it, or gone, and logs them. keptBackend says its backend.tf
+// stays.
+func (c *listedCall) editedFiles(dir string, keptBackend bool) []string {
 	cp, err := rootCheckpoints.read(c.options.Out, dir)
 	if err != nil || cp == nil {
 		// Nothing says what it generated.
@@ -167,8 +186,23 @@ func (c *listedCall) editedFiles(dir string) []string {
 		logging.Warnf("%s: can't tell what changed since it was generated: %v", dir, err)
 		return nil
 	}
-	// A file the user added stays.
-	changed = slices.DeleteFunc(changed, func(name string) bool { _, ok := cp.Generated[name]; return !ok })
+	// A file the user added stays, unless its name is one the root is
+	// cleared of.
+	cleared := clearedNames(c.options.Out, dir)
+	added, err := engine.AddedFiles(dir)
+	if err != nil {
+		logging.Warnf("%s: %v", dir, err)
+	}
+	for _, path := range added {
+		cleared = append(cleared, filepath.Base(path))
+	}
+	changed = slices.DeleteFunc(changed, func(name string) bool {
+		if name == BackendFileName && keptBackend {
+			return true
+		}
+		_, generated := cp.Generated[name]
+		return !generated && !slices.Contains(cleared, name)
+	})
 	if len(changed) > 0 {
 		logging.Warnf("%s: generating it again overwrites what changed since it was generated (--regenerate): %s", dir, strings.Join(changed, ", "))
 	}
@@ -253,6 +287,16 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 	if err != nil {
 		return nil, fatalError{err}
 	}
+	// The backend.tf that stays is out of the root while Terraform runs
+	// there. A root set aside keeps it there if it fails.
+	defer func() {
+		if d.backend == nil || d.premerged && err != nil {
+			return
+		}
+		if writeErr := fsutil.WriteFile(filepath.Join(dir, BackendFileName), d.backend, 0o644); writeErr != nil {
+			err = errors.Join(err, writeErr)
+		}
+	}()
 	newClaim := func() (*claim, error) {
 		claimed, err := claimRoot(run.outputIndex(options.Out), dir, fp, d, run.shared)
 		if err != nil {

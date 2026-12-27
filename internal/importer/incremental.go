@@ -146,6 +146,16 @@ func (c *callRecorder) forgetGone(dir string, previous, added *engine.Result, go
 		// Nothing changed in the root.
 		return nil, nil
 	}
+	edited, err := editedReadme(c.run.options.Out, dir)
+	if err != nil {
+		return nil, err
+	}
+	if edited {
+		w := fmt.Sprintf("%s was changed since the import wrote it: kept as it is, so it doesn't say what this import changed. Delete it, and the next import that changes the root writes it again", filepath.Join(dir, rootfile.ReadmeFileName))
+		logging.Warnf("%s", w)
+		c.run.report.AddWarning(w)
+		return holds, nil
+	}
 	return holds, c.run.tools.writeReadme(dir, holds)
 }
 
