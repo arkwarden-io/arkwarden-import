@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/config"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/drift"
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 	"github.com/arkwarden-io/arkwarden-import/internal/importer"
 	"github.com/arkwarden-io/arkwarden-import/internal/managed"
@@ -61,6 +62,10 @@ type definition struct {
 	// with (see managedStores). The store links the cloud's SDK, as the
 	// provider does, so only a build with the provider has it.
 	stores func(stores *managed.Stores)
+	// stateLookup looks for the state of the provider's backend (see
+	// harvest.Profile.Backend), where that backend creates a missing one
+	// (see drift.Options.StateLookups).
+	stateLookup drift.StateLookup
 	// identitySettings returns settings, the Init settings of a call that
 	// covers scope, with the identity the configuration file's
 	// environment says scope is read with (see harvest.Scope.Identity) in
@@ -160,6 +165,9 @@ func define(d definition) {
 	}
 	if d.stores != nil {
 		d.stores(&compiledStores)
+	}
+	if d.stateLookup != nil {
+		compiledStateLookups[d.newProvider().Profile().Backend.Type] = d.stateLookup
 	}
 }
 

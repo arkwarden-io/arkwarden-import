@@ -156,6 +156,10 @@ type Options struct {
 	// TF_WORKSPACE says: Check selects it after the init. A root that
 	// needs it without one fails before Terraform runs.
 	Workspace string
+	// StateLookups look for the state of the backends, by type, that
+	// create a missing one when Terraform opens them: Check asks first
+	// (see statelookup.go).
+	StateLookups map[string]StateLookup
 
 	// writeFile writes an edited file into the root; nil is
 	// fsutil.WriteFile. For tests.

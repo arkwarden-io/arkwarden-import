@@ -95,6 +95,9 @@ type DriftOptions struct {
 	// Backends are the types of the backends drift reads state from,
 	// besides local state (see drift.Options.Backends).
 	Backends []string
+	// StateLookups look for the state of the backends that create a
+	// missing one (see drift.Options.StateLookups).
+	StateLookups map[string]drift.StateLookup
 	// Modules are the organisation's own modules, as the import's
 	// configuration file lists them: the checks of an accepted change's
 	// edited code leave those in directories to their owners, as the
@@ -688,7 +691,7 @@ func checkDriftRoot(ctx context.Context, options DriftOptions, decider driftpoli
 	opts := drift.Options{
 		StateOnly: engineOpts.StateOnly, Rules: engine.DriftRules(engineOpts), Adapters: own,
 		CommandTimeout: options.EngineTimeout, Environment: env, Backends: options.Backends, OutDir: options.Out,
-		Workspace: os.Getenv("TF_WORKSPACE"),
+		Workspace: os.Getenv("TF_WORKSPACE"), StateLookups: options.StateLookups,
 	}
 	if target.lock != nil {
 		opts.WithRootLock = target.withRootLock

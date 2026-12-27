@@ -27,7 +27,7 @@ import (
 var driftSettings = []string{"engine", "terraform-path", "engine-timeout", "engine-parallelism", "catalogue"}
 
 func newDriftCmd() *cobra.Command {
-	options := importer.DriftOptions{Provider: providers.New, Names: providers.Names(), Backends: providers.Backends()}
+	options := importer.DriftOptions{Provider: providers.New, Names: providers.Names(), Backends: providers.Backends(), StateLookups: providers.StateLookups()}
 	var configFile string
 	cmd := &cobra.Command{
 		Use:   "drift [output-directory]",

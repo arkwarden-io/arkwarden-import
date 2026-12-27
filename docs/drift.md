@@ -9,7 +9,7 @@ arkwarden-import drift [output-directory] --write-decisions
 arkwarden-import drift [output-directory] --decisions infrastructure/drift.yaml
 ```
 
-It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the state or the cloud. Without `--accept` or `--decisions`, it doesn't change the code either.
+It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the cloud, and writes no state (for the exceptions, see [Backends that write when opened](#backends-that-write-when-opened)). Without `--accept` or `--decisions`, it doesn't change the code either.
 
 ## How it works
 
@@ -246,6 +246,12 @@ Set the root's secret variables with `TF_VAR_` environment variables or an `.aut
 ## Backends
 
 S3, GCS and azurerm backends, HCP Terraform and Terraform Enterprise (a `cloud` block, or the `remote` backend) and local state are supported; a build with only some providers (see [Install](install.md)) supports the backends of their clouds alone, and reads `cloud` and `remote` in every build. Other backends, such as `http`, are refused with an error, before Terraform runs.
+
+### Backends that write when opened
+
+Terraform's and OpenTofu's `gcs` backend writes an empty state where the state object is missing, as soon as it is opened. So for a `gcs` root drift first looks for the object, `<prefix>/<workspace>.tfstate`, only listing the bucket (`storage.objects.list`), and where there is none reports the root as not applied without running Terraform on it. It reads the backend's settings as Terraform does: the `backend "gcs"` block, the environment's `vars/<env>/backend.hcl`, the workspace selected in `.terraform/environment`, and the `GOOGLE_` variables for credentials, impersonation and the endpoint. Every setting must be written as a literal; where drift can't tell for certain where the state is, it refuses the root and says why. It also refuses a root whose override, `.tofu` or `.tf.json` file declares a backend or a `cloud` block: move it to `backend.tf`.
+
+Other backends are opened as Terraform opens them. The `azurerm` backend writes an empty state too where its blob is missing, so run drift only on azurerm roots that have been applied. A `cloud` block or `remote` backend creates a missing workspace (below). The `s3` backend writes nothing for the `default` workspace.
 
 ### HCP Terraform and Terraform Enterprise
 
