@@ -530,7 +530,7 @@ func scriptSecret(value string) string {
 		for _, re := range scriptAssignment {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
 				key, v := m[1], strings.Trim(m[2], `"'`)
-				if IsName(key) && !prose(line, m[0], v) && scriptValue(m[2]) && Reason(key, v, true) != "" {
+				if IsName(key) && !prose(line, m[0], m[2]) && scriptValue(m[2]) && Reason(key, v, true) != "" {
 					return "the script sets " + key + ", whose name says it is a secret"
 				}
 			}
@@ -542,17 +542,40 @@ func scriptSecret(value string) string {
 // prose reports whether a short value that match, an assignment in line,
 // gives is a word of a sentence, as in "token = see the vault": written
 // with spaces around "=", which no shell takes, and followed by more words.
-func prose(line, match, value string) bool {
-	if secretdetect.Searchable(value) || !strings.Contains(match, " =") && !strings.Contains(match, "= ") {
+// A quoted value isn't one, nor is what export, set or $env: assign, or
+// what a comment or a separator follows.
+func prose(line, match, written string) bool {
+	if secretdetect.Searchable(strings.Trim(written, `"'`)) || !strings.Contains(match, " =") && !strings.Contains(match, "= ") {
+		return false
+	}
+	if strings.HasPrefix(written, `"`) || strings.HasPrefix(written, "'") || assignsVariable.MatchString(line) {
 		return false
 	}
 	_, rest, _ := strings.Cut(line, match)
-	return strings.HasPrefix(rest, " ") && strings.TrimSpace(rest) != ""
+	if !strings.HasPrefix(rest, " ") {
+		return false
+	}
+	rest = strings.TrimSpace(rest)
+	return rest != "" && !strings.ContainsRune("#;&|", rune(rest[0]))
 }
+
+// assignsVariable finds a line that sets a variable of a shell.
+var assignsVariable = regexp.MustCompile(`(?i)^\s*(export\s|set\s|\$env:)`)
 
 // flagPattern finds an entry of a command array that is a flag with its
 // value in the entry after it: --password, -client-secret.
 var flagPattern = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9-]*)$`)
+
+// optionPattern finds an entry that is an option of its own, as options are
+// written: --words, with its value or without, or a one-letter -x. A value
+// such as --Abc123 or -Xy9 isn't one.
+var optionPattern = regexp.MustCompile(`^(--[a-z]+(-[a-z]+)*(=.*)?|-[A-Za-z])$`)
+
+// takesNoValue reports whether flag is one that stands alone, such as
+// password-stdin or no-password.
+func takesNoValue(flag string) bool {
+	return strings.HasSuffix(flag, "-stdin") || strings.HasPrefix(flag, "no-")
+}
 
 // splitSecret says whether entry i of a command array (args, command,
 // entrypoint) is the value of a flag whose name says it is a secret, which
@@ -571,11 +594,9 @@ func splitSecret(entries []string, i int) (key, reason string) {
 		return "", ""
 	}
 	key = m[1]
-	if !IsName(key) {
-		return "", ""
-	}
-	// A flag without a value, such as --password-stdin, has a flag after it.
-	if flagPattern.MatchString(entries[i]) || !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
+	// A flag without a value, such as --password-stdin, has something else
+	// after it, and one whose value is left out has the next option there.
+	if !IsName(key) || takesNoValue(key) || optionPattern.MatchString(entries[i]) || !scriptValue(entries[i]) || Reason(key, strings.Trim(entries[i], `"'`), true) == "" {
 		return "", ""
 	}
 	return key, "the command gives " + entries[i-1] + ", whose name says it is a secret, a value of its own"

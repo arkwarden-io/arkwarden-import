@@ -56,13 +56,37 @@ var settingWords = map[string]bool{
 	"required": true, "optional": true, "none": true, "null": true, "nil": true, "undefined": true,
 }
 
-// quantityWords are in the keys of numbers that set something up, such as
-// MAX_TOKENS or PasswordReusePrevention, rather than hold a secret.
-var quantityWords = map[string]bool{
-	"MAX": true, "MIN": true, "MAXIMUM": true, "MINIMUM": true, "NUM": true, "NUMBER": true, "TOKENS": true, "LEN": true,
-	"REQUIRE": true, "REQUIRES": true, "USE": true, "USES": true, "ENABLE": true, "ALLOW": true, "PREVENTION": true,
-	"RETRY": true, "THRESHOLD": true, "ROUNDS": true, "ITERATIONS": true, "ATTEMPTS": true, "HISTORY": true,
-	"EXPIRE": true, "COST": true, "DAYS": true, "AGE": true, "TTL": true, "MS": true,
+// A number is a setting where its key says so: by the word it starts with,
+// as in MAX_TOKENS or REQUIRE_PASSWORD, or the one it ends with, as in
+// PASSWORD_MIN_LEN or PasswordReusePrevention. The same word elsewhere, as
+// in DB_PASSWORD_MAX_PROD, says nothing about the number.
+var (
+	quantityFirstWords = map[string]bool{
+		"MAX": true, "MIN": true, "MAXIMUM": true, "MINIMUM": true, "NUM": true, "NUMBER": true,
+		"REQUIRE": true, "REQUIRES": true, "USE": true, "USES": true, "ENABLE": true, "ALLOW": true,
+	}
+	quantityLastWords = map[string]bool{
+		"LEN": true, "TOKENS": true, "MS": true, "PREVENTION": true, "RETRY": true, "THRESHOLD": true, "ROUNDS": true,
+		"ITERATIONS": true, "ATTEMPTS": true, "HISTORY": true, "EXPIRE": true, "COST": true, "DAYS": true,
+		"AGE": true, "TTL": true,
+	}
+)
+
+// maxSettingDigits is how long a number may be and still be a setting under
+// a key that says password, secret or PIN.
+const maxSettingDigits = 3
+
+// quantity reports whether key says value, a number, is a setting.
+func quantity(key, value string) bool {
+	words := keyWords(key)
+	if len(words) == 0 || !quantityFirstWords[words[0]] && !quantityLastWords[words[len(words)-1]] {
+		return false
+	}
+	joined := strings.Join(words, "")
+	password := strings.Contains(joined, "PASSWORD") || strings.Contains(joined, "PASSWD") ||
+		strings.Contains(joined, "PASSPHRASE") || strings.Contains(joined, "SECRET") ||
+		slices.ContainsFunc(words, func(w string) bool { return w == "PIN" || w == "PWD" || w == "PASS" })
+	return !password || len(strings.TrimLeft(value, "+-")) <= maxSettingDigits
 }
 
 var numberPattern = regexp.MustCompile(`^[-+]?[0-9]*\.?[0-9]+$`)
@@ -70,7 +94,7 @@ var numberPattern = regexp.MustCompile(`^[-+]?[0-9]*\.?[0-9]+$`)
 // namedSetting reports whether value, under key, a name that says it is a
 // secret, is clearly not one: empty, a switch or a word for no value, a
 // number that is a setting (0, 1, or one whose key says it counts or limits
-// something), or a reference.
+// something, see quantity), or a reference.
 func namedSetting(key, value string) bool {
 	v := strings.TrimSpace(value)
 	if v == "" || settingWords[strings.ToLower(v)] || reference(v) {
@@ -79,7 +103,7 @@ func namedSetting(key, value string) bool {
 	if !numberPattern.MatchString(v) {
 		return false
 	}
-	return v == "0" || v == "1" || slices.ContainsFunc(keyWords(key), func(w string) bool { return quantityWords[w] })
+	return v == "0" || v == "1" || quantity(key, v)
 }
 
 // reference reports whether v points at something rather than holding it:
