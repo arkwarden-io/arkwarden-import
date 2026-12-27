@@ -119,3 +119,19 @@ func TestLookupRefusals(t *testing.T) {
 		})
 	}
 }
+
+// The Terraform drift runs doesn't get the process's TF_DATA_DIR (see
+// tfrun.New), so the workspace it opens is the one the root's own
+// .terraform records.
+func TestLookupIgnoresTheProcessDataDir(t *testing.T) {
+	other := t.TempDir()
+	writeFiles(t, other, map[string]string{"environment": "other\n"})
+	t.Setenv("TF_DATA_DIR", other)
+	_, asked, _, err := checkLookup(t, map[string]string{"backend.tf": gcsRoot, ".terraform/environment": "blue\n"}, Options{}, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0].Workspace != "blue" {
+		t.Errorf("asked %#v, want the workspace blue", asked)
+	}
+}

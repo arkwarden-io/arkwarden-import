@@ -104,9 +104,10 @@ func backendState(dir, env, dataDir, backend string, files []*hclfile.File) (Bac
 
 // selectedWorkspace returns the workspace Terraform has selected for the
 // root in dir, whose working files are in dataDir ("" for .terraform).
-// TF_WORKSPACE isn't passed to the Terraform drift runs.
+// The Terraform drift runs gets neither TF_WORKSPACE nor the process's
+// TF_DATA_DIR (see tfrun.New).
 func selectedWorkspace(dir, dataDir string) (string, error) {
-	dataDir = cmp.Or(dataDir, os.Getenv("TF_DATA_DIR"), ".terraform")
+	dataDir = cmp.Or(dataDir, ".terraform")
 	if !filepath.IsAbs(dataDir) {
 		dataDir = filepath.Join(dir, dataDir)
 	}
