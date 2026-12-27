@@ -49,6 +49,26 @@ func HasConfiguration(dir string) (bool, error) {
 	return false, nil
 }
 
+// ResourceAddresses returns the addresses of the resource blocks of the
+// root in dir.
+func ResourceAddresses(dir string) (map[string]bool, error) {
+	files, err := hclfile.ConfigFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	return resourceAddresses(files), nil
+}
+
+func resourceAddresses(files []*hclfile.File) map[string]bool {
+	addresses := map[string]bool{}
+	for _, f := range files {
+		for r := range f.ResourceSyntax() {
+			addresses[r.Address] = true
+		}
+	}
+	return addresses
+}
+
 // Existing returns the resources the root in dir already has, by type and
 // import ID: those its import blocks import, and those previous, the
 // result of the import that generated it, imported or left out. Each has
@@ -59,12 +79,7 @@ func Existing(dir string, previous *run.Result) (map[run.External]string, error)
 	if err != nil {
 		return nil, err
 	}
-	resources := map[string]bool{}
-	for _, f := range files {
-		for r := range f.ResourceSyntax() {
-			resources[r.Address] = true
-		}
-	}
+	resources := resourceAddresses(files)
 	existing := map[run.External]string{}
 	add := func(typ, id, address string) {
 		if !resources[address] {

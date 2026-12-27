@@ -288,6 +288,14 @@ A root's resources are found from its import blocks and from the checkpoint of t
 
 A resource another root of the output imports, by its checkpoint, is left out too, as `already in another root of the output`, with that root's path. Each resource goes into one root only. So a root an earlier import generated keeps what it has even where an import now puts it in another root, such as a Google Cloud subnetwork in its region's root, which imports now put in the global root with its network. `--regenerate` hands them over with removed blocks only when it generates both roots.
 
+### Resources an earlier import left out
+
+`--incremental` doesn't try again what an earlier import left out in `rejected.hcl`, as your edits in that file would be at stake. Each run reports it as left out, with the error Terraform gave then, and exits with an error (with `--allow-partial`, with the exit code for a partial import) until you do one of these:
+
+- fix its blocks in `rejected.hcl` and move them into the root: its `import` block into `imports.tf`, its resource into the configuration;
+- leave it out with your selection file;
+- generate the root again with `--regenerate`, which tries it again and overwrites your edits to the root's files.
+
 ### Roots it refuses to add to
 
 A root whose import didn't finish isn't added to: it has no checkpoint of a result or, without a checkpoint, a `generated.tf` but no README. It is reported as failed, and `--resume` generates it again first.
