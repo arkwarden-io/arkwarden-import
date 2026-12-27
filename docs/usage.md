@@ -279,7 +279,7 @@ Once the roots are in use, `--incremental` adds what is new to them instead, wit
 - **Files.** Each new resource goes after the blocks of the file of its type, such as `network.tf` for a subnet, which keeps the blocks it has as they are, or into a new file of that name. One that has no such file goes into a file of its own, `generated_2.tf`, then `generated_3.tf` and so on.
 - **Other blocks.** Its import blocks, variables, locals and data sources are added after the root's own, and nothing new takes a name the root uses.
 - **References.** New resources refer to the resources the root has, such as `vpc_id = aws_vpc.main.id`.
-- **Tags.** They don't repeat the tags the root's provider already applies. Those without one of them use the provider's second configuration, without `default_tags`, which the root gets if it has none.
+- **Tags.** Where the root's `default_tags` (or `default_labels`) are literal values, written there or in a local, new resources don't repeat them. Those without one of them use the provider's second configuration, without `default_tags`, which the root gets if it has none. Where they aren't literals, such as `merge(local.tags, var.extra)`, new resources keep the tags they have in the cloud, and the plan check is skipped (see [How it checks](#how-it-checks)).
 - **Modules.** Clusters of new resources can become curated module calls, but they aren't moved into generated local modules.
 
 ### How it knows what a root has
@@ -303,6 +303,8 @@ A root whose import didn't finish isn't added to: it has no checkpoint of a resu
 ### How it checks
 
 The new resources are generated and planned in a directory of their own first, because planning the root itself would need its state. In the root, the other checks run on the files as merged.
+
+That plan uses the provider configuration ArkWarden Import generates, with the root's default tags where they are literals. Where the root configures a provider otherwise, such as with `ignore_tags`, a variable, or default tags that aren't literals, the plan doesn't show what planning the root would do: the report shows the plan check (G3) as skipped for that root, naming the file and the arguments that differ, never as passed. The import doesn't fail for it, so run `terraform plan` in that root before you apply it. How you sign in (`assume_role`, `profile`, `allowed_account_ids`) may differ.
 
 A rule for roots in use: running a newer ArkWarden Import never upgrades them. `--incremental` generates what it adds with the provider releases the root's own lock file, `.terraform.lock.hcl`, pins, whatever release the new ArkWarden Import would pick for a new root, and keeps the lock file as it is; `arkwarden-import verify` and `arkwarden-import drift` plan the root with its lock file too, and read the catalogue's entries for the provider release it pins. To move a root to a newer provider, upgrade it yourself (`terraform init -upgrade`, then plan), or generate it again with `--regenerate`, whose `moved` blocks follow resources to new addresses.
 

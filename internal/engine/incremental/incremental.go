@@ -30,6 +30,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/versions"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
+	"github.com/arkwarden-io/arkwarden-import/internal/logging"
 )
 
 // HasConfiguration reports whether dir holds a root with resources or
@@ -194,7 +195,8 @@ type Engine struct {
 // in root then refer to them, and references to the others read them.
 // Then it adds the result to root (see merge), where it runs the
 // verification gate with rootTF: the plan check is staging's, as root's
-// plan needs its state. Should running it fail, or its secrets check, root
+// plan needs its state, and is skipped where root configures a provider
+// other than staging does (see providerDifferences). Should running it fail, or its secrets check, root
 // is left as it was.
 //
 // Staging may hold the lock file to generate with, such as root's: Add
@@ -235,6 +237,11 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 	if err != nil {
 		return nil, err
 	}
+	planned, err := hclfile.ConfigFiles(staging)
+	if err != nil {
+		return nil, err
+	}
+	differences := providerDifferences(files, planned)
 	// What follows changes root: undo it on failure, so that root stays as
 	// it was and a rerun adds the resources again. The snapshot of its
 	// workspace has every configuration file; the files besides them that
@@ -274,7 +281,12 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 	// found, its secrets check fails and its scanners don't run either.
 	secrets := staged.Named(gate.CheckSecrets)
 	policy := e.FullGate(opts)
-	policy.Plan = func() (gate.Check, []string, error) { return staged.Named(gate.CheckPlan), nil, nil }
+	plan := staged.Named(gate.CheckPlan)
+	if plan.Passed && len(differences) > 0 {
+		plan = planNotRun(differences)
+		logging.Warnf("%s: %s: %s", root, plan.Name, plan.Details[0])
+	}
+	policy.Plan = func() (gate.Check, []string, error) { return plan, nil, nil }
 	policy.Withheld = &secrets
 	checks, _, err := policy.Run(ctx, rootTF, root)
 	if err != nil {
@@ -292,6 +304,15 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 		return nil, err
 	}
 	return result, nil
+}
+
+// planNotRun is the plan check of a root whose provider configuration
+// isn't the one its new resources were planned with (see
+// providerDifferences).
+func planNotRun(differences []string) gate.Check {
+	return gate.Check{Name: gate.CheckPlan, Passed: true, Skipped: true, Reason: gate.ReasonNotRun, Details: []string{
+		"not run for this root: the new resources were planned with the configuration ArkWarden Import generates, which is not the root's (" + strings.Join(differences, "; ") + "), so that plan doesn't stand for the root; run terraform plan in the root before you apply it",
+	}}
 }
 
 // adding is Add's run with opts, of resources to add to a root whose

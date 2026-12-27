@@ -192,6 +192,54 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// The plan check is staging's only where the root configures its
+// providers as staging did: otherwise it is skipped, with why, never
+// passed.
+func TestAddPlanCheckStandsOnlyForTheRootsProvider(t *testing.T) {
+	t.Parallel()
+	const generated = "provider \"aws\" {\n  region = \"us-east-1\"\n}\n"
+	tags := "default_tags {\n    tags = local.tags\n  }"
+	for _, tc := range []struct {
+		name string
+		// providers is the root's providers.tf.
+		providers string
+		// differs is the argument the skipped check names; "" if it passes.
+		differs string
+	}{
+		{name: "as generated", providers: "provider \"aws\" {\n  region = \"us-east-1\"\n  " + tags + "\n}\n"},
+		{name: "another sign-in", providers: "provider \"aws\" {\n  region = \"us-east-1\"\n  profile = \"ci\"\n  " + tags + "\n}\n"},
+		{name: "default tags that aren't literals", providers: "provider \"aws\" {\n  region = \"us-east-1\"\n  default_tags {\n    tags = merge(local.tags, { CostCenter = var.cc })\n  }\n}\n", differs: "default_tags"},
+		{name: "ignored tags", providers: "provider \"aws\" {\n  region = \"us-east-1\"\n  " + tags + "\n  ignore_tags {\n    keys = [\"Owner\"]\n  }\n}\n", differs: "ignore_tags"},
+		{name: "a region variable", providers: "provider \"aws\" {\n  region = var.region\n  " + tags + "\n}\n", differs: "region"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := existingRoot(t)
+			writeConfig(t, root, rootfile.ProvidersFileName, tc.providers)
+			staging := filepath.Join(t.TempDir(), "staging")
+			opts := run.Options{
+				Config:      map[string][]byte{rootfile.VersionsFileName: []byte("# versions\n"), rootfile.ProvidersFileName: []byte(generated)},
+				DefaultTags: &awsDefaultTags,
+			}
+
+			result, err := Add(context.Background(), &fakeTerraform{dir: staging, generated: queueGenerated}, &fakeTerraform{dir: root}, staging, root, []rootfile.Import{{Type: "aws_sqs_queue", Name: "jobs", ID: "jobs"}}, opts, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			plan := result.Gate.Named(gate.CheckPlan)
+			details := strings.Join(plan.Details, "; ")
+			if tc.differs == "" {
+				if !plan.Passed || plan.Skipped {
+					t.Errorf("want a passed plan check, got %+v", plan)
+				}
+			} else if !plan.Skipped || plan.Reason != gate.ReasonNotRun || !strings.Contains(details, rootfile.ProvidersFileName) || !strings.Contains(details, tc.differs) {
+				t.Errorf("want a skipped plan check naming %s, got %+v", tc.differs, plan)
+			}
+		})
+	}
+}
+
 // The root's gate leaves the organisation's own modules the root calls to
 // their owners, as Generate's and Verify's do, although staging, which
 // isn't the root, calls none of them.
