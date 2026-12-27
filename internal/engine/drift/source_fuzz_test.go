@@ -102,7 +102,7 @@ func FuzzDriftReportsNoSecrets(f *testing.F) {
 	f.Add("SECRET_ARN", "arn:aws:secretsmanager:eu-west-1:123456789012:secret:db")
 	f.Add("kubernetes.io/"+"token", "RED"+"ACTED") // joined so a secret scanner sees no key/value literal
 	f.Add("ключ", "token")
-	f.Add("token", "x") // the value beside it in settings
+	f.Add("token", "x")                    // the value beside it in settings
 	f.Add("0000\xa1000token", "00\x9e000") // JSON shows both invalid bytes as U+FFFD, so the key holds the value
 	f.Fuzz(func(t *testing.T, key, value string) {
 		quotedKey, err := json.Marshal(key)

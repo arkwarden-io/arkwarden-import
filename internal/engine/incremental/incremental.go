@@ -206,20 +206,9 @@ type Engine struct {
 func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, root string, imports []rootfile.Import, opts run.Options, existing map[run.External]string) (*run.Result, error) {
 	rootTF = tfrun.WithTimeout(rootTF, opts.CommandTimeout)
 	run.WarnLargeRoot(root, len(imports)+len(existing))
-	lock, err := os.ReadFile(filepath.Join(staging, tfrun.LockFileName))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	lock, err := emptyStaging(staging)
+	if err != nil {
 		return nil, err
-	}
-	if err := os.RemoveAll(staging); err != nil {
-		return nil, err
-	}
-	if lock != nil {
-		if err := os.MkdirAll(staging, 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644); err != nil {
-			return nil, err
-		}
 	}
 	ws, err := run.OpenWorkspace(root)
 	if err != nil {
@@ -304,6 +293,25 @@ func (e Engine) Add(ctx context.Context, tf, rootTF tfrun.Terraform, staging, ro
 		return nil, err
 	}
 	return result, nil
+}
+
+// emptyStaging removes everything in staging but its lock file, whose
+// content it returns, or nil without one.
+func emptyStaging(staging string) ([]byte, error) {
+	lock, err := os.ReadFile(filepath.Join(staging, tfrun.LockFileName))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := os.RemoveAll(staging); err != nil {
+		return nil, err
+	}
+	if lock == nil {
+		return nil, nil
+	}
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return nil, err
+	}
+	return lock, os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644)
 }
 
 // planNotRun is the plan check of a root whose provider configuration

@@ -79,10 +79,7 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	run, out := c.run, c.options.Out
 	if d.restore {
 		var err error
-		if d.theirs, err = userFiles(premergeDir(out, dir), dir); err != nil {
-			return err
-		}
-		if err := restoreRoot(premergeDir(out, dir), dir); err != nil {
+		if d.theirs, err = restoreAside(out, dir); err != nil {
 			return err
 		}
 	}
@@ -129,15 +126,8 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 	if err == nil && run.backend != nil {
 		// After the checks, which run on a local working directory: the
 		// import never needs access to the state backend.
-		warning, err := writeBackend(out, dir, run.backend.File(relativePath(out, dir)))
-		if err != nil {
+		if result, err = c.withBackend(dir, result); err != nil {
 			return err
-		}
-		if warning != "" {
-			// The result may be the one the checkpoint recorded.
-			kept := *result
-			kept.Warnings = append(slices.Clip(kept.Warnings), warning)
-			result = &kept
 		}
 	}
 	c.handovers.record(dir, result, err)
@@ -154,6 +144,31 @@ func (c *listedCall) applyRoot(ctx context.Context, dir, fp string, d rootDecisi
 		}
 	}
 	return nil
+}
+
+// restoreAside puts the root set aside for dir back into it, and returns
+// the user's files it leaves there.
+func restoreAside(out, dir string) ([]string, error) {
+	aside := premergeDir(out, dir)
+	theirs, err := userFiles(aside, dir)
+	if err != nil {
+		return nil, err
+	}
+	return theirs, restoreRoot(aside, dir)
+}
+
+// withBackend writes the run's backend into the root in dir and returns
+// its result, with a warning where the write had one.
+func (c *listedCall) withBackend(dir string, result *engine.Result) (*engine.Result, error) {
+	out := c.options.Out
+	warning, err := writeBackend(out, dir, c.run.backend.File(relativePath(out, dir)))
+	if err != nil || warning == "" {
+		return result, err
+	}
+	// The result may be the one the checkpoint recorded.
+	kept := *result
+	kept.Warnings = append(slices.Clip(kept.Warnings), warning)
+	return &kept, nil
 }
 
 // keptResult returns the result of the root in dir, which --resume keeps

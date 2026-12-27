@@ -100,15 +100,8 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 	if err != nil {
 		return failed, nil, nil, err
 	}
-	// The same provider versions as the root.
-	lock := r.lock
-	if content, err := os.ReadFile(filepath.Join(dir, tfrun.LockFileName)); err == nil {
-		lock = content
-	}
-	if lock != nil {
-		if err := os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644); err != nil {
-			return failed, nil, nil, err
-		}
+	if err := c.lockStaging(staging, dir); err != nil {
+		return failed, nil, nil, err
 	}
 	rootTF, err := tr.in(dir)
 	if err != nil {
@@ -128,6 +121,19 @@ func (c *callRecorder) addToRoot(ctx context.Context, dir string, imports []root
 		return failed, nil, nil, err
 	}
 	return added, withLeftOut(result, left), holds, nil
+}
+
+// lockStaging gives staging the provider versions of the root in dir, else
+// those the run's other roots have.
+func (c *callRecorder) lockStaging(staging, dir string) error {
+	lock := c.run.lock
+	if content, err := os.ReadFile(filepath.Join(dir, tfrun.LockFileName)); err == nil {
+		lock = content
+	}
+	if lock == nil {
+		return nil
+	}
+	return os.WriteFile(filepath.Join(staging, tfrun.LockFileName), lock, 0o644)
 }
 
 // stillLeftOut returns, by type and import ID, what the import that
