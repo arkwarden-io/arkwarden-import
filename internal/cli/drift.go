@@ -36,8 +36,15 @@ func newDriftCmd() *cobra.Command {
 			"for what changed in the cloud since it was applied. Each root is initialised\n" +
 			"with its backend and its state pulled; a private copy is then refreshed once,\n" +
 			"and planned again with the code, to tell the changes the next apply would\n" +
-			"revert from those the code absorbs. Nothing is written to the state, and\n" +
-			"plans don't lock it, so read access to it is enough. " + sentence.List(options.Backends, "and") + "\n" +
+			"revert from those the code absorbs. Drift writes no state and its plans don't\n" +
+			"lock it. Terraform's gcs and azurerm backends create a missing state when\n" +
+			"opened, so drift looks for it first and, where there is none, leaves the root\n" +
+			"alone. One limit: a cloud block or remote backend whose workspace doesn't\n" +
+			"exist gets it created by terraform init, so run drift on applied roots.\n" +
+			"Reading the state needs read access to it, and for azurerm without\n" +
+			"use_azuread_auth, an access key or a SAS token, leave to list the account's\n" +
+			"keys, as the backend does.\n\n" +
+			sentence.List(options.Backends, "and") + "\n" +
 			"backends, HCP Terraform and Terraform Enterprise (a cloud block, or the\n" +
 			"remote backend; TF_WORKSPACE selects a workspace named by tags or a prefix)\n" +
 			"and local state are supported; other backends are refused. A root\n" +

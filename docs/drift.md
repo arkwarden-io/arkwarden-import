@@ -9,7 +9,7 @@ arkwarden-import drift [output-directory] --write-decisions
 arkwarden-import drift [output-directory] --decisions infrastructure/drift.yaml
 ```
 
-It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the cloud, and writes no state (for the exceptions, see [Backends that write when opened](#backends-that-write-when-opened)). Without `--accept` or `--decisions`, it doesn't change the code either.
+It checks every root an import generated in the output directory (default `infrastructure`), or those `--root` matches, such as `--root 'aws/*/eu-west-2'`. It never changes the cloud, and writes no state, with one limit: on a `cloud` block or `remote` backend whose workspace doesn't exist, `terraform init` creates it (see [Backends that write when opened](#backends-that-write-when-opened)). Without `--accept` or `--decisions`, it doesn't change the code either.
 
 ## How it works
 
@@ -233,7 +233,7 @@ With `--decisions`, it writes into that file after applying it. The changes are 
 Drift needs what your own `terraform plan` needs:
 
 - The read-only role the import uses, to refresh the resources. With `--config`, each environment's [own identity](configuration.md#verify-and-drift) reads its roots, and the state is still read with the run's own credentials.
-- Read access to the state: for S3, `s3:GetObject` on the state's key and `s3:ListBucket` on the bucket; for GCS, `storage.objects.get`; for azurerm, read access to the state's blob.
+- Read access to the state: for S3, `s3:GetObject` on the state's key and `s3:ListBucket` on the bucket; for GCS, `storage.objects.get` and `storage.objects.list` on the bucket; for azurerm, read access to the state's blob and listing its container, as **Storage Blob Data Reader** on the container gives, or, without `use_azuread_auth`, an access key or a SAS token, the permission to list the storage account's keys, which the backend needs then.
 
 Drift never takes the state's lock: `terraform state pull` takes none, and every plan of the private copy runs with `-lock=false`, on its local state. Taking the lock needs write access, and drift never writes the state. The catch: a pull while someone else is applying reads the state as that apply last saved it, partway through, and drift then reports as drift what the apply is changing. Taking the lock wouldn't keep that apply out either: Terraform holds a lock only while the command that took it runs, not from the pull to the last plan, so drift has no flag for it. Keep drift and your applies apart instead, such as by running them in one CI concurrency group, and run drift again after an apply that overlapped it.
 
@@ -249,9 +249,24 @@ S3, GCS and azurerm backends, HCP Terraform and Terraform Enterprise (a `cloud` 
 
 ### Backends that write when opened
 
-Terraform's and OpenTofu's `gcs` backend writes an empty state where the state object is missing, as soon as it is opened. So for a `gcs` root drift first looks for the object, `<prefix>/<workspace>.tfstate`, only listing the bucket (`storage.objects.list`), and where there is none reports the root as not applied without running Terraform on it. It reads the backend's settings as Terraform does: the `backend "gcs"` block, the environment's `vars/<env>/backend.hcl`, the workspace selected in `.terraform/environment`, and the `GOOGLE_` variables for credentials, impersonation and the endpoint. Every setting must be written as a literal; where drift can't tell for certain where the state is, it refuses the root and says why. It also refuses a root whose override, `.tofu` or `.tf.json` file declares a backend or a `cloud` block: move it to `backend.tf`.
+Terraform's and OpenTofu's `gcs` and `azurerm` backends write an empty state where the state is missing, as soon as they are opened, which `terraform init` does already. So for such a root drift first looks for the state, only reading, and where there is none reports the root as not applied without running Terraform on it:
 
-Other backends are opened as Terraform opens them. The `azurerm` backend writes an empty state too where its blob is missing, so run drift only on azurerm roots that have been applied. A `cloud` block or `remote` backend creates a missing workspace (below). The `s3` backend writes nothing for the `default` workspace.
+- **gcs**: the object `<prefix>/<workspace>.tfstate`, found by listing the bucket (`storage.objects.list`), with the `GOOGLE_` variables for credentials, impersonation and the endpoint.
+- **azurerm**: the blob `<key>`, or `<key>env:<workspace>` for a workspace other than `default`, found by listing the container. An empty blob counts as missing, as the backend writes over it. It reads with what the backend would use: the access key or SAS token (`access_key`, `sas_token`, or the `ARM_` variables), else, with `use_azuread_auth`, your identity, else the account's key, listed from Resource Manager as the backend lists it. It signs in with a client secret or certificate, OpenID Connect (including Azure DevOps and AKS workload identity), a managed identity or the Azure CLI's login.
+
+Drift reads the settings as Terraform does: the backend block, the environment's `vars/<env>/backend.hcl`, the workspace selected in `.terraform/environment` and the variables above. Every setting must be written as a literal. Where drift can't tell for certain where the state is, or can't read the bucket or container, it refuses the root, says why and names the setting. It also refuses a root whose override, `.tofu` or `.tf.json` file declares a backend or a `cloud` block: move it to `backend.tf`.
+
+For an `azurerm` backend, drift refuses:
+
+| Setting | What to do |
+|---|---|
+| `metadata_host` (or `ARM_METADATA_HOSTNAME`, `ARM_METADATA_HOST`) | Use `environment` `public`, `usgovernment` or `china`; other clouds, such as Azure Stack, can't be checked |
+| `msi_endpoint` (or `ARM_MSI_ENDPOINT`), where a managed identity would sign in | Give an access key or a SAS token, in `ARM_ACCESS_KEY` or `ARM_SAS_TOKEN` |
+| No `subscription_id` or `ARM_SUBSCRIPTION_ID`, where the account's key or endpoint is looked up | Set one: drift doesn't take the Azure CLI's default subscription |
+| No `resource_group_name`, where the account's key or endpoint is looked up | Set it, or give an access key or a SAS token, or set `use_azuread_auth` (the endpoint lookup of `lookup_blob_endpoint` needs it in any case) |
+| A `key` starting with `/`, or a setting drift doesn't know | Name the blob without the `/`; for another setting, check the root with `terraform plan` |
+
+A `cloud` block or `remote` backend is the one limit: drift doesn't look for the workspace first, so `terraform init` creates one that doesn't exist (below). Run drift on such roots only once they are applied. The `s3` backend writes nothing as drift opens it.
 
 ### HCP Terraform and Terraform Enterprise
 
