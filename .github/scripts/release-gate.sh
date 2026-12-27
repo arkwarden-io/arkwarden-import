@@ -7,24 +7,21 @@
 # workflow's own job runs only `go test ./...`; the race, e2e and lint jobs
 # and the sandbox round trips run elsewhere:
 #
-#   - Tests and MegaLinter run on pull requests, so they are looked for on
-#     the release commit and, where the commit is the merge of a pull
-#     request, on the pull request's last commit. A passing run on either
-#     counts.
-#   - A passing Tests run isn't enough: a pull request runs a cloud's e2e
-#     jobs only when it changes what that cloud's build reads, and the
-#     workflow counts a skipped job as passed. So for each cloud, the
-#     latest Tests run on the release commit or on the pull request's last
-#     commit must have run that cloud's e2e jobs, and all of them must have
-#     succeeded. A pull request that left a cloud alone doesn't qualify: run
-#     Tests on main by hand (gh workflow run test.yml --ref main), which
-#     runs every job.
+#   - Tests must have run in full on the release commit itself: go test, race
+#     and every cloud's e2e jobs, all successful. A push to main and the
+#     nightly run leave jobs out, and the workflow counts a skipped job as
+#     passed, so start Tests on main by hand (gh workflow run test.yml --ref
+#     main), which runs every job.
 #   - Release check, which builds a snapshot of the release as GoReleaser
-#     would, is started by hand on main (a pull request runs it only when it
-#     changes what the release builds from), so each workflow in
-#     BY_HAND_CHECKS must have passed on the release commit itself. A tag is
-#     made before GoReleaser runs, so a build it can't finish burns the
-#     version.
+#     would, must have built every target on the release commit (by default
+#     when started by hand). A tag is made before GoReleaser runs, so a build
+#     it can't finish burns the version.
+#   For both, the runs are read newest first: a run that leaves jobs out
+#   neither counts nor hides an earlier one, and a run that hasn't passed
+#   stops the release unless a later full run passed.
+#   - MegaLinter runs on pull requests, so where the release commit has no
+#     run of it and is the merge of a pull request, the pull request's last
+#     commit counts. A run on the release commit always decides.
 #   - The sandbox round trips are started by hand too, so each workflow in
 #     SANDBOX_CHECKS (one per cloud) must have imported the main estate with
 #     both terraform and tofu on the release commit. The job's name says
@@ -33,21 +30,19 @@
 #     latest run with that job. A run still waiting to start has no jobs, so
 #     it says nothing yet.
 #
-# Apart from the sandboxes, the latest run of each workflow on a commit
-# counts. Everywhere, a failed run that a later one passes is fine; a later
-# failure is not. Runs still going count as not passed.
+# Everywhere, a failed run that a later one passes is fine; a later failure
+# is not. Runs still going count as not passed.
 #
 # Usage: release-gate.sh (with GH_TOKEN, GH_REPO and SHA set; gh and jq on
-# PATH). PULL_REQUEST_CHECKS, BY_HAND_CHECKS and SANDBOX_CHECKS are
-# newline-separated workflow names, and E2E_CLOUDS a newline-separated list
-# of the clouds whose e2e jobs (named "e2e-<cloud> (...)" in Tests) must have
-# run, defaulting to the ones below.
+# PATH). PULL_REQUEST_CHECKS and SANDBOX_CHECKS are newline-separated workflow
+# names, and E2E_CLOUDS a newline-separated list of the clouds whose e2e jobs
+# (named "e2e-<cloud> (...)" in Tests) must have run, defaulting to the ones
+# below.
 set -euo pipefail
 
 repo=${GH_REPO:?}
 sha=${SHA:?}
-pull_request_checks=${PULL_REQUEST_CHECKS:-$'Tests\nMegaLinter'}
-by_hand_checks=${BY_HAND_CHECKS:-'Release check'}
+pull_request_checks=${PULL_REQUEST_CHECKS:-'MegaLinter'}
 sandbox_checks=${SANDBOX_CHECKS:-$'Sandbox (AWS)\nSandbox (Azure)\nSandbox (Google Cloud)'}
 e2e_clouds=${E2E_CLOUDS:-$'aws\ngoogle\nazure'}
 
@@ -88,34 +83,62 @@ run_ids() {
   awk -F '\t' -v name="$2" '$1 == name { print $4 }' <<<"$1"
 }
 
-# e2e_jobs <runs>: the e2e jobs of the latest Tests run; nothing when there
-# is no Tests run.
-e2e_jobs() {
-  local id
-  id=$(run_ids "$1" Tests | tail -n 1)
-  [ -n "$id" ] || return 0
-  jobs "$id" | awk '/^e2e-/'
-}
-
 # e2e_state <table> <cloud>: "success" when the table has e2e jobs of the
 # cloud and every one succeeded; otherwise what stopped it: "not run" for
 # none, else the first conclusion that isn't success (a skipped job is
 # "skipped").
+# shellcheck disable=SC2329 # called by name, through full_state
 e2e_state() {
   awk -F '\t' -v prefix="e2e-$2 (" '
     index($1, prefix) == 1 { n++; if ($2 != "success" && bad == "") bad = $2 }
     END { if (n == 0) print "not run"; else if (bad != "") print bad; else print "success" }' <<<"$1"
 }
 
+# full_tests <jobs>: whether go test, race and every cloud's e2e jobs ran
+# and succeeded.
+# shellcheck disable=SC2329 # called by name, through full_state
+full_tests() {
+  local cloud
+  grep -qx $'go test\tsuccess' <<<"$1" && grep -qx $'race\tsuccess' <<<"$1" || return 1
+  while IFS= read -r cloud; do
+    [ -z "$cloud" ] || [ "$(e2e_state "$1" "$cloud")" = success ] || return 1
+  done <<<"$e2e_clouds"
+}
+
+# every_target <jobs>: whether Release check built every target (the job's
+# name in release-check.yml says so).
+# shellcheck disable=SC2329 # called by name, through full_state
+every_target() {
+  grep -qx $'snapshot (every target)\tsuccess' <<<"$1"
+}
+
+# full_state <workflow> <is full>: reading the release commit's runs of the
+# workflow newest first, "success" at a successful run whose jobs <is full>
+# accepts, the conclusion of a run that hasn't passed if one comes first, and
+# "none" otherwise.
+full_state() {
+  local id result
+  for id in $(run_ids "$release_runs" "$1" | tac); do
+    result=$(awk -F '\t' -v id="$id" '$4 == id { print $2 }' <<<"$release_runs")
+    if [ "$result" != success ]; then
+      echo "$result"
+      return
+    fi
+    if "$2" "$(jobs "$id")"; then
+      echo success
+      return
+    fi
+  done
+  echo none
+}
+
 release_runs=$(runs "$sha")
 at_release=$(conclusions "$release_runs")
-head_runs=
+at_head=
 head=$(gh api "repos/$repo/commits/$sha/pulls" \
   --jq '[.[] | select(.merged_at != null)][0].head.sha // empty')
-at_head=
 if [ -n "$head" ]; then
-  head_runs=$(runs "$head")
-  at_head=$(conclusions "$head_runs")
+  at_head=$(conclusions "$(runs "$head")")
   echo "$sha is the merge of a pull request whose last commit is $head"
 fi
 
@@ -125,33 +148,22 @@ while IFS= read -r workflow; do
   pr=none
   [ -z "$head" ] || pr=$(conclusion "$at_head" "$workflow")
   echo "$workflow: $release on the release commit, $pr on the pull request"
-  if [ "$release" != success ] && [ "$pr" != success ]; then
+  if [ "$release" != success ] && { [ "$release" != none ] || [ "$pr" != success ]; }; then
     fail "$workflow hasn't passed on $sha${head:+ or on the last commit of its pull request, $head}"
   fi
 done <<<"$pull_request_checks"
 
-jobs_at_release=$(e2e_jobs "$release_runs")
-jobs_at_head=
-[ -z "$head" ] || jobs_at_head=$(e2e_jobs "$head_runs")
-while IFS= read -r cloud; do
-  [ -n "$cloud" ] || continue
-  release=$(e2e_state "$jobs_at_release" "$cloud")
-  pr="not run"
-  [ -z "$head" ] || pr=$(e2e_state "$jobs_at_head" "$cloud")
-  echo "e2e-$cloud: $release on the release commit, $pr on the pull request"
-  if [ "$release" != success ] && [ "$pr" != success ]; then
-    fail "Tests hasn't run the e2e-$cloud jobs to success on $sha${head:+ or on the last commit of its pull request, $head}: run Tests on main (gh workflow run test.yml --ref main) before releasing"
-  fi
-done <<<"$e2e_clouds"
+release=$(full_state Tests full_tests)
+echo "Tests, in full: $release on the release commit"
+if [ "$release" != success ]; then
+  fail "Tests hasn't passed in full (go test, race and every cloud's e2e jobs) on $sha: run it on main (gh workflow run test.yml --ref main) before releasing"
+fi
 
-while IFS= read -r workflow; do
-  [ -n "$workflow" ] || continue
-  release=$(conclusion "$at_release" "$workflow")
-  echo "$workflow: $release on the release commit"
-  if [ "$release" != success ]; then
-    fail "$workflow hasn't passed on $sha: run it on main (gh workflow run) before releasing"
-  fi
-done <<<"$by_hand_checks"
+release=$(full_state 'Release check' every_target)
+echo "Release check, every target: $release on the release commit"
+if [ "$release" != success ]; then
+  fail "Release check hasn't built every target on $sha: run it on main (gh workflow run release-check.yml --ref main) before releasing"
+fi
 
 # The runs are read newest first, and only until both engines are found.
 declare -A trip

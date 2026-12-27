@@ -59,9 +59,18 @@ func e2eJobs(aws, google, azure string) []gateJob {
 			jobs = append(jobs, gateJob{Name: "e2e-" + cloud + " (" + engine + ", round-trip)", Conclusion: &c})
 		}
 	}
-	// The jobs that gather the others and the unit jobs aren't e2e ones.
-	skipped := "skipped"
-	return append(jobs, gateJob{Name: "e2e", Conclusion: &skipped}, gateJob{Name: "go test", Conclusion: &skipped})
+	// The job that gathers the others isn't an e2e one.
+	success, skipped := "success", "skipped"
+	return append(jobs, gateJob{Name: "e2e", Conclusion: &skipped},
+		gateJob{Name: "go test", Conclusion: &success}, gateJob{Name: "race", Conclusion: &success})
+}
+
+// nightly is a successful Tests run with the e2e jobs alone.
+func nightly(at string) gateRun {
+	r := run("Tests", "success", at)
+	skipped, success := "skipped", "success"
+	r.jobs = []gateJob{{Name: "go test", Conclusion: &skipped}, {Name: "race", Conclusion: &skipped}, {Name: "e2e-aws (tofu, round-trip)", Conclusion: &success}}
+	return r
 }
 
 type gateRun struct {
@@ -69,7 +78,7 @@ type gateRun struct {
 	Name       string  `json:"name"`
 	Conclusion *string `json:"conclusion"`
 	CreatedAt  string  `json:"created_at"`
-	// jobs are a sandbox run's jobs.
+	// jobs are the run's jobs; a Tests run without any gets the test case's.
 	jobs []gateJob
 }
 
@@ -101,6 +110,18 @@ func TestReleaseGate(t *testing.T) {
 		}
 	}
 	releaseCheck := run("Release check", "success", "2026-11-10T10:00:00Z")
+	releaseCheck.jobs = []gateJob{{Name: "snapshot (every target)", Conclusion: releaseCheck.Conclusion}}
+	oneTarget := run("Release check", "success", "2026-11-10T11:00:00Z")
+	oneTarget.jobs = []gateJob{{Name: "snapshot", Conclusion: oneTarget.Conclusion}}
+	// checks are the runs on the release commit that all passed, less the
+	// Tests runs, with others added.
+	checks := func(others ...gateRun) []gateRun {
+		out := []gateRun{run("MegaLinter", "success", "2026-11-10T09:00:00Z"), releaseCheck}
+		out = append(out, sandboxes...)
+		return append(out, others...)
+	}
+	const noFullTests = "::error::Tests hasn't passed in full"
+	tests := run("Tests", "success", "2026-11-10T09:00:00Z")
 	byHand := append([]gateRun{releaseCheck}, sandboxes...)
 	passed := append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z"), releaseCheck}, sandboxes...)
 	// without is passed less the AWS tofu round trip, with others added.
@@ -117,63 +138,91 @@ func TestReleaseGate(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
 		release, head []gateRun
-		// releaseJobs and headJobs are the jobs of the Tests run on each
-		// commit, all the e2e ones succeeded unless set.
-		releaseJobs, headJobs []gateJob
-		merged                bool
-		status                int
-		want                  string
+		// releaseJobs are the jobs of a Tests run without jobs of its own, a
+		// successful full run unless set.
+		releaseJobs []gateJob
+		merged      bool
+		status      int
+		want        string
 	}{
 		{
 			name:    "everything passed on the release commit",
 			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
-			want:    "Tests: success on the release commit",
+			want:    "Tests, in full: success on the release commit",
 		},
 		{
-			name:    "the tests passed on the pull request",
-			release: byHand,
-			head:    []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
+			name:    "MegaLinter passed on the pull request",
+			release: append([]gateRun{tests}, byHand...),
+			head:    []gateRun{run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
 			merged:  true,
-			want:    "Tests: none on the release commit, success on the pull request",
+			want:    "MegaLinter: none on the release commit, success on the pull request",
 		},
 		{
-			name:    "a later run failed",
-			release: byHand,
-			head: []gateRun{
-				run("Tests", "success", "2026-11-09T09:00:00Z"), run("Tests", "failure", "2026-11-09T11:00:00Z"),
-				run("MegaLinter", "success", "2026-11-09T09:00:00Z"),
-			},
-			merged: true,
-			status: 1,
-			want:   "::error::Tests hasn't passed",
+			name:    "MegaLinter failed on the release commit, passed on the pull request",
+			release: append([]gateRun{tests, run("MegaLinter", "failure", "2026-11-10T09:00:00Z")}, byHand...),
+			head:    []gateRun{run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
+			merged:  true,
+			status:  1,
+			want:    "::error::MegaLinter hasn't passed",
 		},
 		{
-			name:    "a failure that a later run passes",
-			release: byHand,
-			head: []gateRun{
-				run("Tests", "failure", "2026-11-09T09:00:00Z"), run("Tests", "success", "2026-11-09T11:00:00Z"),
-				run("MegaLinter", "success", "2026-11-09T09:00:00Z"),
-			},
-			merged: true,
-			want:   "Tests: none on the release commit, success on the pull request",
+			name:    "Tests passed only on the pull request",
+			release: checks(),
+			head:    []gateRun{tests},
+			merged:  true,
+			status:  1,
+			want:    noFullTests,
+		},
+		{
+			name:    "a nightly run after a full one",
+			release: checks(tests, nightly("2026-11-11T03:00:00Z")),
+			want:    "Tests, in full: success on the release commit",
+		},
+		{
+			name:    "a nightly run after a failed full one",
+			release: checks(tests, run("Tests", "failure", "2026-11-10T11:00:00Z"), nightly("2026-11-11T03:00:00Z")),
+			status:  1,
+			want:    "Tests, in full: failure on the release commit",
+		},
+		{
+			name:    "partial runs only",
+			release: checks(nightly("2026-11-11T03:00:00Z")),
+			status:  1,
+			want:    noFullTests,
+		},
+		{
+			name:    "a failed Tests run that a later full one passes",
+			release: checks(run("Tests", "failure", "2026-11-10T08:00:00Z"), tests),
+			want:    "Tests, in full: success on the release commit",
 		},
 		{
 			name:    "a run still going",
-			release: append([]gateRun{run("Tests", "", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
+			release: checks(tests, run("Tests", "", "2026-11-10T11:00:00Z")),
 			status:  1,
-			want:    "Tests: pending on the release commit",
+			want:    "Tests, in full: pending on the release commit",
 		},
 		{
 			name:    "no Release check on the release commit",
 			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, sandboxes...),
 			status:  1,
-			want:    "::error::Release check hasn't passed",
+			want:    "::error::Release check hasn't built every target",
+		},
+		{
+			name:    "a Release check of one target only",
+			release: append([]gateRun{tests, run("MegaLinter", "success", "2026-11-10T09:00:00Z"), oneTarget}, sandboxes...),
+			status:  1,
+			want:    "::error::Release check hasn't built every target",
+		},
+		{
+			name:    "a one-target Release check after a full one",
+			release: checks(tests, oneTarget),
+			want:    "Release check, every target: success on the release commit",
 		},
 		{
 			name:    "a failed Release check",
 			release: append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z"), run("Release check", "failure", "2026-11-10T10:00:00Z")}, sandboxes...),
 			status:  1,
-			want:    "::error::Release check hasn't passed",
+			want:    "::error::Release check hasn't built every target",
 		},
 		{
 			name:    "a Release check that passed only on the pull request",
@@ -181,7 +230,7 @@ func TestReleaseGate(t *testing.T) {
 			head:    []gateRun{releaseCheck},
 			merged:  true,
 			status:  1,
-			want:    "::error::Release check hasn't passed",
+			want:    "::error::Release check hasn't built every target",
 		},
 		{
 			name:    "a sandbox not run",
@@ -228,43 +277,25 @@ func TestReleaseGate(t *testing.T) {
 			want: "Sandbox (AWS), tofu: success on the release commit",
 		},
 		{
-			name:        "the e2e jobs were skipped on the release commit and its pull request",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
+			name:        "the e2e jobs were skipped",
+			release:     checks(tests),
 			releaseJobs: e2eJobs("skipped", "skipped", "skipped"),
 			status:      1,
-			want:        "::error::Tests hasn't run the e2e-aws jobs to success",
+			want:        noFullTests,
 		},
 		{
 			name:        "the e2e jobs of one cloud failed",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
+			release:     checks(tests),
 			releaseJobs: e2eJobs("success", "failure", "success"),
 			status:      1,
-			want:        "e2e-google: failure on the release commit, not run on the pull request",
+			want:        noFullTests,
 		},
 		{
 			name:        "the e2e jobs of one cloud never ran",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
+			release:     checks(tests),
 			releaseJobs: e2eJobs("success", "success", ""),
 			status:      1,
-			want:        "::error::Tests hasn't run the e2e-azure jobs to success",
-		},
-		{
-			name:        "the e2e jobs passed on the pull request alone",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
-			releaseJobs: e2eJobs("skipped", "skipped", "skipped"),
-			head:        []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
-			headJobs:    e2eJobs("success", "success", "success"),
-			merged:      true,
-			want:        "e2e-azure: skipped on the release commit, success on the pull request",
-		},
-		{
-			name:        "each cloud's e2e jobs passed on one of the two",
-			release:     append([]gateRun{run("Tests", "success", "2026-11-10T09:00:00Z"), run("MegaLinter", "success", "2026-11-10T09:00:00Z")}, byHand...),
-			releaseJobs: e2eJobs("success", "skipped", "skipped"),
-			head:        []gateRun{run("Tests", "success", "2026-11-09T09:00:00Z"), run("MegaLinter", "success", "2026-11-09T09:00:00Z")},
-			headJobs:    e2eJobs("skipped", "success", "success"),
-			merged:      true,
-			want:        "e2e-google: skipped on the release commit, success on the pull request",
+			want:        noFullTests,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -284,33 +315,25 @@ func TestReleaseGate(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGH), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			// The Tests runs on the release commit have the ID 1, those on the
-			// pull request the ID 2; every other run has an ID of its own.
-			// The fake gh serves a run's jobs by its ID.
+			// Each run has an ID of its own, which the fake gh serves its jobs by.
 			next := 100
-			withID := func(runs []gateRun, tests int) []gateRun {
+			withID := func(runs []gateRun) []gateRun {
 				out := append([]gateRun{}, runs...)
 				for i := range out {
-					if out[i].Name == "Tests" {
-						out[i].ID = tests
-						continue
-					}
 					out[i].ID, next = next, next+1
-					writeJSON(fmt.Sprintf("jobs-%d.json", out[i].ID), map[string]any{"jobs": out[i].jobs})
+					jobs := out[i].jobs
+					if out[i].Name == "Tests" && jobs == nil {
+						jobs = tt.releaseJobs
+					}
+					writeJSON(fmt.Sprintf("jobs-%d.json", out[i].ID), map[string]any{"jobs": jobs})
 				}
 				return out
 			}
-			allPassed := e2eJobs("success", "success", "success")
 			if tt.releaseJobs == nil {
-				tt.releaseJobs = allPassed
+				tt.releaseJobs = e2eJobs("success", "success", "success")
 			}
-			if tt.headJobs == nil {
-				tt.headJobs = allPassed
-			}
-			writeJSON("runs-release.json", map[string]any{"workflow_runs": withID(tt.release, 1)})
-			writeJSON("runs-head.json", map[string]any{"workflow_runs": withID(tt.head, 2)})
-			writeJSON("jobs-1.json", map[string]any{"jobs": tt.releaseJobs})
-			writeJSON("jobs-2.json", map[string]any{"jobs": tt.headJobs})
+			writeJSON("runs-release.json", map[string]any{"workflow_runs": withID(tt.release)})
+			writeJSON("runs-head.json", map[string]any{"workflow_runs": withID(tt.head)})
 			pulls := []map[string]any{}
 			if tt.merged {
 				pulls = append(pulls, map[string]any{"merged_at": "2026-11-09T12:00:00Z", "head": map[string]string{"sha": "head"}})

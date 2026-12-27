@@ -85,13 +85,12 @@ jobs:
         if: ${{ inputs.unchecked }}
         run: echo "::warning::unchecked, so what the release commit passed is not checked; say why in the release notes"
 
-  # The release commit, or the pull request it merged, must have passed
-  # Tests (the race and e2e jobs among them) and MegaLinter, and the
-  # Release check and each cloud's sandbox round trip of the main estate, with
-  # both terraform and tofu, must have passed on the commit itself
-  # (.github/scripts/release-gate.sh). The unchecked input skips this, for
-  # a release that can't wait, such as a security fix while a sandbox
-  # account is down.
+  # The release commit must have passed Tests in full (go test, race and the
+  # e2e jobs), a Release check of every target and each cloud's sandbox round
+  # trip of the main estate with both terraform and tofu; it, or the pull
+  # request it merged, MegaLinter (.github/scripts/release-gate.sh). The
+  # unchecked input skips this, for a release that can't wait, such as a
+  # security fix while a sandbox account is down.
   checks:
     needs: guard
     if: ${{ !inputs.unchecked }}
