@@ -20,6 +20,8 @@ variable "canary_password" { type = string }
 variable "canary_ghp" { type = string }
 variable "canary_tag_hex" { type = string }
 variable "canary_jwt" { type = string }
+variable "canary_short" { type = string }
+variable "canary_url" { type = string }
 
 data "aws_iam_policy_document" "trust" {
   statement {
@@ -47,6 +49,9 @@ resource "aws_lambda_function" "canary" {
       DB_PASSWORD  = var.canary_password
       GITHUB_TOKEN = var.canary_ghp
       APP_MODE     = "production"
+      # A password shorter than six characters, and one with "/" in a URL.
+      ADMIN_PASSWORD = var.canary_short
+      DATABASE_URL   = var.canary_url
     }
   }
 }
