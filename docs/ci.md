@@ -21,7 +21,7 @@ Include the template at a release tag and extend `.arkwarden-import-import`:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/v0.1.3/ci/gitlab/arkwarden-import.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/v0.1.4/ci/gitlab/arkwarden-import.gitlab-ci.yml
 
 arkwarden-import:
   extends: .arkwarden-import-import
@@ -29,7 +29,7 @@ arkwarden-import:
     ARKWARDEN_IMPORT_AWS_ID_TOKEN:
       aud: sts.amazonaws.com
   variables:
-    ARKWARDEN_IMPORT_VERSION: v0.1.3
+    ARKWARDEN_IMPORT_VERSION: v0.1.4
     ARKWARDEN_IMPORT_PROVIDER: aws
     ARKWARDEN_IMPORT_ARGS: --services=vpc,subnet,sg,s3 --regions=eu-west-2 --selection=selection.yaml
     AWS_ROLE_ARN: arn:aws:iam::123456789012:role/arkwarden-import
@@ -39,7 +39,7 @@ Then add a pipeline schedule for the default branch.
 
 | Variable | |
 | --- | --- |
-| `ARKWARDEN_IMPORT_VERSION` | The release, such as `v0.1.3`. Required. |
+| `ARKWARDEN_IMPORT_VERSION` | The release, such as `v0.1.4`. Required. |
 | `ARKWARDEN_IMPORT_PROVIDER` | `aws`, `azure` or `google`. |
 | `ARKWARDEN_IMPORT_ARGS` | The import's flags, as on the command line: the services, the scope, and `--selection=<file>` or `--all`. They are split at spaces and not globbed, so `--services=*` needs no quotes. Write each as `--name` or `--name=value`; `--out` and `--terraform-path` are refused, and `--config` must name a file the repository has committed. |
 | `ARKWARDEN_IMPORT_OUT` | Where the roots and the report go; `infrastructure` by default. |
@@ -48,7 +48,7 @@ Then add a pipeline schedule for the default branch.
 | `ARKWARDEN_IMPORT_MR_TOKEN` | A project access token with the `write_repository` scope, as a masked, protected CI/CD variable. Without one, the job imports and keeps the result as an artifact, and opens no merge request. |
 | `ARKWARDEN_IMPORT_MR_BRANCH` | The branch the merge request comes from; `arkwarden-import/import` by default. Each run force-pushes it, so commits others push to it are overwritten; the merge request's description says so. |
 
-The job runs with the default branch's credentials and the `ARKWARDEN_IMPORT_MR_TOKEN`, and a pipeline started by hand (`web`) can set any variable. So in Settings, CI/CD, Variables, set **Minimum role to use pipeline variables** to no one (**Restrict user-defined variables** on older versions), or drop the `web` source from the template's rule. Otherwise a user who may run pipelines can also set `ARKWARDEN_IMPORT_ARGS`, which is split into flags. As a second guard, the template refuses an `ARKWARDEN_IMPORT_VERSION` that isn't a release tag such as `v0.1.3`, an `ARKWARDEN_IMPORT_PROVIDER` that isn't a cloud, an `ARKWARDEN_IMPORT_OUT` outside the repository, anything but flags in `ARKWARDEN_IMPORT_ARGS`, a `--config` there that the repository hasn't committed, and an `ARKWARDEN_IMPORT_MR_BRANCH` that isn't a valid branch name or is the default branch, which it force-pushes to.
+The job runs with the default branch's credentials and the `ARKWARDEN_IMPORT_MR_TOKEN`, and a pipeline started by hand (`web`) can set any variable. So in Settings, CI/CD, Variables, set **Minimum role to use pipeline variables** to no one (**Restrict user-defined variables** on older versions), or drop the `web` source from the template's rule. Otherwise a user who may run pipelines can also set `ARKWARDEN_IMPORT_ARGS`, which is split into flags. As a second guard, the template refuses an `ARKWARDEN_IMPORT_VERSION` that isn't a release tag such as `v0.1.4`, an `ARKWARDEN_IMPORT_PROVIDER` that isn't a cloud, an `ARKWARDEN_IMPORT_OUT` outside the repository, anything but flags in `ARKWARDEN_IMPORT_ARGS`, a `--config` there that the repository hasn't committed, and an `ARKWARDEN_IMPORT_MR_BRANCH` that isn't a valid branch name or is the default branch, which it force-pushes to.
 
 Pipelines that GitLab starts for a push made with a project access token run as usual, so your checks (`terraform plan`, tflint, policy checks) run on the merge request.
 
@@ -70,7 +70,7 @@ resources:
     - repository: arkwarden-import
       type: github
       name: arkwarden-io/arkwarden-import
-      ref: refs/tags/v0.1.3
+      ref: refs/tags/v0.1.4
       endpoint: <GitHub service connection>
 
 schedules:
@@ -86,7 +86,7 @@ steps:
     persistCredentials: true
   - template: ci/azure-pipelines/arkwarden-import.yml@arkwarden-import
     parameters:
-      version: v0.1.3
+      version: v0.1.4
       provider: azure
       args: --services=resource_graph --resource-group=web --selection=selection.yaml
       env:
@@ -100,7 +100,7 @@ steps:
 
 | Parameter | |
 | --- | --- |
-| `version` | The release, such as `v0.1.3`. Required. The template refuses anything that isn't a release tag. |
+| `version` | The release, such as `v0.1.4`. Required. The template refuses anything that isn't a release tag. |
 | `provider` | `aws`, `azure` or `google`. |
 | `args` | The import's flags, as for GitLab's `ARKWARDEN_IMPORT_ARGS`. |
 | `out` | Where the roots and the report go; `infrastructure` by default. |

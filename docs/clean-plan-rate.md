@@ -2,13 +2,13 @@
 
 The clean-plan rate is the share of the resources ArkWarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
 
-The figures below come from the sandbox runs of 5 to 25 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
+The figures below come from the sandbox runs of 5 to 27 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
 
 | Cloud | Provider | Records | Clean / imported | Left out |
 |---|---|---|---|---|
-| AWS | hashicorp/aws 6.73.0 | 14 | 1937 / 1937 (100%) | 2 |
-| Azure | hashicorp/azurerm 5.15.0 | 15 | 1131 / 1132 (99.9%) | 1 |
-| Google Cloud | hashicorp/google 8.12.0 | 10 | 1159 / 1160 (99.9%) | 0 |
+| AWS | hashicorp/aws 6.73.0 | 16 | 2265 / 2265 (100%) | 4 |
+| Azure | hashicorp/azurerm 5.15.0 | 17 | 1307 / 1308 (99.9%) | 1 |
+| Google Cloud | hashicorp/google 8.12.0 | 12 | 1468 / 1469 (99.9%) | 0 |
 
 A resource imported by several runs counts once in each.
 
@@ -73,6 +73,12 @@ Each row is the `clean-plan-rate.json` record a run uploaded, as it was uploaded
 
 | Date | Commit | Cloud (estate) | Engine | Provider | Clean / imported | Left out | Run |
 |---|---|---|---|---|---|---|---|
+| 2026-12-27 | `c53132b2` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52153997079) |
+| 2026-12-27 | `c53132b2` | AWS (main) | OpenTofu 1.13.13 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154024283) |
+| 2026-12-27 | `c53132b2` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 88 / 88 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154006268) |
+| 2026-12-27 | `c53132b2` | Azure (main) | OpenTofu 1.13.13 | 5.15.0 | 88 / 88 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154033048) |
+| 2026-12-27 | `c53132b2` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 154 / 154 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154015446) |
+| 2026-12-27 | `c53132b2` | Google Cloud (main) | OpenTofu 1.13.13 | 8.12.0 | 155 / 155 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154042610) |
 | 2026-12-25 | `720af0c4` | Google Cloud (main) | OpenTofu 1.13.12 | 8.12.0 | 143 / 143 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51743515715) |
 | 2026-12-24 | `20438586` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51678713001) |
 | 2026-12-24 | `66f60bb2` | AWS (main) | OpenTofu 1.13.12 | 6.73.0 | 164 / 164 | 1 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667456474) |
@@ -137,7 +143,7 @@ Cancelled runs are not listed.
 
 Two records, [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381) (Google Cloud) and [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920) (Azure), show 0 of 1 for the merged environments. Both runs passed, but were counted by an earlier rule, under which a skipped check of an environment the import didn't have held against the others ([changed on 7 December](https://github.com/arkwarden-io/arkwarden-import/pull/106)). The rows and totals here keep what was uploaded.
 
-The table on arkwarden.io counts three runs for each cloud, all of 6 and 7 December: 289 of 289 (AWS: [47641181443](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641181443), [47700865568](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700865568), [47705535862](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705535862)), 175 of 175 (Azure: [47641183881](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641183881), [47700868783](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700868783), [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920)) and 243 of 243 (Google Cloud: [47641185949](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47641185949), [47700871622](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47700871622), [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381)). Its Azure and Google Cloud figures count the two merged-root resources above as clean, by the current rule. The run reports weren't kept, so those two can't be recounted from the runs.
+The table on arkwarden.io counts the runs of 5 to 25 December: 1937 of 1937 (AWS), 1131 of 1132 (Azure) and 1159 of 1160 (Google Cloud). It leaves out the six runs of 27 December until the site is next updated.
 
 ## Reproduce it yourself
 
