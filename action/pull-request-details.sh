@@ -4,7 +4,8 @@
 
 # Works out the pull request the action opens (the Pull request details
 # step of action.yml): its title, commit message and branch, its body, the
-# import report, then the drift report, then the diagram, if the action drew
+# a warning that the
+# branch is overwritten, then the import report, then the drift report, then the diagram, if the action drew
 # one, written to a file under $RUNNER_TEMP, and the paths it adds, the out
 # directory and, with drift, the decisions file. It writes them to
 # $GITHUB_OUTPUT as title, commit-message, branch, body-path and add-paths, for
@@ -133,6 +134,12 @@ if [[ -n "${DIAGRAM_FILE-}" ]]; then
     if [[ -s "$body" ]]; then printf '\n' >> "$body"; fi
     cat "$DIAGRAM_FILE" >> "$body"
   fi
+fi
+# The action force-pushes the branch, so the body says first that commits
+# others push to it don't last.
+if [[ -s "$body" ]]; then
+  { printf '> %s\n\n' "Commits pushed to this branch are overwritten at the next run: merge it before then, or keep your changes on another branch."; cat "$body"; } > "$body.tmp"
+  mv "$body.tmp" "$body"
 fi
 output title "$title"
 output commit-message "$commit"

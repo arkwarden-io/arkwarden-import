@@ -62,6 +62,10 @@ The action refuses the events that make this mistake easy: with `pull_request_ta
 
 What the action writes can't be led out of the repository by a link it commits, whatever runs it: the action refuses `out` or `drift-decisions` when it, or a directory it is in, is a symbolic link; ArkWarden Import refuses a link under `out` to a directory, or to a file outside `out`; and the reports go into the job summary and the pull request only when they aren't read through a link. A `managed-state` source sends credentials only to its cloud's hosts: Blob Storage URLs must be on Azure's Blob Storage hosts, and a `tfc://` source's `?host=` gets only the token Terraform has for that host (`TF_TOKEN_<host>` or `terraform login`), none if it has none.
 
+## Commits on the pull request's branch
+
+Each run that updates the pull request force-pushes its branch, so commits that anyone else pushed to it are overwritten. Merge the pull request before the next run, or keep your changes on another branch. The body of the pull request says so first.
+
 ## Checks on the pull request
 
 GitHub starts no workflows for a pull request opened with the default `github.token`, so your checks (a `terraform plan`, tflint, policy checks) never run on the import pull request, and required checks leave it unmergeable. For them to run, pass a GitHub App token, or a fine-grained personal access token with contents and pull requests write, as `pull-request-token`, for example from [actions/create-github-app-token](https://github.com/actions/create-github-app-token):

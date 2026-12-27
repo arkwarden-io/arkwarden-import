@@ -356,6 +356,8 @@ func runDiagramWith(t *testing.T, mode string, prepare func(dir string) error) d
 }
 
 func TestPullRequestBodyCarriesTheDiagram(t *testing.T) {
+	// The body starts with the warning about the branch.
+	const warning = "> Commits pushed to this branch are overwritten at the next run: merge it before then, or keep your changes on another branch.\n\n"
 	body := func(t *testing.T, diagram string, files map[string]string) (string, diagramResult) {
 		t.Helper()
 		dir := t.TempDir()
@@ -389,19 +391,19 @@ func TestPullRequestBodyCarriesTheDiagram(t *testing.T) {
 	}
 	t.Run("after the report", func(t *testing.T) {
 		got, res := body(t, "diagram.md", map[string]string{"report.md": "# Report\n", "diagram.md": "## Diagram\n"})
-		if res.err != nil || got != "# Report\n\n## Diagram\n" {
+		if res.err != nil || got != warning+"# Report\n\n## Diagram\n" {
 			t.Errorf("body = %q, %v\n%s", got, res.err, res.output)
 		}
 	})
 	t.Run("without one", func(t *testing.T) {
 		got, res := body(t, "", map[string]string{"report.md": "# Report\n"})
-		if res.err != nil || got != "# Report\n" {
+		if res.err != nil || got != warning+"# Report\n" {
 			t.Errorf("body = %q, %v\n%s", got, res.err, res.output)
 		}
 	})
 	t.Run("too long for GitHub", func(t *testing.T) {
 		got, res := body(t, "diagram.md", map[string]string{"report.md": strings.Repeat("x", 30000) + "\n", "diagram.md": strings.Repeat("y", 40000) + "\n"})
-		if res.err != nil || strings.Contains(got, "y") || !strings.Contains(res.output, "::warning::diagram: the pull request's body would be longer") {
+		if res.err != nil || strings.Contains(got, "yyy") || !strings.Contains(res.output, "::warning::diagram: the pull request's body would be longer") {
 			t.Errorf("body has %d bytes, %v\n%s", len(got), res.err, res.output)
 		}
 	})

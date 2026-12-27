@@ -979,7 +979,8 @@ jobs:
           # the base branch, without the report.
           normalise() { tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$'; }
           gh api "repos/$GITHUB_REPOSITORY/contents/$REPORT?ref=$PR_BRANCH" --jq .content | base64 -d > "$RUNNER_TEMP/report.md"
-          cmp <(jq -r .body "$pr" | normalise) <(normalise < "$RUNNER_TEMP/report.md")
+          # Its first line warns that the branch is overwritten.
+          cmp <(jq -r .body "$pr" | normalise | tail -n +2) <(normalise < "$RUNNER_TEMP/report.md")
       - name: Close the pull request and delete the branches
         if: always()
         run: |
@@ -1142,6 +1143,10 @@ jobs:
               index($0, name "=") == 1 { print substr($0, length(name) + 2) }
             ' "$RUNNER_TEMP/$1.out"
           }
+          # reports <run>: the body less the warning that starts it.
+          reports() {
+            tail -n +3 "$(output "$1" body-path)"
+          }
           expect() {
             local got
             got=$(output "$1" "$2")
@@ -1159,7 +1164,7 @@ jobs:
           expect import branch arkwarden-import/import
           expect import body-path "$RUNNER_TEMP/import/arkwarden-import-pull-request.md"
           expect import add-paths infrastructure
-          cmp "$RUNNER_TEMP/report.md" "$(output import body-path)"
+          cmp "$RUNNER_TEMP/report.md" <(reports import)
           # add-paths ends at a delimiter of random bytes, which no path can
           # hold to end it early.
           grep -Eq '^add-paths<<ARKWARDEN_IMPORT_[0-9a-f]{32}$' "$RUNNER_TEMP/import.out"
@@ -1183,7 +1188,7 @@ jobs:
           expect both branch arkwarden-import/import
           expect both add-paths "$(printf 'infrastructure\ndecisions/drift.yaml')"
           printf '# Import report\n\n# Drift report\n' > "$RUNNER_TEMP/both.md"
-          cmp "$RUNNER_TEMP/both.md" "$(output both body-path)"
+          cmp "$RUNNER_TEMP/both.md" <(reports both)
 
           # Drift reported, then an import: the changes are recorded for
           # review, and none accepted.
@@ -1193,7 +1198,7 @@ jobs:
           expect recorded commit-message "feat: import new resources and record drift found by arkwarden-import"
           expect recorded branch arkwarden-import/import
           expect recorded add-paths "$(printf 'infrastructure\ndecisions/drift.yaml')"
-          cmp "$RUNNER_TEMP/both.md" "$(output recorded body-path)"
+          cmp "$RUNNER_TEMP/both.md" <(reports recorded)
 
           # Drift accepted alone, on a branch of its own.
           details accepted IMPORT=false DRIFT=accept OUT=infrastructure BRANCH= DRIFT_DECISIONS= \
@@ -1201,7 +1206,7 @@ jobs:
           expect accepted title "Accept cloud changes (drift)"
           expect accepted commit-message "fix: accept drift found by arkwarden-import"
           expect accepted branch arkwarden-import/drift
-          cmp "$RUNNER_TEMP/drift.md" "$(output accepted body-path)"
+          cmp "$RUNNER_TEMP/drift.md" <(reports accepted)
 
           # Drift reported alone, on a branch of its own, with no drift
           # report: on a first run, out doesn't exist yet.
@@ -1257,7 +1262,7 @@ jobs:
           ln -s "$RUNNER_TEMP/elsewhere" linked-out/_reports
           details linked IMPORT=true DRIFT=report OUT=linked-out BRANCH= DRIFT_DECISIONS= \
             IMPORT_REPORT=linked-out/_reports/report.md DRIFT_REPORT="$RUNNER_TEMP/drift.md"
-          cmp "$RUNNER_TEMP/drift.md" "$(output linked body-path)"
+          cmp "$RUNNER_TEMP/drift.md" <(reports linked)
 
   # What action/commit.sh commits and pushes, checked against a repository
   # of the job's own, which it pushes to over file://, so that it needs no
