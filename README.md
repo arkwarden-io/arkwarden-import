@@ -15,7 +15,7 @@ The output is a set of *roots*. A root is one directory of Terraform files with 
     - A tidying step is kept only if a new plan still shows no changes.
     - Each root then goes through eight checks, the "verification gate": format, validate, a plan with no changes, the output standard, scanners (tflint, trivy and checkov, whichever are installed: none installed, and that check is skipped), secrets, determinism and moved blocks.
     - A report says what was imported, what was left out, and why.
-- **Read-only:** it never changes your cloud or your state. To test its own work, it applies an import-only plan to a private state file in a temporary directory, then deletes that file. [Permission templates](docs/permissions.md) give each cloud a least-privilege read-only role.
+- **Read-only:** it never changes your cloud resources or your state, with [one exception for HCP Terraform workspaces](docs/drift.md#backends-that-write-when-opened) in `drift`. To test its own work, it applies an import-only plan to a private state file in a temporary directory, then deletes that file. [Permission templates](docs/permissions.md) give each cloud a least-privilege read-only role.
 - **AWS, Azure and Google Cloud**, with Terraform or OpenTofu, from the command line, a [GitHub Action](action/README.md), [GitLab CI or Azure Pipelines](docs/ci.md), or an [AI agent over MCP](docs/mcp.md).
 
 Terraform's own [`terraform query`](https://developer.hashicorp.com/terraform/cli/commands/query) and HCP Terraform's Search & Import suit a handful of resources; ArkWarden Import is for whole accounts, subscriptions and projects (see [ArkWarden Import and Terraform's own import](docs/index.md#arkwarden-import-and-terraforms-own-import), and the [comparison with other tools](docs/compare.md)).
@@ -198,7 +198,7 @@ See [Options that go together](docs/usage.md#options-that-go-together) for the f
 4.  It tidies the generated configuration: references between resources, shared tags and identifiers as locals, secrets as variables, and clusters of resources as module calls. Each change is kept only if a new plan shows no extra changes.
 5.  It runs the verification gate (eight checks) on every root and writes a report.
 
-ArkWarden Import reads the cloud and writes files. It never changes your cloud or your state. To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards. No provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
+ArkWarden Import reads the cloud and writes files. It never changes your cloud resources or your state, except that `drift` can [create a missing HCP Terraform workspace](docs/drift.md#backends-that-write-when-opened). To check its work once, it applies an import-only plan to a private state file in a temporary directory, which it removes afterwards. No provider writes to the cloud. `terraform apply` on a generated root records the imported resources in your state without changing them.
 
 ## Supported providers
 
