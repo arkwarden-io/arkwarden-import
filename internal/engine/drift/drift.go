@@ -27,6 +27,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/adapters"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/gate"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/secret"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
 	"github.com/arkwarden-io/arkwarden-import/internal/sentence"
@@ -327,6 +328,44 @@ func (e *UnsupportedBackendError) Error() string {
 // remotely, but drift never plans the root, only its copy, locally, on
 // the state it pulls (see remoteWorkspace for the workspaces it can pull).
 func Check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, staged func(dir string) (tfrun.DriftTerraform, error), opts Options) (*Result, error) {
+	// What a sensitive variable is set to stays out of every error and
+	// report, and out of what accepting changes writes (see
+	// secret.InputValues).
+	var varFiles []string
+	if opts.Environment != "" {
+		for _, name := range hclfile.ExistingVarFiles(dir, opts.Environment) {
+			varFiles = append(varFiles, filepath.Join(dir, filepath.FromSlash(name)))
+		}
+	}
+	inputs := secret.InputValues(dir, varFiles...)
+	forms := secret.TextForms(inputs)
+	if accept := opts.Accept; accept != nil {
+		opts.Accept = func(c Change) bool { return accept(hideValues(c, forms)) }
+	}
+	result, err := check(ctx, tf, dir, staging, staged, opts, inputs)
+	if result != nil {
+		for i := range result.Changes {
+			result.Changes[i] = hideValues(result.Changes[i], forms)
+		}
+	}
+	return result, secret.RedactError(err, forms)
+}
+
+// hideValues returns c with forms replaced in what a report shows of it.
+func hideValues(c Change, forms []string) Change {
+	c.Before, c.After = secret.RedactValue(c.Before, forms), secret.RedactValue(c.After, forms)
+	c.Reason, c.Diff = secret.RedactText(c.Reason, forms), secret.RedactText(c.Diff, forms)
+	if c.Source != nil {
+		source := *c.Source
+		source.Expression, source.ModulePath = secret.RedactText(source.Expression, forms), secret.RedactText(source.ModulePath, forms)
+		c.Source = &source
+	}
+	return c
+}
+
+// check is Check, where inputs are the values of the root's sensitive
+// variables, which no edit may write.
+func check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, staged func(dir string) (tfrun.DriftTerraform, error), opts Options, inputs []string) (*Result, error) {
 	s, err := openDriftSession(dir, staging, opts)
 	if err != nil {
 		return nil, err
@@ -372,6 +411,7 @@ func Check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, st
 	if err != nil {
 		return nil, err
 	}
+	editor.hide(inputs)
 	if result.Changes, err = shareTags(result.Changes, root, refresh, code, editor); err != nil {
 		return nil, err
 	}
