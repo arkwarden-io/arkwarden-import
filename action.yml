@@ -6,7 +6,7 @@ description: Generate Terraform that plans with no changes for existing cloud re
 author: ArkWarden
 branding:
   icon: download-cloud
-  color: orange
+  color: black
 
 # The action installs a release of arkwarden-import, verifies its signature and
 # checksum, and runs a drift check, an import, or both: drift first, on the

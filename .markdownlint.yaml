@@ -24,3 +24,9 @@ MD030: false
 MD046: false
 # Tables are written compactly (|---|), not padded into columns.
 MD060: false
+# The logo above the README's title follows the reader's light or dark theme,
+# which only these HTML elements can do.
+MD033:
+  allowed_elements: [picture, source, img]
+MD041:
+  allow_preamble: true
