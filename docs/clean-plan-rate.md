@@ -143,7 +143,7 @@ Cancelled runs are not listed.
 
 Two records, [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381) (Google Cloud) and [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920) (Azure), show 0 of 1 for the merged environments. Both runs passed, but were counted by an earlier rule, under which a skipped check of an environment the import didn't have held against the others ([changed on 7 December](https://github.com/arkwarden-io/arkwarden-import/pull/106)). The rows and totals here keep what was uploaded.
 
-The table on arkwarden.io counts the runs of 5 to 25 December: 1937 of 1937 (AWS), 1131 of 1132 (Azure) and 1159 of 1160 (Google Cloud). It leaves out the six runs of 27 December until the site is next updated.
+The table on arkwarden.io counts the same runs, those of 5 to 27 December.
 
 ## Reproduce it yourself
 
