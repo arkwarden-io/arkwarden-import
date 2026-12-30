@@ -108,7 +108,9 @@ func digestOf(files []string) string {
 // readByTerraform reports whether name is a file ReadRoots covers.
 func readByTerraform(name string) bool {
 	for _, ext := range []string{".tf", ".tf.json", ".tofu", ".tofu.json", ".tfvars", ".tfvars.json", ".hcl", ".tfbackend"} {
-		if strings.HasSuffix(name, ext) {
+		// Folded, as a case-insensitive file system (macOS, Windows) gives
+		// backend.HCL to whoever opens backend.hcl.
+		if strings.HasSuffix(strings.ToLower(name), ext) {
 			return true
 		}
 	}

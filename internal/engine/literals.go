@@ -27,12 +27,12 @@ import (
 // (bake_time_in_minutes = 0), and a string for a bool a bool, element by
 // element in lists and sets. Terraform converts them all the same, so the
 // plan stays as it was.
-func typeLiterals(dir string, schemas *tfjson.ProviderSchemas) error {
+func typeLiterals(dir, dataDir string, schemas *tfjson.ProviderSchemas) error {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.tf"))
 	if err != nil {
 		return err
 	}
-	variables, err := moduleVariableTypes(dir)
+	variables, err := moduleVariableTypes(dir, dataDir)
 	if err != nil {
 		return err
 	}
@@ -176,8 +176,8 @@ func schemaType(schemas *tfjson.ProviderSchemas, mode, typ string, path []string
 // moduleVariableTypes returns the types of the variables of the modules
 // the root in dir calls, by call and variable, as Terraform installed the
 // modules (see tfrun.InstalledModules).
-func moduleVariableTypes(dir string) (map[string]map[string]cty.Type, error) {
-	modules, err := tfrun.InstalledModules(dir, "")
+func moduleVariableTypes(dir, dataDir string) (map[string]map[string]cty.Type, error) {
+	modules, err := tfrun.InstalledModules(dir, dataDir)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func moduleVariableTypes(dir string) (map[string]map[string]cty.Type, error) {
 
 // typeLiteralsOf types the literals of dir (see typeLiterals), with the
 // providers' schemas tf has, which it reads only if dir has literals.
-func typeLiteralsOf(ctx context.Context, tf tfrun.Terraform, dir string) error {
+func typeLiteralsOf(ctx context.Context, tf tfrun.Terraform, dir, dataDir string) error {
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
 		return err
@@ -226,5 +226,5 @@ func typeLiteralsOf(ctx context.Context, tf tfrun.Terraform, dir string) error {
 	if err != nil {
 		return fmt.Errorf("terraform providers schema: %w", err)
 	}
-	return typeLiterals(dir, schemas)
+	return typeLiterals(dir, dataDir, schemas)
 }

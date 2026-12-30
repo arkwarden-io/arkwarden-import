@@ -48,7 +48,7 @@ func IsVerifyCopy(name string) bool {
 // without it (-backend=false), hasn't initialised, and a root initialised
 // with its backend would plan against its state. checkov's configuration
 // files are left out too: checkov reads the one of the directory it scans
-// whatever it is told, and a root can come from anyone. It returns the
+// whatever it is told, and a root can come from anyone. So is conftest's. It returns the
 // copy and a function that removes it. A run that is killed leaves its
 // copy, with what it was given, so the next copy of the root first removes
 // the copies of the root that no run holds (see removeLeftCopies).
@@ -103,7 +103,7 @@ func VerifyCopy(dir string) (string, func(), error) {
 			}
 			return os.MkdirAll(filepath.Join(copied, rel), 0o700)
 		}
-		if !d.Type().IsRegular() || strings.HasPrefix(name, tfrun.LocalStateFileName) || name == ".terraform.tfstate.lock.info" || checkovConfig(name) {
+		if !d.Type().IsRegular() || strings.HasPrefix(name, tfrun.LocalStateFileName) || name == ".terraform.tfstate.lock.info" || checkovConfig(name) || strings.EqualFold(name, conftestConfig) {
 			return nil
 		}
 		content, err := os.ReadFile(path) //nolint:gosec // G122: walks the user's own directory and reads regular files; no untrusted concurrent writer
@@ -196,8 +196,13 @@ func removeCopy(path string, held *filelock.Lock) error {
 	return os.RemoveAll(path)
 }
 
+// conftestConfig is the configuration file conftest reads from the
+// directory it runs in, which conftestScanner tells it not to.
+const conftestConfig = "conftest.toml"
+
 // checkovConfig reports whether name is that of a checkov configuration
-// file, which checkov reads from the directory it scans.
+// file, which checkov reads from the directory it scans, in any case, as a
+// case-insensitive file system opens it.
 func checkovConfig(name string) bool {
-	return name == ".checkov.yaml" || name == ".checkov.yml"
+	return strings.EqualFold(name, ".checkov.yaml") || strings.EqualFold(name, ".checkov.yml")
 }

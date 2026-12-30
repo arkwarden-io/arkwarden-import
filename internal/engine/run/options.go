@@ -154,6 +154,9 @@ type Options struct {
 	// rootfile.VersionStyle). nil gives the oldest release the
 	// configuration needs, below the next major release.
 	RequiredStyle *rootfile.VersionStyle `json:"-"`
+	// DataDir is the TF_DATA_DIR the root's Terraform runs with, where the
+	// engine reads the modules init installed; "" for .terraform in the root.
+	DataDir string `json:"-"`
 	// SoleLabel, if set, labels the only resource of a type in a root, with
 	// TidyLabels, instead of main: this, as a repository's own roots do.
 	SoleLabel string

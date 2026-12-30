@@ -260,7 +260,15 @@ func conftestScanner(path string, policies []string) Scanner {
 			return nil, err
 		}
 		defer os.Remove(capabilities)
-		args := []string{"test", "--parser=hcl2", "--output=json", "--no-color", "--no-fail", "--capabilities=" + capabilities}
+		// An empty configuration file of arkwarden-import's own, not the
+		// conftest.toml of the directory it runs in, which could hide
+		// findings or download over the policies.
+		config, err := writeTemp("arkwarden-import-conftest-*.toml", nil)
+		if err != nil {
+			return nil, err
+		}
+		defer os.Remove(config)
+		args := []string{"test", "--config-file=" + config, "--parser=hcl2", "--output=json", "--no-color", "--no-fail", "--capabilities=" + capabilities}
 		for _, ns := range namespaces {
 			args = append(args, "--namespace="+ns)
 		}

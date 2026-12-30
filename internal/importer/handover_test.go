@@ -442,6 +442,38 @@ func TestListCallRegenerateVacatedRootKeepsItsProviders(t *testing.T) {
 	}
 }
 
+// A vacated root that already has a .terraform is written without reading
+// it: its modules.json may be someone else's.
+func TestListCallRegenerateVacatedRootIgnoresItsTerraformDir(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	importPath(t, pathOptions(out, &fakeEngine{}, "alpha", "beta"))
+	alpha := filepath.Join(out, "fake", "alpha")
+	if err := os.MkdirAll(filepath.Join(alpha, ".terraform", "modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	options := pathOptions(out, &fakeEngine{}, "alpha", "beta")
+	options.Layout = "{out}/{provider}/all/"
+	options.Roots = RootsRegenerate
+	run := options.run()
+	defer run.unlockOut()
+	dataDirs := map[string]string{}
+	run.tools.vacateRoot = func(dir string, o engine.Options) (*engine.Result, error) {
+		dataDirs[filepath.Base(dir)] = o.DataDir
+		return engine.Vacate(dir, o)
+	}
+	calls := []Call{{Provider: &rootsProvider{}, Options: options.Options}}
+	if err := run.importScope(t.Context(), options.Options, "", calls, engineSteps); err != nil {
+		t.Fatal(err)
+	}
+	if got := dataDirs["alpha"]; got == "" || strings.HasPrefix(got, alpha) {
+		t.Errorf("alpha's data directory is %q, want one of the run's own", got)
+	}
+	if got, ok := dataDirs["beta"]; !ok || got != "" {
+		t.Errorf("beta's data directory is %q (vacated: %v), want its own .terraform", got, ok)
+	}
+}
+
 // What a root the run doesn't generate keeps is left out of the roots it
 // goes to, and they refer to it as to the resources of the roots the run
 // generates: through the other roots' variables, with the root that has it.

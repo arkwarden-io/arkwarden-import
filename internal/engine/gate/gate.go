@@ -320,12 +320,13 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	// the scanners, other people's code, would read it: they run on a copy
 	// without it, the plan having read it already. That holds for any such
 	// file, exempt or not: git, asked a second time, could answer otherwise
-	// than it did for the secrets check. The rest of the root is checked as
-	// ever.
-	if _, err := os.Lstat(filepath.Join(dir, SecretsFile)); !errors.Is(err, fs.ErrNotExist) {
+	// than it did for the secrets check. A root with a checkov configuration
+	// file, which can name code for checkov to run, is scanned in a copy
+	// too, which leaves it out. The rest of the root is checked as ever.
+	if aside := keptFromScanners(dir); aside != "" {
 		without, remove, err := withoutSecretsFile(dir)
 		if err != nil {
-			scanners.Details = []string{"not run, as " + SecretsFile + " holds secret values and couldn't be set aside: " + err.Error()}
+			scanners.Details = []string{"not run, as " + aside + " couldn't be set aside: " + err.Error()}
 			return scanners
 		}
 		defer remove()
@@ -334,7 +335,27 @@ func (p Policy) scannersCheck(ctx context.Context, dir string, secrets Check, he
 	return runScanners(ctx, dir, p.Scanners, p.Slots)
 }
 
-// withoutSecretsFile returns a copy of dir without its SecretsFile, and a
+// keptFromScanners names what in dir the scanners mustn't see: its
+// SecretsFile or a checkov configuration file, "" for neither. A dir that
+// can't be listed is taken to hold one.
+func keptFromScanners(dir string) string {
+	if _, err := os.Lstat(filepath.Join(dir, SecretsFile)); !errors.Is(err, fs.ErrNotExist) {
+		return SecretsFile + ", which holds secret values,"
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "a checkov configuration file"
+	}
+	for _, e := range entries {
+		if checkovConfig(e.Name()) {
+			return e.Name()
+		}
+	}
+	return ""
+}
+
+// withoutSecretsFile returns a copy of dir without its SecretsFile or
+// checkov configuration files (see VerifyCopy), and a
 // function that removes what it made. A file is only ever removed from a
 // copy this process made: dir itself where it is one, and a new one where
 // it is a root, whose own file stays.

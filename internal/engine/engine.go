@@ -671,7 +671,7 @@ func (g *generation) finish(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := typeLiteralsOf(ctx, g.tf, dir); err != nil {
+	if err := typeLiteralsOf(ctx, g.tf, dir, opts.DataDir); err != nil {
 		return err
 	}
 	if err := hclfile.LayoutDir(dir); err != nil {
@@ -688,7 +688,7 @@ func (g *generation) finish(ctx context.Context) error {
 	if err := rootfile.WriteMoves(dir, result.Moves, result.Removed, result.Retyped); err != nil {
 		return err
 	}
-	return rootfile.RequireMinimumVersionLike(dir, opts.RequiredStyle)
+	return rootfile.RequireMinimumVersionLike(dir, opts.DataDir, opts.RequiredStyle)
 }
 
 // gate refines the finished root if opts.Refine is set, then gates it

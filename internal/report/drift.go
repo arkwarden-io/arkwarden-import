@@ -400,13 +400,13 @@ func (d *Drift) Markdown() string {
 	var failed, notApplied, placeholders []string
 	for _, r := range d.Roots {
 		if r.Error != "" {
-			failed = append(failed, fmt.Sprintf("- `%s`: %s", r.Name(), mdtext.Prose(oneLine(r.Error))))
+			failed = append(failed, fmt.Sprintf("- %s: %s", mdtext.Code(r.Name()), mdtext.Prose(oneLine(r.Error))))
 		}
 		for _, a := range r.NotApplied {
-			notApplied = append(notApplied, fmt.Sprintf("- `%s` in `%s`", a, r.Name()))
+			notApplied = append(notApplied, fmt.Sprintf("- %s in %s", mdtext.Code(a), mdtext.Code(r.Name())))
 		}
 		if len(r.Placeholders) > 0 {
-			placeholders = append(placeholders, fmt.Sprintf("- `%s`: `%s`", r.Name(), strings.Join(r.Placeholders, "`, `")))
+			placeholders = append(placeholders, fmt.Sprintf("- %s: %s", mdtext.Code(r.Name()), codeList(r.Placeholders)))
 		}
 	}
 	if len(failed) > 0 {
@@ -424,20 +424,20 @@ func (d *Drift) Markdown() string {
 // driftLine is a change as drift.md lists it.
 func driftLine(c DriftChange) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "- `%s` in `%s`", c.Address, c.Name())
+	fmt.Fprintf(&b, "- %s in %s", mdtext.Code(c.Address), mdtext.Code(c.Name()))
 	if c.Kind == DriftDeleted {
 		b.WriteString(": deleted in the cloud")
 	} else {
 		fmt.Fprintf(&b, ", %s: %s → %s", mdtext.Code(c.Attribute), driftValue(c.Before), driftValue(c.After))
 	}
 	if len(c.Covers) > 0 {
-		fmt.Fprintf(&b, ", on every resource that gets it from there: `%s`", strings.Join(c.Covers, "`, `"))
+		fmt.Fprintf(&b, ", on every resource that gets it from there: %s", codeList(c.Covers))
 	}
 	switch {
 	case c.Source != nil && c.Source.File != "" && c.Source.ModulePath != "":
-		fmt.Fprintf(&b, " (`%s:%d`, which the module reads at `%s`)", c.Source.File, c.Source.Line, strings.ReplaceAll(c.Source.ModulePath, "`", "'"))
+		fmt.Fprintf(&b, " (%s, which the module reads at %s)", mdtext.Code(fmt.Sprintf("%s:%d", c.Source.File, c.Source.Line)), mdtext.Code(c.Source.ModulePath))
 	case c.Source != nil && c.Source.File != "":
-		fmt.Fprintf(&b, " (`%s:%d`)", c.Source.File, c.Source.Line)
+		fmt.Fprintf(&b, " (%s)", mdtext.Code(fmt.Sprintf("%s:%d", c.Source.File, c.Source.Line)))
 	}
 	if c.Reason != "" {
 		fmt.Fprintf(&b, "; %s", mdtext.Prose(c.Reason))
@@ -460,6 +460,15 @@ func driftLine(c DriftChange) string {
 		}
 	}
 	return b.String()
+}
+
+// codeList returns items as code spans, separated by commas.
+func codeList(items []string) string {
+	spans := make([]string, len(items))
+	for i, s := range items {
+		spans[i] = mdtext.Code(s)
+	}
+	return strings.Join(spans, ", ")
 }
 
 // driftValue quotes a value for drift.md, as JSON, shortened.

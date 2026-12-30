@@ -10,12 +10,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 	"github.com/arkwarden-io/arkwarden-import/internal/export"
 	"github.com/arkwarden-io/arkwarden-import/internal/report"
@@ -95,22 +98,22 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	if err := t.importPaths(&in); err != nil {
 		return nil, nil, err
 	}
-	if in.Incremental {
-		// The child runs Terraform on the roots already in out, which were
-		// checked, but may be someone else's: it keeps their working files
-		// in directories of its own and installs only the compiled
-		// providers, as drift does.
-		args = append(args, "--untrusted-roots")
-	}
-	// An incremental import runs Terraform's init and validate on the roots
-	// out already has, which runs their providers and modules with this
-	// server's credentials, so it takes only roots that use what
-	// arkwarden-import generates them with, as drift does. Checked on each
-	// call, so again on the call with the user's answer: the confirmation
-	// covers the files checked when the user was asked, by their digest.
-	roots, err := t.incrementalRoots(in)
+	// An import into a directory that already holds configuration, such as an
+	// incremental one or one that generates its roots again, runs Terraform
+	// on files it may not have written, which runs their providers and
+	// modules with this server's credentials, so it takes only roots that use
+	// what arkwarden-import generates them with, as drift does. Checked on
+	// each call, so again on the call with the user's answer: the
+	// confirmation covers the files checked when the user was asked, by
+	// their digest.
+	roots, err := t.existingRoots(in)
 	if err != nil {
 		return nil, nil, err
+	}
+	if roots != nil {
+		// The child keeps the roots' working files in directories of its own
+		// and installs only the compiled providers, as drift does.
+		args = append(args, "--untrusted-roots")
 	}
 	// The check reads the private copy of it that the run reads.
 	config, err := t.loadConfig(&in.Config, configUse{tool: "import", provider: in.Provider, providers: t.providers})
@@ -193,18 +196,45 @@ func (t *tools) importSelection(ctx context.Context, req *mcp.CallToolRequest, i
 	return textResult(importText(in.Out, &r, result, code)), result, nil
 }
 
-// incrementalRoots checks the roots an incremental import adds to, those in
-// in.Out (see checkDriftRoots), and returns their digest, which the user's
-// confirmation covers. It returns nil for an import that adds to none.
-func (t *tools) incrementalRoots(in ImportInput) ([]byte, error) {
-	if !in.Incremental {
-		return nil, nil
+// existingRoots checks the configuration already in in.Out (see
+// checkDriftRoots), for an import into it, and returns its digest, which the
+// user's confirmation covers. It returns nil where there is none, and the
+// import isn't incremental or generating roots again.
+func (t *tools) existingRoots(in ImportInput) ([]byte, error) {
+	if !in.Incremental && !in.Regenerate {
+		holds, err := holdsConfiguration(in.Out)
+		if err != nil || !holds {
+			return nil, err
+		}
 	}
 	digest, err := checkDriftRoots(in.Out, newDriftAllowed(t.providers))
 	if err != nil {
-		return nil, fmt.Errorf("an incremental import runs Terraform on the roots already in %s, which runs their providers and modules with this server's credentials, so it adds only to roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import <provider> --incremental on them yourself from a terminal", in.Out, err)
+		return nil, fmt.Errorf("an import into %s runs Terraform on configuration already there, which runs its providers and modules with this server's credentials, so it takes only roots that use what arkwarden-import generates them with: %w. If you trust the roots, run arkwarden-import on them yourself from a terminal", in.Out, err)
 	}
 	return []byte(digest), nil
+}
+
+// holdsConfiguration reports whether there is a configuration file, or a
+// filesystem mirror, under out, outside .terraform directories.
+func holdsConfiguration(out string) (bool, error) {
+	holds := false
+	err := filepath.WalkDir(out, func(_ string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".terraform" {
+			return filepath.SkipDir
+		}
+		if configFile(strings.ToLower(d.Name())) || strings.EqualFold(d.Name(), driftpolicy.MirrorDir) {
+			holds = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return holds, err
 }
 
 // importPaths checks that an import has a selection and an output
@@ -227,6 +257,9 @@ func (t *tools) importPaths(in *ImportInput) error {
 // import, an incremental one or one that generates the roots again.
 func importMessage(in ImportInput, summary *SelectionSummary, reads string) string {
 	text := importQuestion(in, summary, reads)
+	if in.Regenerate {
+		text += " This runs Terraform on the roots, with the files you added to them, which run the providers and modules they name with the credentials this server has: they were checked to be those arkwarden-import generates roots with, but confirm only for roots you trust."
+	}
 	if in.WithDependencies {
 		text += " It also imports the resources the selection leaves out that the ones it includes refer to, as far as the listing says, instead of reading them through data sources."
 	}

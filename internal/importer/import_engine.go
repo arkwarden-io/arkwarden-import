@@ -231,7 +231,7 @@ func (c *listedCall) editedFiles(dir string, keptBackend bool) []string {
 // terraformRun returns how the call runs the engine binary, with the
 // provider's credentials.
 func (c *listedCall) terraformRun(ctx context.Context) (terraformRun, error) {
-	tr := terraformRun{execPath: c.toolchain.execPath, pluginCacheDir: filepath.Join(c.toolchain.cacheDir, "plugins"), schemas: &c.run.shared.schemas, parallelism: c.toolchain.parallelism, untrusted: c.toolchain.untrusted}
+	tr := terraformRun{execPath: c.toolchain.execPath, pluginCacheDir: filepath.Join(c.toolchain.cacheDir, "plugins"), schemas: &c.run.shared.schemas, parallelism: c.toolchain.parallelism, untrusted: c.toolchain.untrusted, dataDirs: &c.run.shared.dataDirs}
 	var err error
 	if tr.env, err = terraformEnv(ctx, c.provider); err != nil {
 		return tr, err
@@ -359,7 +359,7 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 	dirOpts.Arrivals = c.handovers.arrivalsOf(dir)
 	if len(imports) == 0 {
 		dirOpts.Config = withFiles(dirOpts.Config, vacatedProviders)
-		result, err = run.tools.vacate(dir, dirOpts)
+		result, err = run.vacateDir(dir, tr, dirOpts)
 	} else {
 		dirOpts.ImportOnce = importOnceFor(tr)
 		result, err = run.tools.generateDir(ctx, dir, tr, imports, dirOpts, lock)
@@ -417,6 +417,17 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 		}
 	}
 	return result, err
+}
+
+// vacateDir vacates the root in dir (see engine.Vacate). As in generateDir, a
+// .terraform the root already had isn't read.
+func (r *Run) vacateDir(dir string, tr terraformRun, opts engine.Options) (*engine.Result, error) {
+	over, err := tr.over(dir)
+	if err != nil {
+		return nil, err
+	}
+	opts.DataDir = over["TF_DATA_DIR"]
+	return r.tools.vacate(dir, opts)
 }
 
 // ownProviders returns the providers.tf the root in dir has, by name; none

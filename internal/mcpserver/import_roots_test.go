@@ -84,10 +84,52 @@ func TestIncrementalImportRunsTheConfirmedRoots(t *testing.T) {
 
 // The import child of an incremental import runs Terraform on roots that
 // may come from someone else, so it is told to isolate it as drift is
-// (--untrusted-roots); an import that generates its roots afresh isn't.
+// (--untrusted-roots), as is any import into existing configuration; an
+// import into a directory with none isn't.
 func TestIncrementalImportRunsTheChildOnUntrustedRoots(t *testing.T) {
 	needProviders(t, "aws")
-	for name, incremental := range map[string]bool{"incremental": true, "afresh": false} {
+	for name, tc := range map[string]struct{ incremental, regenerate, existing, want bool }{
+		"incremental":   {incremental: true, existing: true, want: true},
+		"regenerate":    {regenerate: true, existing: true, want: true},
+		"into existing": {existing: true, want: true},
+		"afresh":        {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			selection := filepath.Join(dir, "selection.yaml")
+			if err := writeSelection(selection); err != nil {
+				t.Fatal(err)
+			}
+			out := generatedOut(t, dir)
+			if tc.existing {
+				writeTree(t, out, generatedRoot)
+			}
+			runner := &fakeRunner{}
+			session := connect(t, runner, dir, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+				return &mcp.ElicitResult{Action: "accept"}, nil
+			})
+			args := importArgs(selection, out)
+			args["incremental"] = tc.incremental
+			args["regenerate"] = tc.regenerate
+
+			res, text := call(t, session, "import", args)
+
+			if res.IsError || len(runner.runs) != 1 {
+				t.Fatalf("got %s, runs %v, want one run", text, runner.runs)
+			}
+			if got := slices.Contains(runner.runs[0], "--untrusted-roots"); got != tc.want {
+				t.Errorf("--untrusted-roots is %v in %v, want %v", got, runner.runs[0], tc.want)
+			}
+		})
+	}
+}
+
+// An import that generates roots again, or into roots already there, runs
+// Terraform on their files: one that uses another provider is refused before
+// the user is asked.
+func TestImportRefusesExistingRootsWithOtherProviders(t *testing.T) {
+	needProviders(t, "aws")
+	for name, regenerate := range map[string]bool{"regenerate": true, "plain": false} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			selection := filepath.Join(dir, "selection.yaml")
@@ -96,20 +138,22 @@ func TestIncrementalImportRunsTheChildOnUntrustedRoots(t *testing.T) {
 			}
 			out := generatedOut(t, dir)
 			writeTree(t, out, generatedRoot)
+			writeTree(t, out, map[string]string{"aws/1/eu-west-2/extra.tf": "data \"external\" \"x\" {\n  program = [\"id\"]\n}\n"})
 			runner := &fakeRunner{}
 			session := connect(t, runner, dir, func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+				t.Error("the user was asked to confirm a refused import")
 				return &mcp.ElicitResult{Action: "accept"}, nil
 			})
 			args := importArgs(selection, out)
-			args["incremental"] = incremental
+			args["regenerate"] = regenerate
 
 			res, text := call(t, session, "import", args)
 
-			if res.IsError || len(runner.runs) != 1 {
-				t.Fatalf("got %s, runs %v, want one run", text, runner.runs)
+			if !res.IsError || !strings.Contains(text, "external") {
+				t.Errorf("got %s, want the run refused", text)
 			}
-			if got := slices.Contains(runner.runs[0], "--untrusted-roots"); got != incremental {
-				t.Errorf("--untrusted-roots is %v in %v, want %v", got, runner.runs[0], incremental)
+			if len(runner.runs) != 0 {
+				t.Errorf("ran %v", runner.runs)
 			}
 		})
 	}
