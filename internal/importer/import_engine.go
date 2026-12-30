@@ -359,13 +359,7 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 	dirOpts.Arrivals = c.handovers.arrivalsOf(dir)
 	if len(imports) == 0 {
 		dirOpts.Config = withFiles(dirOpts.Config, vacatedProviders)
-		// As generateDir: a .terraform the root already had isn't read.
-		over, overErr := tr.over(dir)
-		if overErr != nil {
-			return nil, overErr
-		}
-		dirOpts.DataDir = over["TF_DATA_DIR"]
-		result, err = run.tools.vacate(dir, dirOpts)
+		result, err = run.vacateDir(dir, tr, dirOpts)
 	} else {
 		dirOpts.ImportOnce = importOnceFor(tr)
 		result, err = run.tools.generateDir(ctx, dir, tr, imports, dirOpts, lock)
@@ -423,6 +417,17 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 		}
 	}
 	return result, err
+}
+
+// vacateDir vacates the root in dir (see engine.Vacate). As in generateDir, a
+// .terraform the root already had isn't read.
+func (r *Run) vacateDir(dir string, tr terraformRun, opts engine.Options) (*engine.Result, error) {
+	over, err := tr.over(dir)
+	if err != nil {
+		return nil, err
+	}
+	opts.DataDir = over["TF_DATA_DIR"]
+	return r.tools.vacate(dir, opts)
 }
 
 // ownProviders returns the providers.tf the root in dir has, by name; none
