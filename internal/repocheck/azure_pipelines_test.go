@@ -39,6 +39,13 @@ esac
 // image.
 func verifyStep(t *testing.T) string {
 	t.Helper()
+	script, _ := templateStep(t, "Verify the arkwarden-import image")["bash"].(string)
+	return script
+}
+
+// templateStep returns the template's step with that display name.
+func templateStep(t *testing.T, displayName string) map[string]any {
+	t.Helper()
 	doc := readYAML(t, azurePipelinesTemplate)
 	steps, ok := field(t, doc, "steps").([]any)
 	if !ok {
@@ -46,13 +53,125 @@ func verifyStep(t *testing.T) string {
 	}
 	for _, step := range steps {
 		m, _ := step.(map[string]any)
-		if name, _ := m["displayName"].(string); name == "Verify the arkwarden-import image" {
-			script, _ := m["bash"].(string)
-			return script
+		if name, _ := m["displayName"].(string); name == displayName {
+			return m
 		}
 	}
-	t.Fatal("no verify step")
-	return ""
+	t.Fatalf("no step %q", displayName)
+	return nil
+}
+
+// fakeGit answers ls-remote as for an annotated tag: the tag object, then
+// the commit it names.
+const fakeGit = `#!/usr/bin/env bash
+echo "git $*" >> "$(dirname "$0")/log"
+printf '%s\t%s\n' 1111111111111111111111111111111111111111 refs/tags/v0.1.0
+printf '%s\t%s\n' 2222222222222222222222222222222222222222 'refs/tags/v0.1.0^{}'
+`
+
+// fakeTools puts the scripts in a new directory, which goes first on PATH so
+// that a test needs no Docker, network or release tag.
+func fakeTools(t *testing.T, docker, git string) string {
+	t.Helper()
+	bin := t.TempDir()
+	for tool, script := range map[string]string{"docker": docker, "git": git} {
+		if err := os.WriteFile(filepath.Join(bin, tool), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return bin
+}
+
+// A signature verifies only for the commit of the requested release's tag,
+// so that another release's image under this tag is refused.
+func TestAzurePipelinesBindsTheSignatureToTheReleaseCommit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs bash")
+	}
+	for name, c := range map[string]struct {
+		git  string
+		want string
+	}{
+		"annotated tag": {fakeGit, "2222222222222222222222222222222222222222"},
+		"lightweight tag": {strings.Replace(fakeGit, `printf '%s\t%s\n' 2222222222222222222222222222222222222222 'refs/tags/v0.1.0^{}'`, "", 1),
+			"1111111111111111111111111111111111111111"},
+		"no such tag": {"#!/usr/bin/env bash\n", ""},
+	} {
+		bin := fakeTools(t, fakeDocker, c.git)
+		cmd := exec.CommandContext(t.Context(), "bash", "-c", verifyStep(t))
+		cmd.Dir = t.TempDir()
+		cmd.Env = append(os.Environ(),
+			"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+			"ARKWARDEN_IMPORT_VERSION=v0.1.0",
+			"ARKWARDEN_IMPORT_PROVIDER=aws",
+			"COSIGN_IMAGE=cosign",
+		)
+		out, err := cmd.CombinedOutput()
+		logged, _ := os.ReadFile(filepath.Join(bin, "log"))
+		if c.want == "" {
+			if err == nil || strings.Contains(string(logged), " verify ") {
+				t.Errorf("%s: the step must stop before verifying:\n%s%s", name, out, logged)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: the step failed: %v\n%s", name, err, out)
+		}
+		if flag := "--certificate-github-workflow-sha " + c.want; !strings.Contains(string(logged), flag) {
+			t.Errorf("%s: cosign must get %q:\n%s", name, flag, logged)
+		}
+	}
+}
+
+// The import's output holds text read from the cloud: the agent must find no
+// logging command in it, and the exit code must stay the import's.
+func TestAzurePipelinesImportOutputIssuesNoCommands(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs bash")
+	}
+	step := templateStep(t, "Import with arkwarden-import")
+	if target, _ := step["target"].(map[string]any); target["settableVariables"] != "none" {
+		t.Errorf("the import step must set no variables, got target %v", step["target"])
+	}
+	script, _ := step["bash"].(string)
+	bin := t.TempDir()
+	const docker = `#!/usr/bin/env bash
+echo "a ##vso[task.setvariable variable=MARKER]1 b"
+echo "##VSO[task.prependpath]marker" >&2
+echo "##[error]marker"
+exit 7
+`
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(docker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", script)
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(),
+		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"BUILD_SOURCESDIRECTORY="+cmd.Dir,
+		"ARKWARDEN_IMPORT_IMAGE=image",
+		"ARKWARDEN_IMPORT_PROVIDER=aws",
+		"ARKWARDEN_IMPORT_ARGS=--all",
+		"ARKWARDEN_IMPORT_OUT=infrastructure",
+		"ARKWARDEN_IMPORT_MODE=import",
+		"ARKWARDEN_IMPORT_ALLOW_PARTIAL=False",
+	)
+	out, err := cmd.CombinedOutput()
+	if cmd.ProcessState.ExitCode() != 7 {
+		t.Errorf("the step must exit with the import's code 7: %v\n%s", err, out)
+	}
+	// Only the step's own line may be a command.
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "##vso[task.logissue type=error]arkwarden-import exited with 7") {
+			continue
+		}
+		if lower := strings.ToLower(line); strings.Contains(lower, "##vso[") || strings.Contains(lower, "##[") {
+			t.Errorf("a logging command reached the log: %s", line)
+		}
+	}
+	if !strings.Contains(string(out), "task.setvariable variable=MARKER") {
+		t.Errorf("the import's output is lost:\n%s", out)
+	}
 }
 
 // What cosign checks and what the import runs must be the digest of the
@@ -62,10 +181,7 @@ func TestAzurePipelinesVerifiesAndRunsTheDigest(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs bash")
 	}
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(fakeDocker), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	bin := fakeTools(t, fakeDocker, fakeGit)
 	cmd := exec.CommandContext(t.Context(), "bash", "-c", verifyStep(t))
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),
@@ -105,11 +221,8 @@ func TestAzurePipelinesStopsWithoutADigest(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs bash")
 	}
-	bin := t.TempDir()
 	noDigest := strings.Replace(fakeDocker, `echo "ghcr.io/arkwarden-io/arkwarden-import@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`, `echo "other.example/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`, 1)
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(noDigest), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	bin := fakeTools(t, noDigest, fakeGit)
 	cmd := exec.CommandContext(t.Context(), "bash", "-c", verifyStep(t))
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),

@@ -61,9 +61,13 @@ What was checked, and what was not: the `permission denied` above, and the fix, 
 The release workflow signs each image the same way as the checksum file. To verify an image before running it:
 
 ```sh
+# The commit the release's tag names, so that another release's image doesn't
+# verify under this tag.
+COMMIT=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/v0.1.4")
 cosign verify ghcr.io/arkwarden-io/arkwarden-import:v0.1.4-aws \
   --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-sha "$COMMIT"
 ```
 
 The tags are `v<version>-<cloud>`; `latest-<cloud>` is the newest release that isn't a prerelease. There is no tag without a cloud.

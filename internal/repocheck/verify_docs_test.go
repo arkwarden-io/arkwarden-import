@@ -88,3 +88,14 @@ func TestInstallDocsVerifyTheArchive(t *testing.T) {
 		t.Error("an archive the checksum file doesn't list passed")
 	}
 }
+
+// The release notes' commands pin the release's commit too, as the install
+// page's do.
+func TestReleaseNotesPinTheSignatureToTheCommit(t *testing.T) {
+	notes := readRepoFile(t, ".goreleaser.yaml")
+	verifications := strings.Count(notes, "cosign verify")
+	pinned := strings.Count(notes, "--certificate-github-workflow-sha {{ .FullCommit }}")
+	if verifications == 0 || pinned != verifications {
+		t.Errorf(".goreleaser.yaml has %d cosign verifications, %d pinned to the release's commit", verifications, pinned)
+	}
+}

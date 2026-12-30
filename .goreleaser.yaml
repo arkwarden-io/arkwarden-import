@@ -262,6 +262,7 @@ release:
     cosign verify-blob \
       --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-github-workflow-sha {{ .FullCommit }} \
       --bundle arkwarden-import_{{ .Version }}_SHA256SUMS.sigstore.json arkwarden-import_{{ .Version }}_SHA256SUMS
     archive=arkwarden-import_{{ .Version }}_aws_linux_amd64.tar.gz
     awk -v f="$archive" '$2 == f' arkwarden-import_{{ .Version }}_SHA256SUMS > "$archive.sha256"
@@ -269,7 +270,8 @@ release:
 
     cosign verify ghcr.io/arkwarden-io/arkwarden-import:{{ .Tag }}-aws \
       --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
-      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-github-workflow-sha {{ .FullCommit }}
     ```
 
 changelog:
