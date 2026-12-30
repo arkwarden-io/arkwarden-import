@@ -210,9 +210,10 @@ resource "azurerm_network_interface" "main" {
   }
 }
 
+# "nic-" keeps the name of machine subnet_denied's group apart from subnet denied's.
 resource "azurerm_network_security_group" "nic" {
   for_each            = local.grouped
-  name                = "${local.name}-${replace(each.key, "_", "-")}"
+  name                = "${local.name}-nic-${replace(each.key, "_", "-")}"
   location            = local.location
   resource_group_name = local.rg
   tags                = local.tags
