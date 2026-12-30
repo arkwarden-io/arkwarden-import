@@ -9,4 +9,4 @@
 - [ ] The title is a [Conventional Commit](https://www.conventionalcommits.org/) (it becomes the squashed commit).
 - [ ] Tests cover the change, and the checks in [CONTRIBUTING.md](../CONTRIBUTING.md) pass.
 - [ ] Docs are updated where behaviour or flags changed.
-- [ ] I have read and signed the [CLA](../CLA.md) (the CLA Assistant check asks on a first pull request).
+- [ ] I have read and signed the [CLA](../CLA.md) (the CLA check asks on a first pull request).
