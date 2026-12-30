@@ -77,7 +77,7 @@ variable "other" {
 		t.Fatal(err)
 	}
 
-	if err := typeLiterals(dir, targetGroupSchemas); err != nil {
+	if err := typeLiterals(dir, "", targetGroupSchemas); err != nil {
 		t.Fatal(err)
 	}
 	got := squashed(readFile(t, dir, "alb.tf"))

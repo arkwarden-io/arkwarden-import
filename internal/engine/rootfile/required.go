@@ -151,7 +151,7 @@ func setsWriteOnly(body *hclsyntax.Body) bool {
 // Terraform installed them, requires. It stays within that release's
 // major version.
 func RequireMinimumVersion(dir string) error {
-	return RequireMinimumVersionLike(dir, nil)
+	return RequireMinimumVersionLike(dir, "", nil)
 }
 
 // VersionStyle is how an existing repository bounds the Terraform
@@ -182,14 +182,15 @@ func (s *VersionStyle) Constraint(need *version.Version) string {
 }
 
 // RequireMinimumVersionLike is RequireMinimumVersion, with the bounds
-// written as style says (nil for none).
-func RequireMinimumVersionLike(dir string, style *VersionStyle) error {
+// written as style says (nil for none). dataDir is the TF_DATA_DIR the
+// root's init used, "" for .terraform in dir.
+func RequireMinimumVersionLike(dir, dataDir string, style *VersionStyle) error {
 	files, err := hclfile.ConfigFiles(dir)
 	if err != nil {
 		return err
 	}
 	need := FeaturesNeed(files)
-	modules, err := tfrun.InstalledModules(dir, "")
+	modules, err := tfrun.InstalledModules(dir, dataDir)
 	if err != nil {
 		return err
 	}

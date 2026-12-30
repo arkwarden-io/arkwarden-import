@@ -218,7 +218,7 @@ func TestRequireMinimumVersionLike(t *testing.T) {
 		for file, content := range tt.files {
 			writeFile(t, dir, file, content)
 		}
-		if err := RequireMinimumVersionLike(dir, style); err != nil {
+		if err := RequireMinimumVersionLike(dir, "", style); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if got := readFile(t, filepath.Join(dir, VersionsFileName)); !strings.Contains(got, "required_version = "+tt.want) {

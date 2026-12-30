@@ -39,6 +39,8 @@ Each output directory gets:
 | `.terraform.lock.hcl` | The provider version, with its checksums for every platform, the same for every directory of one import. Commit it (see [Provider and Terraform releases](versions.md#commit-the-lock-file)) |
 | `rejected.hcl` | Only if some resources couldn't be imported: their `import` block and generated configuration, under the errors Terraform reported. Terraform doesn't load this file. Fix a resource and move its import block into `imports.tf` and its resource into the configuration, or leave it out. A resource that reads secret variables names them: declare them in `variables.tf` when you move it back. Rejected resources make the import exit non-zero unless `--allow-partial` is set (see [Provider errors](provider-errors.md)) |
 
+An import never uses a `.terraform` directory a root already has: it keeps Terraform's working files for that root in a private directory of the run, so run `terraform init` there yourself if it isn't initialised.
+
 Each directory also gets a `README.md` with what was imported and the steps left to take (with what it has that is no longer in the cloud, when `--incremental` adds to it), and the output directory gets a `.gitignore` for state, plans, `.terraform/` and `.tfvars` files. One it already has keeps its lines in their order, and gets the entries it lacks at its end. Resource labels are described under [Resource labels](#resource-labels).
 
 ## Applying the roots

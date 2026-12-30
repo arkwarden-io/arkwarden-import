@@ -663,6 +663,7 @@ func TestFingerprintCoversOptions(t *testing.T) {
 		"CommandTimeout":  "how long a command may run, not what it writes",
 		"Refine":          "a function: RefineKey stands for what it carries into the root",
 		"ImportOnce":      "internal, and the output is the same with and without it",
+		"DataDir":         "where Terraform keeps its working files, not what is written",
 	}
 	seen := map[string]bool{}
 	for _, name := range fingerprinted {

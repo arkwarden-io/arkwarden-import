@@ -211,6 +211,7 @@ type mergeMember struct {
 	execPath, cacheDir string
 	parallelism        int
 	untrusted          *isolation
+	dataDirs           *keptDataDirs
 	// premerged says its files are set aside (see premergeDir), as its
 	// stack merged before, and isolated are the addresses of what an
 	// incremental import added to it since (see
@@ -276,6 +277,7 @@ func (c *listedCall) recordMemberWith(dir, fp string, result *engine.Result, opt
 		result:         result,
 		opts:           opts,
 		untrusted:      c.toolchain.untrusted,
+		dataDirs:       &c.run.shared.dataDirs,
 		execPath:       c.toolchain.execPath,
 		cacheDir:       c.toolchain.cacheDir,
 		parallelism:    c.toolchain.parallelism,

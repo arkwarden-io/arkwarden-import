@@ -231,7 +231,7 @@ func (c *listedCall) editedFiles(dir string, keptBackend bool) []string {
 // terraformRun returns how the call runs the engine binary, with the
 // provider's credentials.
 func (c *listedCall) terraformRun(ctx context.Context) (terraformRun, error) {
-	tr := terraformRun{execPath: c.toolchain.execPath, pluginCacheDir: filepath.Join(c.toolchain.cacheDir, "plugins"), schemas: &c.run.shared.schemas, parallelism: c.toolchain.parallelism, untrusted: c.toolchain.untrusted}
+	tr := terraformRun{execPath: c.toolchain.execPath, pluginCacheDir: filepath.Join(c.toolchain.cacheDir, "plugins"), schemas: &c.run.shared.schemas, parallelism: c.toolchain.parallelism, untrusted: c.toolchain.untrusted, dataDirs: &c.run.shared.dataDirs}
 	var err error
 	if tr.env, err = terraformEnv(ctx, c.provider); err != nil {
 		return tr, err
@@ -359,6 +359,12 @@ func (c *listedCall) generateRoot(ctx context.Context, dir, fp string, d rootDec
 	dirOpts.Arrivals = c.handovers.arrivalsOf(dir)
 	if len(imports) == 0 {
 		dirOpts.Config = withFiles(dirOpts.Config, vacatedProviders)
+		// As generateDir: a .terraform the root already had isn't read.
+		over, overErr := tr.over(dir)
+		if overErr != nil {
+			return nil, overErr
+		}
+		dirOpts.DataDir = over["TF_DATA_DIR"]
 		result, err = run.tools.vacate(dir, dirOpts)
 	} else {
 		dirOpts.ImportOnce = importOnceFor(tr)

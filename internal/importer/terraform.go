@@ -35,6 +35,9 @@ type terraformRun struct {
 	// untrusted, when set, is how Terraform runs on roots that may come
 	// from someone else (see newIsolation).
 	untrusted *isolation
+	// dataDirs, for other roots, keeps a root's own .terraform from being
+	// used (see keptDataDirs).
+	dataDirs *keptDataDirs
 }
 
 // in returns the Terraform runner of dir: one that asks freshEnv for its
@@ -42,8 +45,11 @@ type terraformRun struct {
 // tfrun.NewFreshEnv).
 func (t terraformRun) in(dir string) (tfrun.Terraform, error) {
 	env, freshEnv := t.env, t.freshEnv
-	if t.untrusted != nil {
-		over := t.untrusted.over(dir)
+	over, err := t.over(dir)
+	if err != nil {
+		return nil, err
+	}
+	if over != nil {
 		env = mergeInto(t.env, over)
 		if t.freshEnv != nil {
 			// The environment before each plan replaces this one: it keeps
@@ -65,6 +71,19 @@ func (t terraformRun) in(dir string) (tfrun.Terraform, error) {
 		return nil, err
 	}
 	return tf, nil
+}
+
+// over returns what Terraform's environment in dir has on top of the
+// run's so that nothing already in dir's .terraform is used, nil for
+// nothing.
+func (t terraformRun) over(dir string) (map[string]string, error) {
+	switch {
+	case t.untrusted != nil:
+		return t.untrusted.over(dir), nil
+	case t.dataDirs != nil:
+		return t.dataDirs.over(dir)
+	}
+	return nil, nil
 }
 
 // freshTerraformEnv returns how to get provider's Terraform environment
@@ -107,6 +126,11 @@ func generateDir(ctx context.Context, dir string, tr terraformRun, imports []roo
 			return nil, err
 		}
 	}
+	over, err := tr.over(dir)
+	if err != nil {
+		return nil, err
+	}
+	opts.DataDir = over["TF_DATA_DIR"]
 	result, err := engine.Generate(ctx, tf, dir, imports, opts)
 	if *lock == nil {
 		if content, readErr := os.ReadFile(lockPath); readErr == nil {
