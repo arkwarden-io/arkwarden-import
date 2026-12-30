@@ -141,11 +141,17 @@ func TestConftestScanner(t *testing.T) {
 	got := strings.Fields(string(args))
 	capabilities := ""
 	for i, a := range got {
+		if path, ok := strings.CutPrefix(a, "--config-file="); ok {
+			if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) || filepath.Dir(path) == dir {
+				t.Errorf("the configuration file %q is in the root or left behind: %v", path, err)
+			}
+			got[i] = "--config-file="
+		}
 		if path, ok := strings.CutPrefix(a, "--capabilities="); ok {
 			capabilities, got[i] = path, "--capabilities="
 		}
 	}
-	want := []string{"test", "--parser=hcl2", "--output=json", "--no-color", "--no-fail", "--capabilities=", "--namespace=s3", "--namespace=tags.sub", "--policy=" + policies[0], "--policy=" + policies[1], "--", "main.tf", "variables.tf"}
+	want := []string{"test", "--config-file=", "--parser=hcl2", "--output=json", "--no-color", "--no-fail", "--capabilities=", "--namespace=s3", "--namespace=tags.sub", "--policy=" + policies[0], "--policy=" + policies[1], "--", "main.tf", "variables.tf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("conftest ran with %v, want %v", got, want)
 	}
