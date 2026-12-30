@@ -86,10 +86,11 @@ parameters:
     type: object
     default: {}
   # cosign's image, which checks the release image's signature, by digest
-  # (the multi-arch index of v2.4.1) so that the tool that checks can't change.
+  # (the multi-arch index of v3.1.7) so that the tool that checks can't change.
+  # Releases are signed with cosign v3, which an older cosign can't verify.
   - name: cosignImage
     type: string
-    default: ghcr.io/sigstore/cosign/cosign:v2.4.1@sha256:b03690aa52bfe94054187142fba24dc54137650682810633901767d8a3e15b31
+    default: ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d
 
 steps:
   - bash: |
@@ -119,11 +120,22 @@ steps:
         echo "##vso[task.logissue type=error]$tag has no digest from $repository"
         exit 1
       fi
-      # Signed by this repository's release workflow, keylessly, as
-      # docs/install.md checks it.
+      # The commit the release's tag names. The release workflow runs from
+      # main, so its certificate names main, not the tag; it names the commit
+      # too, which must be the tag's, so that another release's image doesn't
+      # verify under this one's tag. An annotated tag's commit comes last.
+      commit=$(git ls-remote https://github.com/arkwarden-io/arkwarden-import \
+        "refs/tags/$ARKWARDEN_IMPORT_VERSION" "refs/tags/$ARKWARDEN_IMPORT_VERSION^{}" | tail -n 1 | cut -f1)
+      if [[ ! "$commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+        echo "##vso[task.logissue type=error]couldn't find the commit of $ARKWARDEN_IMPORT_VERSION's tag"
+        exit 1
+      fi
+      # Signed by this repository's release workflow, keylessly, run on that
+      # commit, as docs/install.md checks it.
       docker run --rm "$COSIGN_IMAGE" verify "$image" \
         --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
-        --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+        --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+        --certificate-github-workflow-sha "$commit" > /dev/null
       echo "##vso[task.setvariable variable=ARKWARDEN_IMPORT_IMAGE]$image"
     displayName: Verify the arkwarden-import image
     env:
@@ -151,9 +163,13 @@ steps:
       code=0
       # As the agent's user, so that what the import writes in the
       # checkout belongs to the steps after it.
+      # The output holds text read from the cloud, such as names and tags:
+      # the agent takes "##vso[" or "##[" anywhere in a line as a command, so
+      # a space breaks both. pipefail keeps the import's exit code.
       docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "$BUILD_SOURCESDIRECTORY:/work" -w /work "${pass[@]}" \
-        "$ARKWARDEN_IMPORT_IMAGE" import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" "${args[@]}" || code=$?
+        "$ARKWARDEN_IMPORT_IMAGE" import "$ARKWARDEN_IMPORT_PROVIDER" --out="$ARKWARDEN_IMPORT_OUT" "${args[@]}" 2>&1 |
+        LC_ALL=C sed -u -e 's/##[Vv][Ss][Oo]\[/##vso [/g' -e 's/##\[/## [/g' || code=$?
       report="$BUILD_SOURCESDIRECTORY/$ARKWARDEN_IMPORT_OUT/_reports/report.md"
       if [[ -f "$report" && ! -L "$report" ]]; then
         echo "##vso[task.uploadsummary]$report"
@@ -163,6 +179,9 @@ steps:
         exit "$code"
       fi
     displayName: Import with arkwarden-import
+    # Nothing in this step's output may set a variable for the steps after it.
+    target:
+      settableVariables: none
     env:
       ${{ each pair in parameters.env }}:
         ${{ pair.key }}: ${{ pair.value }}
