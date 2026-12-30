@@ -35,7 +35,7 @@ Then run ArkWarden Import with a profile that assumes the role (`role_arn = <rol
 
 To read each environment's account with an identity of its own (see [Reading each environment with its own identity](configuration.md#reading-each-environment-with-its-own-identity)), apply the template in each account, trusting the principals the environment's `profile` signs in as, and name the role in the environment's `assume_role`. Nothing in the template changes.
 
-`ReadOnlyAccess` also lets ArkWarden Import read Resource Explorer's index and search it, for `--resource-explorer` (see [Resource Explorer](aws.md#resource-explorer)), and read CloudFormation stacks, their resources and their templates (`cloudformation:DescribeStacks`, `ListStacks`, `ListStackResources` and `GetTemplate`), for the default selection and `--cfn-stack` (see [Migrating a CloudFormation stack](aws.md#migrating-a-cloudformation-stack)).
+`ReadOnlyAccess` also lets ArkWarden Import read Resource Explorer's index and search it, for `--resource-explorer` (see [Resource Explorer](aws.md#resource-explorer)), read the security groups, subnets, route tables and network ACLs that `--check-public-access` needs (see [Public access](usage.md#public-access)), and read CloudFormation stacks, their resources and their templates (`cloudformation:DescribeStacks`, `ListStacks`, `ListStackResources` and `GetTemplate`), for the default selection and `--cfn-stack` (see [Migrating a CloudFormation stack](aws.md#migrating-a-cloudformation-stack)).
 
 Trade-off: `kms:Decrypt` is denied, so SSM `SecureString` parameters fail to import instead of having their decrypted values written into the generated code.
 

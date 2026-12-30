@@ -32,6 +32,7 @@ var (
 	_ harvest.ProviderWithRootIdentity      = (*Provider)(nil)
 	_ harvest.ProviderWithQueryScope        = (*Provider)(nil)
 	_ harvest.ProviderWithNarrowing         = (*Provider)(nil)
+	_ harvest.ProviderWithPublicAccess      = (*Provider)(nil)
 )
 
 // providerName is the provider's name, in the generated configuration and
@@ -74,6 +75,8 @@ type Provider struct {
 	// limiter and configurations the provider's own calls use, whatever
 	// context they are given (see service).
 	run *runstate.Run
+	// access is set by CheckPublicAccess.
+	access *publicAccess
 }
 
 // Init takes the region, the profile and, optionally, a role to assume
@@ -299,6 +302,9 @@ func (p *Provider) Lister(name string) (harvest.Lister, error) {
 	lister, err := harvest.ListerFor(providerName, name, p.newServiceLister, p.settings())
 	if err != nil || name == harvest.QueryService {
 		return lister, err
+	}
+	if k, ok := lister.(accessKeeper); ok {
+		k.keepAccess(p.access)
 	}
 	guard := &guardedLister{lister: lister, settings: p.settings()}
 	if p.resourceExplorer {

@@ -460,6 +460,36 @@ arkwarden-import aws --services=s3,sqs --regions=eu-west-2 --selection=selection
 - A later `discover --policy` or `arkwarden-import policy` judges the entries afresh and drops the `generated` findings.
 - `--all`, `--regenerate` and `--incremental` don't go with `--policy-preview`, and it isn't a setting of the configuration file. The preview's directory holds configuration of your resources, as the output does: delete it when you no longer need it.
 
+## Public access
+
+`--check-public-access`, on `discover` and `import`, works out which virtual machines can be reached from anywhere on the internet at their own address, and on which ports. It is off by default, and off it changes nothing and makes no request. It checks `aws_instance`, `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_virtual_machine` and `google_compute_instance`.
+
+Each machine is one of:
+
+- **yes**: on at least one network interface, it has a public address, and every filter in front of it lets everyone (`0.0.0.0/0` or `::/0`) in on at least one TCP or UDP port. ICMP alone does not count.
+- **no**: that is ruled out for every interface, over IPv4 and IPv6: it has no public address, or a filter or, where routes are read, the route lets nobody in from everywhere.
+- **unknown**: anything else, such as a rule, a route or a network that could not be read or is not understood. It is never counted as no.
+
+What is read, and what is unknown besides:
+
+| Cloud | Filters and routes read | Unknown, for example |
+| --- | --- | --- |
+| AWS | The security groups, the subnet's network ACL, and its route table (its own, or else the VPC's main one), which must send the default route to an internet gateway, with no route for half of the internet (`0.0.0.0/1`, `128.0.0.0/1`, `::/1` or `8000::/1`) elsewhere | A stopped instance that gets an automatic address back when it starts; a rule for a prefix list; a default route to a firewall endpoint, an instance, a network interface or a transit gateway; a route for half of the internet to anything but an internet gateway |
+| Azure | The network security groups of the subnet and of the interface, with their default rules, and the subnet's route table. With no group at all, a Standard address is closed and a Basic one open | A machine in a load balancer's pool (by its network interface or its private address) or NAT rule that is not open at its own address; a default route to anything but the internet; a virtual network that Virtual Network Manager's security admin rules apply to; a rule for another service tag, such as `AzureCloud` |
+| Google Cloud | The hierarchical firewall policies, the VPC firewall rules and the global and regional network firewall policies, in the order the network sets. Routes are not read | A policy rule that could let everyone in and selects by region, FQDN, address group, threat list or secure tag |
+
+On every cloud, a rule for a range wider than a /8 that is not everyone is unknown too. A stopped machine that keeps its public address is judged like a running one.
+
+It does not cover reach through a load balancer, NAT rule, gateway, firewall appliance, CDN or bastion, load balancers and databases themselves, storage, serverless URLs or Kubernetes endpoints, the operating system's own firewall, whether anything is listening on a port, or anything the run did not list (`--services`, filters and regions). Uniform-mode scale set instances, AKS nodes in scale sets included, are not checked. Outbound rules and AWS's VPC Block Public Access are not read, and a deny narrower than everyone is ignored, so the answer errs towards yes.
+
+It uses what the run lists anyway, and makes no request for each machine. The requests it adds, only where there are machines to answer for:
+
+- **AWS**: where `--services` leaves out `sg`, `subnet`, `route_table` or `nacl`, that collection once for the region (`ec2:DescribeSecurityGroups`, `DescribeSubnets`, `DescribeRouteTables`, `DescribeNetworkAcls`).
+- **Azure**: one Resource Graph query for the subscription, when a machine has a public address. Machines are answered for when `resource_graph` lists them, and are unknown otherwise. A load balancer outside `--resource-group` is not listed, so a pool that names a machine's private address there is not seen.
+- **Google Cloud**: for each network of an instance with an external address, the network and its effective firewalls, and the effective firewalls of each region with such an instance; and the list of instances, where no service read it.
+
+The answers are kept in `<out>/.arkwarden-import/exposure/`, one file for each account or project and region, which only you can read. A file holds each machine's ID, the answer, the open ports and, for unknown, the reason; no rule and no IP address. A later run without the flag removes them. `import --reuse-inventory` takes the answers `discover --check-public-access` saved, and lists again where it saved none. The log gives counts only, and the report says nothing of it. [`export`](export.md#public-access-labels) puts the answers, without the reasons, into the OCSF inventory.
+
 ## Services
 
 A provider lists its resources service by service, and `--services` (`-s`) says which services: `--services=vpc,subnet,sg,s3`. Every provider command and `discover` needs it, on the command line or in the [configuration file](configuration.md). `--services='*'` stands for all of the provider's services except the opt-in ones (quote the `*` so the shell leaves it alone). `--skip` then leaves services out, whether they were named one by one or through `*`:

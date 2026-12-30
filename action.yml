@@ -68,6 +68,9 @@ inputs:
   args:
     description: More flags for the import or discover, one a line, each starting with --, such as --projects=my-project for Google Cloud, which names no project by default, or --organization, --folders, --resource-group or --layout.
     required: false
+  check-public-access:
+    description: With import or discover, work out which virtual machines are open to everyone on the internet, and on which ports (--check-public-access), for the OCSF inventory sent to a control plane. AWS, Azure and Google Cloud. The reasons for an unknown answer stay on the runner; no rule and no IP address is kept or sent; the log gives counts only.
+    default: "false"
   managed-state:
     description: State that says what Terraform already manages (--managed-state), such as backend for the configuration file's S3 backend. Needed to add to roots whose import blocks were deleted after they were applied.
     required: false
@@ -210,6 +213,7 @@ runs:
         VERIFY_ROOT: ${{ inputs.verify-root }}
         INCREMENTAL: ${{ inputs.incremental }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
+        CHECK_PUBLIC_ACCESS: ${{ inputs.check-public-access }}
         DRIFT: ${{ inputs.drift }}
         DRIFT_DECISIONS: ${{ inputs.drift-decisions }}
         DRIFT_ACCEPT: ${{ inputs.drift-accept }}
@@ -254,7 +258,7 @@ runs:
         fi
         # Every boolean input, as name=value: one that is neither true nor
         # false would otherwise be taken as false.
-        for input in "import=$IMPORT" "discover=$DISCOVER" "verify=$VERIFY" "incremental=$INCREMENTAL" "allow-partial=$ALLOW_PARTIAL" "pull-request=$PULL_REQUEST" "commit=$COMMIT" "sign-evidence=$SIGN_EVIDENCE" "diagram=$DIAGRAM" "estate-summary=$ESTATE_SUMMARY" "allow-untrusted-event=$ALLOW_UNTRUSTED_EVENT"; do
+        for input in "import=$IMPORT" "discover=$DISCOVER" "verify=$VERIFY" "incremental=$INCREMENTAL" "allow-partial=$ALLOW_PARTIAL" "check-public-access=$CHECK_PUBLIC_ACCESS" "pull-request=$PULL_REQUEST" "commit=$COMMIT" "sign-evidence=$SIGN_EVIDENCE" "diagram=$DIAGRAM" "estate-summary=$ESTATE_SUMMARY" "allow-untrusted-event=$ALLOW_UNTRUSTED_EVENT"; do
           case "${input#*=}" in
             true | false) ;;
             *) fail "${input%%=*} must be true or false, got '${input#*=}'" ;;
@@ -316,6 +320,9 @@ runs:
         fi
         if [[ "$ESTATE_SUMMARY" == true && "$DISCOVER" != true ]]; then
           fail "estate-summary ranks what discover listed: set discover to true"
+        fi
+        if [[ "$CHECK_PUBLIC_ACCESS" == true && "$IMPORT" != true && "$DISCOVER" != true ]]; then
+          fail "check-public-access checks what an import or a discover lists: set import or discover to true"
         fi
         if [[ "$SIGN_EVIDENCE" == true && "$IMPORT" != true ]]; then
           fail "sign-evidence signs an import's report: set import to true"
@@ -489,6 +496,7 @@ runs:
         CONFIG: ${{ inputs.config }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
         INCREMENTAL: ${{ inputs.incremental }}
+        CHECK_PUBLIC_ACCESS: ${{ inputs.check-public-access }}
         ARGS: ${{ inputs.args }}
         MANAGED_STATE: ${{ inputs.managed-state }}
       run: |
@@ -509,6 +517,7 @@ runs:
         [[ -n "$CONFIG" ]] && args+=("--config=$CONFIG")
         [[ "$ALLOW_PARTIAL" == true ]] && args+=(--allow-partial)
         [[ "$INCREMENTAL" == true ]] && args+=(--incremental)
+        [[ "$CHECK_PUBLIC_ACCESS" == true ]] && args+=(--check-public-access)
         [[ -n "$MANAGED_STATE" ]] && args+=("--managed-state=$MANAGED_STATE")
         if [[ -n "$SELECTION" ]]; then args+=("--selection=$SELECTION"); else args+=(--all); fi
         while IFS= read -r line; do
@@ -547,6 +556,7 @@ runs:
         OUT: ${{ inputs.out }}
         CONFIG: ${{ inputs.config }}
         ALLOW_PARTIAL: ${{ inputs.allow-partial }}
+        CHECK_PUBLIC_ACCESS: ${{ inputs.check-public-access }}
         ARGS: ${{ inputs.args }}
       run: |
         source "$GITHUB_ACTION_PATH/action/output.sh"
@@ -561,6 +571,7 @@ runs:
         [[ -n "$REGIONS" ]] && args+=("--regions=$REGIONS")
         [[ -n "$CONFIG" ]] && args+=("--config=$CONFIG")
         [[ "$ALLOW_PARTIAL" == true ]] && args+=(--allow-partial)
+        [[ "$CHECK_PUBLIC_ACCESS" == true ]] && args+=(--check-public-access)
         while IFS= read -r line; do
           line="${line#"${line%%[![:space:]]*}"}"
           line="${line%"${line##*[![:space:]]}"}"

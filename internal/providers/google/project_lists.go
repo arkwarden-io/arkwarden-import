@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"google.golang.org/api/cloudasset/v1"
 
@@ -29,6 +30,15 @@ type runCaches struct {
 	// sqlInstances are the Cloud SQL instance lists the run has made (see
 	// sqlInstancesOnce).
 	sqlInstances projectLists[sqlInstanceList]
+	// publicAccess says the run checks public access (see
+	// Provider.CheckPublicAccess).
+	publicAccess atomic.Bool
+	// networks and regionPolicies are the firewalls the check has read, by
+	// network and by network and region, and warned what it has warned of,
+	// each once.
+	networks       projectLists[networkFirewalls]
+	regionPolicies projectLists[[]firewallPolicy]
+	warned         projectLists[struct{}]
 
 	// mu guards rejectedTypes, unlistedSQLDatabases and impersonations, which services
 	// listing at once read and write.

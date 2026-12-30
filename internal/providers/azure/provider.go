@@ -43,6 +43,7 @@ var (
 	_ harvest.ProviderWithQueryScope      = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv    = (*Provider)(nil)
 	_ harvest.ProviderWithRootIdentity    = (*Provider)(nil)
+	_ harvest.ProviderWithPublicAccess    = (*Provider)(nil)
 )
 
 // providerName is the Terraform provider the generated configuration uses,
@@ -108,6 +109,9 @@ type Provider struct {
 	azapi bool
 	// graphTags are the tags resource_graph read in this call, for Tags.
 	graphTags graphTagRows
+	// access keeps what resource_graph read for --check-public-access, nil
+	// when the check is off.
+	access *publicAccess
 	// tenantID and clientID are the identity the environment that names
 	// the subscription reads it with (see IdentityKeys), "" for ARM_TENANT_ID's
 	// and ARM_CLIENT_ID's.
@@ -436,6 +440,7 @@ func (p *Provider) Lister(name string) (harvest.Lister, error) {
 		listed:         p.listed,
 		azapi:          p.azapi,
 		graphTags:      &p.graphTags,
+		access:         p.access,
 	})
 }
 

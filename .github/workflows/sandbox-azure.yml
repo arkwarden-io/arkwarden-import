@@ -15,7 +15,9 @@
 # and prod in a second one, which the same bootstrap sets up with
 # slot=second, and the import merges them into one root: the first merge
 # as the first subscription's read-only identity, then each environment's
-# steps as its own.
+# steps as its own; and public (TestSandboxAzurePublicAccess): a few
+# virtual machines, which discover answers --check-public-access about and
+# the test connects to.
 #
 # A cancelled job gets five minutes for its always() steps before GitHub
 # stops it, too few for the destroy, and a job that times out or whose
@@ -31,9 +33,9 @@ on:
   workflow_dispatch:
     inputs:
       estate:
-        description: Estate to create and import (environments is a network security group of dev in the subscription and one of prod in the second, merged into one root)
+        description: Estate to create and import (environments is a network security group of dev in the subscription and one of prod in the second, merged into one root; public is a few virtual machines, some open to everyone, to prove --check-public-access)
         type: choice
-        options: [main, environments]
+        options: [main, environments, public]
         default: main
       engine:
         description: Engine to import with
@@ -155,11 +157,12 @@ jobs:
         ARKWARDEN_IMPORT_E2E_REQUIRED: "1"
       run: |
         case "$SANDBOX_ESTATE" in
-          main) test=TestSandboxAzure ;;
-          environments) test=TestSandboxAzureEnvironments ;;
+          main) test=TestSandboxAzure timeout=90m ;;
+          environments) test=TestSandboxAzureEnvironments timeout=90m ;;
+          public) test=TestSandboxAzurePublicAccess timeout=75m ;;
           *) echo "::error::Unknown estate $SANDBOX_ESTATE"; exit 1 ;;
         esac
-        go test -tags e2e,sandbox,minimal,azure -run "^${test}\$" -timeout 90m -v ./e2e/
+        go test -tags e2e,sandbox,minimal,azure -run "^${test}\$" -timeout "$timeout" -v ./e2e/
     - name: Destroy the estate
       if: always()
       env:
@@ -176,10 +179,17 @@ jobs:
           vars+=(-var "prod_subscription_id=$SANDBOX_AZURE_SECOND_SUBSCRIPTION_ID" -var "prod_client_id=$SANDBOX_AZURE_SECOND_FIXTURE_CLIENT_ID")
         fi
         "$GITHUB_WORKSPACE"/.github/scripts/retry.sh "$E2E_ENGINE" init -input=false
+        # The public estate has public addresses, which Terraform prints as
+        # it destroys them: they stay out of the log.
+        mask=(cat)
+        if [ "$SANDBOX_ESTATE" = public ]; then
+          mask=(sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/x.x.x.x/g')
+        fi
+        set -o pipefail
         # A destroy that fails, as on a dependency AWS, Azure or Google Cloud
         # still deletes, is tried twice more before what is left counts.
         for attempt in 1 2 3; do
-          "$E2E_ENGINE" destroy -auto-approve -input=false -lock-timeout=5m "${vars[@]}" && break
+          "$E2E_ENGINE" destroy -auto-approve -input=false -lock-timeout=5m "${vars[@]}" 2>&1 | "${mask[@]}" && break
           echo "::warning::destroy attempt $attempt failed"
           sleep 60
         done
@@ -250,7 +260,7 @@ jobs:
     # options, as the rate is of those.
     - name: Record the clean-plan rate
       id: rate
-      if: always() && inputs.import-once
+      if: always() && inputs.estate != 'public' && inputs.import-once
       run: |
         mkdir -p "$RUNNER_TEMP/clean-plan-rate"
         if .github/scripts/clean-plan-rate.sh record azure "$SANDBOX_ESTATE" "$SANDBOX_OUTPUT_DIR" > "$RUNNER_TEMP/clean-plan-rate/clean-plan-rate.json"; then

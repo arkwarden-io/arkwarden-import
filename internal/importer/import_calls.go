@@ -146,6 +146,8 @@ func (r *Run) Import(ctx context.Context, cmd Command) error {
 	if options.PrintAccounts {
 		return r.printAccounts(ctx, cmd)
 	}
+	// Whatever the run comes to, it says what it checked.
+	defer r.logPublicAccess(cmd.Provider, options)
 	if options.PolicyPreview {
 		if err := r.startPreview(&options); err != nil {
 			return err
@@ -439,6 +441,9 @@ func (r *Run) listScope(ctx context.Context, options Options, scope string, call
 	// run that can't take the lock writes nothing into the output (see
 	// Run.finish).
 	if err := r.lockOut(options); err != nil {
+		return nil, err
+	}
+	if err := r.resetPublicAccess(options); err != nil {
 		return nil, err
 	}
 	if !r.used {

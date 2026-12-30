@@ -69,6 +69,7 @@ func (g *Ec2Lister) list() error {
 					continue
 				}
 				id := aws.ToString(instance.InstanceId)
+				g.access.sawInstance(instance)
 				g.Resources = append(g.Resources, harvest.Record(
 					id,
 					id+"_"+instanceNameTag(instance.Tags),

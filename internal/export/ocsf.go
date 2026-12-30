@@ -313,6 +313,10 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 	}
 	doc := &ocsfDoc{Schema: schemaOCSFInventory, RunID: runID, OCSFVersion: ocsfVersion, Events: []ocsfEvent{}}
 	tool := toolOf(r.Engine)
+	public, err := readPublicAccess(opts.Out)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range list {
 		if secret.CredentialFormat(e.id) != "" || secret.CredentialFormat(e.cloudID) != "" {
 			return nil, fmt.Errorf("a %s has an ID that looks like a credential: nothing is written", e.typ)
@@ -360,6 +364,7 @@ func buildOCSFInventory(r *report.Report, opts Options, listed []listedResource,
 		// codes. The tier is a property of the type, so every resource has it.
 		rating := estate.Rate(e.typ)
 		res.Labels = append(res.Labels, "severity:"+string(rating.Tier), "severity_why:"+string(rating.Kind))
+		res.Labels = append(res.Labels, public.labels(e)...)
 		if res.IaC, err = iacOf(e, tool, opts, red); err != nil {
 			return nil, err
 		}

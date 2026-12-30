@@ -30,7 +30,8 @@
 #      ElastiCache and Redshift subnet and parameter groups.
 #   5. The network, a few rounds over, as ENIs that load balancers and
 #      NAT gateways leave go a while after them: VPC endpoints, internet
-#      gateways, route tables, security groups, subnets and VPCs.
+#      gateways, route tables, security groups, subnets, network ACLs and
+#      VPCs.
 #   6. The CloudFront distributions disabled in 1, and IAM roles named
 #      ih-sbx-* that carry a run tag, with their instance profiles; IAM is
 #      global and the Tagging API doesn't list roles.
@@ -64,6 +65,7 @@
 # estates (e2e/testdata/sandbox/aws*) use a type listed in neither.
 #
 # sweep-coverage swept: aws_api_gateway_rest_api aws_apigatewayv2_api aws_cloudformation_stack
+# sweep-coverage swept: aws_network_acl
 # sweep-coverage swept: aws_cloudfront_distribution aws_cloudwatch_event_rule aws_cloudwatch_log_group
 # sweep-coverage swept: aws_cloudwatch_metric_alarm aws_cognito_user_pool aws_db_instance
 # sweep-coverage swept: aws_db_parameter_group aws_db_subnet_group
@@ -82,6 +84,7 @@
 # sweep-coverage with-parent: aws_api_gateway_integration_response aws_api_gateway_method
 # sweep-coverage with-parent: aws_api_gateway_method_response aws_api_gateway_resource aws_api_gateway_stage
 # sweep-coverage with-parent: aws_apigatewayv2_integration aws_apigatewayv2_route aws_apigatewayv2_stage
+# sweep-coverage with-parent: aws_ec2_instance_state
 # sweep-coverage with-parent: aws_cloudwatch_event_target aws_cognito_user_pool_domain aws_eks_access_entry
 # sweep-coverage with-parent: aws_eks_access_policy_association aws_iam_role_policy_attachment
 # sweep-coverage with-parent: aws_lambda_permission aws_lb_listener aws_route_table_association
@@ -262,6 +265,9 @@ gone() {
       ;;
     ec2:subnet/*)
       aws ec2 describe-subnets --region "$region" --subnet-ids "${resource#subnet/}" > /dev/null 2> "$sweep_err" && return 1
+      ;;
+    ec2:network-acl/*)
+      aws ec2 describe-network-acls --region "$region" --network-acl-ids "${resource#network-acl/}" > /dev/null 2> "$sweep_err" && return 1
       ;;
     ec2:security-group/*)
       aws ec2 describe-security-groups --region "$region" --group-ids "${resource#security-group/}" > /dev/null 2> "$sweep_err" && return 1
@@ -788,6 +794,11 @@ for region in "${regions[@]}"; do
       while read -r subnet; do
         aws ec2 delete-subnet --region "$region" --subnet-id "$subnet" > /dev/null 2>&1
       done < <(ec2_ids "$region" describe-subnets 'Subnets[].SubnetId')
+      # A network ACL goes once its subnets have; the default one goes
+      # with its VPC.
+      while read -r acl; do
+        aws ec2 delete-network-acl --region "$region" --network-acl-id "$acl" > /dev/null 2>&1
+      done < <(ec2_ids "$region" describe-network-acls 'NetworkAcls[?!IsDefault].NetworkAclId')
       for vpc in "${vpcs[@]}"; do
         aws ec2 delete-vpc --region "$region" --vpc-id "$vpc" > /dev/null 2>&1 && echo "deleted VPC $vpc"
       done

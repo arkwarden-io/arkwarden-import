@@ -93,6 +93,9 @@ func listCall(ctx context.Context, run *Run, provider harvest.Provider, options 
 	if err != nil {
 		return nil, err
 	}
+	if _, ok := provider.(harvest.ProviderWithPublicAccess); ok && options.CheckPublicAccess {
+		run.countPublicAccess(exposurePath(options.Out, inventoryPath(options.Out, provider.Name(), settings)))
+	}
 	if options.discovers() {
 		run.recordDiscovery(c, listed, inventoryPath(options.Out, provider.Name(), settings))
 		return nil, nil
@@ -202,6 +205,9 @@ func (r *Run) prepareCall(ctx context.Context, provider harvest.Provider, option
 	}
 	if p, ok := provider.(harvest.ProviderWithCatalogue); ok {
 		p.SetCatalogue(cat)
+	}
+	if p, ok := provider.(harvest.ProviderWithPublicAccess); ok && options.CheckPublicAccess {
+		p.CheckPublicAccess()
 	}
 	c := &callContext{options: options, cat: cat}
 	if !options.discovers() {

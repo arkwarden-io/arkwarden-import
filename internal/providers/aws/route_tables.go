@@ -46,14 +46,17 @@ func (g *RouteTableLister) list() error {
 	}
 	client := ec2.NewFromConfig(cfg)
 
+	var tables []types.RouteTable
 	for page, err := range pagesOf(g.Context(), ec2.NewDescribeRouteTablesPaginator(client, &ec2.DescribeRouteTablesInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err
 		}
+		tables = append(tables, page.RouteTables...)
 		for i := range page.RouteTables {
 			g.Resources = append(g.Resources, routeTableResources(&page.RouteTables[i])...)
 		}
 	}
+	g.access.sawRouteTables(tables)
 	return nil
 }
 

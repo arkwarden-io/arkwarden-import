@@ -304,6 +304,15 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 			inv = nil
 		}
 		if inv != nil {
+			reused, err := reusePublicAccess(provider, options, path, scope)
+			if err != nil {
+				return listing{}, nil, err
+			}
+			if !reused {
+				inv = nil
+			}
+		}
+		if inv != nil {
 			logging.Infof("%s: using the resources discover listed (%s)", provider.Name(), path)
 			var failures []error
 			for _, f := range inv.Failures {
@@ -342,6 +351,11 @@ func listResources(ctx context.Context, provider harvest.Provider, c *callContex
 	}
 	if err := filterQueryByTags(options, listed); err != nil {
 		return listing{}, nil, err
+	}
+	if p, ok := provider.(harvest.ProviderWithPublicAccess); ok && options.CheckPublicAccess {
+		if err := checkPublicAccess(ctx, p, c, listed, provider.Name(), exposurePath(options.Out, inventoryPath(options.Out, provider.Name(), settings))); err != nil {
+			return listing{}, nil, err
+		}
 	}
 	if options.discovers() {
 		inv := inventory{Version: inventoryVersion, Provider: provider.Name(), Scope: scope, Services: c.services, Filter: options.filterArgs(), Narrowed: narrowingOf(provider), QueryTypes: queryTypesOf(options), Records: listed.records(c.importID)}

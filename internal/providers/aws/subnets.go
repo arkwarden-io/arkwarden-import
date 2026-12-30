@@ -8,6 +8,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/harvest"
 )
@@ -35,15 +36,18 @@ func (g *SubnetLister) list() error {
 	}
 	client := ec2.NewFromConfig(cfg)
 
+	var subnets []types.Subnet
 	for page, err := range pagesOf(g.Context(), ec2.NewDescribeSubnetsPaginator(client, &ec2.DescribeSubnetsInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err
 		}
+		subnets = append(subnets, page.Subnets...)
 		for _, subnet := range page.Subnets {
 			id := aws.ToString(subnet.SubnetId)
 			g.Resources = append(g.Resources, harvest.Record(id, id, "aws_subnet", "aws", subnetAttributes(subnet.OwnerId, subnet.VpcId)))
 		}
 	}
+	g.access.sawSubnets(subnets)
 	return nil
 }
 
