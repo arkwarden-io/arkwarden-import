@@ -79,8 +79,8 @@ type controlPlane struct {
 	bodies   map[string]string // after gunzip
 	sizes    map[string]int    // as received, before gunzip
 	reasons  map[string]string // the "error" of a refusal, per path
-	// retryAfterMs, when positive, goes in the body of a 429 as retryAfterMs,
-	// and retryAfterHeader, when set, in its Retry-After header.
+	// retryAfterMs, when positive, goes in the body of a 429 or a 503 as
+	// retryAfterMs, and retryAfterHeader, when set, in its Retry-After header.
 	retryAfterMs     int
 	retryAfterHeader string
 	rateLimitBody    string // when set, the whole body of a 429
@@ -144,14 +144,15 @@ func newControlPlane(t *testing.T) *controlPlane {
 		case r.Header.Get("Authorization") != "Bearer "+runToken:
 			status = http.StatusUnauthorized
 		}
-		if status == http.StatusTooManyRequests && cp.retryAfterHeader != "" {
+		asksToWait := status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
+		if asksToWait && cp.retryAfterHeader != "" {
 			w.Header().Set("Retry-After", cp.retryAfterHeader)
 		}
 		w.WriteHeader(status)
 		switch {
 		case status == http.StatusTooManyRequests && cp.rateLimitBody != "":
 			fmt.Fprint(w, cp.rateLimitBody)
-		case status == http.StatusTooManyRequests && cp.retryAfterMs > 0:
+		case asksToWait && cp.retryAfterMs > 0:
 			fmt.Fprintf(w, `{"error":"rate_limited","message":"Too many requests","retryAfterMs":%d}`, cp.retryAfterMs)
 		case status >= 400:
 			reason := cp.reasons[r.URL.Path]
@@ -1678,6 +1679,32 @@ func TestUploadWaitsAsLongAsARateLimitAsks(t *testing.T) {
 	})
 }
 
+// A control plane busy with another large upload answers 503 and says how
+// long to wait, which is honoured as for a 429, up to the same cap.
+func TestUploadWaitsAsLongAsABusyControlPlaneAsks(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		afterMs      int
+		header, want string
+		env          map[string]string
+	}{
+		{"retryAfterMs in the body", 1200, "", "1.200s", nil},
+		{"Retry-After header", 0, "1", "1.000s", nil},
+		{"capped", 3_600_000, "", "1.000s", map[string]string{"ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT": "1"}},
+		{"nothing asked", 0, "", "0.000s", map[string]string{"ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY": "0"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cp := newControlPlane(t)
+			cp.retryAfterMs, cp.retryAfterHeader = tt.afterMs, tt.header
+			cp.queue("/api/v1/ingest/run", 503, 200)
+			res := upload(t, cp, tt.env)
+			if res.err != nil || !strings.Contains(res.output, "got 503 (curl exit 22); trying again in "+tt.want) {
+				t.Errorf("%v\n%s", res.err, res.output)
+			}
+		})
+	}
+}
+
 // --max-time grows with the body: a minute, and 30 seconds for each whole
 // megabyte of the gzipped document.
 func TestUploadAllowsLargerBodiesMoreTime(t *testing.T) {
@@ -1715,7 +1742,7 @@ func TestUploadRefusesADocumentOverTheLimitsBeforeSendingAny(t *testing.T) {
 		name string
 		env  map[string]string
 	}{
-		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "129000000"}},
+		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "65000000"}},
 		{"compressed", map[string]string{"FAKE_PAD_RANDOM": "1900000"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1742,7 +1769,7 @@ func TestUploadRefusesADocumentOverTheLimitsBeforeSendingAny(t *testing.T) {
 // Over the limit still only warns when the control plane is optional.
 func TestUploadOfADocumentOverTheLimitsIsOptionalToo(t *testing.T) {
 	cp := newControlPlane(t)
-	res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000", "OPTIONAL": "true"})
+	res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "65000000", "OPTIONAL": "true"})
 	if res.err != nil || strings.Contains(res.output, "::error::") || cp.count("/api/v1/ingest/run") != 0 {
 		t.Errorf("%v\n%s", res.err, res.output)
 	}
@@ -1754,7 +1781,7 @@ func TestUploadWarnsOfADocumentNearTheLimits(t *testing.T) {
 		name string
 		env  map[string]string
 	}{
-		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "120000000"}},
+		{"decompressed", map[string]string{"FAKE_PAD_ZERO": "60000000"}},
 		{"compressed", map[string]string{"FAKE_PAD_RANDOM": "1650000"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1818,8 +1845,8 @@ func TestUploadTakesTheLimitsOfTheSessionAnswer(t *testing.T) {
 	})
 	t.Run("the defaults when it says nothing", func(t *testing.T) {
 		cp := newControlPlane(t)
-		res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000"})
-		if res.err == nil || !strings.Contains(res.output, "against at most 128000000 and 2000000") || strings.Contains(res.output, "session answer") {
+		res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "65000000"})
+		if res.err == nil || !strings.Contains(res.output, "against at most 64000000 and 2000000") || strings.Contains(res.output, "session answer") {
 			t.Errorf("%v\n%s", res.err, res.output)
 		}
 	})
@@ -1831,7 +1858,7 @@ func TestUploadIgnoresMalformedLimitsOfTheSessionAnswer(t *testing.T) {
 	for _, tt := range []struct{ name, limits string }{
 		{"null", `null`},
 		{"a string", `"2000000"`},
-		{"an array", `[2000000,128000000]`},
+		{"an array", `[2000000,64000000]`},
 		{"empty", `{}`},
 		{"one missing", `{"max_body_bytes":9000000}`},
 		{"the other missing", `{"max_decompressed_bytes":90000000}`},
@@ -1848,8 +1875,8 @@ func TestUploadIgnoresMalformedLimitsOfTheSessionAnswer(t *testing.T) {
 			// A document over the defaults is still refused: the limits were not taken.
 			cp := newControlPlane(t)
 			cp.sessionLimits = tt.limits
-			res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "129000000"})
-			if res.err == nil || !strings.Contains(res.output, "against at most 128000000 and 2000000") {
+			res := upload(t, cp, map[string]string{"FAKE_PAD_ZERO": "65000000"})
+			if res.err == nil || !strings.Contains(res.output, "against at most 64000000 and 2000000") {
 				t.Errorf("limits were taken: %v\n%s", res.err, res.output)
 			}
 			if !strings.Contains(res.output, "::warning::control plane: the session answer's limits aren't two whole numbers of bytes from 1000 to 1000000000") {
