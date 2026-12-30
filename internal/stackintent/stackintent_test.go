@@ -305,3 +305,46 @@ func TestSecretNamedParameterHasNoDefault(t *testing.T) {
 		t.Errorf("nothing says why: %s", all)
 	}
 }
+
+// An output that reads a secret or an SSM parameter the template's author
+// names is left out: Terraform would read it with the importer's
+// permissions.
+func TestOutputsNeverReadSecrets(t *testing.T) {
+	template := `Resources:
+  Logs:
+    Type: AWS::S3::Bucket
+Outputs:
+  Secret:
+    Value: !Sub "${Logs}{{resolve:secretsmanager:dummy/db:SecretString:password}}"
+  Secure:
+    Value: !Sub "${Logs}{{resolve:ssm-secure:/dummy/key}}"
+  Plain:
+    Value: !Sub "${Logs}{{resolve:ssm:/dummy/plain}}"
+`
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte("resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"logs\"\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	warnings, err := Apply(dir, []Stack{{Name: "app", Template: template, Addresses: map[string][]string{"Logs": {"aws_s3_bucket.logs"}}}}, cfn.DefaultMapper())
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*.tf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range files {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(content), "dummy") {
+			t.Errorf("%s reads what the template names:\n%s", path, content)
+		}
+	}
+	for _, name := range []string{"Secret", "Secure", "Plain"} {
+		if !strings.Contains(fmt.Sprint(warnings), name) {
+			t.Errorf("no warning for %s: %v", name, warnings)
+		}
+	}
+}

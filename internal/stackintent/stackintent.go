@@ -45,6 +45,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -511,6 +512,9 @@ func (s *stackRun) outputs() []output {
 					break
 				}
 			}
+			if problem == "" && slices.ContainsFunc(v.Data, readsSecret) {
+				problem = "it reads a secret or SSM parameter through a dynamic reference, which the template's author chose"
+			}
 		}
 		if problem != "" {
 			s.discard()
@@ -524,6 +528,14 @@ func (s *stackRun) outputs() []output {
 		s.warn("outputs not written in this root: " + strings.Join(skipped, "; "))
 	}
 	return out
+}
+
+// readsSecret reports whether the data source block, one an output's value
+// reads, reads a secret or an SSM parameter. The template's author names it,
+// and Terraform would read it with the importer's permissions.
+func readsSecret(block string) bool {
+	key := dataKey(block)
+	return strings.HasPrefix(key, "aws_secretsmanager_secret") || strings.HasPrefix(key, "aws_ssm_parameter")
 }
 
 // file writes the stack's file: its variables, the data sources its
