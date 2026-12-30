@@ -127,13 +127,36 @@ func reference(v string) bool {
 			return false
 		}
 		for k := range u.Query() {
-			if IsName(k) || strings.EqualFold(k, "sig") || strings.EqualFold(k, "key") || strings.EqualFold(k, "code") {
+			if IsName(k) || keyParameter(k) {
 				return false
 			}
 		}
 		return true
 	}
 	return false
+}
+
+// keyParameter reports whether name is a URL query parameter that carries a
+// key without saying so: code and key, as Azure Functions and webhooks take
+// theirs, subscription-key, as Azure API Management does, and the sig of a
+// signed URL.
+func keyParameter(name string) bool {
+	return strings.EqualFold(name, "sig") || strings.EqualFold(name, "key") || strings.EqualFold(name, "code") ||
+		strings.EqualFold(name, "subscription-key")
+}
+
+// queryKey reports whether value, of a keyParameter, is long or random
+// enough to be a key, which a language code or the name of a setting isn't:
+// random as highEntropy tells, or 20 or more characters of a key with
+// letters and digits, few separators and the entropy of a token.
+func queryKey(value string) bool {
+	if highEntropy(value) {
+		return true
+	}
+	separators := strings.Count(value, "-") + strings.Count(value, "_") + strings.Count(value, "/")
+	return len(value) >= 20 && keyPattern.MatchString(value) &&
+		strings.ContainsAny(value, "0123456789") && strings.ContainsAny(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") &&
+		separators <= len(value)/8 && entropy(value) >= 3.2
 }
 
 // userinfoTokenPattern is what a token used as a URL's user name is made

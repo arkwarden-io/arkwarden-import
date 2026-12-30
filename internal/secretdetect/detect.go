@@ -64,7 +64,9 @@ var credentialPatterns = []credentialPattern{
 	// A password may hold a "/", which only a lenient program takes: what is
 	// before it then mustn't be digits alone, which is a port before a path
 	// (https://host:8443/a@b), nor a "${...}" or "{...}" template of one.
-	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:@"\[]*:(?:[^/\s@"]+|(?:[0-9]*(?:[^0-9/\s@"?#{$\[\]]|\$[^{/\s@"])[^/\s@"?#]*)?/[^\s@"]*)@`),
+	// The user name may hold an "@", as user@server and an e-mail address do,
+	// but no "?" or "#", which end the host.
+	credential("password in a URL", `[a-z][a-z0-9+.-]*://[^/\s:"\[?#]*:(?:[^/\s@"]+|(?:[0-9]*(?:[^0-9/\s@"?#{$\[\]]|\$[^{/\s@"])[^/\s@"?#]*)?/[^\s@"]*)@`),
 	valueCredential("password in a connection string", `(?im)(^|;)\s*(password|pwd)\s*=\s*[^;\s]+`),
 	valueCredential("password in a connection string", `(?im)(^|[,\s])(password|pwd|pass)=[^\s;,$'"<({][^\s;,]*`),
 	credential("private key", `-----BEGIN [A-Z ]*PRIVATE KEY-----`),
@@ -231,7 +233,8 @@ func CredentialFormat(value string) string {
 // queryCredential reports whether value is a URL or a connection string
 // whose query sets a parameter that names a secret (see IsName), such as
 // password, pwd or access_token, to a value that holds one (see
-// namedSetting).
+// namedSetting), or a keyParameter, such as code or sig, to a value that
+// looks like a key (see queryKey).
 func queryCredential(value string) bool {
 	scheme, query, ok := strings.Cut(value, "?")
 	if !ok || !strings.Contains(scheme, "://") {
@@ -250,6 +253,15 @@ func queryCredential(value string) bool {
 		}
 		if IsName(key) && !namedSetting(key, val) {
 			return true
+		}
+		if keyParameter(key) {
+			// A "+" of a base64 key stands for itself here, not for a space.
+			if val, err = url.PathUnescape(v); err != nil {
+				val = v
+			}
+			if !namedSetting(key, val) && queryKey(val) {
+				return true
+			}
 		}
 	}
 	return false
