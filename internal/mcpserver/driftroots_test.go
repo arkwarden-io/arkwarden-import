@@ -646,3 +646,15 @@ func TestCheckDriftRootsFileFunctions(t *testing.T) {
 		})
 	}
 }
+
+// Backend settings spelled otherwise are what drift opens on a
+// case-insensitive file system, so they are refused.
+func TestCheckDriftRootsRefusesBackendSettingsInAnotherCase(t *testing.T) {
+	for _, path := range []string{"aws/vars/prod/Backend.hcl", "aws/Vars/prod/backend.hcl", "aws/vars/prod/backend.HCL"} {
+		out := t.TempDir()
+		writeTree(t, out, map[string]string{path: "profile = \"x\"\n"})
+		if _, err := checkDriftRoots(out, driftAllowed{}); err == nil || !strings.Contains(err.Error(), "lower case") {
+			t.Errorf("%s: got %v, want it refused", path, err)
+		}
+	}
+}

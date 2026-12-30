@@ -237,9 +237,9 @@ func widerScope(s Scope) string {
 }
 
 // otherThanDefault reports whether ids name more than one, or one that is
-// not the value of any of the environment variables, which hold the
-// credentials' own. A single one with no default set to compare with is
-// what the credentials need to run at all, so it isn't wider.
+// not the value of the first environment variable set, which holds the
+// credentials' own. With none set there is no default to compare with, so
+// a single one is the agent's choice too.
 func otherThanDefault(ids []string, env ...string) bool {
 	switch len(ids) {
 	case 0:
@@ -250,7 +250,7 @@ func otherThanDefault(ids []string, env ...string) bool {
 				return v != ids[0]
 			}
 		}
-		return false
+		return true
 	}
 	return true
 }

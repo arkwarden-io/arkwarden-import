@@ -623,6 +623,8 @@ func TestScopeTextSaysEveryField(t *testing.T) {
 // projects.
 func TestDiscoverScopes(t *testing.T) {
 	needProviders(t, "google")
+	// The environment's own project, which isn't confirmed.
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "my-project")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "selection.yaml")
 	runner := &fakeRunner{}

@@ -149,7 +149,11 @@ func checkDriftRoots(out string, allowed driftAllowed) (string, error) {
 	var dirs []string
 	digest, err := driftpolicy.ReadRoots(out, func(path string, content []byte) error {
 		name := filepath.Base(path)
-		if root := rootOfBackendConfig(path); root != "" {
+		root, err := rootOfBackendConfig(path)
+		if err != nil {
+			return fmt.Errorf("%s: %w", relativeTo(out, path), err)
+		}
+		if root != "" {
 			f, diags := parser.ParseHCL(content, relativeTo(out, path))
 			if diags.HasErrors() {
 				return diags
@@ -508,13 +512,19 @@ func (s *settings) String() string {
 // rootOfBackendConfig returns the directory of the root path is the
 // backend settings of an environment of, vars/<env>/backend.hcl in a root
 // environments share, which drift initialises the backend with; "" for
-// any other path.
-func rootOfBackendConfig(path string) string {
+// any other path. Another spelling of it, such as Vars/<env>/Backend.hcl,
+// is refused: a case-insensitive file system (macOS, Windows) gives it to
+// drift as the backend settings it opens.
+func rootOfBackendConfig(path string) (string, error) {
 	vars := filepath.Dir(filepath.Dir(path))
-	if filepath.Base(path) != "backend.hcl" || filepath.Base(vars) != "vars" {
-		return ""
+	name, dir := filepath.Base(path), filepath.Base(vars)
+	if !strings.EqualFold(name, "backend.hcl") || !strings.EqualFold(dir, "vars") {
+		return "", nil
 	}
-	return filepath.Dir(vars)
+	if name != "backend.hcl" || dir != "vars" {
+		return "", errors.New("backend settings have to be named vars/<env>/backend.hcl, in lower case")
+	}
+	return filepath.Dir(vars), nil
 }
 
 // bodies returns the bodies of files.
