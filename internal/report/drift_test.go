@@ -14,6 +14,8 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"github.com/arkwarden-io/arkwarden-import/schemas"
+
+	"github.com/arkwarden-io/arkwarden-import/internal/report/mdtext"
 )
 
 func sampleDrift() *Drift {
@@ -368,5 +370,27 @@ func TestDriftSchemaIsClosed(t *testing.T) {
 		if err := validateDriftJSON(t, schema, content); err == nil {
 			t.Errorf("%s: passed", name)
 		}
+	}
+}
+
+// A for_each key, which cloud names may give, can't end its code span and
+// add Markdown of its own.
+func TestDriftMarkdownKeepsAddressesInCode(t *testing.T) {
+	address := "aws_s3_bucket.x[\"a` @org/team `b\"]"
+	d := &Drift{
+		Changes: []DriftChange{{Address: address, Root: "aws", Kind: DriftDeleted, Covers: []string{address}}},
+		Roots:   []DriftRoot{{Path: "aws", NotApplied: []string{address}, Placeholders: []string{address}}},
+	}
+	out := t.TempDir()
+	if err := d.WriteFiles(out); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(filepath.Join(out, Dir, "drift.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	span := mdtext.Code(address)
+	if got := strings.Count(string(content), "@org/team"); got == 0 || got != strings.Count(string(content), span) {
+		t.Errorf("an address is outside a code span:\n%s", content)
 	}
 }
