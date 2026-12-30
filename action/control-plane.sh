@@ -56,14 +56,16 @@
 # never printed, and go to curl in a file, not in its arguments. A 5xx, a
 # 429 and a connection failure that another try can pass (a refused or reset
 # connection, a name that didn't resolve, a timeout; not a TLS or protocol
-# error) are retried with a growing delay, which a 429's retryAfterMs (or
-# Retry-After) replaces; any other answer fails at once, with the reason the
+# error) are retried with a growing delay, which the retryAfterMs (or
+# Retry-After) of a 429 or a 503 replaces; any other answer fails at once, with the reason the
 # control plane gives in its JSON body, {"error": "..."}. A request may take
 # 60 seconds, and an upload 30 more for each whole megabyte of its body, 300 at
 # most. A document over what the control plane takes fails the step before any
-# is sent: 2 MB gzipped and 128 MB plain, unless the session answer's limits,
+# is sent: 2 MB gzipped and 64 MB plain, unless the session answer's limits,
 # {"max_body_bytes": n, "max_decompressed_bytes": n} (positive integers, 1000 to
-# 1000000000), say otherwise; limits that aren't valid are ignored. A failure
+# 1000000000), say otherwise; limits that aren't valid are ignored. The Cloud
+# reports those of the organisation's plan (inventory once unpacked: Free 8 MB,
+# Team 24 MB, Business 48 MB, Enterprise 64 MB). A failure
 # fails the step, unless OPTIONAL is true.
 #
 # Inputs, as variables: URL, AUDIENCE, TOKEN (a token the control plane issued,
@@ -83,7 +85,8 @@
 # ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN.
 # ARKWARDEN_IMPORT_UPLOAD_RETRY_DELAY is the first delay in seconds between
 # attempts (default 2, doubling), and ARKWARDEN_IMPORT_UPLOAD_MAX_WAIT the most
-# seconds to wait when a 429 says when to try again (default 60), for tests.
+# seconds to wait when a 429 or a 503 says when to try again (default 60), for
+# tests.
 set -euo pipefail
 
 # shellcheck source=action/output.sh
@@ -96,9 +99,10 @@ attempts=4
 base_max_time=60
 max_time=$base_max_time
 # What the control plane takes, as sent (gzipped) and once decompressed, when its
-# session answer says nothing (see read_limits).
+# session answer says nothing (see read_limits). The plain default is the largest
+# a plan of the Cloud takes (Enterprise).
 max_gzip_bytes=2000000
-max_plain_bytes=128000000
+max_plain_bytes=64000000
 
 url="${URL-}"
 audience="${AUDIENCE-}"
@@ -250,8 +254,8 @@ seconds() {
 # file with the url in it, so that a secret URL (a signed upload) isn't in
 # curl's arguments, where the process list shows it; its scheme is then
 # target_scheme (http or https). A 5xx, a 429 and a connection failure that another
-# try can get past (see transient_curl_exit) are retried; a 429 waits as long
-# as the control plane asks, up to max_wait seconds, else the growing delay.
+# try can get past (see transient_curl_exit) are retried; a 429 or a 503 waits as
+# long as the control plane asks, up to max_wait seconds, else the growing delay.
 # The request takes at most max_time seconds. Sets http_code, and leaves the
 # answer's body in out-file. Returns 0 on a 2xx.
 http_request() {
@@ -287,7 +291,7 @@ http_request() {
     fi
     if [[ "$retry" == true ]] && ((attempt < attempts)); then
       wait_ms=$((delay * 1000))
-      if [[ "$http_code" == 429 ]]; then
+      if [[ "$http_code" == 429 || "$http_code" == 503 ]]; then
         retry_after "$body" "$tmp/response-headers"
         if [[ -n "$retry_ms" ]]; then
           wait_ms=$((retry_ms < max_wait_ms ? retry_ms : max_wait_ms))
@@ -448,11 +452,9 @@ upload_max_time() {
 }
 
 # check_size <document>: the control plane takes a body of max_gzip_bytes at most
-# as sent (gzipped) and max_plain_bytes once decompressed: 2 MB and 128 MB, as
-# the ingest routes of the control plane the Action is made for read it
-# (MAX_BODY_BYTES in src/features/api/body.ts and MAX_DECOMPRESSED_BYTES in
-# src/features/api/ingest-body.ts), unless its session answer says otherwise
-# (read_limits). A document over either
+# as sent (gzipped) and max_plain_bytes once decompressed: 2 MB and 64 MB, unless
+# the session answer says otherwise (read_limits), as the Cloud's does for the
+# organisation's plan. A document over either
 # fails here, before any is sent, so that a run is never left with some of its
 # documents stored and the rest refused for their size; one within 10% of
 # either says so.

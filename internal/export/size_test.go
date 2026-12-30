@@ -121,7 +121,7 @@ func gzipped(t *testing.T, content []byte) int {
 }
 
 // The documents of a 5,000-resource estate (the size docs/performance.md
-// measures) fit what the action uploads: 2 MB gzipped and 128 MB plain, as
+// measures) fit what the action uploads: 2 MB gzipped and 64 MB plain, as
 // control-plane.sh checks them. -v prints the sizes.
 func TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps(t *testing.T) {
 	out := writeEstate(t, 5000, 0)

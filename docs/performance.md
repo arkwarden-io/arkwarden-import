@@ -84,7 +84,7 @@ The time for each discovered resource is 0.35 s at 1,000, 0.32 s at 2,500 and 0.
 
 ## Size of the documents sent to the Cloud
 
-`action/control-plane.sh` refuses to send a document of more than 2 MB gzipped or 128 MB plain (`max_gzip_bytes` and `max_plain_bytes`, until the Cloud's session answer sets others). `TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps` and `TestOCSFInventorySizeWithManyTags` in `internal/export` build the documents of a synthetic 5,000-resource estate (ARNs for IDs, a name and five tags each; no cloud and no cost) and measure them (`go test ./internal/export -run 'FiveThousand|ManyTags' -v`):
+`action/control-plane.sh` refuses to send a document of more than 2 MB gzipped or 64 MB plain (`max_gzip_bytes` and `max_plain_bytes`), until the Cloud's session answer sets the limits of the organisation's plan. An inventory once unpacked may be 8 MB on Free, 24 MB on Team, 48 MB on Business and 64 MB on Enterprise. `TestDocumentsOfAFiveThousandResourceEstateFitTheUploadCaps` and `TestOCSFInventorySizeWithManyTags` in `internal/export` build the documents of a synthetic 5,000-resource estate (ARNs for IDs, a name and five tags each; no cloud and no cost) and measure them (`go test ./internal/export -run 'FiveThousand|ManyTags' -v`):
 
 | Document | Plain | Gzipped |
 |---|---|---|
@@ -94,7 +94,14 @@ The time for each discovered resource is 0.35 s at 1,000, 0.32 s at 2,500 and 0.
 | `graph` | 0.7 MB | 17 KB |
 | `run` | under 1 KB | under 1 KB |
 
-The gzipped cap is no limit: the largest document is 11% of it. The plain cap was 16 MB, which the OCSF inventory (about 2 KB for a resource with five tags, 3.9 KB with twenty) would have passed at 8,000 resources, or 4,100 with twenty tags each; it is 128 MB now, where 5,000 resources with twenty tags use 15% of it and about 30,000 would reach it.
+The gzipped cap is no limit: the largest document is 11% of it. The plain cap is the one to watch. The OCSF inventory is about 2 KB for a resource with five tags and 3.9 KB with twenty, so each plan takes about this many resources:
+
+| Plan | Plain limit | Five tags | Twenty tags |
+|---|---|---|---|
+| Free | 8 MB | 4,000 | 2,000 |
+| Team | 24 MB | 12,000 | 6,000 |
+| Business | 48 MB | 24,000 | 12,000 |
+| Enterprise | 64 MB | 32,000 | 16,000 |
 
 ## Tuning
 
