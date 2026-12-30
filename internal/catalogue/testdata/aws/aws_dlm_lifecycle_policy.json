@@ -1,0 +1,1 @@
+{"resources": [{"id": "policy-0123456789abcdef0", "name": "daily_snapshots", "attributes": {"default": "false"}}, {"id": "policy-0fedcba9876543210", "name": "default_ebs_snapshots", "attributes": {"default": "true"}}]}

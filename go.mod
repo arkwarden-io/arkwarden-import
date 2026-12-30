@@ -179,6 +179,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/apigatewayv2 v1.48.2
 	github.com/aws/aws-sdk-go-v2/service/appsync v1.64.2
 	github.com/aws/aws-sdk-go-v2/service/autoscaling v1.84.2
+	github.com/aws/aws-sdk-go-v2/service/backup v1.74.2
 	github.com/aws/aws-sdk-go-v2/service/batch v1.81.2
 	github.com/aws/aws-sdk-go-v2/service/bedrock v1.77.2
 	github.com/aws/aws-sdk-go-v2/service/budgets v1.56.2
@@ -198,6 +199,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/datapipeline v1.44.2
 	github.com/aws/aws-sdk-go-v2/service/devicefarm v1.56.2
 	github.com/aws/aws-sdk-go-v2/service/directconnect v1.58.2
+	github.com/aws/aws-sdk-go-v2/service/dlm v1.48.2
 	github.com/aws/aws-sdk-go-v2/service/docdb v1.61.2
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.2
 	github.com/aws/aws-sdk-go-v2/service/ec2 v1.356.1

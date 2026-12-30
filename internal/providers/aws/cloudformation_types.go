@@ -4,6 +4,7 @@
 package aws
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -14,6 +15,29 @@ import (
 // name, and the resource's CloudFormation type.
 type stackResource struct {
 	stack, cloudFormationType string
+}
+
+// backupSelectionType is the CloudFormation type of a backup selection.
+const backupSelectionType = "AWS::Backup::BackupSelection"
+
+// uuids matches the IDs AWS Backup gives plans and selections.
+var uuids = regexp.MustCompile(`[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}`)
+
+// listedIDs returns the IDs a stack's resource of the CloudFormation type
+// cfnType may be listed by: its physical ID and, for a backup selection,
+// whose physical ID holds its plan's ID and its own in a form AWS doesn't
+// document, each of the two. The plan's matches no selection, and no plan
+// either, as a backup selection isn't listed as one.
+func listedIDs(cfnType, physicalID string) []string {
+	ids := []string{physicalID}
+	if cfnType == backupSelectionType {
+		for _, id := range uuids.FindAllString(physicalID, -1) {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
 }
 
 // managingStack returns the stack of managed, the resources of stacks

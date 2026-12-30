@@ -28,6 +28,7 @@ type idMismatch struct {
 // is a type whose saved inventory record, the report and the findings would
 // otherwise know the resource by two IDs.
 var idMismatches = []idMismatch{
+	{"aws", "aws_backup_selection", "sel-1", map[string]string{"plan_id": "plan-1", "plan_name": "daily"}, "plan-1|sel-1"},
 	{"aws", "aws_bedrock_guardrail", "arn:aws:bedrock:eu-west-2:123456789012:guardrail/gr1", map[string]string{"version": "DRAFT"}, "gr1,DRAFT"},
 	{"aws", "aws_cognito_user_pool_client", "client1", map[string]string{"user_pool_id": "eu-west-2_AbC"}, "eu-west-2_AbC/client1"},
 	{"aws", "aws_ecs_cluster", "arn:aws:ecs:eu-west-2:123456789012:cluster/prod", nil, "prod"},

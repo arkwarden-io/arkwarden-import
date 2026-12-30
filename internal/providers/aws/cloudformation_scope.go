@@ -524,7 +524,9 @@ func (p *Provider) ImportScope(_ context.Context, resources []harvest.Resource) 
 		}
 		for _, r := range stack.resources {
 			if r.outcome == "" && r.notImportable == "" && !strings.HasPrefix(r.status, "DELETE_COMPLETE") {
-				byID[r.physicalID] = append(byID[r.physicalID], owner{stack, r})
+				for _, id := range listedIDs(r.cfnType, r.physicalID) {
+					byID[id] = append(byID[id], owner{stack, r})
+				}
 			}
 		}
 	}
