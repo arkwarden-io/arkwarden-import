@@ -139,7 +139,7 @@ func (r *runConfigs) regionStacks(ctx context.Context, config aws.Config, region
 }
 
 // stackResources adds the resources of every live stack to managed, by
-// physical ID, with the stack's name and their CloudFormation type,
+// physical ID (see listedIDs), with the stack's name and their CloudFormation type,
 // nested stacks included, but for those the stack has deleted, as a stack
 // that rolled back lists them.
 func stackResources(ctx context.Context, svc *cloudformation.Client, managed map[string][]stackResource) error {
@@ -155,7 +155,10 @@ func stackResources(ctx context.Context, svc *cloudformation.Client, managed map
 				}
 				for _, r := range page.StackResourceSummaries {
 					if id := aws.ToString(r.PhysicalResourceId); id != "" && r.ResourceStatus != cftypes.ResourceStatusDeleteComplete {
-						managed[id] = append(managed[id], stackResource{stack: name, cloudFormationType: aws.ToString(r.ResourceType)})
+						cfnType := aws.ToString(r.ResourceType)
+						for _, listed := range listedIDs(cfnType, id) {
+							managed[listed] = append(managed[listed], stackResource{stack: name, cloudFormationType: cfnType})
+						}
 					}
 				}
 			}

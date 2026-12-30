@@ -3,10 +3,25 @@ provider: aws
 service: backup
 types:
   aws_backup_plan:
-    cloud_control: { type: "AWS::Backup::BackupPlan", identifier: BackupPlanId }
+    cloudformation_types: ["AWS::Backup::BackupPlan"]
+    skip:
+      - reason: the backup plan AWS creates for EFS automatic backups
+        attributes: { name: aws/efs/automatic-backup-plan }
+  aws_backup_selection:
+    cloudformation_types: ["AWS::Backup::BackupSelection"]
+    # The lister records the selection's own ID, which Terraform's state has
+    # too, and its plan's: Terraform imports by both.
+    import_id: "{plan_id}|{id}"
+    # Both are computed, and read back empty where the selection sets none.
+    omit:
+      - condition when !condition.string_equals and !condition.string_like and !condition.string_not_equals and !condition.string_not_like
+      - not_resources=[]
+    skip:
+      - reason: a selection of the backup plan AWS creates for EFS automatic backups
+        attributes: { plan_name: aws/efs/automatic-backup-plan }
   aws_backup_vault:
+    cloudformation_types: ["AWS::Backup::BackupVault"]
     arn: { service: backup, resource_type: "backup-vault" }
-    cloud_control: { type: "AWS::Backup::BackupVault", identifier: BackupVaultName }
     skip:
       - reason: a backup vault AWS creates for the account
         ids: [Default, aws/efs/automatic-backup-vault]

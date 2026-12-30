@@ -54,6 +54,7 @@ aws_appsync_graphql_api network_edge
 aws_athena_workgroup data
 aws_autoscaling_group compute
 aws_backup_plan data
+aws_backup_selection data
 aws_backup_vault data
 aws_batch_compute_environment compute
 aws_batch_job_definition compute
@@ -98,6 +99,7 @@ aws_db_proxy data
 aws_db_subnet_group network
 aws_default_network_acl network_edge
 aws_devicefarm_project compute
+aws_dlm_lifecycle_policy data
 aws_docdb_cluster data
 aws_docdb_cluster_instance data
 aws_docdb_cluster_parameter_group data

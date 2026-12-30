@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../schema.json
+provider: aws
+service: dlm
+types:
+  aws_dlm_lifecycle_policy:
+    cloudformation_types: ["AWS::DLM::LifecyclePolicy"]
+    arn: { service: dlm, resource_type: "policy" }
+    # The provider reads the arguments of a default policy back as zero for
+    # every other policy, and then rejects them beside a schedule or without
+    # default_policy.
+    omit:
+      - policy_details.copy_tags=false when !default_policy
+      - policy_details.create_interval=0 when !default_policy
+      - policy_details.extend_deletion=false when !default_policy
+      - policy_details.resource_type= when !default_policy
+      - policy_details.retain_interval=0 when !default_policy
+      # A rule keeps by count or by age, and the one it doesn't use reads
+      # back as zero, which the provider rejects.
+      - policy_details.schedule.*.count=0
+      - policy_details.schedule.*.interval=0
+      - policy_details.schedule.archive_rule.archive_retain_rule.retention_archive_tier.count=0
+      - policy_details.schedule.archive_rule.archive_retain_rule.retention_archive_tier.interval=0
+    skip:
+      - reason: a default policy, whose default_policy the provider doesn't read, so that importing it would change it
+        attributes: { default: "true" }

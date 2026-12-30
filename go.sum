@@ -200,6 +200,8 @@ github.com/aws/aws-sdk-go-v2/service/appsync v1.64.2 h1:rt9Du63QKwRt66HcMknHDrTZ
 github.com/aws/aws-sdk-go-v2/service/appsync v1.64.2/go.mod h1:rQcpEV1eHw/leGziaSl7Fh+eiIW4Tqr+iNeWxV3TQqE=
 github.com/aws/aws-sdk-go-v2/service/autoscaling v1.84.2 h1:bWBhO5oal+2FT0mEjhE5XvZudfXxGQqLPHWdkXmylLg=
 github.com/aws/aws-sdk-go-v2/service/autoscaling v1.84.2/go.mod h1:ndmeUM+DItQtksonKM6NcYLIMj6b/KhaNkUjv6tBkXw=
+github.com/aws/aws-sdk-go-v2/service/backup v1.74.2 h1:jbISMK/XytaWSUGL+jlFmRj5Iccw1h2+jZWCSWOoQqU=
+github.com/aws/aws-sdk-go-v2/service/backup v1.74.2/go.mod h1:84iLE4Qv4p1LqZeT8211RyX2Gn7XAu6NcqUCgYD5Q2U=
 github.com/aws/aws-sdk-go-v2/service/batch v1.81.2 h1:3N0ag/4GwdKajFZzwKw3DBTBi/H376auxVnRVeFrlso=
 github.com/aws/aws-sdk-go-v2/service/batch v1.81.2/go.mod h1:tCz9o2aY8wzPrbJ11gBwR3tWjVRvyyHc7uwjlLIqVGE=
 github.com/aws/aws-sdk-go-v2/service/bedrock v1.77.2 h1:nVjWJjktSsTtxEzoxGkGkCWEPvk5rWA+iAHH0lUpl40=
@@ -238,6 +240,8 @@ github.com/aws/aws-sdk-go-v2/service/devicefarm v1.56.2 h1:0+33VDmRS/0xVYR7FSjfW
 github.com/aws/aws-sdk-go-v2/service/devicefarm v1.56.2/go.mod h1:DW86b9ovqHq3uGrumz+RYUOtldyS4y+MydsbLuN67OE=
 github.com/aws/aws-sdk-go-v2/service/directconnect v1.58.2 h1:jIcIHM4rVPE3K+BOLx23zZjM+f/v4CoqCLekXlpSGkk=
 github.com/aws/aws-sdk-go-v2/service/directconnect v1.58.2/go.mod h1:y1mV04z1QWmjcU0Y3XumN68DlY1D6lGpNkdIpyLx2Fc=
+github.com/aws/aws-sdk-go-v2/service/dlm v1.48.2 h1:MPnIEpv4F6IH0eQHPv0GIqQJKO96Qt6jmXDc2XMuBcU=
+github.com/aws/aws-sdk-go-v2/service/dlm v1.48.2/go.mod h1:7BA0AZMFsQF1QCHGaiWEI+KNQrM5wS24Vv+7mNXwOF8=
 github.com/aws/aws-sdk-go-v2/service/docdb v1.61.2 h1:+Be3EZXiHC2VeihEv5medaDXf/g1Ao8Fxvwf1o+Wx1A=
 github.com/aws/aws-sdk-go-v2/service/docdb v1.61.2/go.mod h1:lnGxGZfwxWuJ7Gc6FSN5YxCSRhhdm2g3zmQUnGVLFBA=
 github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.2 h1:PcFUteZWP/S+kJbtjvZJbO6JZRu55F4V8tXrK2o+HS0=

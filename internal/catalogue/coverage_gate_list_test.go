@@ -24,7 +24,6 @@ var uncoveredTypes = []string{
 	"aws_appconfig_application",
 	"aws_appflow_flow",
 	"aws_appsync_graphql_api",
-	"aws_backup_plan",
 	"aws_batch_compute_environment",
 	"aws_batch_job_definition",
 	"aws_batch_job_queue",

@@ -98,6 +98,11 @@ var serviceTable = []serviceEntry{
 		"aws_launch_configuration",
 		"aws_launch_template",
 	}},
+	{"backup", scopeRegional, listerOf[BackupLister](), []string{
+		"aws_backup_plan",
+		"aws_backup_selection",
+		"aws_backup_vault",
+	}},
 	{"batch", scopeRegional, listerOf[BatchLister](), []string{
 		"aws_batch_compute_environment",
 		"aws_batch_job_definition",
@@ -131,6 +136,7 @@ var serviceTable = []serviceEntry{
 	}},
 	{"datapipeline", scopeRegional, listerOf[DataPipelineLister](), []string{"aws_datapipeline_pipeline"}},
 	{"devicefarm", scopeRegional, listerOf[DeviceFarmLister](), []string{"aws_devicefarm_project"}},
+	{"dlm", scopeRegional, listerOf[DlmLister](), []string{"aws_dlm_lifecycle_policy"}},
 	{"docdb", scopeRegional, listerOf[DocDBLister](), []string{
 		"aws_docdb_cluster",
 		"aws_docdb_cluster_instance",

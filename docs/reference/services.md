@@ -8,7 +8,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 
 ## AWS
 
-`arkwarden-import aws` has 106 services, and 4 opt-in.
+`arkwarden-import aws` has 107 services, and 4 opt-in.
 
 | Service | Terraform types |
 |---|---|
@@ -22,7 +22,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `appsync` | `aws_appsync_graphql_api` |
 | `athena` | `aws_athena_workgroup` |
 | `auto_scaling` | `aws_autoscaling_group`, `aws_launch_configuration`, `aws_launch_template` |
-| `backup` | `aws_backup_plan`, `aws_backup_vault` |
+| `backup` | `aws_backup_plan`, `aws_backup_selection`, `aws_backup_vault` |
 | `batch` | `aws_batch_compute_environment`, `aws_batch_job_definition`, `aws_batch_job_queue` |
 | `bedrock` | `aws_bedrock_guardrail` |
 | `budgets` | `aws_budgets_budget` |
@@ -42,6 +42,7 @@ The services each provider lists, as `--services` and `--skip` name them, and th
 | `customer_gateway` | `aws_customer_gateway` |
 | `datapipeline` | `aws_datapipeline_pipeline` |
 | `devicefarm` | `aws_devicefarm_project` |
+| `dlm` | `aws_dlm_lifecycle_policy` |
 | `docdb` | `aws_docdb_cluster`, `aws_docdb_cluster_instance`, `aws_docdb_cluster_parameter_group`, `aws_docdb_subnet_group` |
 | `dx` | `aws_dx_connection`, `aws_dx_private_virtual_interface`, `aws_dx_public_virtual_interface`, `aws_dx_transit_virtual_interface` |
 | `dx_gateway` | `aws_dx_gateway` |
