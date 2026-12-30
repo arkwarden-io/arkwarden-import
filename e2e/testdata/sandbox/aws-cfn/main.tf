@@ -3,8 +3,9 @@
 # them with --cfn-stack: two CloudFormation stacks, and the bucket the
 # nested stack's template is read from. The stack app holds a bucket with
 # the default DeletionPolicy, a queue and its policy, a role, a Lambda
-# function that is the provider of a custom resource, and a nested stack
-# with an SNS topic. The stack old holds a bucket it retains; the test
+# function that is the provider of a custom resource, a backup vault, plan
+# and selection with the role they use, and a nested stack with an SNS
+# topic. The stack old holds a bucket it retains; the test
 # deletes it before importing, so that only its stack ID finds it. Every
 # name starts with ih-sbx-, and the stacks' tags, the provider's default
 # tags, reach every resource of theirs that takes tags, so the sweep finds
@@ -154,6 +155,49 @@ resource "aws_cloudformation_stack" "app" {
       Seed = {
         Type       = "Custom::Seed"
         Properties = { ServiceToken = { "Fn::GetAtt" = ["SeedFunction", "Arn"] } }
+      }
+      BackupRole = {
+        Type = "AWS::IAM::Role"
+        Properties = merge({
+          RoleName = "${local.name}-backup"
+          AssumeRolePolicyDocument = {
+            Version   = "2012-10-17"
+            Statement = [{ Effect = "Allow", Principal = { Service = "backup.amazonaws.com" }, Action = "sts:AssumeRole" }]
+          }
+          ManagedPolicyArns = ["arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup"]
+        }, local.permissions_boundary == null ? {} : { PermissionsBoundary = local.permissions_boundary })
+      }
+      BackupVault = {
+        Type       = "AWS::Backup::BackupVault"
+        Properties = { BackupVaultName = local.name }
+      }
+      # Runs once a year, and its selection matches nothing.
+      BackupPlan = {
+        Type = "AWS::Backup::BackupPlan"
+        Properties = {
+          BackupPlan = {
+            BackupPlanName = local.name
+            BackupPlanRule = [{
+              RuleName           = "yearly"
+              TargetBackupVault  = { Ref = "BackupVault" }
+              ScheduleExpression = "cron(0 5 1 1 ? *)"
+              Lifecycle          = { DeleteAfterDays = 7 }
+            }]
+          }
+        }
+      }
+      # Its physical ID joins the plan's ID and its own, in an order AWS
+      # doesn't document: arkwarden-import finds it by either.
+      BackupSelection = {
+        Type = "AWS::Backup::BackupSelection"
+        Properties = {
+          BackupPlanId = { Ref = "BackupPlan" }
+          BackupSelection = {
+            SelectionName = "${local.name}-tagged"
+            IamRoleArn    = { "Fn::GetAtt" = ["BackupRole", "Arn"] }
+            ListOfTags    = [{ ConditionType = "STRINGEQUALS", ConditionKey = "ih-sbx-matches-nothing", ConditionValue = "none" }]
+          }
+        }
       }
       Network = {
         Type       = "AWS::CloudFormation::Stack"

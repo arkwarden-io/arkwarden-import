@@ -15,6 +15,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/backup"
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 	cftypes "github.com/aws/aws-sdk-go-v2/service/cloudformation/types"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -256,9 +257,11 @@ func cfnResource(t *testing.T, stack cfn.Stack, logicalID string) cfn.Resource {
 // cfnSandboxNames are the names testdata/sandbox/aws-cfn gives what it
 // creates, for the engine suffix in account.
 type cfnSandboxNames struct {
-	app, old, account            string
-	buckets                      []string
-	queue, topic, role, function string
+	app, old, account      string
+	buckets, roles         []string
+	queue, topic, function string
+	// backup is the name of the backup vault and of the backup plan.
+	backup string
 }
 
 func cfnSandboxNamesFor(suffix, account string) cfnSandboxNames {
@@ -270,8 +273,9 @@ func cfnSandboxNamesFor(suffix, account string) cfnSandboxNames {
 		buckets:  []string{name + "-" + account + "-assets", name + "-" + account + "-kept"},
 		queue:    name + "-jobs",
 		topic:    name + "-alerts",
-		role:     name + "-seed",
+		roles:    []string{name + "-seed", name + "-backup"},
 		function: name + "-seed",
+		backup:   name,
 	}
 }
 
@@ -289,13 +293,16 @@ func cfnStack(t *testing.T, coverage report.Report, name string) cfn.Stack {
 }
 
 // checkCFNOutcomes checks what became of the resources of app and of its
-// nested stack: the bucket, the queue and its policy, the role, the
-// function and the topic imported, the custom resource not.
+// nested stack: the bucket, the queue and its policy, the roles, the
+// function, the backup vault, plan and selection, and the topic imported,
+// the custom resource not.
 func checkCFNOutcomes(t *testing.T, coverage report.Report, app string) {
 	t.Helper()
 	want := map[string]string{
 		"Assets": cfn.StackImported, "Jobs": cfn.StackImported, "JobsPolicy": cfn.StackImported,
 		"Role": cfn.StackImported, "SeedFunction": cfn.StackImported, "Alerts": cfn.StackImported,
+		"BackupRole": cfn.StackImported, "BackupVault": cfn.StackImported,
+		"BackupPlan": cfn.StackImported, "BackupSelection": cfn.StackImported,
 		"Network": cfn.StackNested,
 	}
 	for _, s := range coverage.CloudFormationStacks {
@@ -350,15 +357,71 @@ func deleteCFNSandbox(t *testing.T, config aws.Config, names cfnSandboxNames) {
 	gone("function "+names.function, err)
 	_, err = cloudwatchlogs.NewFromConfig(config).DeleteLogGroup(ctx, &cloudwatchlogs.DeleteLogGroupInput{LogGroupName: aws.String("/aws/lambda/" + names.function)})
 	gone("log group of "+names.function, err)
+	gone("backup plan and vault "+names.backup, deleteBackups(ctx, backup.NewFromConfig(config), names.backup))
 	roles := iam.NewFromConfig(config)
-	if attached, err := roles.ListAttachedRolePolicies(ctx, &iam.ListAttachedRolePoliciesInput{RoleName: aws.String(names.role)}); err == nil {
-		for _, p := range attached.AttachedPolicies {
-			_, err := roles.DetachRolePolicy(ctx, &iam.DetachRolePolicyInput{RoleName: aws.String(names.role), PolicyArn: p.PolicyArn})
-			gone("policy of role "+names.role, err)
+	for _, role := range names.roles {
+		if attached, err := roles.ListAttachedRolePolicies(ctx, &iam.ListAttachedRolePoliciesInput{RoleName: aws.String(role)}); err == nil {
+			for _, p := range attached.AttachedPolicies {
+				_, err := roles.DetachRolePolicy(ctx, &iam.DetachRolePolicyInput{RoleName: aws.String(role), PolicyArn: p.PolicyArn})
+				gone("policy of role "+role, err)
+			}
+		}
+		_, err = roles.DeleteRole(ctx, &iam.DeleteRoleInput{RoleName: aws.String(role)})
+		gone("role "+role, err)
+	}
+}
+
+// deleteBackups deletes the backup plans called name, their selections
+// first, as AWS Backup deletes no plan that has one, and the backup vault
+// called name. It lists both, as AWS Backup finds a plan by its ID alone
+// and answers a call on a vault that isn't there with an access denied.
+func deleteBackups(ctx context.Context, client *backup.Client, name string) error {
+	for plans := backup.NewListBackupPlansPaginator(client, &backup.ListBackupPlansInput{}); plans.HasMorePages(); {
+		page, err := plans.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		for _, plan := range page.BackupPlansList {
+			if aws.ToString(plan.BackupPlanName) != name {
+				continue
+			}
+			selections, err := client.ListBackupSelections(ctx, &backup.ListBackupSelectionsInput{BackupPlanId: plan.BackupPlanId})
+			if err != nil {
+				return err
+			}
+			for _, s := range selections.BackupSelectionsList {
+				if _, err := client.DeleteBackupSelection(ctx, &backup.DeleteBackupSelectionInput{BackupPlanId: plan.BackupPlanId, SelectionId: s.SelectionId}); err != nil {
+					return err
+				}
+			}
+			// A plan goes on having a selection for a while after it is deleted.
+			for {
+				_, err := client.DeleteBackupPlan(ctx, &backup.DeleteBackupPlanInput{BackupPlanId: plan.BackupPlanId})
+				if err == nil {
+					break
+				}
+				if !strings.Contains(err.Error(), "selections must be deleted") || ctx.Err() != nil {
+					return err
+				}
+				time.Sleep(10 * time.Second)
+			}
 		}
 	}
-	_, err = roles.DeleteRole(ctx, &iam.DeleteRoleInput{RoleName: aws.String(names.role)})
-	gone("role "+names.role, err)
+	for vaults := backup.NewListBackupVaultsPaginator(client, &backup.ListBackupVaultsInput{}); vaults.HasMorePages(); {
+		page, err := vaults.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		for _, vault := range page.BackupVaultList {
+			if aws.ToString(vault.BackupVaultName) != name {
+				continue
+			}
+			if _, err := client.DeleteBackupVault(ctx, &backup.DeleteBackupVaultInput{BackupVaultName: vault.BackupVaultName}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // emptyBucket deletes every object version and delete marker of bucket.

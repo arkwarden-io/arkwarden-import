@@ -64,11 +64,11 @@
 # holds them. sandbox-sweep-coverage.sh fails a pull request whose
 # estates (e2e/testdata/sandbox/aws*) use a type listed in neither.
 #
-# sweep-coverage swept: aws_api_gateway_rest_api aws_apigatewayv2_api aws_cloudformation_stack
-# sweep-coverage swept: aws_network_acl
+# sweep-coverage swept: aws_api_gateway_rest_api aws_apigatewayv2_api aws_backup_plan aws_backup_vault
+# sweep-coverage swept: aws_cloudformation_stack aws_network_acl
 # sweep-coverage swept: aws_cloudfront_distribution aws_cloudwatch_event_rule aws_cloudwatch_log_group
 # sweep-coverage swept: aws_cloudwatch_metric_alarm aws_cognito_user_pool aws_db_instance
-# sweep-coverage swept: aws_db_parameter_group aws_db_subnet_group
+# sweep-coverage swept: aws_db_parameter_group aws_db_subnet_group aws_dlm_lifecycle_policy
 # sweep-coverage swept: aws_dynamodb_table aws_ecs_cluster aws_ecs_service aws_ecs_task_definition aws_eip
 # sweep-coverage swept: aws_eks_cluster aws_elasticache_parameter_group aws_elasticache_replication_group
 # sweep-coverage swept: aws_elasticache_subnet_group aws_flow_log aws_iam_instance_profile aws_iam_role
@@ -84,7 +84,7 @@
 # sweep-coverage with-parent: aws_api_gateway_integration_response aws_api_gateway_method
 # sweep-coverage with-parent: aws_api_gateway_method_response aws_api_gateway_resource aws_api_gateway_stage
 # sweep-coverage with-parent: aws_apigatewayv2_integration aws_apigatewayv2_route aws_apigatewayv2_stage
-# sweep-coverage with-parent: aws_ec2_instance_state
+# sweep-coverage with-parent: aws_backup_selection aws_ec2_instance_state
 # sweep-coverage with-parent: aws_cloudwatch_event_target aws_cognito_user_pool_domain aws_eks_access_entry
 # sweep-coverage with-parent: aws_eks_access_policy_association aws_iam_role_policy_attachment
 # sweep-coverage with-parent: aws_lambda_permission aws_lb_listener aws_route_table_association
@@ -259,6 +259,24 @@ gone() {
       ;;
     network-firewall:stateless-rulegroup/* | network-firewall:stateful-rulegroup/*)
       aws network-firewall describe-rule-group --region "$region" --rule-group-arn "$arn" > /dev/null 2> "$sweep_err" && return 1
+      ;;
+    # AWS Backup may still answer for a deleted plan, with the date it was
+    # deleted, and denies access to a vault that isn't there.
+    backup:backup-plan:*)
+      state=$(aws backup get-backup-plan --region "$region" --backup-plan-id "${resource#backup-plan:}" \
+        --query DeletionDate --output text 2> "$sweep_err") || { missing "$(< "$sweep_err")"; return; }
+      [ "$state" != None ]
+      return
+      ;;
+    backup:backup-vault:*)
+      state=$(aws backup list-backup-vaults --region "$region" \
+        --query "BackupVaultList[?BackupVaultName=='${resource#backup-vault:}'].BackupVaultName" \
+        --output text 2> "$sweep_err") || return 1
+      [ -z "$state" ]
+      return
+      ;;
+    dlm:policy/*)
+      aws dlm get-lifecycle-policy --region "$region" --policy-id "${resource#policy/}" > /dev/null 2> "$sweep_err" && return 1
       ;;
     ec2:vpc/*)
       aws ec2 describe-vpcs --region "$region" --vpc-ids "${resource#vpc/}" > /dev/null 2> "$sweep_err" && return 1
@@ -592,6 +610,27 @@ for region in "${regions[@]}"; do
         network-firewall:stateless-rulegroup/* | network-firewall:stateful-rulegroup/*)
           echo "deleting Network Firewall rule group ${resource#*rulegroup/}"
           try aws network-firewall delete-rule-group --region "$region" --rule-group-arn "$arn"
+          ;;
+        # The plan's selections first, which carry no tags: a plan with one
+        # can't be deleted.
+        backup:backup-plan:*)
+          plan=${resource#backup-plan:}
+          echo "deleting backup plan $plan"
+          mapfile -t selections < <(words "$(aws backup list-backup-selections --region "$region" --backup-plan-id "$plan" \
+            --query 'BackupSelectionsList[].SelectionId' --output text 2> /dev/null)")
+          for selection in "${selections[@]}"; do
+            try aws backup delete-backup-selection --region "$region" --backup-plan-id "$plan" --selection-id "$selection"
+          done
+          again aws backup delete-backup-plan --region "$region" --backup-plan-id "$plan"
+          ;;
+        # Empty, as the estates' plans select nothing.
+        backup:backup-vault:*)
+          echo "deleting backup vault ${resource#backup-vault:}"
+          try aws backup delete-backup-vault --region "$region" --backup-vault-name "${resource#backup-vault:}"
+          ;;
+        dlm:policy/*)
+          echo "deleting Data Lifecycle Manager policy ${resource#policy/}"
+          try aws dlm delete-lifecycle-policy --region "$region" --policy-id "${resource#policy/}"
           ;;
         # The estates name their parameters /ih-sbx-..., which the ARN
         # writes without the leading slash.
