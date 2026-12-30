@@ -22,6 +22,8 @@ Throttled calls back off and retry, up to 10 attempts in the SDK's adaptive retr
 
 Read-only access is enough: the AWS-managed `ReadOnlyAccess` policy, with an explicit deny on reading data. The [`permissions/aws`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions/aws) configuration creates a role with both; see [Permissions](permissions.md#aws).
 
+`--check-public-access` needs no more than these: it reads instances, security groups, subnets, route tables and network ACLs, to say which instances are open to everyone (see [Public access](usage.md#public-access)).
+
 ## Regions
 
 Without `--regions`, the import covers the region the profile or the environment sets (`AWS_REGION`, the profile's `region`). With it, each region is imported into roots of its own: `<out>/aws/<account>/<region>/`. Every region of the account, and its global services, are listed before any root is generated, so that the roots refer to each other's resources (see [Tidying](output.md#tidying)). The global services and those only in us-east-1 are listed and generated first, one at a time; then `--parallel` regions go at once, each with its own Terraform, and the report keeps the order of `--regions` whichever finishes first.

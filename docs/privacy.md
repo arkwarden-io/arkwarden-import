@@ -15,7 +15,7 @@ A run connects only to what it needs, with the credentials you give it:
 
 ## What it writes
 
-- **The output directory** (`arkwarden-import-out` by default): the generated configuration, the report and, under `.arkwarden-import/`, the inventory of what was listed. The inventory describes the estate as state does, so keep the directory where you would keep state. Secrets never go into the configuration, the report or the logs (see [Output](output.md)).
+- **The output directory** (`arkwarden-import-out` by default): the generated configuration, the report and, under `.arkwarden-import/`, the inventory of what was listed (and, with `--check-public-access`, [which virtual machines are open to everyone](usage.md#public-access), in files only you can read). The inventory describes the estate as state does, so keep the directory where you would keep state. Secrets never go into the configuration, the report or the logs (see [Output](output.md)).
 - **A cache** in your user cache directory (`arkwarden-import` under it), for the Terraform it downloads and the providers Terraform installs.
 
 ## Export
@@ -30,7 +30,7 @@ A run connects only to what it needs, with the credentials you give it:
 - **`ocsf-findings`**: the checks of the verification gate that failed or were skipped, for each root, as OCSF events with the check's name and its reason codes, the path of the root and, for a root an import generated, where its state is and the repository and commit if you name them or GitHub Actions sets them; never what a check says about an address or a value. `--hash-ids` hashes the path and the state URL, and `--drop-addresses` leaves them out.
 - **`ocsf-inventory`**: the inventory's resources as OCSF events, one for each, and, for a resource the import took over, its address in the configuration, the module call it is in and the path of its root, the URL of its root's state if you pass the configuration file with `--config`, and the repository and commit if you name them or GitHub Actions sets them. Each resource also says what the import did with it. `--hash-ids` hashes the addresses, paths and state URLs, and `--drop-addresses` leaves them out.
 
-It holds no attributes, values or messages, and, but for the addresses of the drift summary, the graph and the OCSF inventory and the paths of the roots in the graph, the OCSF inventory and the OCSF findings, no resource addresses or paths. Each document is checked against its schema before it is written. See [Export](export.md).
+It holds no attributes, values or messages (with [`--check-public-access`](usage.md#public-access), off by default, the OCSF inventory also says of each virtual machine whether it is open to everyone and on which ports, never a rule or an IP address), and, but for the addresses of the drift summary, the graph and the OCSF inventory and the paths of the roots in the graph, the OCSF inventory and the OCSF findings, no resource addresses or paths. Each document is checked against its schema before it is written. See [Export](export.md).
 
 ## The GitHub Action and the MCP server
 

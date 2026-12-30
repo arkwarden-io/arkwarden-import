@@ -244,6 +244,11 @@ type Options struct {
 	// ReuseInventory imports from what discover listed, instead of listing
 	// again.
 	ReuseInventory bool
+	// CheckPublicAccess works out which resources are open to everyone on
+	// the internet, where the provider can (see
+	// harvest.ProviderWithPublicAccess), and keeps the answers in the output
+	// directory, for an export (--check-public-access).
+	CheckPublicAccess bool
 	// ForceUnlock writes to Out even when another run holds its lock, or
 	// the lock can't be taken (see lockOutput).
 	ForceUnlock bool

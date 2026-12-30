@@ -19,6 +19,10 @@ Terraform's google provider finds the same credentials, so the generated roots p
 
 `roles/viewer` reads resource configuration, `roles/iam.securityReviewer` the IAM policies on resources, and `roles/cloudasset.viewer` searches the project through Cloud Asset Inventory. The search also needs the Cloud Asset API (`cloudasset.googleapis.com`) enabled in the project your credentials' quota goes to. With user credentials, that project must also grant you `serviceusage.services.use` (`roles/serviceusage.serviceUsageConsumer`), which the three roles don't. The [`permissions/google`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions/google) configuration grants the three roles on a project; see [Permissions](permissions.md#google-cloud).
 
+`--check-public-access` says which instances are open to everyone at their own external address (see [Public access](usage.md#public-access)). It reads each instance's state, tags, service account and network interfaces from the list of instances, and, for each network with an instance that has an external address, the network (`compute.networks.get`), its effective firewalls (`compute.networks.getEffectiveFirewalls`) and, for each region with such an instance, the region's (`compute.networks.getRegionEffectiveFirewalls`). `roles/compute.viewer` grants these permissions; without them those instances are unknown. It makes no request for each instance.
+
+An instance is **yes** when the hierarchical firewall policies, the VPC rules and the global and regional network firewall policies, in the order the network sets, let everyone in on a TCP or UDP port; **no** when it has no external address or they let nobody in from everywhere; else **unknown**, such as where a rule that could let everyone in selects by secure tags, region, FQDN, address group or threat list. Routes are not read, so a network without a route to the internet gateway can still say yes. A stopped instance that keeps its external access is judged like a running one. Secure tags of instances are not read.
+
 ## Projects
 
 Every import names its projects; there is no default:

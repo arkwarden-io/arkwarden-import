@@ -18,9 +18,9 @@
 # scheduler jobs, the Cloud SQL instances, the datasets, the secrets and
 # the Artifact Registry repositories, the zones' record sets, the zones,
 # the subscriptions and topics, the buckets, the instances and their
-# disks, then the network's firewall rules, the network firewall policy,
-# which no network uses, the routers and subnetworks, the network, and
-# the service account. KMS key rings and keys can't be deleted: it
+# disks, then the networks' firewall rules, the network firewall
+# policies, global and regional, after their associations with networks,
+# the routers and subnetworks, the networks, and the service account. KMS key rings and keys can't be deleted: it
 # schedules the destruction of their versions still enabled or disabled,
 # and leaves them. It fails if anything else is left.
 #
@@ -37,11 +37,16 @@
 # sweep-coverage swept: google_compute_firewall google_compute_global_address google_compute_global_forwarding_rule
 # sweep-coverage swept: google_compute_instance google_compute_network google_compute_network_firewall_policy
 # sweep-coverage swept: google_compute_region_network_endpoint_group google_compute_router
+# sweep-coverage swept: google_compute_network_firewall_policy_association
+# sweep-coverage swept: google_compute_region_network_firewall_policy
+# sweep-coverage swept: google_compute_region_network_firewall_policy_association
 # sweep-coverage swept: google_compute_subnetwork google_compute_target_http_proxy google_compute_url_map
 # sweep-coverage swept: google_dns_managed_zone google_dns_record_set google_kms_crypto_key google_kms_key_ring
 # sweep-coverage swept: google_pubsub_subscription google_pubsub_topic google_secret_manager_secret
 # sweep-coverage swept: google_service_account google_sql_database_instance google_storage_bucket
 # sweep-coverage with-parent: google_bigquery_table google_sql_database google_sql_user
+# sweep-coverage with-parent: google_compute_network_firewall_policy_rule
+# sweep-coverage with-parent: google_compute_region_network_firewall_policy_rule
 # sweep-coverage with-parent: google_storage_bucket_iam_member google_storage_bucket_object
 #
 # Usage: CLOUDSDK_CORE_PROJECT=<project> [SANDBOX_GOOGLE_REGION=<region>]
@@ -223,11 +228,28 @@ while IFS= read -r rule; do
     gcloud compute firewall-rules delete "$rule" "${q[@]}" || true
   fi
 done <<< "$rules"
-policies=$(listed compute network-firewall-policies list --filter "$named" --format 'value(name)')
-while IFS= read -r policy; do
-  if [ -n "$policy" ]; then
-    gcloud compute network-firewall-policies delete "$policy" --global "${q[@]}" || true
+# A policy can't be deleted while a network uses it. A regional one has a
+# region, a global one none.
+policies=$(listed compute network-firewall-policies list --filter "$named" --format 'value(name,region.basename())')
+while read -r policy policy_region; do
+  if [ -z "$policy" ]; then
+    continue
   fi
+  scope=(--global)
+  of=(--global-firewall-policy)
+  if [ -n "$policy_region" ]; then
+    scope=(--region "$policy_region")
+    of=(--firewall-policy-region "$policy_region")
+  fi
+  associations=$(listed compute network-firewall-policies describe "$policy" "${scope[@]}" \
+    --flatten 'associations[]' --format 'value(associations.name)')
+  while IFS= read -r association; do
+    if [ -n "$association" ]; then
+      gcloud compute network-firewall-policies associations delete --firewall-policy "$policy" \
+        --name "$association" "${of[@]}" "${q[@]}" || true
+    fi
+  done <<< "$associations"
+  gcloud compute network-firewall-policies delete "$policy" "${scope[@]}" "${q[@]}" || true
 done <<< "$policies"
 for kind in routers "networks subnets"; do
   read -r -a group <<< "$kind"

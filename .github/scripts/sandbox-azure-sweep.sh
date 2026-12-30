@@ -35,6 +35,7 @@
 # sweep-coverage with-parent: azurerm_eventhub azurerm_key_vault_access_policy
 # sweep-coverage with-parent: azurerm_lb_backend_address_pool azurerm_lb_probe azurerm_lb_rule
 # sweep-coverage with-parent: azurerm_log_analytics_datasource_windows_event azurerm_network_security_rule
+# sweep-coverage with-parent: azurerm_network_interface_security_group_association
 # sweep-coverage with-parent: azurerm_private_dns_zone_virtual_network_link azurerm_route
 # sweep-coverage with-parent: azurerm_servicebus_queue azurerm_storage_container azurerm_subnet
 # sweep-coverage with-parent: azurerm_subnet_network_security_group_association

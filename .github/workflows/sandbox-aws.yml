@@ -15,8 +15,10 @@
 # database, a Redshift cluster and an S3 bucket, destroyed straight after;
 # cfn (TestSandboxAWSCloudFormation): two CloudFormation stacks, which
 # the test moves to Terraform with --cfn-stack, deleting them as it goes;
-# and environments (TestSandboxAWSEnvironments): two small estates, dev
-# and prd, told apart by tag, which the import merges into one root.
+# environments (TestSandboxAWSEnvironments): two small estates, dev
+# and prd, told apart by tag, which the import merges into one root; and
+# public (TestSandboxAWSPublicAccess): a few instances, which discover
+# answers --check-public-access about and the test connects to.
 #
 # A cancelled job gets five minutes for its always() steps before GitHub
 # stops it, too few for the destroy, and a job that times out or whose
@@ -32,9 +34,9 @@ on:
   workflow_dispatch:
     inputs:
       estate:
-        description: Estate to create and import (clusters is RDS, ElastiCache and EKS; data is EC2, Lambda, RDS, Redshift and S3; both slower and dearer; cfn is two CloudFormation stacks, moved to Terraform with --cfn-stack; environments is dev and prd queues, buckets and parameters, merged into one root)
+        description: Estate to create and import (clusters is RDS, ElastiCache and EKS; data is EC2, Lambda, RDS, Redshift and S3; both slower and dearer; cfn is two CloudFormation stacks, moved to Terraform with --cfn-stack; environments is dev and prd queues, buckets and parameters, merged into one root; public is a few instances, one of them open to everyone, to prove --check-public-access)
         type: choice
-        options: [main, clusters, data, cfn, environments]
+        options: [main, clusters, data, cfn, environments, public]
         default: main
       engine:
         description: Engine to import with
@@ -75,7 +77,7 @@ jobs:
     # retained and 30 for the destroy); the job, another half an hour for
     # the destroy step below and one for each sweep, of what earlier runs
     # left and of what this one did.
-    timeout-minutes: ${{ inputs.estate == 'data' && 190 || inputs.estate == 'cfn' && 260 || 220 }}
+    timeout-minutes: ${{ inputs.estate == 'data' && 190 || inputs.estate == 'cfn' && 260 || inputs.estate == 'public' && 160 || 220 }}
     env:
       SANDBOX_ESTATE: ${{ inputs.estate }}
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -212,6 +214,7 @@ jobs:
           data) test=TestSandboxAWSData timeout=90m ;;
           cfn) test=TestSandboxAWSCloudFormation timeout=160m ;;
           environments) test=TestSandboxAWSEnvironments timeout=100m ;;
+          public) test=TestSandboxAWSPublicAccess timeout=60m ;;
           *) echo "::error::Unknown estate $SANDBOX_ESTATE"; exit 1 ;;
         esac
         go test -tags e2e,sandbox,minimal,aws -run "^${test}\$" -timeout "$timeout" -v ./e2e/
@@ -237,6 +240,13 @@ jobs:
           exit 0
         fi
         cd "$SANDBOX_FIXTURE_DIR"
+        # The public estate has public addresses, which Terraform prints as
+        # it destroys them: they stay out of the log.
+        mask=(cat)
+        if [ "$SANDBOX_ESTATE" = public ]; then
+          mask=(sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/x.x.x.x/g')
+        fi
+        set -o pipefail
         vars=(-var "suffix=$E2E_ENGINE")
         if [ "$SANDBOX_ESTATE" = main ]; then
           vars+=(-var "second_region=$SANDBOX_AWS_SECOND_REGION")
@@ -245,7 +255,7 @@ jobs:
         # A destroy that fails, as on a dependency AWS, Azure or Google Cloud
         # still deletes, is tried twice more before what is left counts.
         for attempt in 1 2 3; do
-          "$E2E_ENGINE" destroy -auto-approve -input=false -lock-timeout=5m "${vars[@]}" && break
+          "$E2E_ENGINE" destroy -auto-approve -input=false -lock-timeout=5m "${vars[@]}" 2>&1 | "${mask[@]}" && break
           echo "::warning::destroy attempt $attempt failed"
           sleep 60
         done
@@ -300,7 +310,7 @@ jobs:
     # options, as the rate is of those.
     - name: Record the clean-plan rate
       id: rate
-      if: always() && inputs.import-once && inputs.policy-style == 'jsonencode'
+      if: always() && inputs.estate != 'public' && inputs.import-once && inputs.policy-style == 'jsonencode'
       run: |
         mkdir -p "$RUNNER_TEMP/clean-plan-rate"
         if .github/scripts/clean-plan-rate.sh record aws "$SANDBOX_ESTATE" "$SANDBOX_OUTPUT_DIR" > "$RUNNER_TEMP/clean-plan-rate/clean-plan-rate.json"; then

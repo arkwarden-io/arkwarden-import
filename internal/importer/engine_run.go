@@ -201,6 +201,9 @@ type shared struct {
 	// tfrun.SchemaCache).
 	schemas tfrun.SchemaCache
 
+	// public is what --check-public-access found.
+	public publicAccessTally
+
 	// checkpoints are the checkpoints of the output directory the
 	// command's scopes have read, decoded once for all of them (see
 	// Run.openOutput).

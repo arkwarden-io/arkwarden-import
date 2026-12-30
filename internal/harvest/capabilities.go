@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/arkwarden-io/arkwarden-import/internal/catalogue"
+	"github.com/arkwarden-io/arkwarden-import/internal/exposure"
 )
 
 // The interfaces in this file are capabilities a Provider may have
@@ -192,4 +193,19 @@ type RootIdentity struct {
 // its place.
 type ProviderWithRootIdentity interface {
 	UseIdentity(ctx context.Context, id RootIdentity) (map[string]string, error)
+}
+
+// ProviderWithPublicAccess is a provider that can say which of its
+// resources are open to everyone on the internet (--check-public-access).
+// It is the point a cloud's evaluator plugs in at. CheckPublicAccess switches
+// the check on, after Init and before any service lists, so that the listers
+// keep what the check reads of what they are answered with anyway.
+// PublicAccess is asked once every service has listed, with everything
+// listed, and answers for each resource of a type it checks, with the Type
+// and ID the lister recorded. It may make a region-wide call for what no
+// lister read, and none for each resource; what it can't read or understand
+// is unknown (see exposure.Answer), never an error.
+type ProviderWithPublicAccess interface {
+	CheckPublicAccess()
+	PublicAccess(ctx context.Context, resources []Resource) []exposure.Finding
 }

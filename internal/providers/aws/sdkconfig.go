@@ -64,6 +64,9 @@ const credentialsExpiryWindow = 5 * time.Minute
 // profile and the role, see Provider.settings).
 type Service struct {
 	harvest.ListerOf[serviceSettings]
+	// access keeps what the public access check reads of the listings, nil
+	// when it is off (see Provider.Lister).
+	access *publicAccess
 }
 
 // configKey picks one SDK configuration: the services of one account and

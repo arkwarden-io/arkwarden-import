@@ -36,10 +36,12 @@ func (g *NaclLister) list() error {
 	}
 	client := ec2.NewFromConfig(cfg)
 
+	var acls []types.NetworkAcl
 	for page, err := range pagesOf(g.Context(), ec2.NewDescribeNetworkAclsPaginator(client, &ec2.DescribeNetworkAclsInput{}, stopOnDuplicateToken)) {
 		if err != nil {
 			return err
 		}
+		acls = append(acls, page.NetworkAcls...)
 		for i := range page.NetworkAcls {
 			acl := &page.NetworkAcls[i]
 			id := aws.ToString(acl.NetworkAclId)
@@ -54,6 +56,7 @@ func (g *NaclLister) list() error {
 			g.Resources = append(g.Resources, resource)
 		}
 	}
+	g.access.sawACLs(acls)
 	return nil
 }
 

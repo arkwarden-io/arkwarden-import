@@ -38,6 +38,9 @@ type serviceSettings struct {
 	// graphTags is where resource_graph keeps the tags it read (see
 	// Provider.Tags), nil to keep none.
 	graphTags *graphTagRows
+	// access is where resource_graph keeps the rows it read, for the public
+	// access check; nil when the check is off.
+	access *publicAccess
 }
 
 // Service is what every Azure lister embeds: the service state, and the

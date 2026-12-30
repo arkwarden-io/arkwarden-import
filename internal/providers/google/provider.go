@@ -33,6 +33,7 @@ var (
 	_ harvest.ProviderWithQueryScope      = (*Provider)(nil)
 	_ harvest.ProviderWithTerraformEnv    = (*Provider)(nil)
 	_ harvest.ProviderWithRootIdentity    = (*Provider)(nil)
+	_ harvest.ProviderWithPublicAccess    = (*Provider)(nil)
 )
 
 // providerName is the Terraform provider's name, google, which a provider

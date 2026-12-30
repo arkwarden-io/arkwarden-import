@@ -49,6 +49,8 @@ func (g *SecurityLister) list() error {
 		}
 		groups = append(groups, page.SecurityGroups...)
 	}
+	// Each group holds its rules, which is all the public access check reads.
+	g.access.sawGroups(groups)
 
 	var rules []ec2types.SecurityGroupRule
 	for page, err := range pagesOf(g.Context(), ec2.NewDescribeSecurityGroupRulesPaginator(svc, &ec2.DescribeSecurityGroupRulesInput{}, stopOnDuplicateToken)) {

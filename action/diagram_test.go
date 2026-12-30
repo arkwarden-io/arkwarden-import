@@ -446,7 +446,7 @@ func TestCheckInputsStep(t *testing.T) {
 		"VERSION": "v0.1.0", "IMPORT": "true", "DISCOVER": "false", "VERIFY": "false", "INCREMENTAL": "true",
 		"ALLOW_PARTIAL": "false", "DRIFT": "off", "PULL_REQUEST": "false", "COMMIT": "false", "OUT": "infrastructure",
 		"DROP_TAGS": "false", "HASH_IDS": "false", "DROP_ADDRESSES": "false", "OPTIONAL": "false",
-		"SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false", "ALLOW_UNTRUSTED_EVENT": "false",
+		"CHECK_PUBLIC_ACCESS": "false", "SIGN_EVIDENCE": "false", "DIAGRAM": "false", "ESTATE_SUMMARY": "false", "ALLOW_UNTRUSTED_EVENT": "false",
 		"CONFIG": "", "ARGS": "",
 	}
 	tests := []struct {
@@ -475,6 +475,10 @@ func TestCheckInputsStep(t *testing.T) {
 		{"estate summary off with discover", map[string]string{"IMPORT": "false", "DISCOVER": "true"}, ""},
 		{"estate summary with an import", map[string]string{"ESTATE_SUMMARY": "true"}, "estate-summary ranks what discover listed: set discover to true"},
 		{"estate summary with verify", map[string]string{"ESTATE_SUMMARY": "true", "IMPORT": "false", "VERIFY": "true"}, "estate-summary ranks what discover listed: set discover to true"},
+		{"public access with an import", map[string]string{"CHECK_PUBLIC_ACCESS": "true"}, ""},
+		{"public access with discover", map[string]string{"CHECK_PUBLIC_ACCESS": "true", "IMPORT": "false", "DISCOVER": "true"}, ""},
+		{"public access with verify", map[string]string{"CHECK_PUBLIC_ACCESS": "true", "IMPORT": "false", "VERIFY": "true"}, "check-public-access checks what an import or a discover lists"},
+		{"public access not true or false", map[string]string{"CHECK_PUBLIC_ACCESS": "on"}, "check-public-access must be true or false, got 'on'"},
 		{"estate summary not true or false", map[string]string{"ESTATE_SUMMARY": "yes", "IMPORT": "false", "DISCOVER": "true"}, "estate-summary must be true or false, got 'yes'"},
 		{"verify-root with verify", map[string]string{"IMPORT": "false", "VERIFY": "true", "VERIFY_ROOT": "aws/*/eu-west-2\naws/*/us-east-1"}, ""},
 		{"verify-root without verify", map[string]string{"VERIFY_ROOT": "aws/*/eu-west-2"}, "verify-root chooses the roots verify checks: set verify to true"},

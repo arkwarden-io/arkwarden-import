@@ -112,6 +112,13 @@ func markInstances(ctx context.Context, project string, results []*cloudasset.Re
 	}
 }
 
+// publicAccessFields is instanceFields with what --check-public-access
+// reads besides, asked for only with the check on: each instance's state,
+// tags, service account and network interfaces. Still no metadata values.
+const publicAccessFields = "items/*/instances(selfLink,disks(source,boot),metadata/items/key,status,tags/items,serviceAccounts/email," +
+	"networkInterfaces(network,subnetwork,networkIP,accessConfigs,ipv6AccessConfigs,ipv6AccessType,ipv6Address))," +
+	"items/*/warning/code,nextPageToken"
+
 // instanceList is what the list of a project's instances tells: the boot
 // disks, by the disk's ID, with the ID of the instance each boots, such
 // as projects/p/zones/z/disks/web for projects/p/zones/z/instances/web,
@@ -119,6 +126,9 @@ func markInstances(ctx context.Context, project string, results []*cloudasset.Re
 type instanceList struct {
 	boot           map[string]string
 	createdByGroup map[string]bool
+	// instances are the instances by ID, kept with the check of public
+	// access on alone.
+	instances map[string]*compute.Instance
 }
 
 // instancesOnce lists the project's instances, only the first time ctx's
@@ -126,17 +136,24 @@ type instanceList struct {
 // instances, and one command imports a project region by region, so it
 // is listed once for all of them rather than once for each, as searchOnce
 // searches. The list is the project's instances in every zone, page by
-// page, with no more of each than instanceFields. A zone that can't be
+// page, with no more of each than instanceFields, or, with the check of
+// public access on, publicAccessFields. A zone that can't be
 // reached fails the list: its instances would be missing from it.
 func instancesOnce(ctx context.Context, project string) (instanceList, error) {
-	return cachesOf(ctx).instances.once(project, func() (instanceList, error) {
+	caches := cachesOf(ctx)
+	key, fields := project, instanceFields
+	wide := caches.publicAccess.Load()
+	if wide {
+		key, fields = project+"\x00public", publicAccessFields
+	}
+	return caches.instances.once(key, func() (instanceList, error) {
 		svc, err := compute.NewService(ctx, clientOptions(ctx, project)...)
 		if err != nil {
 			return instanceList{}, err
 		}
-		list := instanceList{boot: map[string]string{}, createdByGroup: map[string]bool{}}
+		list := instanceList{boot: map[string]string{}, createdByGroup: map[string]bool{}, instances: map[string]*compute.Instance{}}
 		var unreachable []string
-		err = svc.Instances.AggregatedList(project).Fields(googleapi.Field(instanceFields)).Pages(ctx, func(page *compute.InstanceAggregatedList) error {
+		err = svc.Instances.AggregatedList(project).Fields(googleapi.Field(fields)).Pages(ctx, func(page *compute.InstanceAggregatedList) error {
 			for scope, scoped := range page.Items {
 				if scoped.Warning != nil && scoped.Warning.Code == "UNREACHABLE" {
 					unreachable = append(unreachable, scope)
@@ -153,6 +170,9 @@ func instancesOnce(ctx context.Context, project string) (instanceList, error) {
 					}
 					if instance.Metadata != nil && slices.ContainsFunc(instance.Metadata.Items, func(item *compute.MetadataItems) bool { return item != nil && item.Key == createdByKey }) {
 						list.createdByGroup[id] = true
+					}
+					if wide {
+						list.instances[id] = instance
 					}
 				}
 			}

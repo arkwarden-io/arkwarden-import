@@ -192,11 +192,15 @@ func TestImportLogsSteps(t *testing.T) {
 				"aws: generated the roots in the default region",
 				"aws: generating the roots in region eu-west-1",
 				"aws: generated the roots in region eu-west-1",
+				"Public access: not checked (--check-public-access).",
 			},
 		},
 		"one": {
 			calls: []string{"the default region"},
-			want:  []string{"aws: importing resources in the default region"},
+			want: []string{
+				"aws: importing resources in the default region",
+				"Public access: not checked (--check-public-access).",
+			},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -53,6 +53,8 @@ A Key Vault's network rules when it has none, and empty lists that would undo a 
 
 The built-in **Reader** role on the subscriptions, or on a management group above them, is enough. The [`permissions/azure`](https://github.com/arkwarden-io/arkwarden-import/tree/main/permissions/azure) configuration assigns it; see [Permissions](permissions.md#azure).
 
+`--check-public-access` needs no more than this. It says which virtual machines are open to everyone (see [Public access](usage.md#public-access)) from what `resource_graph` listed: the machines, their network interfaces and public IP addresses, the subnets, route tables and network security groups around them, and the load balancers' backend pools. When a listed machine has a public address, it makes one more Resource Graph query per subscription, for the virtual networks that Azure Virtual Network Manager's security admin rules apply to; it doesn't read the rules, so a machine with a public address in such a network is unknown. So is a machine behind a load balancer pool or NAT rule that isn't open at its own address (with `--resource-group`, a pool that names the machine's private address is seen only when its load balancer is in that group), one whose subnet sends the internet's traffic anywhere but straight back, and one that `resource_graph` didn't list. Routes learned over BGP aren't read.
+
 ## Subscriptions and resource groups
 
 The import covers the subscription `ARM_SUBSCRIPTION_ID` names, unless one of these flags names others:
