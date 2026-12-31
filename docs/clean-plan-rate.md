@@ -2,13 +2,13 @@
 
 The clean-plan rate is the share of the resources ArkWarden Import imported whose generated Terraform plans with no changes. It is the claim the tool rests on, said as a number you can check, for each cloud and provider version.
 
-The figures below come from the sandbox runs of 5 to 27 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
+The figures below come from the sandbox runs of 5 to 31 December 2026, listed one by one under [Recorded runs](#recorded-runs), the failed ones included. They are measurements of those commits, not of every later one.
 
 | Cloud | Provider | Records | Clean / imported | Left out |
 |---|---|---|---|---|
-| AWS | hashicorp/aws 6.73.0 | 16 | 2265 / 2265 (100%) | 4 |
-| Azure | hashicorp/azurerm 5.15.0 | 17 | 1307 / 1308 (99.9%) | 1 |
-| Google Cloud | hashicorp/google 8.12.0 | 12 | 1468 / 1469 (99.9%) | 0 |
+| AWS | hashicorp/aws 6.73.0 | 21 | 2813 / 2815 (99.9%) | 8 |
+| Azure | hashicorp/azurerm 5.15.0 | 19 | 1481 / 1482 (99.9%) | 1 |
+| Google Cloud | hashicorp/google 8.12.0 | 14 | 1785 / 1786 (99.9%) | 0 |
 
 A resource imported by several runs counts once in each.
 
@@ -73,6 +73,15 @@ Each row is the `clean-plan-rate.json` record a run uploaded, as it was uploaded
 
 | Date | Commit | Cloud (estate) | Engine | Provider | Clean / imported | Left out | Run |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | `68fea463` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 172 / 172 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006818050) |
+| 2026-12-31 | `68fea463` | AWS (main) | OpenTofu 1.13.13 | 6.73.0 | 172 / 172 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006860765) |
+| 2026-12-31 | `68fea463` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006821998) |
+| 2026-12-31 | `68fea463` | Azure (main) | OpenTofu 1.13.13 | 5.15.0 | 87 / 87 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006864483) |
+| 2026-12-31 | `68fea463` | Google Cloud (main) | Terraform 1.17.2 | 8.12.0 | 157 / 157 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006827227) |
+| 2026-12-31 | `68fea463` | Google Cloud (main) | OpenTofu 1.13.13 | 8.12.0 | 160 / 160 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/53006867973) |
+| 2026-12-31 | `0cccb27c` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 172 / 172 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52920059300) |
+| 2026-12-31 | `0cccb27c` | AWS (cfn) | Terraform 1.17.2 | 6.73.0 | 32 / 32 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52920099959) |
+| 2026-12-31 | `60d51fb1` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 0 / 2 | 1 | [failed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52865556808) |
 | 2026-12-27 | `c53132b2` | AWS (main) | Terraform 1.17.2 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52153997079) |
 | 2026-12-27 | `c53132b2` | AWS (main) | OpenTofu 1.13.13 | 6.73.0 | 164 / 164 | 1 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154024283) |
 | 2026-12-27 | `c53132b2` | Azure (main) | Terraform 1.17.2 | 5.15.0 | 88 / 88 | 0 | [passed](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52154006268) |
@@ -121,6 +130,7 @@ Each row is the `clean-plan-rate.json` record a run uploaded, as it was uploaded
 
 Why the runs marked failed did so:
 
+- [52865556808](https://github.com/arkwarden-io/arkwarden-import/actions/runs/52865556808) (AWS, Terraform, 31 December): the later `--incremental` import also took in an Elastic IP address that an AWS service had allocated for itself, and its plan changed the tags of that address. The record counts that import's two resources, as its report had replaced the first one. Such addresses are now left out by default.
 - [51667456474](https://github.com/arkwarden-io/arkwarden-import/actions/runs/51667456474) (AWS, OpenTofu, 24 December): a parameter in the account, not one of the sandbox's own, was left out because its import found no such resource. The test fails on anything left out.
 - [48630908051](https://github.com/arkwarden-io/arkwarden-import/actions/runs/48630908051) (Azure, 10 December): a custom role definition in the account was left out, as the provider rejected its ID.
 - [47705538672](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705538672) (Azure, 6 December): the merge of the environments could not read something it needed (`AuthorizationFailed`).
@@ -143,7 +153,7 @@ Cancelled runs are not listed.
 
 Two records, [47705541381](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47705541381) (Google Cloud) and [47778073920](https://github.com/arkwarden-io/arkwarden-import/actions/runs/47778073920) (Azure), show 0 of 1 for the merged environments. Both runs passed, but were counted by an earlier rule, under which a skipped check of an environment the import didn't have held against the others ([changed on 7 December](https://github.com/arkwarden-io/arkwarden-import/pull/106)). The rows and totals here keep what was uploaded.
 
-The table on arkwarden.io counts the same runs, those of 5 to 27 December.
+The table on arkwarden.io counts the runs of 5 to 27 December: 2265 of 2265 (AWS), 1307 of 1308 (Azure) and 1468 of 1469 (Google Cloud). It leaves out the runs of 31 December until the site is next updated.
 
 ## Reproduce it yourself
 

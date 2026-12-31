@@ -171,7 +171,7 @@ Reviewed pull requests, a selection file, drift checks and signed evidence, from
 ```yaml
       - uses: arkwarden-io/arkwarden-import@<sha>
         with:
-          version: v0.1.4
+          version: v0.1.5
           provider: aws
           services: vpc,subnet,sg,s3,iam
           regions: eu-west-2
