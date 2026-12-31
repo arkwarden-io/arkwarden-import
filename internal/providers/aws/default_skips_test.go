@@ -30,6 +30,8 @@ func TestDefaultsSkippedByTheCatalogue(t *testing.T) {
 		{"aws_redshift_parameter_group", "etl-params", nil, false},
 		{"aws_cloudwatch_event_rule", "StepFunctionsGetEventsForStepFunctionsExecutionRule", map[string]string{"managed_by": "states.amazonaws.com"}, true},
 		{"aws_cloudwatch_event_rule", "nightly", map[string]string{}, false},
+		{"aws_eip", "eipalloc-3", map[string]string{"service_managed": "alb"}, true},
+		{"aws_eip", "eipalloc-1", map[string]string{}, false},
 		{"aws_xray_sampling_rule", "Default", nil, true},
 		{"aws_xray_sampling_rule", "default", nil, false},
 		{"aws_xray_sampling_rule", "checkout", nil, false},
