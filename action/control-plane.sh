@@ -16,8 +16,15 @@
 # with :<GITHUB_RUN_ID> after it in GitHub Actions, so that two workflow runs
 # with the same results are two runs to the control plane, and a re-run of one
 # is the same.
-# The OIDC token goes to the session endpoint only. Nothing else is sent, but
-# the signed evidence of an import, when EVIDENCE_DIR names it (see below).
+# Without TOKEN, the OIDC token goes to the session endpoint only. With TOKEN
+# there is no session: TOKEN is the bearer token, and each document also goes
+# with a fresh OIDC token in X-GitHub-OIDC-Token, so that the control plane can
+# confirm the branch; no other request has it. Without one, such as without
+# id-token: write, the documents are sent with TOKEN alone, with one warning.
+# An accepted document answered with "projected": false is stored but not
+# shown: one message names the documents and the answer's "reason". Nothing
+# else is sent, but the signed evidence of an import, when EVIDENCE_DIR names it
+# (see below).
 # See docs/export.md. The log has one line for each document with its size in
 # bytes, as exported and as gzipped, and nothing of its content.
 #
@@ -69,7 +76,8 @@
 # fails the step, unless OPTIONAL is true.
 #
 # Inputs, as variables: URL, AUDIENCE, TOKEN (a token the control plane issued,
-# sent as the bearer token in place of a session; no OIDC token is needed then), EVIDENCE_DIR, DROP_TAGS, DROP_TAG, DROP_ADDRESSES,
+# sent as the bearer token in place of a session; an OIDC token is not needed
+# then, but is sent with each document when there is one), EVIDENCE_DIR, DROP_TAGS, DROP_TAG, DROP_ADDRESSES,
 # HASH_IDS, HASH_KEY (else ARKWARDEN_IMPORT_EXPORT_KEY), REQUEST_ID, OPTIONAL;
 # and, for upload, BINARY, OUT, IMPORT, IMPORT_OUTCOME (the Import step's
 # outcome; skipped when it didn't run), COMMAND (incremental when a control
@@ -326,25 +334,95 @@ describe() {
   printf '%s' "$msg"
 }
 
-# request_token: sets token to the job's OIDC token for the audience, and
-# masks it. Not run in a subshell: problem exits the script.
-request_token() {
+# fetch_token: sets token to the job's OIDC token for the audience, and masks
+# it; on failure returns 1 with why in token_error. Not run in a subshell: it
+# sets variables.
+fetch_token() {
   if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN-}" ]]; then
-    problem "no GitHub Actions OIDC token can be requested: set 'id-token: write' in the workflow's permissions"
+    token_error="no GitHub Actions OIDC token can be requested: set 'id-token: write' in the workflow's permissions"
+    return 1
   fi
-  local sep='?'
+  local sep='?' failed=
   [[ "$ACTIONS_ID_TOKEN_REQUEST_URL" == *\?* ]] && sep='&'
   ( umask 077; printf 'Authorization: Bearer %s\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" > "$tmp/oidc-request-headers" )
   local target="${ACTIONS_ID_TOKEN_REQUEST_URL}${sep}audience=${audience}"
   if ! http_request "$target" "$tmp/oidc-request-headers" "$tmp/oidc-response"; then
-    problem "couldn't request a GitHub Actions OIDC token for the audience $audience ($(describe "$tmp/oidc-response" "request")); is 'id-token: write' set?"
+    failed="couldn't request a GitHub Actions OIDC token for the audience $audience ($(describe "$tmp/oidc-response" "request")); is 'id-token: write' set?"
+  else
+    token=$(jq -r '.value // empty' "$tmp/oidc-response" 2> /dev/null) || token=
+    if [[ ! "$token" =~ ^[A-Za-z0-9._-]+$ ]]; then
+      failed="GitHub returned no usable OIDC token for the audience $audience"
+    fi
   fi
-  token=$(jq -r '.value // empty' "$tmp/oidc-response" 2> /dev/null) || token=
   rm -f "$tmp/oidc-response" "$tmp/oidc-request-headers"
-  if [[ ! "$token" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    problem "GitHub returned no usable OIDC token for the audience $audience"
+  if [[ -n "$failed" ]]; then
+    token_error=$failed
+    return 1
   fi
   printf '::add-mask::%s\n' "$token"
+}
+
+# request_token: fetch_token, for the session, which can't be opened without it.
+request_token() {
+  fetch_token || problem "$token_error"
+}
+
+# ingest_headers: sets headers to the header file of the next document: the
+# bearer token and, with TOKEN, a fresh OIDC token of the job, by which the
+# control plane confirms the branch. Without one the document is sent all the
+# same, and the first time says so.
+proof_warned=false
+ingest_headers() {
+  headers="$tmp/headers"
+  [[ -n "$cp_token" ]] || return 0
+  if fetch_token; then
+    headers="$tmp/ingest-headers"
+    ( umask 077; { cat "$tmp/headers"; printf 'X-GitHub-OIDC-Token: %s\n' "$token"; } > "$headers" )
+  elif [[ "$proof_warned" != true ]]; then
+    proof_warned=true
+    annotation warning "control plane: sending without the job's OIDC token, so the control plane may not show the results: $token_error"
+  fi
+}
+
+# note_projection <document> <response>: keeps the document and the reason when
+# the answer says it isn't shown ("projected": false). Any other answer, one
+# that isn't JSON included, says nothing. The reason is the server's text: only
+# the characters of a reason's name are kept.
+unshown=()
+note_projection() {
+  local found
+  found=$(jq -r 'if type == "object" and .projected == false
+    then "=" + (if (.reason | type) == "string" then .reason[:64] else "" end) else empty end' "$2" 2> /dev/null | tr -cd '[:alnum:]_=-') || found=
+  [[ "$found" != =* ]] || unshown+=("$1 ${found#=}")
+}
+
+# report_unshown: one message for the run, naming the documents that aren't
+# shown, by reason: a warning, or a notice when the only reason is that the run
+# isn't of the default branch, which is as meant.
+report_unshown() {
+  ((${#unshown[@]})) || return 0
+  local entry other reason why docs seen=' ' message='' level=notice
+  for entry in "${unshown[@]}"; do
+    reason=${entry#* }
+    [[ "$seen" != *" =$reason "* ]] || continue
+    seen+="=$reason "
+    docs=
+    for other in "${unshown[@]}"; do
+      if [[ "${other#* }" == "$reason" ]]; then docs+="${docs:+, }${other%% *}"; fi
+    done
+    case "$reason" in
+      ref_not_proven) why="the control plane couldn't confirm the branch; give the job 'id-token: write'" ;;
+      ref_not_default_branch) why="only the default branch's results are shown" ;;
+      default_branch_unknown) why="the token names no default branch: create a new token for the repository in the control plane and enter its default branch" ;;
+      repository_not_named) why="use a token created for this repository" ;;
+      "") why="the control plane gave no reason" ;;
+      *) why="the control plane accepted them and doesn't show them (reason: $reason)" ;;
+    esac
+    [[ "$reason" == ref_not_default_branch ]] || level=warning
+    message+="${message:+; }stored but not shown ($docs): $why"
+  done
+  unshown=()
+  annotation "$level" "control plane: $message"
 }
 
 # read_limits <session-response>: sets max_gzip_bytes and max_plain_bytes to the
@@ -837,15 +915,20 @@ upload() {
   for doc in "${docs[@]}"; do
     # The drift summary's run is the drift check's, which an import's isn't.
     read_run_id "$doc"
+    # Before upload_max_time: the token request takes the short time.
+    ingest_headers
     upload_max_time "$tmp/$doc.json.gz"
-    if ! http_request "$base/api/v1/ingest/$doc" "$tmp/headers" "$tmp/response" \
+    if ! http_request "$base/api/v1/ingest/$doc" "$headers" "$tmp/response" \
       -X POST -H 'Content-Type: application/json' -H 'Content-Encoding: gzip' \
       -H "Idempotency-Key: $doc_run_id:$doc${GITHUB_RUN_ID:+:$GITHUB_RUN_ID}" --data-binary "@$tmp/$doc.json.gz"; then
+      report_unshown
       problem "sending the $doc document to $base/api/v1/ingest/$doc failed: $(describe "$tmp/response" "upload")"
     fi
     max_time=$base_max_time
     annotation notice "control plane: sent the $doc document (HTTP $http_code)"
+    note_projection "$doc" "$tmp/response"
   done
+  report_unshown
   output control-plane-run-id "$run_id"
   # The evidence of an import, after its documents; whatever it comes to, the
   # step's result is the documents'.
