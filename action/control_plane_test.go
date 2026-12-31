@@ -91,7 +91,11 @@ type controlPlane struct {
 	sessionExtra  string // when set, more members of the session answer, such as `"entitlements":{}`
 	plain         bool   // refuse with plain text, not JSON
 	audience      string
-	queries       []string // the path and query of each call, in order
+	// freshOIDC makes every OIDC token request answer another token, the
+	// nth ending in -n; oidcRequests counts them.
+	freshOIDC    bool
+	oidcRequests int
+	queries      []string // the path and query of each call, in order
 }
 
 func newControlPlane(t *testing.T) *controlPlane {
@@ -106,7 +110,12 @@ func newControlPlane(t *testing.T) *controlPlane {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			fmt.Fprintf(w, `{"value":%q}`, oidcToken)
+			cp.oidcRequests++
+			value := oidcToken
+			if cp.freshOIDC {
+				value = fmt.Sprintf("%s-%d", oidcToken, cp.oidcRequests)
+			}
+			fmt.Fprintf(w, `{"value":%q}`, value)
 			return
 		}
 		body, _ := io.ReadAll(r.Body)
