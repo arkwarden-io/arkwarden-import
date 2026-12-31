@@ -14,7 +14,7 @@ ArkWarden Import runs Terraform or OpenTofu to generate configuration. It finds 
 A release has one build for each cloud: `aws`, `azure` and `google`. Each has only its own cloud's SDK, so it is a third to a quarter of the size of a build with all three, and its `arkwarden-import` command is the same in all of them. The other clouds' commands are missing: in an `aws` build, `arkwarden-import azure` fails with `unknown command "azure"`, and `discover azure --services=resource_graph` fails with `unknown flag: --services`. `arkwarden-import --help` lists the clouds your build has. Pick the cloud you import. Each [release](https://github.com/arkwarden-io/arkwarden-import/releases) has archives for each, for Linux, macOS and Windows on amd64 and arm64. It also has one checksum file, signed with [cosign](https://github.com/sigstore/cosign) from the release workflow (keyless, no long-lived key), SBOMs and build provenance. To verify a download, check the checksum file's signature, then the archive's checksum:
 
 ```sh
-VERSION=0.1.4
+VERSION=0.1.5
 ARCHIVE="arkwarden-import_${VERSION}_aws_linux_amd64.tar.gz"
 SUMS="arkwarden-import_${VERSION}_SHA256SUMS"
 # The commit the release's tag names. The release workflow runs from main, so
@@ -40,7 +40,7 @@ Each archive is named after the release, the cloud, the system and the architect
 
 ## Container image
 
-One image for each cloud, `ghcr.io/arkwarden-io/arkwarden-import:<version>-<cloud>`, such as `v0.1.4-aws`, `v0.1.4-azure` or `v0.1.4-google` (linux/amd64 and linux/arm64, signed with cosign). Each includes pinned Terraform and OpenTofu binaries, and git for registry modules. The entry point is `arkwarden-import`, so the command starts with the provider (`aws`, `azure` or `google`):
+One image for each cloud, `ghcr.io/arkwarden-io/arkwarden-import:<version>-<cloud>`, such as `v0.1.5-aws`, `v0.1.5-azure` or `v0.1.5-google` (linux/amd64 and linux/arm64, signed with cosign). Each includes pinned Terraform and OpenTofu binaries, and git for registry modules. The entry point is `arkwarden-import`, so the command starts with the provider (`aws`, `azure` or `google`):
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -63,8 +63,8 @@ The release workflow signs each image the same way as the checksum file. To veri
 ```sh
 # The commit the release's tag names, so that another release's image doesn't
 # verify under this tag.
-COMMIT=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/v0.1.4")
-cosign verify ghcr.io/arkwarden-io/arkwarden-import:v0.1.4-aws \
+COMMIT=$(gh api -H "Accept: application/vnd.github.sha" "repos/arkwarden-io/arkwarden-import/commits/v0.1.5")
+cosign verify ghcr.io/arkwarden-io/arkwarden-import:v0.1.5-aws \
   --certificate-identity "https://github.com/arkwarden-io/arkwarden-import/.github/workflows/release.yml@refs/heads/main" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-github-workflow-sha "$COMMIT"
@@ -82,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/
 
 `ARKWARDEN_IMPORT_CLOUD` is `aws`, `azure` or `google`, and the script stops without it. It installs the latest release: GitHub never counts a prerelease as the latest. Two more variables change that:
 
-- `ARKWARDEN_IMPORT_VERSION` names a release, prereleases included: `curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION=v0.1.4 sh`.
+- `ARKWARDEN_IMPORT_VERSION` names a release, prereleases included: `curl -fsSL https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/install.sh | ARKWARDEN_IMPORT_CLOUD=aws ARKWARDEN_IMPORT_VERSION=v0.1.5 sh`.
 - `ARKWARDEN_IMPORT_INSTALL_DIR` changes where the binary goes.
 
 When it finishes, the script prints `Installed ...`. If `~/.local/bin` is not on your `PATH`, it also says to add it, for example with `export PATH="$HOME/.local/bin:$PATH"` in your shell's startup file.
@@ -125,7 +125,7 @@ npx @arkwarden/import-aws version               # or npm install @arkwarden/impo
 
 ## With Go
 
-`go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@latest`, or `@v0.1.4` for a given release; `aws` is the cloud (`azure` or `google`), as in a release's build. Without the tags it builds every cloud, which takes several GB of memory.
+`go install -tags minimal,aws github.com/arkwarden-io/arkwarden-import@latest`, or `@v0.1.5` for a given release; `aws` is the cloud (`azure` or `google`), as in a release's build. Without the tags it builds every cloud, which takes several GB of memory.
 
 ## From source
 
@@ -150,7 +150,7 @@ The other providers' commands are then missing, and so is the way to read their 
 
 ## In GitHub Actions
 
-The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) installs a release, checks its signature and checksum, and runs an import: `uses: arkwarden-io/arkwarden-import@<commit SHA>` with `version: v0.1.4`.
+The [GitHub Action](https://github.com/arkwarden-io/arkwarden-import/blob/main/action/README.md) installs a release, checks its signature and checksum, and runs an import: `uses: arkwarden-io/arkwarden-import@<commit SHA>` with `version: v0.1.5`.
 
 ## Check the install
 
