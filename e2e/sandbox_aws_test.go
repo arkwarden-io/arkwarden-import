@@ -47,7 +47,7 @@ import (
 // sandboxAWSServices are the arkwarden-import services that import what
 // testdata/sandbox/aws creates.
 var sandboxAWSServices = []string{
-	"alb", "api_gateway", "api_gatewayv2", "cloudfront", "cloudwatch", "cognito", "dynamodb", "ebs",
+	"alb", "api_gateway", "api_gatewayv2", "backup", "cloudfront", "cloudwatch", "cognito", "dlm", "dynamodb", "ebs",
 	"ec2_instance", "ecs", "eip", "iam", "igw", "kinesis", "kms", "lambda", "logs", "nat",
 	"networkfirewall", "route53", "route_table", "s3", "secretsmanager", "sfn", "sg", "sns", "sqs", "ssm",
 	"ssm_association", "subnet", "vpc", "vpc_endpoint", "wafv2_regional",
@@ -55,8 +55,12 @@ var sandboxAWSServices = []string{
 
 // sandboxAWSNewTypes are the types the estate creates to prove that types
 // added to the catalogue import cleanly: an SSM association, a Cognito user
-// pool domain and a Network Firewall rule group (see checkSandboxAWSNewTypes).
-var sandboxAWSNewTypes = []string{"aws_ssm_association", "aws_cognito_user_pool_domain", "aws_networkfirewall_rule_group"}
+// pool domain, a Network Firewall rule group, a backup vault, plan and
+// selection, and a Data Lifecycle Manager policy (see checkSandboxAWSNewTypes).
+var sandboxAWSNewTypes = []string{
+	"aws_ssm_association", "aws_cognito_user_pool_domain", "aws_networkfirewall_rule_group",
+	"aws_backup_vault", "aws_backup_plan", "aws_backup_selection", "aws_dlm_lifecycle_policy",
+}
 
 // sandboxAWSQueried is the type testdata/sandbox/aws creates that no
 // lister lists: the query service lists it, through Terraform's list

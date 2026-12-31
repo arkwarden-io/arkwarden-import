@@ -207,7 +207,14 @@ data "aws_iam_policy_document" "fixture_iam" {
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["ec2.amazonaws.com", "eks.amazonaws.com", "lambda.amazonaws.com", "states.amazonaws.com"]
+      values = [
+        "backup.amazonaws.com",
+        "dlm.amazonaws.com",
+        "ec2.amazonaws.com",
+        "eks.amazonaws.com",
+        "lambda.amazonaws.com",
+        "states.amazonaws.com",
+      ]
     }
   }
 

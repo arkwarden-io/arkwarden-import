@@ -28,6 +28,10 @@ type ElasticIPLister struct {
 // which the import names after the instance's Name tag, and otherwise after
 // its allocation ID. A Name tag of its own comes first. A NAT gateway's
 // address usually goes into the VPC module call with its gateway.
+//
+// An address an AWS service allocated for itself, such as a load balancer's
+// in each of its subnets, is recorded with service_managed, which the
+// catalogue skips, with its reason, as the service allocates and releases it.
 func (g *ElasticIPLister) List(ctx context.Context, s harvest.Settings) ([]harvest.Resource, error) {
 	return g.Run(ctx, s, g.list)
 }
@@ -49,7 +53,12 @@ func (g *ElasticIPLister) list() error {
 		if id == "" {
 			continue
 		}
-		resources = append(resources, harvest.RecordBare(id, cmp.Or(aws.ToString(address.InstanceId), id), "aws_eip", "aws"))
+		name := cmp.Or(aws.ToString(address.InstanceId), id)
+		if address.ServiceManaged != "" {
+			resources = append(resources, harvest.Record(id, name, "aws_eip", "aws", map[string]string{"service_managed": string(address.ServiceManaged)}))
+			continue
+		}
+		resources = append(resources, harvest.RecordBare(id, name, "aws_eip", "aws"))
 	}
 	g.Resources = resources
 	return nil

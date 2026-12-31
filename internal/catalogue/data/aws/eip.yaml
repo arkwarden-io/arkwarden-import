@@ -12,3 +12,6 @@ types:
     # What AWS gives an address that doesn't set them: for use in a VPC,
     # from Amazon's pool.
     defaults: [domain=vpc, public_ipv4_pool=amazon]
+    skip:
+      - reason: an address an AWS service, such as a load balancer, allocated for itself and manages
+        attributes_present: [service_managed]

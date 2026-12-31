@@ -134,6 +134,7 @@ It needs `resource-explorer-2:GetIndex`, `GetDefaultView`, `GetView`, `ListSuppo
 | The default network ACL of every VPC | While it is as AWS created it: no tags, no rules but the allow-all ones. One that is tagged or has rules of its own, as the terraform-aws-vpc module's, is imported. |
 | The security groups EKS creates | Always. |
 | The Auto Scaling groups and launch templates EKS creates for a managed node group (tagged `eks:nodegroup-name`) | The node group manages them. |
+| The Elastic IP addresses an AWS service allocates for itself, such as an internet-facing load balancer's | The service allocates and releases them. They are told by the service EC2 names as managing them. |
 | Service-linked roles | Always. |
 | The roles IAM Identity Center creates for its permission sets (`AWSReservedSSO_...`), with their policies | Only it can change them. |
 | The log groups Lambda creates for its functions (`/aws/lambda/...`) | While they have no retention and no KMS key. A group that sets either was made for the function, usually in Terraform, and is imported. |

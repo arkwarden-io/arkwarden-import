@@ -155,7 +155,8 @@ swept() {
       dynamodb:table/* | kinesis:stream/* | sqs:* | sns:* | s3:* | secretsmanager:secret:* | logs:log-group:* | \
       cloudwatch:alarm:* | events:rule/* | ec2:vpc-flow-log/* | ssm:parameter/ih-sbx-* | cloudformation:stack/* | \
       kms:key/* | ec2:instance/* | ec2:natgateway/* | ec2:elastic-ip/* | ec2:vpc-endpoint/* | \
-      ec2:internet-gateway/* | ec2:route-table/* | ec2:security-group/* | ec2:subnet/* | ec2:vpc/*)
+      ec2:internet-gateway/* | ec2:route-table/* | ec2:security-group/* | ec2:subnet/* | ec2:vpc/* | \
+      backup:backup-plan:* | backup:backup-vault:* | dlm:policy/*)
       return 0
       ;;
   esac
@@ -234,6 +235,26 @@ gone() {
       # The Tagging API goes on listing a deleted user pool for a while.
       aws cognito-idp describe-user-pool --region "$region" --user-pool-id "${resource#userpool/}" \
         > /dev/null 2> "$err" && return 1
+      missing
+      return
+      ;;
+    # AWS Backup may still answer for a deleted plan, with the date it was
+    # deleted, and denies access to a vault that isn't there.
+    backup:backup-plan:*)
+      state=$(aws backup get-backup-plan --region "$region" --backup-plan-id "${resource#backup-plan:}" \
+        --query DeletionDate --output text 2> "$err") || { missing; return; }
+      [ "$state" != None ]
+      return
+      ;;
+    backup:backup-vault:*)
+      state=$(aws backup list-backup-vaults --region "$region" \
+        --query "BackupVaultList[?BackupVaultName=='${resource#backup-vault:}'].BackupVaultName" \
+        --output text 2> "$err") || return 1
+      [ -z "$state" ]
+      return
+      ;;
+    dlm:policy/*)
+      aws dlm get-lifecycle-policy --region "$region" --policy-id "${resource#policy/}" > /dev/null 2> "$err" && return 1
       missing
       return
       ;;

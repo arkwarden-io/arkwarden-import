@@ -10,6 +10,8 @@ import {
   id = "eipalloc-0a1b2c3d4e5f60718"
 }
 
+# eipalloc-0b2c3d4e5f6071829: left out by default, would import as "eipalloc-0b2c3d4e5f6071829": an address an AWS service, such as a load balancer, allocated for itself and manages
+
 # Left out of generated configuration: region, tags_all, *.tags_all, network_border_group={region}
 
 # Left out where the plan stays the same, as the default: domain=vpc, public_ipv4_pool=amazon

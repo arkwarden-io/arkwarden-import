@@ -40,6 +40,35 @@ func TestRecordElasticIPListsAddressesByAllocationID(t *testing.T) {
 	)
 }
 
+// An address an AWS service allocated for itself, as an internet-facing load
+// balancer's is for each of its subnets, is recorded with the service, by
+// which the catalogue leaves it out: the service allocates and releases it,
+// so the next import could find it gone, or another one.
+func TestRecordElasticIPRecordsTheManagingService(t *testing.T) {
+	t.Parallel()
+	ctx := useFakeAPI(t, func(call apiCall) string {
+		if call.Op != "DescribeAddresses" {
+			return recordUnexpected(t, call)
+		}
+		return recordEC2(call.Op, `<addressesSet>
+			<item><publicIp>203.0.113.10</publicIp><allocationId>eipalloc-1</allocationId><domain>vpc</domain></item>
+			<item><publicIp>203.0.113.12</publicIp><allocationId>eipalloc-3</allocationId><domain>vpc</domain>
+				<associationId>eipassoc-3</associationId><serviceManaged>alb</serviceManaged></item>
+			</addressesSet>`)
+	})
+	g := &ElasticIPLister{}
+
+	resources, err := listChecked(ctx, t, g, harvest.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertRecorded(t, resources,
+		recordedResource{"aws_eip", "eipalloc-1", "eipalloc-1", nil},
+		recordedResource{"aws_eip", "eipalloc-3", "eipalloc-3", map[string]string{"service_managed": "alb"}},
+	)
+}
+
 func TestRecordElasticIPReturnsErrors(t *testing.T) {
 	t.Parallel()
 	ctx := useFakeAPI(t, func(apiCall) string {

@@ -977,3 +977,104 @@ resource "aws_networkfirewall_rule_group" "stateless" {
     }
   }
 }
+
+# The roles AWS Backup and Data Lifecycle Manager act as, each with the
+# managed policy AWS writes for it: AWS Backup takes no role that can't
+# list tagged resources.
+locals {
+  backup_roles = {
+    backup = "service-role/AWSBackupServiceRolePolicyForBackup"
+    dlm    = "service-role/AWSDataLifecycleManagerServiceRole"
+  }
+}
+
+data "aws_iam_policy_document" "backup_trust" {
+  for_each = local.backup_roles
+
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["${each.key}.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "backup" {
+  for_each = local.backup_roles
+
+  name                 = "${local.name}-${each.key}"
+  assume_role_policy   = data.aws_iam_policy_document.backup_trust[each.key].json
+  permissions_boundary = local.permissions_boundary
+  tags                 = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "backup" {
+  for_each = local.backup_roles
+
+  role       = aws_iam_role.backup[each.key].name
+  policy_arn = "arn:aws:iam::aws:policy/${each.value}"
+}
+
+# A backup plan that runs once a year and selects by a tag nothing
+# carries, so its vault stays empty and it costs nothing.
+resource "aws_backup_vault" "main" {
+  name = local.name
+  tags = local.tags
+}
+
+resource "aws_backup_plan" "yearly" {
+  name = "${local.name}-yearly"
+  tags = local.tags
+
+  rule {
+    rule_name         = "yearly"
+    target_vault_name = aws_backup_vault.main.name
+    schedule          = "cron(0 5 1 1 ? *)"
+
+    lifecycle {
+      delete_after = 7
+    }
+  }
+}
+
+resource "aws_backup_selection" "tagged" {
+  name         = "${local.name}-tagged"
+  plan_id      = aws_backup_plan.yearly.id
+  iam_role_arn = aws_iam_role.backup["backup"].arn
+  depends_on   = [aws_iam_role_policy_attachment.backup]
+
+  selection_tag {
+    type  = "STRINGEQUALS"
+    key   = "ih-sbx-matches-nothing"
+    value = "none"
+  }
+}
+
+# A snapshot policy of the volumes with a tag none carries, and disabled,
+# so it takes no snapshots.
+resource "aws_dlm_lifecycle_policy" "snapshots" {
+  description        = "${local.name} snapshots"
+  execution_role_arn = aws_iam_role.backup["dlm"].arn
+  state              = "DISABLED"
+  tags               = local.tags
+  depends_on         = [aws_iam_role_policy_attachment.backup]
+
+  policy_details {
+    resource_types = ["VOLUME"]
+    target_tags    = { ih-sbx-matches-nothing = "none" }
+
+    schedule {
+      name = "daily"
+
+      create_rule {
+        interval = 24
+        times    = ["03:00"]
+      }
+
+      retain_rule {
+        count = 1
+      }
+    }
+  }
+}
