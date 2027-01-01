@@ -239,7 +239,7 @@ jobs:
     # default credential chain, narrowed to the CLI's by the build step).
     - name: Credentials to read the Azure state
       if: matrix.cloud == 'azure'
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         client-id: ${{ vars.AZURE_READONLY_CLIENT_ID }}
         tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -248,7 +248,7 @@ jobs:
     # for the rest of the job, which the build reads the state with.
     - name: Credentials to read the Google Cloud state
       if: matrix.cloud == 'google'
-      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
       with:
         workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
         service_account: ${{ vars.ARKWARDEN_GRAPH_GOOGLE_SERVICE_ACCOUNT }}

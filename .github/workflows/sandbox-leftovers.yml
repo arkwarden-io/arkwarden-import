@@ -175,7 +175,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Azure CLI as the fixture identity
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         client-id: ${{ vars.AZURE_FIXTURE_CLIENT_ID }}
         tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -196,7 +196,7 @@ jobs:
     # when it is set up. The CLI keeps both sign-ins.
     - name: Azure CLI as the second subscription's fixture identity
       if: ${{ !cancelled() && vars.AZURE_SECOND_SUBSCRIPTION_ID != '' }}
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         client-id: ${{ vars.AZURE_SECOND_FIXTURE_CLIENT_ID }}
         tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -249,7 +249,7 @@ jobs:
         persist-credentials: false
     - name: Credentials of the fixture service account
       id: fixture
-      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
       with:
         workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
         service_account: ${{ vars.GOOGLE_FIXTURE_SERVICE_ACCOUNT }}
@@ -272,7 +272,7 @@ jobs:
     - name: Credentials of the second project's fixture service account
       id: second-fixture
       if: ${{ !cancelled() && vars.GOOGLE_SECOND_PROJECT_ID != '' }}
-      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
       with:
         workload_identity_provider: ${{ vars.GOOGLE_SECOND_WORKLOAD_IDENTITY_PROVIDER }}
         service_account: ${{ vars.GOOGLE_SECOND_FIXTURE_SERVICE_ACCOUNT }}
