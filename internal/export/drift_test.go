@@ -636,3 +636,29 @@ func TestSchemaOfWhatIsNoDocument(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A root whose import was never applied has an empty state, so drift had
+// nothing to compare: the summary must not say that it was checked.
+func TestDriftSummaryOfRootNotApplied(t *testing.T) {
+	t.Parallel()
+	out := t.TempDir()
+	d := &report.Drift{Roots: []report.DriftRoot{
+		{Path: "aws/123456789012/eu-west-2", Resources: 2},
+		{Path: "aws/123456789012/us-east-1", NotApplied: []string{"aws_vpc.main"}},
+	}}
+	d.Finish()
+	if err := d.WriteFiles(out); err != nil {
+		t.Fatal(err)
+	}
+	doc := decodeSummary(t, build(t, Options{Out: out, Document: DocDriftSummary}))
+	if len(doc.Roots) != 2 || !doc.Roots[0].Checked || doc.Roots[1].Checked {
+		t.Errorf("roots: %+v", doc.Roots)
+	}
+	if doc.Totals.Roots != 2 || doc.Totals.RootsNotChecked != 1 || doc.DriftFound {
+		t.Errorf("totals: %+v, drift found %t", doc.Totals, doc.DriftFound)
+	}
+	// It isn't a failure of the run.
+	if run := decodeRun(t, build(t, Options{Out: out, Document: DocRun, Command: CommandDrift})); run["outcome"] != "ok" || run["failure_codes"] != nil {
+		t.Errorf("run: %v", run)
+	}
+}
