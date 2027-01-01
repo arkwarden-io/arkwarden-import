@@ -32,7 +32,9 @@ type driftRead struct {
 	Roots         []struct {
 		Path        string `json:"path"`
 		Environment string `json:"environment"`
-		Error       string `json:"error"`
+		// Resources counts the managed resources in the root's state.
+		Resources int    `json:"resources"`
+		Error     string `json:"error"`
 	} `json:"roots"`
 	Changes []driftChangeRead `json:"changes"`
 }
@@ -232,7 +234,10 @@ func buildDriftSummary(d *driftRead, opts Options, runID string, now time.Time) 
 	}
 	for _, r := range d.Roots {
 		s := tally.root(rootKey{r.Path, r.Environment})
-		s.summary.Checked = r.Error == ""
+		// A root whose state has no resources, as one whose import was
+		// never applied, had nothing to compare with the cloud: saying it
+		// was checked would read as being in sync.
+		s.summary.Checked = r.Error == "" && r.Resources > 0
 		if !s.summary.Checked {
 			doc.Totals.RootsNotChecked++
 		}
