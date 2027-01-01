@@ -198,10 +198,13 @@ func (s *driftSession) refresh(ctx context.Context) (*tfjson.Plan, error) {
 // all it writes, and returns the plan of the code with that state,
 // without refreshing again: the changes of the cloud it plans are those
 // the next apply would put back.
-func (s *driftSession) refreshed(ctx context.Context) (*tfjson.Plan, error) {
+func (s *driftSession) refreshed(ctx context.Context, refresh *tfjson.Plan) (*tfjson.Plan, error) {
 	// A saved plan applies without refreshing again.
 	if err := s.tf.Apply(ctx, tfexec.DirOrPlan(s.refreshPlan()), tfexec.Lock(false)); err != nil {
 		return nil, fmt.Errorf("terraform apply of the refresh-only plan to the staged state: %w", secret.RedactError(err, s.forms))
+	}
+	if err := dropImportsOf(s.staging, deletedAddresses(refresh)); err != nil {
+		return nil, err
 	}
 	p, err := savedPlan(ctx, s.tf, filepath.Join(s.staging, "code.tfplan"), s.planOptions(tfexec.Refresh(false))...)
 	if err != nil {
