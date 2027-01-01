@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/account-basics-list-v1.schema.json",
+  "cloud": "aws",
+  "version": 1,
+  "checks": [
+    {
+      "id": "aws.signin.mfa",
+      "basic": "signin",
+      "reads": "The root user and the IAM users that have a console password, and whether each has a second factor.",
+      "in_place_when": "The root user and every IAM user with a console password have a second factor.",
+      "change": "hand",
+      "needs_organisation": false,
+      "permissions": ["iam:GetAccountSummary", "iam:ListUsers", "iam:GetLoginProfile", "iam:ListMFADevices"]
+    },
+    {
+      "id": "aws.logs.cloudtrail",
+      "basic": "logs",
+      "reads": "The trails of the account, and for each one whether it is logging and which events it records.",
+      "in_place_when": "A trail for all regions is logging management events, both reads and writes.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["cloudtrail:DescribeTrails", "cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors"]
+    },
+    {
+      "id": "aws.regions.scp",
+      "basic": "regions",
+      "reads": "The service control policies that apply to the account.",
+      "in_place_when": "A service control policy limits the regions that can be used. It does not bind the management account.",
+      "change": "code",
+      "needs_organisation": true,
+      "permissions": ["organizations:ListParents", "organizations:ListPoliciesForTarget", "organizations:DescribePolicy"]
+    },
+    {
+      "id": "aws.public_access.s3_account_block",
+      "basic": "public_access",
+      "reads": "The S3 block public access settings of the account.",
+      "in_place_when": "All four settings are on.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["s3:GetAccountPublicAccessBlock"]
+    },
+    {
+      "id": "aws.encryption.ebs_default",
+      "basic": "encryption",
+      "reads": "Whether new EBS volumes are encrypted by default, in each region that is checked.",
+      "in_place_when": "Encryption by default is on in each of those regions.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["ec2:GetEbsEncryptionByDefault"]
+    },
+    {
+      "id": "aws.backups.rds_retention",
+      "basic": "backups",
+      "reads": "The days of automated backups of each RDS database instance and cluster.",
+      "in_place_when": "Each one keeps at least one day.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["rds:DescribeDBInstances", "rds:DescribeDBClusters"]
+    }
+  ]
+}

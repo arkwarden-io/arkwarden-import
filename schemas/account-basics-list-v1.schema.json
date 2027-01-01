@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/account-basics-list-v1.schema.json",
+  "title": "arkwarden-import list of account basics checks, version 1",
+  "description": "The format of the files schemas/account-basics/{aws,azure,google}.json: for one cloud, what is read for each of the six basics, when it counts as in place, and the change that closes the gap.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "cloud", "version", "checks"],
+  "properties": {
+    "$schema": {"const": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/account-basics-list-v1.schema.json"},
+    "cloud": {"enum": ["aws", "azure", "google"]},
+    "version": {
+      "description": "Raised whenever a check changes, and sent with the answers as checks_version.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 18,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/check"}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 500},
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "basic", "reads", "in_place_when", "change", "needs_organisation"],
+      "properties": {
+        "id": {
+          "description": "The ID of the change: the cloud, the basic and a name.",
+          "type": "string",
+          "pattern": "^(aws|azure|google)\\.(signin|logs|regions|public_access|encryption|backups)\\.[a-z0-9_]{1,64}$"
+        },
+        "basic": {"enum": ["signin", "logs", "regions", "public_access", "encryption", "backups"]},
+        "reads": {"$ref": "#/$defs/text"},
+        "in_place_when": {"$ref": "#/$defs/text"},
+        "change": {
+          "description": "code: a few lines of Terraform. hand: steps by hand, where there is no other way.",
+          "enum": ["code", "hand"]
+        },
+        "needs_organisation": {"type": "boolean"},
+        "permissions": {
+          "description": "The read-only permissions the check needs.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  }
+}

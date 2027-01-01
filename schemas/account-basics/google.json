@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/account-basics-list-v1.schema.json",
+  "cloud": "google",
+  "version": 1,
+  "checks": [
+    {
+      "id": "google.logs.data_access",
+      "basic": "logs",
+      "reads": "The audit log settings of the project.",
+      "in_place_when": "Data read and data write audit logs are on for all services.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["resourcemanager.projects.getIamPolicy"]
+    },
+    {
+      "id": "google.regions.resource_locations",
+      "basic": "regions",
+      "reads": "The resource locations organisation policy that applies to the project.",
+      "in_place_when": "The policy limits the locations that can be used.",
+      "change": "code",
+      "needs_organisation": true,
+      "permissions": ["orgpolicy.policy.get"]
+    },
+    {
+      "id": "google.public_access.bucket_prevention",
+      "basic": "public_access",
+      "reads": "The public access prevention setting of each Cloud Storage bucket, and the organisation policy for it that applies to the project.",
+      "in_place_when": "It is enforced on every bucket, or for the project as a whole.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["storage.buckets.list", "orgpolicy.policy.get"]
+    },
+    {
+      "id": "google.encryption.sql_connections",
+      "basic": "encryption",
+      "reads": "Whether each Cloud SQL instance accepts only encrypted connections. Google always encrypts the stored data.",
+      "in_place_when": "Every instance accepts only encrypted connections.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["cloudsql.instances.list"]
+    },
+    {
+      "id": "google.backups.sql_automated",
+      "basic": "backups",
+      "reads": "The backup settings of each Cloud SQL instance.",
+      "in_place_when": "Every instance has automated backups on.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["cloudsql.instances.list"]
+    }
+  ]
+}

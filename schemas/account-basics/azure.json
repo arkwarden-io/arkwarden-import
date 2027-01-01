@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/arkwarden-io/arkwarden-import/main/schemas/account-basics-list-v1.schema.json",
+  "cloud": "azure",
+  "version": 1,
+  "checks": [
+    {
+      "id": "azure.logs.activity_log",
+      "basic": "logs",
+      "reads": "The diagnostic settings of the subscription's activity log.",
+      "in_place_when": "A setting sends the Administrative, Security and Policy categories to a destination that keeps them.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["Microsoft.Insights/diagnosticSettings/read"]
+    },
+    {
+      "id": "azure.regions.allowed_locations",
+      "basic": "regions",
+      "reads": "The policy assignments that apply to the subscription.",
+      "in_place_when": "An enforced assignment limits the allowed locations.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["Microsoft.Authorization/policyAssignments/read"]
+    },
+    {
+      "id": "azure.public_access.blob",
+      "basic": "public_access",
+      "reads": "Whether each storage account allows anonymous access to blobs.",
+      "in_place_when": "No storage account allows it.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["Microsoft.Storage/storageAccounts/read"]
+    },
+    {
+      "id": "azure.encryption.storage_https",
+      "basic": "encryption",
+      "reads": "Whether each storage account accepts only encrypted connections. Azure always encrypts the stored data.",
+      "in_place_when": "Every storage account accepts only HTTPS.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["Microsoft.Storage/storageAccounts/read"]
+    },
+    {
+      "id": "azure.backups.vm_protection",
+      "basic": "backups",
+      "reads": "The virtual machines and the items that Recovery Services vaults protect.",
+      "in_place_when": "Every virtual machine is protected by a vault.",
+      "change": "code",
+      "needs_organisation": false,
+      "permissions": ["Microsoft.Compute/virtualMachines/read", "Microsoft.RecoveryServices/vaults/read", "Microsoft.RecoveryServices/vaults/backupProtectedItems/read"]
+    }
+  ]
+}
