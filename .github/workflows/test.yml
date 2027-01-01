@@ -488,7 +488,7 @@ jobs:
           run: ^TestAWSEnvironments(Data)?$
           skip: ""
         - shard: environments-drift
-          run: ^TestAWSEnvironmentsDrift$
+          run: ^TestAWS(EnvironmentsDrift|EnvironmentsReadme|DriftMatrix)$
           skip: ""
         - shard: environments-regenerate
           run: ^TestAWSEnvironmentsRegenerate$
