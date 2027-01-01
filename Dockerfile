@@ -25,7 +25,7 @@ RUN mkdir /work
 
 # Non-root, with CA certificates and git. The layers change least often
 # first: the engines, then arkwarden-import itself.
-FROM cgr.dev/chainguard/git:latest@sha256:7b7bcab52d46d6d4fd94ccf7b97ad47af5d7e264b8cda25609b4f0bfd71abe6a
+FROM cgr.dev/chainguard/git:latest@sha256:860ef6579d8f30664092c3d877eff8b50ba80bd8a2855383cfd54362fc454d31
 ARG TARGETPLATFORM
 # aws, azure or google.
 ARG CLOUD
