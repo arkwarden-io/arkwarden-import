@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -157,6 +158,138 @@ func TestGoogleHoldOverrideHygiene(t *testing.T) {
 			t.Errorf("the hold's override is left in %v", left)
 		}
 	})
+}
+
+// The same of an import --incremental over a root whose requirement was
+// loosened, interrupted, killed or failing during init: the override never
+// stays in a root, and the next run removes what a kill -9 left.
+func TestGoogleHoldOverrideIncremental(t *testing.T) {
+	e := seedGoogle(t)
+	useAssetSearch(t, e, e.state)
+	if e.engineName != "terraform" {
+		t.Skip("the hold applies to Terraform only (docs/versions.md)")
+	}
+	out := t.TempDir()
+	res := runImporter(t, nil, googleArgs(e, e.execPath, out, "--all", "--allow-partial", "--parallel=2")...)
+	if res.exit != 0 && res.exit != 3 {
+		t.Fatalf("import: exit %d\n%s", res.exit, tail(res.combined(), 2000))
+	}
+	for _, root := range generatedDirs(t, out) {
+		path := filepath.Join(root, "versions.tf")
+		loose := strings.ReplaceAll(readFile(t, path), `"~> 8.12, <= 8.12.0"`, `">= 8.0"`)
+		if err := os.WriteFile(path, []byte(loose), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Something for --incremental to add, so that it initialises the root.
+	added := seedApplied(t.Context(), t, "google-incremental", e.execPath, e.plugins)
+	useAssetSearch(t, e, append(slices.Clone(e.state), added.resources(t.Context(), t)...))
+	override := "zz_arkwarden_hold_override.tf"
+	incremental := func(engine string) []string {
+		return googleArgs(e, engine, out, "--all", "--allow-partial", "--incremental", "--parallel=1")
+	}
+
+	for _, tc := range []struct {
+		name string
+		sig  syscall.Signal
+		exit int
+	}{
+		{"SIGINT", syscall.SIGINT, 130},
+		{"SIGTERM", syscall.SIGTERM, 143},
+		{"SIGKILL", syscall.SIGKILL, 137},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wrapper, records := hangInOverriddenInit(t, e.execPath)
+			cmd, stdout, stderr := startImporter(t, nil, incremental(wrapper)...)
+			done := make(chan int, 1)
+			go func() { done <- exitCodeOf(cmd.Wait()) }()
+			for deadline := time.Now().Add(10 * time.Minute); ; time.Sleep(200 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(records, "init-started")); err == nil {
+					break
+				}
+				select {
+				case exit := <-done:
+					inits, _ := os.ReadFile(filepath.Join(records, "inits"))
+					t.Logf("the inits:\n%s", inits)
+					t.Fatalf("the import ended with exit %d before an init with the override:\n%s\n%s", exit, tail(stdout.String(), 1500), tail(stderr.String(), 2500))
+				default:
+				}
+				if time.Now().After(deadline) {
+					_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+					<-done
+					t.Fatalf("no init within 10 minutes:\n%s", tail(stderr.String(), 2500))
+				}
+			}
+			started := readFile(t, filepath.Join(records, "init-started"))
+			t.Logf("the inits up to the one with the override:\n%s", readFile(t, filepath.Join(records, "inits")))
+			if !strings.Contains(started, "required_providers") {
+				t.Fatalf("the hold wrote no override while init ran, so the test proves nothing:\n%s", started)
+			}
+			if err := syscall.Kill(cmd.Process.Pid, tc.sig); err != nil {
+				t.Fatal(err)
+			}
+			if tc.sig == syscall.SIGKILL {
+				// The engine the wrapper left behind.
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
+			var exit int
+			select {
+			case exit = <-done:
+			case <-time.After(2 * time.Minute):
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+				t.Fatalf("the import did not stop after %s", tc.name)
+			}
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			if exit != tc.exit {
+				t.Errorf("exit %d after %s, want %d\n%s", exit, tc.name, tc.exit, tail(stderr.String(), 1000))
+			}
+			left := treeFiles(t, out, override)
+			t.Logf("override files after %s: %v", tc.name, left)
+			if tc.sig != syscall.SIGKILL {
+				if len(left) > 0 {
+					t.Errorf("after %s the override is still in %v", tc.name, left)
+				}
+				return
+			}
+			next := runImporter(t, nil, incremental(e.execPath)...)
+			t.Logf("the import after kill -9: exit %d\n%s", next.exit, tail(next.combined(), 1000))
+			if next.exit != 0 && next.exit != 3 {
+				t.Errorf("the import after kill -9: exit %d", next.exit)
+			}
+			if after := treeFiles(t, out, override); len(after) > 0 {
+				t.Errorf("the next import left what the killed one left: %v", after)
+			}
+		})
+	}
+}
+
+// hangInOverriddenInit is wrapEngine's "hang" for the first init that finds the
+// hold's override: --incremental first initialises a copy whose versions.tf has
+// the bound already. <records>/inits says of every init what bounded it.
+func hangInOverriddenInit(t *testing.T, engine string) (path, records string) {
+	t.Helper()
+	records = t.TempDir()
+	path = filepath.Join(records, "engine")
+	script := `#!/bin/bash
+if [ "$1" = "init" ]; then
+  {
+    echo "cwd=$PWD"
+    echo "--- versions.tf"
+    cat "$PWD/versions.tf" 2>/dev/null
+    echo "--- override"
+    cat "$PWD/zz_arkwarden_hold_override.tf" 2>/dev/null
+  } | tee -a "` + records + `/inits" > "` + records + `/init.tmp"
+  if [ -f "$PWD/zz_arkwarden_hold_override.tf" ]; then
+    mv "` + records + `/init.tmp" "` + records + `/init-started"
+    exec sleep 600
+  fi
+fi
+exec "` + engine + `" "$@"
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path, records
 }
 
 // realRootFiles is treeFiles without the private copies verify makes (see

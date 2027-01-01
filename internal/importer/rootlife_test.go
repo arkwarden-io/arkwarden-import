@@ -15,6 +15,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/tfrun"
 )
 
 // mergedRoot generates the root of services in out/fake/all, with a
@@ -191,6 +192,17 @@ func TestDecideRoot(t *testing.T) {
 		removals:  map[string][]rootfile.Removal{filepath.Clean(alpha): {{From: "fake_thing.alpha", Resources: []rootfile.Departure{{Type: "fake_thing", ID: "id-alpha", Address: "fake_thing.alpha", Root: "fake/beta"}}}}},
 		generated: map[string]*engine.Result{filepath.Join(out, "fake", "beta"): {}},
 	}
+	// What a run killed during init left in a root goes, though this one
+	// runs no init there.
+	leftover := filepath.Join(alpha, tfrun.HoldOverrideFile)
+	if err := os.WriteFile(leftover, []byte("terraform {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the override a killed run left is still there: %v", err)
+		}
+	}()
 	for _, tc := range []struct {
 		name string
 		dir  string
