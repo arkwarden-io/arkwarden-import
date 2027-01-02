@@ -53,6 +53,7 @@ func stepNamed(t *testing.T, name string) actionStep {
 // would see.
 type actionJob struct {
 	dir     string
+	temp    string // the runner's files, where they aren't in dir
 	env     []string
 	console bytes.Buffer
 }
