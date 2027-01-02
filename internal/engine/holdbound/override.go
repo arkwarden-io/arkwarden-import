@@ -158,6 +158,10 @@ func writeOverride(dir string, requirements []requirement) error {
 	return os.WriteFile(filepath.Join(dir, tfrun.HoldOverrideFile), hclwrite.Format(file.Bytes()), 0o644)
 }
 
+// RemoveLeftover removes the override a run that was stopped during an init
+// left in the root in dir, for a run that may not init it again.
+func RemoveLeftover(dir string) error { return removeOverride(dir) }
+
 // removeOverride removes the override file of the root in dir, if it has one.
 func removeOverride(dir string) error {
 	if err := os.Remove(filepath.Join(dir, tfrun.HoldOverrideFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {

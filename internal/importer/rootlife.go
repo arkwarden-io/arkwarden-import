@@ -20,6 +20,7 @@ import (
 	"github.com/arkwarden-io/arkwarden-import/internal/driftpolicy"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/hclfile"
+	"github.com/arkwarden-io/arkwarden-import/internal/engine/holdbound"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/incremental"
 	"github.com/arkwarden-io/arkwarden-import/internal/engine/rootfile"
 	"github.com/arkwarden-io/arkwarden-import/internal/fsutil"
@@ -103,6 +104,11 @@ func (c *listedCall) decideRoot(dir, fp string) (rootDecision, error) {
 	}
 	if options.previewOf != "" {
 		return previewRoot(options.previewOf, dir, fp)
+	}
+	// A run killed during init left the hold's override, and a root this one
+	// keeps or has nothing to add to gets no init that would remove it.
+	if err := holdbound.RemoveLeftover(dir); err != nil {
+		return rootDecision{}, err
 	}
 	if options.Resume {
 		result, err := resumed(out, dir, fp)

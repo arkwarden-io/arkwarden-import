@@ -461,7 +461,7 @@ jobs:
         engine: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["terraform", "tofu"]' || github.event_name == 'schedule' && '["tofu"]' || '["terraform"]') }}
         # Longest first (by their run times): jobs start in this order, and
         # the run waits for the last to end.
-        shard: [environments-regenerate, selection, regenerate, drift, environments, mcp, options-output, others, options-input, incremental, environments-drift, round-trip]
+        shard: [environments-regenerate, selection, regenerate, drift, environments, mcp, options-output, others, options-input, incremental, environments-drift, environments-readme, round-trip]
         include:
         - shard: round-trip
           run: ^TestAWSRoundTrip$
@@ -488,7 +488,11 @@ jobs:
           run: ^TestAWSEnvironments(Data)?$
           skip: ""
         - shard: environments-drift
-          run: ^TestAWSEnvironmentsDrift$
+          run: ^TestAWS(EnvironmentsDrift|DriftMatrix)$
+          skip: ""
+        # It creates the same resources as the other environments tests: an emulator of its own.
+        - shard: environments-readme
+          run: ^TestAWSEnvironmentsReadme$
           skip: ""
         - shard: environments-regenerate
           run: ^TestAWSEnvironmentsRegenerate$

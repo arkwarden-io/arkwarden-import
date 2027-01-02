@@ -402,7 +402,7 @@ func check(ctx context.Context, tf tfrun.DriftTerraform, dir, staging string, st
 	if !hasDrift(refresh) {
 		return result, nil
 	}
-	code, err := s.refreshed(ctx)
+	code, err := s.refreshed(ctx, refresh)
 	if err != nil {
 		return nil, err
 	}
