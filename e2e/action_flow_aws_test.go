@@ -137,8 +137,9 @@ func (f *actionFlow) merge(t *testing.T, branch string) {
 	gitIn(t, f.remote, "update-ref", "-d", "refs/heads/"+branch)
 }
 
-// job is a job of the repository's workflow on a fresh checkout of ref.
-func (f *actionFlow) job(t *testing.T, ref string) *actionJob {
+// job is a job of the repository's workflow on a fresh checkout of
+// the default branch.
+func (f *actionFlow) job(t *testing.T) *actionJob {
 	t.Helper()
 	j := newActionJob(t,
 		"GITHUB_SERVER_URL=file://"+f.server,
@@ -146,7 +147,7 @@ func (f *actionFlow) job(t *testing.T, ref string) *actionJob {
 	)
 	// The runner's files are outside the checkout.
 	runner := j.dir
-	j.dir = f.checkout(t, ref)
+	j.dir = f.checkout(t, "")
 	j.env = append(j.env, "RUNNER_TEMP="+runner,
 		"GITHUB_OUTPUT="+filepath.Join(runner, "github-output"),
 		"GITHUB_STEP_SUMMARY="+filepath.Join(runner, "summary"))
@@ -270,14 +271,14 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 	}
 
 	flowStep(t, "first run opens the pull request", func(t *testing.T) {
-		j := f.job(t, "")
+		j := f.job(t)
 		p := f.importRun(t, j, "")
 		samePullRequest(t, p)
 		f.push(t, j, p)
 	})
 
 	flowStep(t, "second run with no cloud change leaves the pull request as it is", func(t *testing.T) {
-		j := f.job(t, "")
+		j := f.job(t)
 		samePullRequest(t, f.importRun(t, j, ""))
 		// Byte for byte, reports too: create-pull-request then pushes nothing.
 		gitIn(t, j.dir, "add", "--all", "out")
@@ -305,7 +306,7 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 		}
 		f.pushMain(t, applied, "chore: apply the imported roots and delete their import blocks")
 
-		j := f.job(t, "")
+		j := f.job(t)
 		p := f.importRun(t, j, "backend")
 		samePullRequest(t, p)
 		if changed := staged(t, j.dir, "HEAD"); len(changed) != 0 {
@@ -318,7 +319,7 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 		// carries; once merged, the next run has nothing to commit.
 		f.push(t, j, p)
 		f.merge(t, branch)
-		again := f.job(t, "")
+		again := f.job(t)
 		said := f.push(t, again, f.importRun(t, again, "backend"))
 		if !strings.Contains(said, "the output hasn't changed; nothing to commit or push") {
 			t.Errorf("commit.sh after a run that changes nothing:\n%s", said)
@@ -360,7 +361,7 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 
 	flowStep(t, "one new resource is all the next pull request adds", func(t *testing.T) {
 		f.fixture.apply(f.ctx, t, tfexec.Var("account="+account), tfexec.Var("extra=true"))
-		j := f.job(t, "")
+		j := f.job(t)
 		p := f.importRun(t, j, "backend")
 		samePullRequest(t, p)
 		onlyAdds(t, j.dir, "HEAD", extra)
@@ -368,7 +369,7 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 	})
 
 	flowStep(t, "run again with the pull request still open uses its branch", func(t *testing.T) {
-		j := f.job(t, "")
+		j := f.job(t)
 		samePullRequest(t, f.importRun(t, j, "backend"))
 		if changed := staged(t, j.dir, "origin/"+branch); len(changed) != 0 {
 			t.Errorf("the run changes the open pull request's roots: %q", changed)
@@ -379,7 +380,7 @@ func TestAWSActionIMP51IdempotentRerun(t *testing.T) {
 			t.Fatal(err)
 		}
 		createQueue(f.ctx, t, sqs.NewFromConfig(cfg), later)
-		j = f.job(t, "")
+		j = f.job(t)
 		samePullRequest(t, f.importRun(t, j, "backend"))
 		// On the default branch still, both are new, and the branch's update
 		// holds the two.
@@ -399,7 +400,7 @@ func TestAWSActionIMP49DiscoverThenImport(t *testing.T) {
 	kept := []string{"arkwarden-import-e2e-flow-orders", "arkwarden-import-e2e-flow-events", "/arkwarden-import-e2e-flow/token"}
 
 	flowStep(t, "discover opens a pull request with the selection file", func(t *testing.T) {
-		j := f.job(t, "")
+		j := f.job(t)
 		// As the template's discover.yml passes them.
 		if code := j.run(t, stepNamed(t, "Check the discover").Run,
 			"PROVIDER=aws", "SERVICES=sqs,sns,ssm", "REGIONS=us-east-1", "SELECTION=selection.yaml",
@@ -485,7 +486,7 @@ func TestAWSActionIMP49DiscoverThenImport(t *testing.T) {
 	})
 
 	flowStep(t, "the import pull request has the ticked resources alone", func(t *testing.T) {
-		j := f.job(t, "")
+		j := f.job(t)
 		p := f.importRun(t, j, "")
 		if p.title != "Import existing resources with arkwarden-import" || p.branch != "arkwarden-import/import" {
 			t.Errorf("pull request %q on %q", p.title, p.branch)
