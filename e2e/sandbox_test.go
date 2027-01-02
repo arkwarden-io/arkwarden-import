@@ -75,7 +75,15 @@ func seedSandbox(ctx context.Context, t *testing.T, name, dir, execPath, plugins
 		for _, v := range vars {
 			opts = append(opts, tfexec.Var(v))
 		}
-		if err := tf.Destroy(ctx, opts...); err != nil {
+		err := tf.Destroy(ctx, opts...)
+		if err != nil {
+			// A cloud's API can refuse one poll of a long deletion it then
+			// completes, such as with a 401 from Azure, so one failure alone
+			// doesn't fail the test. What is left decides.
+			t.Logf("destroy the sandbox estate in %s, to try once more: %v", dir, err)
+			err = tf.Destroy(ctx, opts...)
+		}
+		if err != nil {
 			t.Errorf("destroy the sandbox estate in %s: %v", dir, err)
 		}
 	})
