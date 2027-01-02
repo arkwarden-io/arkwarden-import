@@ -448,7 +448,9 @@ jobs:
   # in accounts of their own. The other tests (TestAWSParallelAccounts,
   # TestAWSParallelRegions, TestAWSSecurityGroupModule, TestAWSClusters and
   # TestAWSQuery, which create their resources in other accounts, and
-  # TestAWSRegistryModuleMoves, which only plans) share a last one.
+  # TestAWSRegistryModuleMoves, which only plans) share a last one. The
+  # tests of the Action's flows (TestAWSActionIMP*), which import an estate
+  # many times over, have one of their own.
   e2e-aws:
     name: e2e-aws (${{ matrix.engine }}, ${{ matrix.shard }})
     needs: changes
@@ -461,7 +463,7 @@ jobs:
         engine: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["terraform", "tofu"]' || github.event_name == 'schedule' && '["tofu"]' || '["terraform"]') }}
         # Longest first (by their run times): jobs start in this order, and
         # the run waits for the last to end.
-        shard: [environments-regenerate, selection, regenerate, drift, environments, mcp, options-output, others, options-input, incremental, environments-drift, environments-readme, round-trip]
+        shard: [environments-regenerate, selection, regenerate, drift, environments, action-flows, mcp, options-output, others, options-input, incremental, environments-drift, environments-readme, round-trip]
         include:
         - shard: round-trip
           run: ^TestAWSRoundTrip$
@@ -500,9 +502,12 @@ jobs:
         - shard: regenerate
           run: ^TestAWSRegenerate(Moves|Layout|Modules|CuratedModules)$
           skip: ""
+        - shard: action-flows
+          run: ^TestAWSActionIMP(49|51)
+          skip: ""
         - shard: others
           run: ""
-          skip: ^TestAWS(RoundTrip|Selection.*|Incremental|Options.*|Drift.*|MCP.*|Environments.*|Regenerate.*)$
+          skip: ^TestAWS(RoundTrip|Selection.*|Incremental|Options.*|Drift.*|MCP.*|Environments.*|Regenerate.*|ActionIMP.*)$
     steps:
     - name: Check out the code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
